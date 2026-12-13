@@ -1,0 +1,30 @@
+import { z } from "zod";
+import { route, body, fail } from "@/lib/api";
+import { db } from "@/lib/db";
+import { canSeeBranch } from "@/lib/auth";
+import { logActivity } from "@/lib/activity";
+import { isOn } from "@/lib/features";
+import { addAlert } from "@/lib/alerts";
+import { toNum, round2 } from "@/lib/money";
+import { loadShipment, isEditable } from "@/modules/shipments/service";
+
+const Schema = z.object({ reason: z.string().trim().min(3, "Please write why you cancel.") });
+
+// Only a branch manager can cancel. If money was paid, the owner decides about the refund.
+export const POST = route({ perm: "shipments.cancel" }, async ({ req, user, params }) => {
+  const { reason } = await body(req, Schema);
+  const s = await loadShipment(params.id);
+  if (!s || !canSeeBranch(user, s.originBranchId)) fail(404, "Shipment not found.");
+  const sh = s!;
+  if (!isEditable(sh.status)) fail(400, "This shipment has left the branch. It cannot be cancelled now.");
+  const paid = round2(sh.payments.reduce((t, p) => t + toNum(p.amount), 0));
+  await db.$transaction(async (tx) => {
+    await tx.shipment.update({ where: { id: sh.id }, data: { status: "CANCELLED", cancelReason: reason, batchId: null } });
+    if (paid > 0 && (await isOn("requests"))) {
+      await tx.ownerRequest.create({ data: { type: "REFUND", shipmentId: sh.id, branchId: sh.originBranchId, reason: `Cancelled: ${reason}`, amount: paid, askedById: user.id, askedByName: user.name } });
+    }
+  });
+  await logActivity({ user, action: "shipment.cancel", entity: "shipment", entityId: sh.id, summary: `Cancelled ${sh.code}: ${reason}`, before: { status: sh.status }, after: { status: "CANCELLED", reason }, branchId: sh.originBranchId });
+  if (paid > 0) await addAlert({ type: "refund", level: "warn", title: `Refund asked: ${sh.code}`, body: `${sh.originBranch.name} cancelled a paid shipment (${paid} ${sh.currency}). Please say yes or no.`, link: "/requests", permission: "requests.decide" });
+  return { ok: true, refundAsked: paid > 0 };
+});

@@ -1,0 +1,30 @@
+import { z } from "zod";
+import { route, body, fail } from "@/lib/api";
+import { db } from "@/lib/db";
+import { logActivity } from "@/lib/activity";
+import { addAlert } from "@/lib/alerts";
+import { buildDay, resolveBranch, totals } from "@/modules/money-check/service";
+
+const Schema = z.object({ branchId: z.string().optional(), day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), note: z.string().default("") });
+
+// Confirm the branch total. After this the day is locked. Differences go to the owner and the Watchdog.
+export const POST = route({ perm: "moneycheck.do", feature: "money_check" }, async ({ req, user }) => {
+  const data = await body(req, Schema);
+  const b = await resolveBranch(user, data.branchId);
+  const { check, lines } = await buildDay(b.id, data.day);
+  if (check?.status === "CONFIRMED") fail(400, "This day is already confirmed.");
+  if (lines.some((l) => l.counted == null)) fail(400, "Please check the money of every worker first.");
+  const t = totals(lines);
+  const diffs = t.filter((x) => x.diff !== 0);
+  const confirmed = await db.moneyCheck.upsert({
+    where: { branchId_dayKey: { branchId: b.id, dayKey: data.day } },
+    create: { branchId: b.id, dayKey: data.day, lines: lines as never, totals: t as never, status: "CONFIRMED", hasDiff: diffs.length > 0, note: data.note, confirmedBy: user.name, confirmedAt: new Date() },
+    update: { lines: lines as never, totals: t as never, status: "CONFIRMED", hasDiff: diffs.length > 0, note: data.note, confirmedBy: user.name, confirmedAt: new Date() },
+  });
+  await logActivity({ user, action: "moneycheck.confirm", entity: "moneycheck", entityId: confirmed.id, summary: `Confirmed money for ${b.name}, ${data.day}${diffs.length ? " — WITH DIFFERENCES" : ""}`, after: { totals: t, note: data.note }, branchId: b.id });
+  if (diffs.length) {
+    const text = diffs.map((d) => `${d.typeName} ${d.currency}: ${d.diff > 0 ? "+" : ""}${d.diff}`).join(", ");
+    await addAlert({ type: "money_diff", level: "danger", title: `Money difference at ${b.name}`, body: `${data.day}: ${text}. ${data.note}`.trim(), link: `/money-check?branchId=${b.id}&day=${data.day}`, permission: "watchdog.view" });
+  }
+  return { ok: true, hasDiff: diffs.length > 0 };
+});

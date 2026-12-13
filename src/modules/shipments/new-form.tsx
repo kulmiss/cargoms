@@ -1,0 +1,368 @@
+"use client";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import useSWR from "swr";
+import { Plus, Trash2, Camera, Printer, PackagePlus, AlertTriangle, CheckCircle2, User, MapPin, Wallet, Package } from "lucide-react";
+import { api, fetcher, upload } from "@/lib/client";
+import { useApp } from "@/components/app-context";
+import { boxPrice, formatMoney, round2 } from "@/lib/money";
+import { forbiddenHits } from "@/lib/rules";
+import { Alert, Button, Field, Input, PageHeader, Select, Skeleton, Textarea, clsx, useToast } from "@/components/ui";
+
+type Box = { key: number; categoryId: string; description: string; declaredValue: string; weightKg: string; photoUrl: string | null };
+const emptyBox = (k: number, categoryId = ""): Box => ({ key: k, categoryId, description: "", declaredValue: "", weightKg: "", photoUrl: null });
+
+export default function NewShipmentForm() {
+  const { user, on } = useApp();
+  const { data: fd } = useSWR("/shipments/form-data", fetcher, { revalidateOnFocus: false });
+  const toast = useToast();
+
+  const [originId, setOriginId] = useState<string>(user.branchId ?? "");
+  const [cityId, setCityId] = useState("");
+  const [destId, setDestId] = useState("");
+  const [sender, setSender] = useState({ phone: "", name: "" });
+  const [receiver, setReceiver] = useState({ phone: "", name: "" });
+  const [boxes, setBoxes] = useState<Box[]>([emptyBox(1)]);
+  const [payer, setPayer] = useState<"SENDER" | "RECEIVER">("SENDER");
+  const [currency, setCurrency] = useState("");
+  const [paymentTypeId, setPaymentTypeId] = useState("");
+  const [proofUrl, setProofUrl] = useState<string | null>(null);
+  const [discount, setDiscount] = useState("");
+  const [discountReason, setDiscountReason] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<null | { id: string; code: string; warnings: string[] }>(null);
+  const keyRef = useRef(2);
+  const senderPhoneRef = useRef<HTMLInputElement>(null);
+
+  const branches = fd?.branches ?? [];
+  const origin = branches.find((b: any) => b.id === originId);
+  const cities = useMemo(() => {
+    const m = new Map<string, any>();
+    for (const b of branches) if (b.cityId !== origin?.cityId) m.set(b.cityId, b.city);
+    return [...m.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [branches, origin]);
+  const destBranches = branches.filter((b: any) => b.cityId === cityId);
+  const dest = branches.find((b: any) => b.id === destId);
+
+  // Start: remember last city and branch this worker picked.
+  useEffect(() => {
+    if (!fd) return;
+    if (!originId && fd.branches.length && user.allBranches) setOriginId(fd.myBranchId ?? fd.branches[0].id);
+    if (!cityId && fd.prefs.lastDestCityId && fd.branches.some((b: any) => b.cityId === fd.prefs.lastDestCityId)) {
+      setCityId(fd.prefs.lastDestCityId);
+      if (fd.branches.some((b: any) => b.id === fd.prefs.lastDestBranchId)) setDestId(fd.prefs.lastDestBranchId);
+    }
+    if (fd.categories.length) setBoxes((bx) => bx.map((b) => (b.categoryId ? b : { ...b, categoryId: fd.categories[0].id })));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fd]);
+
+  useEffect(() => {
+    if (destBranches.length === 1) setDestId(destBranches[0].id);
+    else if (!destBranches.some((b: any) => b.id === destId)) setDestId("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cityId]);
+
+  // Money type: sender pays -> sending country; receiver pays -> pickup country.
+  const currencies: string[] = payer === "SENDER" ? origin?.city.country.currencies ?? [] : dest?.city.country.currencies ?? [];
+  useEffect(() => {
+    if (!currencies.includes(currency)) setCurrency(currencies[0] ?? "");
+  }, [currencies.join(","), currency]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const { data: rp } = useSWR(origin && cityId ? `/prices/route-prices?from=${origin.cityId}&to=${cityId}` : null, fetcher, { revalidateOnFocus: false });
+
+  const payTypes = (fd?.paymentTypes ?? []).filter((t: any) => !t.countryId || t.countryId === origin?.city.country.id);
+  const payType = payTypes.find((t: any) => t.id === paymentTypeId);
+  useEffect(() => {
+    if (!paymentTypeId && payTypes.length) setPaymentTypeId(payTypes.find((t: any) => t.kind === "CASH")?.id ?? payTypes[0].id);
+  }, [payTypes.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Live price
+  const cats = Object.fromEntries((fd?.categories ?? []).map((c: any) => [c.id, c]));
+  const lines = boxes.map((b) => {
+    const cat = cats[b.categoryId];
+    const amount = rp?.prices?.[b.categoryId]?.[currency] ?? null;
+    const w = b.weightKg ? Number(b.weightKg) : null;
+    const price = cat ? boxPrice({ categoryId: b.categoryId, mode: cat.mode, amount, weightKg: w }) : null;
+    let problem: string | null = null;
+    if (cat && amount == null && rp) problem = `No price for "${cat.name}" on this route in ${currency}.`;
+    else if (cat?.mode === "KG" && !w) problem = "Type the weight (price is per kg).";
+    return { price, problem, cat };
+  });
+  const subtotal = round2(lines.reduce((s, l) => s + (l.price ?? 0), 0));
+  const disc = Math.min(Number(discount) || 0, subtotal);
+  const total = round2(subtotal - disc);
+  const warnings: string[] = [];
+  boxes.forEach((b, i) => {
+    if (fd && b.weightKg && Number(b.weightKg) > fd.maxWeightKg) warnings.push(`Box ${i + 1} is over the max weight (${fd.maxWeightKg} kg).`);
+    const hits = fd ? forbiddenHits(b.description, fd.forbiddenItems) : [];
+    if (hits.length) warnings.push(`Box ${i + 1} may be a forbidden item: ${hits.join(", ")}.`);
+  });
+
+  // Typing a phone fills in the name
+  const lookup = useCallback(async (phone: string, branchId: string | undefined, set: (n: string) => void) => {
+    if (!on("customers") || phone.replace(/\D/g, "").length < 7) return;
+    try {
+      const r = await api(`/customers/lookup?phone=${encodeURIComponent(phone)}${branchId ? `&branchId=${branchId}` : ""}`);
+      if (r.customer) set(r.customer.name);
+    } catch {}
+  }, [on]);
+
+  const addBox = useCallback(() => {
+    setBoxes((b) => [...b, emptyBox(keyRef.current++, b[b.length - 1]?.categoryId ?? fd?.categories?.[0]?.id ?? "")]);
+  }, [fd]);
+
+  const reset = () => {
+    setSender({ phone: "", name: "" });
+    setReceiver({ phone: "", name: "" });
+    setBoxes([emptyBox(keyRef.current++, fd?.categories?.[0]?.id ?? "")]);
+    setPayer("SENDER");
+    setProofUrl(null);
+    setDiscount("");
+    setDiscountReason("");
+    setNote("");
+    setDone(null);
+    setError(null);
+    setTimeout(() => senderPhoneRef.current?.focus(), 50);
+  };
+
+  const save = useCallback(async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api("/shipments", {
+        body: {
+          originBranchId: user.allBranches ? originId : undefined,
+          destBranchId: destId,
+          sender,
+          receiver,
+          boxes: boxes.map((b) => ({ categoryId: b.categoryId, description: b.description, declaredValue: Number(b.declaredValue) || 0, weightKg: b.weightKg ? Number(b.weightKg) : null, photoUrl: b.photoUrl })),
+          payer,
+          currency,
+          discount: disc,
+          discountReason: disc ? discountReason : undefined,
+          note,
+          payment: payer === "SENDER" ? { paymentTypeId, proofUrl } : undefined,
+        },
+      });
+      setDone({ id: r.shipment.id, code: r.shipment.code, warnings: r.warnings });
+      toast.ok(`Saved. Code ${r.shipment.code}`);
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }, [busy, user.allBranches, originId, destId, sender, receiver, boxes, payer, currency, disc, discountReason, note, paymentTypeId, proofUrl, toast]);
+
+  // Keyboard shortcuts: Ctrl+Enter = save, Alt+A = add box
+  useEffect(() => {
+    if (!on("shortcuts")) return;
+    const h = (e: KeyboardEvent) => {
+      if (done) {
+        if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); reset(); }
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); save(); }
+      if (e.altKey && e.key.toLowerCase() === "a") { e.preventDefault(); addBox(); }
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!fd) return <Skeleton rows={8} />;
+  if (!user.branchId && !user.allBranches) return <Alert kind="warn">You do not have a branch. Ask the owner to give you a branch.</Alert>;
+  if (!fd.categories.length) return <Alert kind="warn">There are no categories and prices yet. The owner must add them on the Prices page.</Alert>;
+
+  if (done) {
+    return (
+      <div className="mx-auto max-w-lg py-6 text-center">
+        <CheckCircle2 className="mx-auto h-14 w-14 text-emerald-500" />
+        <h1 className="mt-3 text-xl font-semibold">Shipment saved</h1>
+        <div className="mt-2 font-mono text-4xl font-bold tracking-wider text-brand">{done.code}</div>
+        <p className="mt-1 text-sm text-slate-500">Give the receipt to the sender. Put one sticker on each box.</p>
+        {done.warnings.length > 0 && <Alert kind="warn" className="mt-4 text-left">{done.warnings.map((w) => <div key={w}>{w}</div>)}</Alert>}
+        <div className="mt-6 grid gap-2 sm:grid-cols-2">
+          {on("printing") && <>
+            <a href={`/print/${done.id}?doc=receipt`} target="_blank" rel="noreferrer"><Button size="lg" className="w-full" icon={<Printer className="h-5 w-5" />}>Print receipt</Button></a>
+            <a href={`/print/${done.id}?doc=stickers`} target="_blank" rel="noreferrer"><Button size="lg" variant="secondary" className="w-full" icon={<Printer className="h-5 w-5" />}>Print stickers</Button></a>
+          </>}
+          <Button size="lg" variant="secondary" className="w-full sm:col-span-2" icon={<PackagePlus className="h-5 w-5" />} onClick={reset}>New shipment {on("shortcuts") && <span className="kbd ml-1">Ctrl Enter</span>}</Button>
+          <Link href={`/shipments?open=${done.id}`} className="text-sm text-brand hover:underline sm:col-span-2">Open this shipment</Link>
+        </div>
+      </div>
+    );
+  }
+
+  const Section = ({ icon, title, children, right }: { icon: React.ReactNode; title: string; children: React.ReactNode; right?: React.ReactNode }) => (
+    <section className="card p-4">
+      <div className="mb-3 flex items-center gap-2 text-sm font-semibold"><span className="text-brand">{icon}</span>{title}<div className="ml-auto">{right}</div></div>
+      {children}
+    </section>
+  );
+
+  return (
+    <div>
+      <PageHeader title="New shipment" sub={origin ? `From ${origin.name}, ${origin.city.name}` : undefined} actions={on("shortcuts") && <span className="hidden text-xs text-slate-500 md:inline"><span className="kbd">Alt A</span> add box · <span className="kbd">Ctrl Enter</span> save</span>} />
+      <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
+        <div className="space-y-4">
+          {Section({ icon: <MapPin className="h-4 w-4" />, title: "Where to", children: (
+            <div className="grid gap-3 sm:grid-cols-3">
+              {user.allBranches && (
+                <Field label="Sending branch">
+                  <Select value={originId} onChange={(e) => { setOriginId(e.target.value); setCityId(""); }}>
+                    {branches.map((b: any) => <option key={b.id} value={b.id}>{b.name}, {b.city.name}</option>)}
+                  </Select>
+                </Field>
+              )}
+              <Field label="Pickup city">
+                <Select value={cityId} onChange={(e) => setCityId(e.target.value)}>
+                  <option value="">— Pick city —</option>
+                  {cities.map((c: any) => <option key={c.id} value={c.id}>{c.name} ({c.code})</option>)}
+                </Select>
+              </Field>
+              <Field label="Pickup branch" className={user.allBranches ? "" : "sm:col-span-2"}>
+                <Select value={destId} onChange={(e) => setDestId(e.target.value)} disabled={!cityId}>
+                  <option value="">— Pick branch —</option>
+                  {destBranches.map((b: any) => <option key={b.id} value={b.id}>{b.name}{b.address ? ` — ${b.address}` : ""}</option>)}
+                </Select>
+              </Field>
+            </div>
+          ) })}
+
+          <div className="grid gap-4 md:grid-cols-2">
+            {Section({ icon: <User className="h-4 w-4" />, title: "Sender", children: (
+              <div className="space-y-3">
+                <Field label="Phone" hint={origin ? `${origin.city.country.phoneCode} · ${origin.city.country.phoneLength} numbers` : undefined}>
+                  <Input ref={senderPhoneRef} type="tel" inputMode="tel" autoFocus value={sender.phone} onChange={(e) => setSender({ ...sender, phone: e.target.value })} onBlur={() => lookup(sender.phone, originId, (n) => setSender((s) => ({ ...s, name: s.name || n })))} placeholder="0911 223 344" />
+                </Field>
+                <Field label="Full name"><Input value={sender.name} onChange={(e) => setSender({ ...sender, name: e.target.value })} /></Field>
+              </div>
+            ) })}
+            {Section({ icon: <User className="h-4 w-4" />, title: "Receiver", children: (
+              <div className="space-y-3">
+                <Field label="Phone" hint={dest ? `${dest.city.country.phoneCode} · ${dest.city.country.phoneLength} numbers` : undefined}>
+                  <Input type="tel" inputMode="tel" value={receiver.phone} onChange={(e) => setReceiver({ ...receiver, phone: e.target.value })} onBlur={() => lookup(receiver.phone, destId || undefined, (n) => setReceiver((s) => ({ ...s, name: s.name || n })))} />
+                </Field>
+                <Field label="Full name"><Input value={receiver.name} onChange={(e) => setReceiver({ ...receiver, name: e.target.value })} /></Field>
+              </div>
+            ) })}
+          </div>
+
+          {Section({ icon: <Package className="h-4 w-4" />, title: `Boxes (${boxes.length})`, right: <Button size="sm" variant="secondary" icon={<Plus className="h-3.5 w-3.5" />} onClick={addBox}>Add box</Button>, children: (
+            <div className="space-y-3">
+              {boxes.map((b, i) => (
+                <BoxRow key={b.key} n={i + 1} box={b} categories={fd.categories} line={lines[i]} currency={currency} photos={fd.photos}
+                  onChange={(nb) => setBoxes((all) => all.map((x) => (x.key === b.key ? nb : x)))}
+                  onRemove={boxes.length > 1 ? () => setBoxes((all) => all.filter((x) => x.key !== b.key)) : undefined} />
+              ))}
+            </div>
+          ) })}
+
+          {Section({ icon: <Wallet className="h-4 w-4" />, title: "Payment", children: (
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-2">
+                {(["SENDER", "RECEIVER"] as const).map((p) => (
+                  <button key={p} onClick={() => setPayer(p)} className={clsx("rounded-lg border-2 p-3 text-left text-sm transition", payer === p ? "border-brand bg-brand-50 dark:bg-slate-800" : "border-slate-200 dark:border-slate-700")}>
+                    <div className="font-semibold">{p === "SENDER" ? "Sender pays now" : "Receiver pays at pickup"}</div>
+                    <div className="text-xs text-slate-500">{p === "SENDER" ? "Take the money now." : "Money is taken at the pickup branch."}</div>
+                  </button>
+                ))}
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Money type">
+                  <Select value={currency} onChange={(e) => setCurrency(e.target.value)} disabled={currencies.length < 2}>
+                    {currencies.map((c) => <option key={c}>{c}</option>)}
+                  </Select>
+                </Field>
+                {payer === "SENDER" && (
+                  <Field label="How does the sender pay?">
+                    <Select value={paymentTypeId} onChange={(e) => { setPaymentTypeId(e.target.value); setProofUrl(null); }}>
+                      {payTypes.map((t: any) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                    </Select>
+                  </Field>
+                )}
+              </div>
+              {payer === "SENDER" && payType?.needsPhoto && <PhotoPick label="Photo of payment proof (needed)" value={proofUrl} onChange={setProofUrl} folder="proof" />}
+              {fd.discounts && (
+                <div className="grid gap-3 sm:grid-cols-[140px_1fr]">
+                  <Field label="Discount"><Input inputMode="decimal" value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0" /></Field>
+                  <Field label="Reason for discount"><Input value={discountReason} onChange={(e) => setDiscountReason(e.target.value)} disabled={!Number(discount)} placeholder="Why?" /></Field>
+                </div>
+              )}
+              <Field label="Note (optional)"><Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
+            </div>
+          ) })}
+        </div>
+
+        {/* Live summary */}
+        <aside className="lg:sticky lg:top-20 lg:self-start">
+          <div className="card p-4">
+            <div className="text-sm font-semibold">Price</div>
+            <div className="mt-3 space-y-1.5 text-sm">
+              {boxes.map((b, i) => (
+                <div key={b.key} className="flex justify-between gap-2">
+                  <span className="truncate text-slate-500">Box {i + 1} · {lines[i].cat?.name ?? "—"}</span>
+                  <span className={clsx(lines[i].price == null && "text-slate-400")}>{lines[i].price == null ? "—" : formatMoney(lines[i].price, currency)}</span>
+                </div>
+              ))}
+              {disc > 0 && <div className="flex justify-between text-emerald-600"><span>Discount</span><span>− {formatMoney(disc, currency)}</span></div>}
+            </div>
+            <div className="mt-3 flex items-end justify-between border-t border-slate-200 pt-3 dark:border-slate-800">
+              <span className="text-sm text-slate-500">Total</span>
+              <span className="text-2xl font-bold tracking-tight">{formatMoney(total, currency)}</span>
+            </div>
+            <div className="mt-1 text-right text-xs text-slate-500">{payer === "SENDER" ? "Sender pays now" : "Receiver pays at pickup"}</div>
+            {warnings.length > 0 && <Alert kind="warn" className="mt-3">{warnings.map((w) => <div key={w}>{w}</div>)}<div className="mt-1 text-xs">You can still save.</div></Alert>}
+            {error && <Alert kind="danger" className="mt-3">{error}</Alert>}
+            <Button size="lg" className="mt-4 w-full" loading={busy} onClick={save} disabled={!destId}>Save shipment</Button>
+            {!destId && <p className="mt-2 text-center text-xs text-slate-500">Pick the pickup branch first.</p>}
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function BoxRow({ n, box, categories, line, currency, photos, onChange, onRemove }: { n: number; box: Box; categories: any[]; line: { price: number | null; problem: string | null; cat: any }; currency: string; photos: boolean; onChange: (b: Box) => void; onRemove?: () => void }) {
+  return (
+    <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+      <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-slate-500">
+        BOX {n}
+        <span className="ml-auto text-sm font-semibold text-slate-900 dark:text-slate-100">{line.price != null ? formatMoney(line.price, currency) : ""}</span>
+        {onRemove && <button onClick={onRemove} className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600" aria-label="Remove box"><Trash2 className="h-4 w-4" /></button>}
+      </div>
+      <div className="grid gap-2 sm:grid-cols-[180px_1fr]">
+        <Select value={box.categoryId} onChange={(e) => onChange({ ...box, categoryId: e.target.value })}>
+          {categories.map((c) => <option key={c.id} value={c.id}>{c.name}{c.mode === "KG" ? " (per kg)" : ""}</option>)}
+        </Select>
+        <Input value={box.description} onChange={(e) => onChange({ ...box, description: e.target.value })} placeholder="What is inside? e.g. clothes, shoes" />
+      </div>
+      <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_auto]">
+        <Input inputMode="decimal" value={box.weightKg} onChange={(e) => onChange({ ...box, weightKg: e.target.value })} placeholder={line.cat?.mode === "KG" ? "Weight kg (needed)" : "Weight kg (if big)"} />
+        <Input inputMode="decimal" value={box.declaredValue} onChange={(e) => onChange({ ...box, declaredValue: e.target.value })} placeholder="Value (what it is worth)" />
+        {photos && <PhotoPick small value={box.photoUrl} onChange={(v) => onChange({ ...box, photoUrl: v })} folder="items" />}
+      </div>
+      {line.problem && <div className="mt-2 flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400"><AlertTriangle className="h-3.5 w-3.5" />{line.problem}</div>}
+    </div>
+  );
+}
+
+export function PhotoPick({ label, value, onChange, folder, small }: { label?: string; value: string | null; onChange: (v: string | null) => void; folder: "proof" | "items"; small?: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  const input = (
+    <label className={clsx("inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 text-sm hover:bg-slate-50 dark:border-slate-600 dark:hover:bg-slate-800", small ? "col-span-2 h-10 px-3 sm:col-span-1" : "h-20 w-full")}>
+      {value ? <img src={value} alt="" className={clsx("rounded object-cover", small ? "h-7 w-7" : "h-16 w-16")} /> : <Camera className="h-4 w-4 text-slate-400" />}
+      <span className="text-slate-600 dark:text-slate-300">{busy ? "Uploading..." : value ? "Change photo" : small ? "Photo" : "Take photo"}</span>
+      <input type="file" accept="image/*" capture="environment" className="hidden" onChange={async (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        setBusy(true);
+        try { onChange(await upload(f, folder)); } catch (err: any) { toast.error(err.message); } finally { setBusy(false); }
+      }} />
+    </label>
+  );
+  return label ? <Field label={label}>{input}</Field> : input;
+}
