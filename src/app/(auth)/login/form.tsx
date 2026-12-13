@@ -13,7 +13,7 @@ const DEMO_USERS = [
   { label: "Branch manager (Dire Dawa)", phone: "+251911000020" },
 ];
 
-export default function LoginForm({ next, idle, demo }: { next?: string; idle?: boolean; demo: boolean }) {
+export default function LoginForm({ next, idle, demo, empty }: { next?: string; idle?: boolean; demo: boolean; empty?: boolean }) {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -36,6 +36,11 @@ export default function LoginForm({ next, idle, demo }: { next?: string; idle?: 
     <div>
       <h1 className="text-2xl font-semibold tracking-tight">Log in</h1>
       <p className="mt-1 text-sm text-slate-500">Use your phone number and password.</p>
+      {empty && (
+        <Alert kind="warn" className="mt-4">
+          This system has no accounts yet. Open the file <b>.env</b>, write SUPERADMIN_PHONE and SUPERADMIN_PASSWORD, then start the system again. See the setup guide.
+        </Alert>
+      )}
       {idle && <Alert className="mt-4">You were logged out because you did not use the system for a while.</Alert>}
       <form onSubmit={submit} className="mt-6 space-y-4">
         <Field label="Phone number">

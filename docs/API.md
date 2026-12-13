@@ -1,0 +1,182 @@
+# CargoMS API
+
+The web screens and future mobile apps use the **same API**. Everything is under `/api/v1/`.
+
+## 1. Log in
+
+```
+POST /api/v1/auth/login
+{ "phone": "0911000011", "password": "..." }
+```
+
+Answer:
+
+```
+{ "ok": true, "token": "a-long-secret-text" }
+```
+
+Send the token with every call:
+
+```
+Authorization: Bearer a-long-secret-text
+```
+
+The web screens use a cookie instead. Both work the same.
+After 5 wrong passwords the account is locked. A manager or the owner can unlock it.
+
+`GET /api/v1/auth/me` gives the user, the role, the permissions, the branch and which features are ON.
+
+## 2. Answers and errors
+
+- Good answer: status `200` and JSON.
+- Error: status `400` (bad data), `401` (please log in), `403` (not allowed, or the feature is OFF), `404` (not found), `500` (our problem). The JSON has an `error` text in easy English. You can show it to the user as it is.
+
+```
+{ "error": "Please type the receiver's phone." }
+```
+
+## 3. Feature Switches and permissions
+
+- Each call needs a **permission** (see the table). The owner gives permissions to roles on the Roles page.
+- Many calls also need a **feature** to be ON. If the super admin turns a feature OFF, its calls answer `403` "This feature is turned off."
+- Workers who are not "all branches" only see their own branch. The server does this, so the app does not need to.
+
+## 4. Main flows
+
+**Save an item (counter)**
+
+1. `GET /api/v1/shipments/form-data` - branches, categories, payment types, rules (one call, fast).
+2. `GET /api/v1/customers/lookup?phone=...` - fill the name if the customer is known.
+3. `GET /api/v1/prices/route-prices?from=CITY_ID&to=CITY_ID` - prices for the route.
+4. `POST /api/v1/shipments` - save. Body: `destBranchId, sender{phone,name}, receiver{phone,name}, boxes[{categoryId, description, weightKg, declaredValue, photoUrl}], payer, currency, discount, discountReason, note, payment{paymentTypeId, proofUrl}`.
+5. Print: open `/print/{id}` (receipt and stickers).
+
+**Flight batch (branch manager)**
+
+1. `POST /api/v1/batches` with `toCityId, flightNumber, awbNumber, shipmentIds[]`.
+2. `POST /api/v1/batches/{id}/items` with `add[]` / `remove[]`.
+3. `POST /api/v1/batches/{id}/status` with `to: "AT_AIRPORT"` or `"FLYING"`.
+
+**Scan**
+
+`POST /api/v1/scan` with `text` (what the scanner read: the QR link or a code like `ADD-48213-2`) and `step` (`AIRPORT_OUT`, `AIRPORT_IN`, `BRANCH_IN`, `CHECK`).
+When the last box is in at the branch, the item becomes READY and the receiver gets a message.
+`PUT /api/v1/scan` with `batchId` = "I finished scanning", returns missing boxes.
+
+**Pick up**
+
+1. `GET /api/v1/pickup?q=CODE-or-phone`
+2. `POST /api/v1/shipments/{id}/pickup` with `idChecked: true, who: "receiver"` (or `"other"` with `otherName` and `approvedHow`), and `payment` if the receiver must pay.
+
+**Photos**
+
+`POST /api/v1/uploads?folder=items` (form data, field `file`; folder is `items` or `proof`). Returns a `url` you can put in `photoUrl` / `proofUrl`.
+
+## 5. Uploads, dates and money
+
+- Money is sent as numbers with 2 decimals. Each shipment has one `currency`.
+- Dates are sent in UTC (ISO text). The day of a branch (for money checks) uses the branch country time zone.
+- Phone numbers are kept in full form, like `+251911223344`. You can send `0911223344`; the server adds the country code.
+
+## 6. Background work
+
+The server runs background work every minute by itself (message retries, late items, Watchdog, not picked up, health check, archive).
+If you host on a service that cannot run all the time, call `GET /api/v1/cron` every 5 minutes with `Authorization: Bearer <CRON_SECRET>`.
+
+`GET /api/health` (no login) answers `{ "ok": true }` when the system and database work. Use it for uptime monitors.
+
+## 7. All endpoints
+
+| Method | Path | Who can use it |
+|---|---|---|
+| GET | `/api/health` | none (public) |
+| GET | `/api/v1/activity` | activity.view |
+| GET | `/api/v1/alerts` | (logged in) |
+| POST | `/api/v1/alerts` | (logged in) |
+| POST | `/api/v1/alerts/{id}` | (logged in) |
+| POST | `/api/v1/auth/forgot` | none (public) |
+| POST | `/api/v1/auth/login` | none (public) |
+| POST | `/api/v1/auth/logout` | none (public) |
+| GET | `/api/v1/auth/me` | (logged in) |
+| POST | `/api/v1/auth/password` | (logged in) |
+| POST | `/api/v1/auth/reset` | none (public) |
+| GET | `/api/v1/batches` | [batches.view, batches.manage] |
+| POST | `/api/v1/batches` | batches.manage |
+| GET | `/api/v1/batches/{id}` | [batches.view, batches.manage] |
+| PATCH | `/api/v1/batches/{id}` | batches.manage |
+| POST | `/api/v1/batches/{id}/items` | batches.manage |
+| GET | `/api/v1/batches/{id}/missing` | [batches.view, scan.do] |
+| POST | `/api/v1/batches/{id}/status` | batches.manage |
+| GET | `/api/v1/branches` | (logged in) |
+| POST | `/api/v1/branches` | branches.manage |
+| PATCH | `/api/v1/branches/{id}` | branches.manage |
+| GET | `/api/v1/categories` | (logged in) |
+| POST | `/api/v1/categories` | prices.manage |
+| PATCH | `/api/v1/categories/{id}` | prices.manage |
+| GET | `/api/v1/cities` | (logged in) |
+| POST | `/api/v1/cities` | countries.manage |
+| PATCH | `/api/v1/cities/{id}` | countries.manage |
+| GET | `/api/v1/countries` | (logged in) |
+| POST | `/api/v1/countries` | countries.manage |
+| PATCH | `/api/v1/countries/{id}` | countries.manage |
+| GET | `/api/v1/cron` | needs CRON_SECRET |
+| GET | `/api/v1/customers` | customers.view |
+| GET | `/api/v1/customers/lookup` | shipments.create |
+| PATCH | `/api/v1/customers/{id}` | customers.edit |
+| GET | `/api/v1/dashboard` | (logged in) |
+| GET | `/api/v1/features` | features.manage |
+| POST | `/api/v1/features` | features.manage |
+| GET | `/api/v1/features/history` | features.manage |
+| GET | `/api/v1/files/{path...}` | logged in (branding pictures: public) |
+| GET | `/api/v1/incoming` | batches.view |
+| PATCH | `/api/v1/me/prefs` | (logged in) |
+| GET | `/api/v1/messages` | messages.view |
+| GET | `/api/v1/messages/stats` | messages.view |
+| POST | `/api/v1/messages/status` | Twilio only (checked with signature) |
+| POST | `/api/v1/messages/test` | settings.manage |
+| POST | `/api/v1/messages/{id}/resend` | messages.resend |
+| GET | `/api/v1/money-check` | [moneycheck.do, moneycheck.view] |
+| PUT | `/api/v1/money-check` | moneycheck.do |
+| POST | `/api/v1/money-check/confirm` | moneycheck.do |
+| GET | `/api/v1/money-check/history` | [moneycheck.do, moneycheck.view] |
+| GET | `/api/v1/payment-types` | (logged in) |
+| POST | `/api/v1/payment-types` | settings.manage |
+| PATCH | `/api/v1/payment-types/{id}` | settings.manage |
+| GET | `/api/v1/pickup` | pickup.do |
+| GET | `/api/v1/prices` | prices.manage |
+| PUT | `/api/v1/prices` | prices.manage |
+| POST | `/api/v1/prices/copy` | prices.manage |
+| GET | `/api/v1/prices/route-prices` | shipments.create |
+| GET | `/api/v1/reports` | reports.view |
+| GET | `/api/v1/reports/smart` | reports.view |
+| GET | `/api/v1/reports/{type}` | reports.view |
+| GET | `/api/v1/requests` | [requests.decide, requests.ask] |
+| POST | `/api/v1/requests` | requests.ask |
+| POST | `/api/v1/requests/{id}` | requests.decide |
+| GET | `/api/v1/roles` | [roles.manage, users.view] |
+| POST | `/api/v1/roles` | roles.manage |
+| DELETE | `/api/v1/roles/{id}` | roles.manage |
+| PATCH | `/api/v1/roles/{id}` | roles.manage |
+| POST | `/api/v1/scan` | scan.do |
+| PUT | `/api/v1/scan` | scan.do |
+| GET | `/api/v1/search` | (logged in) |
+| GET | `/api/v1/settings` | settings.manage |
+| PATCH | `/api/v1/settings` | settings.manage |
+| GET | `/api/v1/settings/public` | none (public) |
+| GET | `/api/v1/shipments` | shipments.view |
+| POST | `/api/v1/shipments` | shipments.create |
+| GET | `/api/v1/shipments/form-data` | shipments.create |
+| GET | `/api/v1/shipments/{id}` | shipments.view |
+| PATCH | `/api/v1/shipments/{id}` | shipments.edit |
+| POST | `/api/v1/shipments/{id}/cancel` | shipments.cancel |
+| POST | `/api/v1/shipments/{id}/pay` | payments.take |
+| POST | `/api/v1/shipments/{id}/pickup` | pickup.do |
+| POST | `/api/v1/uploads` | (logged in) |
+| GET | `/api/v1/users` | users.view |
+| POST | `/api/v1/users` | users.manage |
+| GET | `/api/v1/users/{id}` | users.view |
+| PATCH | `/api/v1/users/{id}` | users.manage |
+| POST | `/api/v1/users/{id}/logout-all` | users.logoutAll |
+| POST | `/api/v1/users/{id}/password` | users.manage |
+| POST | `/api/v1/users/{id}/unlock` | users.unlock |
+| GET | `/api/v1/watchdog` | watchdog.view |

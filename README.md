@@ -18,6 +18,11 @@ See **[docs/SETUP-WINDOWS.md](docs/SETUP-WINDOWS.md)**. In short: install Docker
 - Real system: http://localhost:3000 (starts empty)
 - Demo website: http://localhost:3001 (dummy data, password `demo1234`)
 
+## Put it on the internet
+
+See **[docs/GOING-LIVE.md](docs/GOING-LIVE.md)** (server, domain, HTTPS, backups, checklist).
+WhatsApp and SMS: **[docs/MESSAGES.md](docs/MESSAGES.md)**.
+
 ## For developers
 
 Tools: Next.js + TypeScript, Tailwind, PostgreSQL + Prisma, Twilio.
@@ -31,6 +36,14 @@ npm run dev                   # http://localhost:3000
 ```
 
 Demo data on a separate database: set `DEMO_MODE=true` and a demo `DATABASE_URL`, then `npm run demo:reset`.
+
+Checks:
+
+```
+npm run lint                               # type check
+npm test                                   # small automatic tests
+npm run smoke -- http://localhost:3001     # full day test on the DEMO site (save, batch, scan, pick up, reports)
+```
 
 ### How the code is organized
 

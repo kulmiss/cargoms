@@ -14,7 +14,7 @@ const ALLOWED = new Map([
 export const MAX_UPLOAD = 6 * 1024 * 1024;
 
 export function uploadDir() {
-  return path.resolve(process.env.UPLOAD_DIR || "./uploads");
+  return path.resolve(/*turbopackIgnore: true*/ process.env.UPLOAD_DIR || "./uploads");
 }
 
 export async function saveFile(folder: string, type: string, data: Buffer): Promise<string> {
@@ -27,7 +27,7 @@ export async function saveFile(folder: string, type: string, data: Buffer): Prom
     const base = process.env.S3_PUBLIC_URL?.replace(/\/$/, "");
     return base ? `${base}/${name}` : `/api/v1/files/${name}`;
   }
-  const full = path.join(uploadDir(), name);
+  const full = path.join(/*turbopackIgnore: true*/ uploadDir(), name);
   await mkdir(path.dirname(full), { recursive: true });
   await writeFile(full, data);
   return `/api/v1/files/${name}`;
@@ -35,7 +35,7 @@ export async function saveFile(folder: string, type: string, data: Buffer): Prom
 
 export async function readLocalFile(name: string) {
   const safe = path.normalize(name).replace(/^(\.\.(\/|\\|$))+/, "");
-  const full = path.join(uploadDir(), safe);
+  const full = path.join(/*turbopackIgnore: true*/ uploadDir(), safe);
   if (!full.startsWith(uploadDir())) throw new Error("Bad path");
   if (process.env.STORAGE === "s3") return s3Get(safe);
   return readFile(full);
