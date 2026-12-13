@@ -133,7 +133,7 @@ function Topbar({ onMenu, onSearch }: { onMenu: () => void; onSearch: () => void
         <span className="kbd ml-auto hidden sm:inline">Ctrl K</span>
       </button>
       <div className="ml-auto flex shrink-0 items-center gap-1">
-        {user.branchName && <Badge className="hidden md:inline-flex" color="blue">{user.branchName}</Badge>}
+        {user.branchName && <span className="hidden md:block"><Badge color="blue">{user.branchName}</Badge></span>}
         <ThemeSwitch />
         <BellButton />
         <UserMenu />
