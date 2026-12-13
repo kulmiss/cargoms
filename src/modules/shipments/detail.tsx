@@ -27,6 +27,7 @@ export function ShipmentPanel({ id, onClose, onChanged, actions }: { id: string;
   const [cancel, setCancel] = useState(false);
   const [pay, setPay] = useState(false);
   const [photo, setPhoto] = useState<string | null>(null);
+  const [ask, setAsk] = useState(false);
   const s = data?.shipment;
   const reload = () => { mutate(); onChanged?.(); };
   const editable = s && (s.status === "SAVED" || s.status === "IN_BATCH");
@@ -46,6 +47,7 @@ export function ShipmentPanel({ id, onClose, onChanged, actions }: { id: string;
           {editable && can("shipments.edit") && <Button variant="secondary" size="sm" icon={<Pencil className="h-4 w-4" />} onClick={() => setEdit(true)}>Change</Button>}
           {due > 0 && can("payments.take") && !["CANCELLED", "RETURNED"].includes(s.status) && <Button size="sm" icon={<Wallet className="h-4 w-4" />} onClick={() => setPay(true)}>Take payment</Button>}
           {editable && can("shipments.cancel") && <Button variant="danger" size="sm" icon={<XCircle className="h-4 w-4" />} onClick={() => setCancel(true)}>Cancel</Button>}
+          {on("requests") && can("requests.ask") && !["CANCELLED", "RETURNED", "PICKED_UP"].includes(s.status) && <Button variant="secondary" size="sm" onClick={() => setAsk(true)}>Ask owner</Button>}
         </>
       )}>
       {!s ? <Skeleton rows={6} /> : (
@@ -130,6 +132,7 @@ export function ShipmentPanel({ id, onClose, onChanged, actions }: { id: string;
       {edit && s && <EditShipment s={s} onClose={() => setEdit(false)} onSaved={() => { setEdit(false); reload(); }} />}
       {cancel && s && <CancelShipment s={s} onClose={() => setCancel(false)} onDone={() => { setCancel(false); reload(); }} />}
       {pay && s && <TakePayment s={s} due={due} onClose={() => setPay(false)} onDone={() => { setPay(false); reload(); }} />}
+      {ask && s && <AskOwner s={s} onClose={() => setAsk(false)} onDone={() => { setAsk(false); reload(); }} />}
       <Modal open={!!photo} onClose={() => setPhoto(null)} title="Photo" wide>{photo && <img src={photo} alt="" className="mx-auto max-h-[70vh] rounded" />}</Modal>
     </SidePanel>
   );
@@ -202,6 +205,21 @@ export function TakePayment({ s, due, onClose, onDone }: { s: any; due: number; 
         <div className="rounded-lg bg-slate-50 p-3 text-center dark:bg-slate-800"><div className="text-xs text-slate-500">Amount to take</div><div className="text-2xl font-bold">{formatMoney(due, s.currency)}</div></div>
         <Field label="How does the customer pay?"><Select value={t?.id ?? ""} onChange={(e) => { setTypeId(e.target.value); setProof(null); }}>{types.map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></Field>
         {t?.needsPhoto && <PhotoPick label="Photo of payment proof (needed)" value={proof} onChange={setProof} folder="proof" />}
+      </div>
+    </Modal>
+  );
+}
+
+function AskOwner({ s, onClose, onDone }: { s: any; onClose: () => void; onDone: () => void }) {
+  const [type, setType] = useState<"REFUND" | "RETURN">(s.paidAmount > 0 ? "REFUND" : "RETURN");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  return (
+    <Modal open onClose={onClose} title={`Ask the owner about ${s.code}`} footer={<Button loading={busy} onClick={async () => { setBusy(true); try { await api("/requests", { body: { type, shipmentId: s.id, reason } }); toast.ok("Sent to the owner."); onDone(); } catch (e: any) { toast.error(e.message); } finally { setBusy(false); } }}>Send to owner</Button>}>
+      <div className="space-y-3">
+        <Field label="What do you ask?"><Select value={type} onChange={(e) => setType(e.target.value as never)}><option value="REFUND">Give money back (refund)</option><option value="RETURN">Send the item back (return)</option></Select></Field>
+        <Field label="Why?"><Textarea value={reason} onChange={(e) => setReason(e.target.value)} autoFocus /></Field>
       </div>
     </Modal>
   );
