@@ -107,6 +107,13 @@ export async function seedDemoData(db: PrismaClient, ctx: { branches: Record<str
         const tArr = new Date(tFly.getTime() + int(1, 3) * 36e5);
         const tIn = new Date(tArr.getTime() + int(1, 6) * 36e5);
         const tPick = new Date(tIn.getTime() + int(2, 72) * 36e5);
+        // Never put a step in the future.
+        const past = new Date(now - 10 * 60_000);
+        if (status === "PICKED_UP" && tPick > past) status = "READY";
+        if (status === "READY" && tIn > past) status = "ARRIVED";
+        if (status === "ARRIVED" && tArr > past) status = "FLYING";
+        if (status === "FLYING" && tFly > past) status = "AT_AIRPORT";
+        if (status === "AT_AIRPORT" && tOut > past) status = "IN_BATCH";
         const after = (s: string[]) => s.includes(status);
         const moved = after(["AT_AIRPORT", "FLYING", "ARRIVED", "READY", "PICKED_UP"]);
         let batchId: string | null = null;

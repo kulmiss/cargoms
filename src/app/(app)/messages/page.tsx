@@ -1,0 +1,94 @@
+"use client";
+import { useState } from "react";
+import useSWR from "swr";
+import { Send, MessageSquare, CheckCircle2, XCircle } from "lucide-react";
+import { api, fetcher } from "@/lib/client";
+import { useApp } from "@/components/app-context";
+import { Alert, Badge, Button, DataList, Empty, Field, Input, Modal, PageHeader, Select, Skeleton, Stat, useToast } from "@/components/ui";
+import { ShipmentPanel } from "@/modules/shipments/detail";
+
+const KIND: Record<string, string> = { SAVED_SENDER: "Saved → sender", SAVED_RECEIVER: "Saved → receiver", READY: "Ready → receiver", PICKED_UP: "Picked up → sender", TEST: "Test" };
+const STATUS: Record<string, { label: string; color: any }> = { SENT: { label: "Sent", color: "green" }, FAILED: { label: "Failed", color: "red" }, WAITING: { label: "Waiting", color: "gray" }, SENDING: { label: "Sending", color: "blue" }, OFF: { label: "Not sent", color: "gray" } };
+
+export default function MessagesPage() {
+  const { can, date } = useApp();
+  const [status, setStatus] = useState("");
+  const [kind, setKind] = useState("");
+  const [page, setPage] = useState(1);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [test, setTest] = useState(false);
+  const { data: stats } = useSWR("/messages/stats", fetcher);
+  const { data, mutate } = useSWR(`/messages?status=${status}&kind=${kind}&page=${page}`, fetcher, { keepPreviousData: true });
+  const toast = useToast();
+  const now = stats?.months?.[0];
+  const resend = async (id: string) => {
+    try { await api(`/messages/${id}/resend`, { method: "POST" }); toast.ok("Sent again."); mutate(); } catch (e: any) { toast.error(e.message); }
+  };
+  return (
+    <div>
+      <PageHeader title="Messages" sub="WhatsApp first. If WhatsApp fails, SMS is sent. Failed messages are tried again 3 times." actions={can("settings.manage") && <Button variant="secondary" icon={<Send className="h-4 w-4" />} onClick={() => setTest(true)}>Send a test</Button>} />
+      {stats && !stats.ready.WHATSAPP && !stats.ready.SMS && <Alert kind="warn" className="mb-4">Twilio is not set up yet, so no messages are sent. The system still works. To send messages, put the Twilio keys in the .env file (see docs/MESSAGES.md).</Alert>}
+      {stats && (
+        <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
+          <Stat label="This month: WhatsApp" value={now?.whatsapp ?? 0} />
+          <Stat label="This month: SMS" value={now?.sms ?? 0} />
+          <Stat label="This month: failed" value={now?.failed ?? 0} />
+          <Stat label="This month: cost" value={`$${(now?.cost ?? 0).toFixed(2)}`} sub="US dollars (Twilio price)" />
+          <div className="card p-4 text-sm">
+            <div className="text-xs font-medium text-slate-500">Twilio</div>
+            <div className="mt-1 flex items-center gap-1">{stats.ready.WHATSAPP ? <CheckCircle2 className="h-4 w-4 text-emerald-500" /> : <XCircle className="h-4 w-4 text-slate-400" />} WhatsApp</div>
+            <div className="flex items-center gap-1">{stats.ready.SMS ? <CheckCircle2 className="h-4 w-4 text-emerald-500" /> : <XCircle className="h-4 w-4 text-slate-400" />} SMS</div>
+          </div>
+        </div>
+      )}
+      {stats?.months?.length > 0 && (
+        <div className="card mb-4 overflow-x-auto">
+          <table className="w-full">
+            <thead className="border-b border-slate-200 dark:border-slate-800"><tr><th className="th">Month</th><th className="th">WhatsApp</th><th className="th">SMS</th><th className="th">Failed</th><th className="th">Not sent (off)</th><th className="th">Cost (USD)</th></tr></thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {stats.months.map((m: any) => <tr key={m.month}><td className="td font-medium">{m.month}</td><td className="td">{m.whatsapp}</td><td className="td">{m.sms}</td><td className="td">{m.failed}</td><td className="td">{m.off}</td><td className="td">${m.cost.toFixed(2)}</td></tr>)}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className="card">
+        <div className="flex flex-wrap gap-2 border-b border-slate-200 p-3 dark:border-slate-800">
+          <Select className="w-44" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}><option value="">All statuses</option>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</Select>
+          <Select className="w-52" value={kind} onChange={(e) => { setKind(e.target.value); setPage(1); }}><option value="">All messages</option>{Object.entries(KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
+        </div>
+        {!data ? <Skeleton /> : (
+          <DataList rows={data.messages} empty={<Empty icon={<MessageSquare className="h-8 w-8" />} title="No messages" />} columns={[
+            { key: "when", label: "When", render: (m: any) => date(m.createdAt, true) },
+            { key: "kind", label: "Message", mobile: "title", render: (m: any) => KIND[m.kind] ?? m.kind },
+            { key: "code", label: "Code", render: (m: any) => (m.shipment ? <button className="font-mono hover:underline" onClick={() => setOpenId(m.shipment.id)}>{m.shipment.code}</button> : "—") },
+            { key: "to", label: "To", render: (m: any) => m.to },
+            { key: "via", label: "Via", render: (m: any) => (m.channel === "WHATSAPP" ? "WhatsApp" : m.channel === "SMS" ? "SMS" : "—") },
+            { key: "st", label: "Status", mobile: "sub", render: (m: any) => <span title={m.error ?? ""}><Badge color={STATUS[m.status]?.color ?? "gray"}>{STATUS[m.status]?.label ?? m.status}</Badge></span> },
+            { key: "err", label: "Note", render: (m: any) => <span className="text-xs text-slate-500">{m.error ?? ""}</span> },
+            { key: "act", label: "", render: (m: any) => can("messages.resend") && m.kind !== "TEST" && <Button size="sm" variant="ghost" onClick={() => resend(m.id)}>Resend</Button> },
+          ]} />
+        )}
+        {data && data.pages > 1 && (
+          <div className="flex items-center justify-between border-t border-slate-200 p-3 text-sm dark:border-slate-800">
+            <span className="text-slate-500">Page {data.page} of {data.pages}</span>
+            <div className="flex gap-2"><Button size="sm" variant="secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>Back</Button><Button size="sm" variant="secondary" disabled={page >= data.pages} onClick={() => setPage(page + 1)}>Next</Button></div>
+          </div>
+        )}
+      </div>
+      {test && <TestModal onClose={() => setTest(false)} />}
+      {openId && <ShipmentPanel id={openId} onClose={() => setOpenId(null)} />}
+    </div>
+  );
+}
+
+function TestModal({ onClose }: { onClose: () => void }) {
+  const [to, setTo] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState<any>(null);
+  return (
+    <Modal open onClose={onClose} title="Send a test message" footer={<Button loading={busy} onClick={async () => { setBusy(true); setRes(null); try { setRes(await api("/messages/test", { body: { to } })); } catch (e: any) { setRes({ ok: false, error: e.message }); } finally { setBusy(false); } }}>Send</Button>}>
+      <Field label="Phone with country code"><Input value={to} onChange={(e) => setTo(e.target.value)} placeholder="+251911223344" /></Field>
+      {res && <Alert className="mt-3" kind={res.ok ? "ok" : "danger"}>{res.ok ? `Sent by ${res.channel === "WHATSAPP" ? "WhatsApp" : "SMS"}.${res.error ? ` (${res.error})` : ""}` : res.error}</Alert>}
+    </Modal>
+  );
+}

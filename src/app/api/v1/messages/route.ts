@@ -1,0 +1,19 @@
+import type { Prisma } from "@prisma/client";
+import { route, query } from "@/lib/api";
+import { db } from "@/lib/db";
+import { toNum } from "@/lib/money";
+
+export const GET = route({ perm: "messages.view", feature: "messages" }, async ({ req, user }) => {
+  const q = query(req);
+  const where: Prisma.MessageLogWhereInput = { kind: { not: "RESET_CODE" } };
+  if (!user.allBranches) where.branchId = user.branchId ?? "__none__";
+  if (q.get("status")) where.status = q.get("status")!;
+  if (q.get("kind")) where.kind = q.get("kind")!;
+  if (q.get("q")) where.OR = [{ to: { contains: q.get("q")!.replace(/\D/g, "") || "__" } }, { shipment: { code: { contains: q.get("q")!.toUpperCase() } } }];
+  const page = Math.max(1, Number(q.get("page") ?? 1));
+  const [rows, total] = await Promise.all([
+    db.messageLog.findMany({ where, orderBy: { createdAt: "desc" }, skip: (page - 1) * 50, take: 50, include: { shipment: { select: { id: true, code: true } } } }),
+    db.messageLog.count({ where }),
+  ]);
+  return { messages: rows.map((m) => ({ ...m, cost: m.cost == null ? null : toNum(m.cost) })), total, pages: Math.ceil(total / 50), page };
+});

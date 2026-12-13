@@ -50,7 +50,7 @@ export async function trySend(id: string, smsOnly = false): Promise<boolean> {
   const order: ("WHATSAPP" | "SMS")[] = smsOnly ? ["SMS"] : (["WHATSAPP", "SMS"] as const).filter((c) => ready[c]);
   const errors: string[] = [];
   for (const ch of order) {
-    const r = await twilioSend(ch, m.to, m.body, callbackUrl());
+    const r = await twilioSend(ch, m.to, m.body, callbackUrl(), await templateFor(m));
     if (r.ok) {
       const s = await getSettings();
       await db.messageLog.update({
@@ -78,6 +78,30 @@ export async function trySend(id: string, smsOnly = false): Promise<boolean> {
     });
   }
   return false;
+}
+
+async function templateFor(m: { kind: string; shipmentId: string | null }) {
+  if (!m.shipmentId || !["SAVED_SENDER", "SAVED_RECEIVER", "READY", "PICKED_UP"].includes(m.kind)) return undefined;
+  const s = await db.shipment.findUnique({ where: { id: m.shipmentId }, select: { code: true, destBranch: { select: { name: true } } } });
+  if (!s) return undefined;
+  const st = await getSettings();
+  const base = (process.env.APP_URL || "").replace(/\/$/, "");
+  return { kind: m.kind, vars: { code: s.code, branch: s.destBranch.name, link: `${base}/t/${s.code}`, company: st.branding.name } };
+}
+
+/** Twilio tells us later if a WhatsApp message failed. Then we send it by SMS. */
+export async function onStatus(providerId: string, status: string, errorCode?: string) {
+  const m = await db.messageLog.findFirst({ where: { providerId } });
+  if (!m) return;
+  if ((status === "failed" || status === "undelivered") && m.status === "SENT") {
+    const err = `${m.channel}: ${status}${errorCode ? ` (error ${errorCode})` : ""}`;
+    if (m.channel === "WHATSAPP" && channelsReady().SMS) {
+      await db.messageLog.update({ where: { id: m.id }, data: { status: "FAILED", error: err, tries: Math.max(0, m.tries - 1) } });
+      await trySend(m.id, true);
+    } else {
+      await db.messageLog.update({ where: { id: m.id }, data: { status: "FAILED", error: err, nextTryAt: new Date(Date.now() + 10 * 60_000) } });
+    }
+  }
 }
 
 /** Called every minute: try again the messages that failed. */
