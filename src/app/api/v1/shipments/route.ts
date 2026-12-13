@@ -19,6 +19,7 @@ export const GET = route({ perm: "shipments.view" }, async ({ req, user }) => {
   else if (branchId && user.allBranches) and.push({ OR: [{ originBranchId: branchId }, { destBranchId: branchId }] });
   const status = q.get("status");
   if (status === "OPEN") and.push({ status: { in: ["SAVED", "IN_BATCH", "AT_AIRPORT", "FLYING", "ARRIVED", "READY"] } });
+  else if (status === "LATE") and.push({ lateAlertAt: { not: null }, status: { in: ["SAVED", "IN_BATCH", "AT_AIRPORT", "FLYING", "ARRIVED"] } });
   else if (status === "NOT_PICKED_UP") and.push({ notPickedUpAt: { not: null }, status: "READY" });
   else if (status) and.push({ status: status as never });
   if (q.get("unpaid") === "1") and.push({ paid: false, status: { notIn: ["CANCELLED", "RETURNED"] } });

@@ -22,7 +22,7 @@ export default function BatchesPage() {
       <div className="card">
         {!data ? <Skeleton /> : (
           <DataList rows={data.batches} onRowClick={(b: any) => router.push(`/batches/${b.id}`)} empty={<Empty icon={<Plane className="h-8 w-8" />} title="No batches" text="Make a batch to send items on a flight." />} columns={[
-            { key: "code", label: "Batch", mobile: "title", render: (b: any) => <span className="font-mono font-semibold">{b.code}</span> },
+            { key: "code", label: "Batch", mobile: "title", render: (b: any) => <span className="whitespace-nowrap font-mono font-semibold">{b.code}</span> },
             { key: "route", label: "Route", render: (b: any) => `${b.branch.name} → ${b.toCity?.name}` },
             { key: "flight", label: "Flight", render: (b: any) => b.flightNumber || "—" },
             { key: "awb", label: "Air waybill", render: (b: any) => b.awbNumber || "—" },

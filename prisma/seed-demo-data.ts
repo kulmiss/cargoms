@@ -72,7 +72,10 @@ export async function seedDemoData(db: PrismaClient, ctx: { branches: Record<str
       for (let k = 0; k < n; k++) {
         const dest = pick(branches.filter((b) => b.cityId !== o.cityId));
         const w = pick(workers);
-        const created = new Date(now - d * DAY - int(1, 9) * 36e5 - int(0, 59) * 6e4);
+        // Work hours in East Africa (UTC+3): 08:00 to 18:59 local time
+        const localDay = new Date(now + 3 * 36e5 - d * DAY);
+        let created = new Date(Date.UTC(localDay.getUTCFullYear(), localDay.getUTCMonth(), localDay.getUTCDate(), int(8, 18) - 3, int(0, 59)));
+        if (created.getTime() > now) created = new Date(now - int(1, 90) * 6e4);
         const payer = rnd() < 0.8 ? "SENDER" : "RECEIVER";
         const currency = payer === "SENDER" ? o.city.country.currencies[0] : dest.city.country.currencies[0];
         const boxN = rnd() < 0.7 ? 1 : int(2, 3);

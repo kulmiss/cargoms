@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
 import useSWRInfinite from "swr/infinite";
 import useSWR from "swr";
 import { fetcher } from "@/lib/client";
@@ -15,14 +16,17 @@ export default function ActivityPage() {
   const { user, date } = useApp();
   const [q, setQ] = useState("");
   const [deb, setDeb] = useState("");
-  const [action, setAction] = useState("");
+  const sp = useSearchParams();
+  const router = useRouter();
+  const [action, setAction] = useState(sp.get("action") ?? "");
+  const only = { userId: sp.get("userId") ?? "", entityId: sp.get("entityId") ?? "" };
   const [branchId, setBranchId] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [open, setOpen] = useState<any>(null);
   useEffect(() => { const t = setTimeout(() => setDeb(q), 250); return () => clearTimeout(t); }, [q]);
   const { data: br } = useSWR(user.allBranches ? "/branches" : null, fetcher);
-  const params = new URLSearchParams({ q: deb, action, branchId, from, to });
+  const params = new URLSearchParams({ q: deb, action, branchId, from, to, ...(only.userId ? { userId: only.userId } : {}), ...(only.entityId ? { entityId: only.entityId } : {}) });
   const { data, size, setSize, isValidating } = useSWRInfinite((i, prev) => (i && !prev?.next ? null : `/activity?${params}${i ? `&cursor=${prev.next}` : ""}`), fetcher);
   const items = data?.flatMap((d) => d.items) ?? [];
   const more = data?.[data.length - 1]?.next;
@@ -30,6 +34,12 @@ export default function ActivityPage() {
   return (
     <div>
       <PageHeader title="Activity Log" sub={`Who did what, and when. Nobody can change or delete it.${user.allBranches ? "" : " You see your branch only."}`} />
+      {(only.userId || only.entityId) && (
+        <div className="mb-3 flex items-center gap-2 text-sm">
+          <Badge color="blue">{only.userId ? "Showing one person only" : "Showing one record only"}</Badge>
+          <Button size="sm" variant="ghost" onClick={() => router.push("/activity")}>Show all</Button>
+        </div>
+      )}
       <div className="card">
         <div className="grid gap-2 border-b border-slate-200 p-3 sm:grid-cols-2 lg:grid-cols-5 dark:border-slate-800">
           <SearchBox value={q} onChange={setQ} placeholder="Search text or name" />

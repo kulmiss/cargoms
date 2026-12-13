@@ -51,3 +51,16 @@ export function formatDate(input: Date | string | null | undefined, opts: { time
 export function hoursBetween(a: Date, b: Date) {
   return (b.getTime() - a.getTime()) / 36e5;
 }
+
+/** Minutes the time zone is ahead of UTC, right now. */
+export function tzOffsetMinutes(timeZone: string, at = new Date()) {
+  const local = new Date(at.toLocaleString("en-US", { timeZone }));
+  const utc = new Date(at.toLocaleString("en-US", { timeZone: "UTC" }));
+  return Math.round((local.getTime() - utc.getTime()) / 60000);
+}
+
+/** The moment the local day started in this time zone. */
+export function startOfLocalDay(timeZone: string, at = new Date()) {
+  const key = dayKey(at, timeZone);
+  return new Date(new Date(key + "T00:00:00Z").getTime() - tzOffsetMinutes(timeZone, at) * 60000);
+}

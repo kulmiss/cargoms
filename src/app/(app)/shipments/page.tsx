@@ -47,6 +47,7 @@ export default function ShipmentsPage() {
             <option value="OPEN">Not finished</option>
             {Object.entries(SHIPMENT_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
             <option value="NOT_PICKED_UP">Not picked up (too long)</option>
+            <option value="LATE">Late (slower than normal)</option>
           </Select>
           {user.allBranches ? (
             <Select value={branchId} onChange={(e) => { setBranchId(e.target.value); setPage(1); }}>
@@ -66,7 +67,7 @@ export default function ShipmentsPage() {
             onRowClick={(s: any) => setOpenId(s.id)}
             empty={<Empty icon={<Package className="h-8 w-8" />} title="No shipments found" />}
             columns={[
-              { key: "code", label: "Code", mobile: "title", render: (s: any) => <span className="font-mono font-semibold">{s.code}</span> },
+              { key: "code", label: "Code", mobile: "title", render: (s: any) => <span className="whitespace-nowrap font-mono font-semibold">{s.code}</span> },
               { key: "route", label: "Route", render: (s: any) => <span className="inline-flex items-center gap-1">{s.originBranch.name}<ArrowRight className="h-3 w-3 text-slate-400" />{s.destBranch.name}</span> },
               { key: "sender", label: "Sender", render: (s: any) => s.sender.name },
               { key: "receiver", label: "Receiver", render: (s: any) => s.receiver.name },

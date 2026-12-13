@@ -173,11 +173,13 @@ model Alert {
   link       String?
   branchId   String? // null = for owner/admins
   permission String? // who can see it (a permission key)
+  key        String? // to avoid the same alert many times
   createdAt  DateTime    @default(now())
   reads      AlertRead[]
 
   @@index([createdAt])
   @@index([branchId])
+  @@index([key])
 }
 
 model AlertRead {

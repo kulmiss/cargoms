@@ -90,7 +90,7 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {shipments.map((s: any) => (
                   <tr key={s.id} className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50" onClick={() => setOpenId(s.id)}>
-                    <td className="td font-mono font-semibold">{s.code}</td>
+                    <td className="td whitespace-nowrap font-mono font-semibold">{s.code}</td>
                     <td className="td">{s.destBranch.name}</td>
                     <td className="td">{s.boxes.length}</td>
                     <td className="td">

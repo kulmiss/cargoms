@@ -3,7 +3,12 @@
 
 type Job = { name: string; everyMin: number; run: () => Promise<unknown> };
 
-const g = globalThis as unknown as { __cmsJobs?: boolean; __cmsLast?: Record<string, number> };
+const g = globalThis as unknown as { __cmsJobs?: boolean; __cmsLast?: Record<string, number>; __cmsResult?: Record<string, { at: number; out: string }> };
+
+/** Last result of each job (for the Watchdog page). */
+export function jobResults() {
+  return g.__cmsResult ?? {};
+}
 
 export async function jobList(): Promise<Job[]> {
   const jobs: Job[] = [];
@@ -27,6 +32,7 @@ export async function runDue(force = false) {
       console.error(`Job ${j.name} failed`, e);
       out[j.name] = "error";
     }
+    (g.__cmsResult ??= {})[j.name] = { at: Date.now(), out: out[j.name] };
   }
   return out;
 }
