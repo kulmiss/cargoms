@@ -1,0 +1,170 @@
+"use client";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import useSWR from "swr";
+import { Plus, Lock, Unlock, LogOut, KeyRound, UserX, UserCheck } from "lucide-react";
+import { api, fetcher } from "@/lib/client";
+import { useApp } from "@/components/app-context";
+import { Badge, Button, DataList, Empty, Field, Input, Modal, PageHeader, Select, Skeleton, SearchBox, SidePanel, useToast, Confirm } from "@/components/ui";
+
+export default function WorkersPage() {
+  const { can, date } = useApp();
+  const sp = useSearchParams();
+  const [q, setQ] = useState("");
+  const [deb, setDeb] = useState("");
+  useEffect(() => { const t = setTimeout(() => setDeb(q), 200); return () => clearTimeout(t); }, [q]);
+  const { data, mutate } = useSWR(`/users?q=${encodeURIComponent(deb)}`, fetcher, { keepPreviousData: true });
+  const [adding, setAdding] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(sp.get("open"));
+
+  return (
+    <div>
+      <PageHeader title="Workers" sub="People who use the system. Each worker belongs to one branch." actions={can("users.manage") && <Button icon={<Plus className="h-4 w-4" />} onClick={() => setAdding(true)}>Add worker</Button>} />
+      <div className="card">
+        <div className="border-b border-slate-200 p-3 dark:border-slate-800"><SearchBox value={q} onChange={setQ} placeholder="Search by name or phone" className="w-full sm:w-80" /></div>
+        {!data ? <Skeleton /> : (
+          <DataList
+            rows={data.users}
+            onRowClick={(u: any) => setOpenId(u.id)}
+            selectedId={openId}
+            empty={<Empty title="No workers found" />}
+            columns={[
+              { key: "name", label: "Name", mobile: "title", render: (u: any) => <span className="font-medium">{u.name}</span> },
+              { key: "phone", label: "Phone", render: (u: any) => u.phone },
+              { key: "role", label: "Role", render: (u: any) => u.role.name },
+              { key: "branch", label: "Branch", render: (u: any) => (u.branch ? `${u.branch.name}, ${u.branch.city.name}` : "All branches") },
+              { key: "last", label: "Last login", render: (u: any) => (u.lastLoginAt ? date(u.lastLoginAt, true) : "Never") },
+              { key: "st", label: "Status", mobile: "sub", render: (u: any) => (!u.active ? <Badge color="gray">Turned off</Badge> : u.lockedAt ? <Badge color="red"><Lock className="h-3 w-3" /> Locked</Badge> : <Badge color="green">Active</Badge>) },
+            ]}
+          />
+        )}
+      </div>
+      {adding && <WorkerForm onClose={() => setAdding(false)} onSaved={() => { setAdding(false); mutate(); }} />}
+      {openId && <WorkerPanel id={openId} onClose={() => setOpenId(null)} onChanged={() => mutate()} />}
+    </div>
+  );
+}
+
+function useRolesBranches() {
+  const { data: r } = useSWR("/roles", fetcher);
+  const { data: b } = useSWR("/branches", fetcher);
+  return { roles: r?.roles ?? [], branches: b?.branches ?? [] };
+}
+
+function WorkerForm({ worker, onClose, onSaved }: { worker?: any; onClose: () => void; onSaved: () => void }) {
+  const { roles, branches } = useRolesBranches();
+  const [f, setF] = useState({ name: worker?.name ?? "", phone: worker?.phone ?? "", password: "", roleId: worker?.roleId ?? "", branchId: worker?.branchId ?? "" });
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  const role = roles.find((r: any) => r.id === f.roleId);
+  const save = async () => {
+    setBusy(true);
+    try {
+      const body = { ...f, branchId: f.branchId || null };
+      if (worker) await api(`/users/${worker.id}`, { method: "PATCH", body: { name: body.name, phone: body.phone, roleId: body.roleId, branchId: body.branchId } });
+      else await api("/users", { body });
+      toast.ok("Worker saved.");
+      onSaved();
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal open onClose={onClose} title={worker ? "Change worker" : "Add worker"} footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button loading={busy} onClick={save}>Save</Button></>}>
+      <div className="space-y-3">
+        <Field label="Full name"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoFocus /></Field>
+        <Field label="Phone number" hint="The worker logs in with this phone."><Input type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} placeholder="0911 223 344" /></Field>
+        {!worker && <Field label="First password" hint="At least 6 letters or numbers. The worker can change it later."><Input value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>}
+        <Field label="Role">
+          <Select value={f.roleId} onChange={(e) => setF({ ...f, roleId: e.target.value })}>
+            <option value="">— Pick a role —</option>
+            {roles.map((r: any) => <option key={r.id} value={r.id}>{r.name}</option>)}
+          </Select>
+        </Field>
+        <Field label="Branch" hint={role?.allBranches ? "This role sees all branches. A branch is not needed." : "Each worker belongs to one branch only."}>
+          <Select value={f.branchId} onChange={(e) => setF({ ...f, branchId: e.target.value })}>
+            <option value="">{role?.allBranches ? "— No branch (all) —" : "— Pick a branch —"}</option>
+            {branches.map((b: any) => <option key={b.id} value={b.id}>{b.name}, {b.city.name}</option>)}
+          </Select>
+        </Field>
+      </div>
+    </Modal>
+  );
+}
+
+function WorkerPanel({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged: () => void }) {
+  const { data, mutate } = useSWR(`/users/${id}`, fetcher);
+  const { can, date, user: me } = useApp();
+  const toast = useToast();
+  const [edit, setEdit] = useState(false);
+  const [pw, setPw] = useState(false);
+  const [confirm, setConfirm] = useState<null | "off" | "logout">(null);
+  const [busy, setBusy] = useState(false);
+  const u = data?.user;
+  const act = async (fn: () => Promise<unknown>, msg: string) => {
+    setBusy(true);
+    try {
+      await fn();
+      toast.ok(msg);
+      mutate();
+      onChanged();
+      setConfirm(null);
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <SidePanel open onClose={onClose} title={u?.name ?? "Worker"}>
+      {!u ? <Skeleton rows={4} /> : (
+        <div className="space-y-5">
+          <div className="flex flex-wrap gap-2">
+            <Badge color="blue">{u.role.name}</Badge>
+            {u.branch && <Badge>{u.branch.name}</Badge>}
+            {!u.active ? <Badge>Turned off</Badge> : u.lockedAt ? <Badge color="red">Locked</Badge> : <Badge color="green">Active</Badge>}
+          </div>
+          <dl className="grid grid-cols-2 gap-3 text-sm">
+            <div><dt className="text-xs text-slate-500">Phone</dt><dd>{u.phone}</dd></div>
+            <div><dt className="text-xs text-slate-500">Last login</dt><dd>{u.lastLoginAt ? date(u.lastLoginAt, true) : "Never"}</dd></div>
+          </dl>
+          <div className="flex flex-wrap gap-2">
+            {can("users.manage") && <Button variant="secondary" size="sm" onClick={() => setEdit(true)}>Change details</Button>}
+            {u.lockedAt && can("users.unlock") && <Button size="sm" icon={<Unlock className="h-3.5 w-3.5" />} loading={busy} onClick={() => act(() => api(`/users/${id}/unlock`, { method: "POST" }), "Account unlocked.")}>Unlock</Button>}
+            {can("users.manage") && <Button variant="secondary" size="sm" icon={<KeyRound className="h-3.5 w-3.5" />} onClick={() => setPw(true)}>Set new password</Button>}
+            {can("users.logoutAll") && <Button variant="secondary" size="sm" icon={<LogOut className="h-3.5 w-3.5" />} onClick={() => setConfirm("logout")}>Log out of all devices</Button>}
+            {can("users.manage") && u.id !== me.id && (u.active ? <Button variant="danger" size="sm" icon={<UserX className="h-3.5 w-3.5" />} onClick={() => setConfirm("off")}>Turn off (left company)</Button> : <Button size="sm" icon={<UserCheck className="h-3.5 w-3.5" />} onClick={() => act(() => api(`/users/${id}`, { method: "PATCH", body: { active: true } }), "Account turned on.")}>Turn on again</Button>)}
+          </div>
+          <div>
+            <h3 className="mb-2 text-sm font-semibold">Logged in on {u.sessions.length} device(s)</h3>
+            <div className="space-y-1">
+              {u.sessions.map((s: any) => (
+                <div key={s.id} className="rounded-lg border border-slate-200 p-2 text-xs dark:border-slate-800">
+                  <div className="truncate">{s.userAgent || "Unknown device"}</div>
+                  <div className="text-slate-500">Last used {date(s.lastSeenAt, true)} {s.ip && `· ${s.ip}`}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+      {edit && u && <WorkerForm worker={u} onClose={() => setEdit(false)} onSaved={() => { setEdit(false); mutate(); onChanged(); }} />}
+      {pw && <SetPassword id={id} onClose={() => setPw(false)} />}
+      <Confirm open={confirm === "off"} danger title="Turn off this account?" text="The worker cannot log in any more. All their history stays saved. You can turn it on again later." yes="Yes, turn off" loading={busy} onNo={() => setConfirm(null)} onYes={() => act(() => api(`/users/${id}`, { method: "PATCH", body: { active: false } }), "Account turned off.")} />
+      <Confirm open={confirm === "logout"} title="Log out of all devices?" text="The worker must log in again on every phone and computer." yes="Yes, log out" loading={busy} onNo={() => setConfirm(null)} onYes={() => act(() => api(`/users/${id}/logout-all`, { method: "POST" }), "Logged out of all devices.")} />
+    </SidePanel>
+  );
+}
+
+function SetPassword({ id, onClose }: { id: string; onClose: () => void }) {
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  return (
+    <Modal open onClose={onClose} title="Set a new password" footer={<Button loading={busy} onClick={async () => { setBusy(true); try { await api(`/users/${id}/password`, { body: { password } }); toast.ok("New password saved. The worker must log in again."); onClose(); } catch (e: any) { toast.error(e.message); } finally { setBusy(false); } }}>Save</Button>}>
+      <Field label="New password" hint="At least 6 letters or numbers. Tell it to the worker."><Input value={password} onChange={(e) => setPassword(e.target.value)} autoFocus /></Field>
+    </Modal>
+  );
+}

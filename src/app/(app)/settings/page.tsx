@@ -1,0 +1,196 @@
+"use client";
+import { useEffect, useState } from "react";
+import useSWR from "swr";
+import { Plus, Upload, X } from "lucide-react";
+import { api, fetcher, upload } from "@/lib/client";
+import { Alert, Badge, Button, DataList, Field, Input, Modal, PageHeader, Select, Skeleton, Tabs, Textarea, Toggle, useToast, Checkbox } from "@/components/ui";
+
+type Tab = "branding" | "rules" | "messages" | "payments";
+
+export default function SettingsPage() {
+  const { data, mutate } = useSWR("/settings", fetcher);
+  const [tab, setTab] = useState<Tab>("branding");
+  return (
+    <div>
+      <PageHeader title="Settings" sub="Company look, rules and message texts." />
+      <Tabs tabs={[{ key: "branding", label: "Branding" }, { key: "rules", label: "Rules" }, { key: "messages", label: "Message texts" }, { key: "payments", label: "Payment types" }]} value={tab} onChange={setTab} />
+      {!data ? <Skeleton /> : (
+        <>
+          {tab === "branding" && <Branding s={data.settings} onSaved={mutate} />}
+          {tab === "rules" && <Rules s={data.settings} onSaved={mutate} />}
+          {tab === "messages" && <Texts s={data.settings} defaults={data.defaults} onSaved={mutate} />}
+          {tab === "payments" && <PaymentTypes />}
+        </>
+      )}
+    </div>
+  );
+}
+
+function useSave(onSaved: () => void) {
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  const save = async (body: unknown, reload = false) => {
+    setBusy(true);
+    try {
+      await api("/settings", { method: "PATCH", body });
+      toast.ok("Saved.");
+      onSaved();
+      if (reload) setTimeout(() => location.reload(), 400);
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { busy, save };
+}
+
+function ImagePick({ label, value, onChange, hint }: { label: string; value: string; onChange: (v: string) => void; hint?: string }) {
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  return (
+    <Field label={label} hint={hint}>
+      <div className="flex items-center gap-3">
+        <div className="grid h-16 w-16 place-items-center overflow-hidden rounded-lg border border-dashed border-slate-300 bg-slate-50 dark:border-slate-700 dark:bg-slate-800">
+          {value ? <img src={value} alt="" className="h-full w-full object-contain" /> : <span className="text-xs text-slate-400">None</span>}
+        </div>
+        <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 text-sm hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
+          <Upload className="h-4 w-4" /> {busy ? "Uploading..." : "Upload"}
+          <input type="file" accept="image/*" className="hidden" onChange={async (e) => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            setBusy(true);
+            try { onChange(await upload(f, "branding")); } catch (err: any) { toast.error(err.message); } finally { setBusy(false); }
+          }} />
+        </label>
+        {value && <Button variant="ghost" size="sm" onClick={() => onChange("")} icon={<X className="h-4 w-4" />}>Remove</Button>}
+      </div>
+    </Field>
+  );
+}
+
+function Branding({ s, onSaved }: { s: any; onSaved: () => void }) {
+  const [b, setB] = useState(s.branding);
+  const { busy, save } = useSave(onSaved);
+  return (
+    <div className="card max-w-2xl space-y-4 p-5">
+      <Field label="Company name"><Input value={b.name} onChange={(e) => setB({ ...b, name: e.target.value })} maxLength={40} /></Field>
+      <Field label="Slogan"><Input value={b.slogan} onChange={(e) => setB({ ...b, slogan: e.target.value })} maxLength={80} /></Field>
+      <Field label="Brand color" hint="Used for buttons and the menu.">
+        <div className="flex items-center gap-2">
+          <input type="color" value={b.brandColor} onChange={(e) => setB({ ...b, brandColor: e.target.value })} className="h-10 w-14 cursor-pointer rounded border border-slate-300 bg-transparent" />
+          <Input value={b.brandColor} onChange={(e) => setB({ ...b, brandColor: e.target.value })} className="w-32" />
+          {["#2563eb", "#0f766e", "#7c3aed", "#dc2626", "#ea580c"].map((c) => <button key={c} onClick={() => setB({ ...b, brandColor: c })} className="h-7 w-7 rounded-full border-2 border-white shadow" style={{ background: c }} aria-label={c} />)}
+        </div>
+      </Field>
+      <ImagePick label="Logo" value={b.logoUrl} onChange={(v) => setB({ ...b, logoUrl: v })} hint="A square picture works best." />
+      <ImagePick label="Login page picture" value={b.loginImageUrl} onChange={(v) => setB({ ...b, loginImageUrl: v })} hint="A big picture shown next to the login form on computers." />
+      <div className="flex justify-end"><Button loading={busy} onClick={() => save({ branding: b }, true)}>Save branding</Button></div>
+    </div>
+  );
+}
+
+function Rules({ s, onSaved }: { s: any; onSaved: () => void }) {
+  const [f, setF] = useState({ maxWeightKg: s.maxWeightKg, notPickedUpDays: s.notPickedUpDays, idleLogoutMinutes: s.idleLogoutMinutes, calendar: s.calendar, lateFactor: s.lateFactor, forbidden: s.forbiddenItems.join("\n") });
+  const { busy, save } = useSave(onSaved);
+  return (
+    <div className="card max-w-2xl space-y-4 p-5">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Max weight per box (kg)" hint="Workers get a warning above this."><Input type="number" value={f.maxWeightKg} onChange={(e) => setF({ ...f, maxWeightKg: e.target.value })} /></Field>
+        <Field label="Days before 'not picked up'" hint="After this many days at the branch, the owner is told."><Input type="number" value={f.notPickedUpDays} onChange={(e) => setF({ ...f, notPickedUpDays: e.target.value })} /></Field>
+        <Field label="Auto logout after (minutes)" hint="If nobody uses the system. 0 = never."><Input type="number" value={f.idleLogoutMinutes} onChange={(e) => setF({ ...f, idleLogoutMinutes: e.target.value })} /></Field>
+        <Field label="Calendar for dates">
+          <Select value={f.calendar} onChange={(e) => setF({ ...f, calendar: e.target.value })}>
+            <option value="gregorian">Normal (Gregorian)</option>
+            <option value="ethiopian">Ethiopian</option>
+          </Select>
+        </Field>
+        <Field label="Late item alert" hint="1.5 = alert when an item takes 1.5 times longer than normal on its route."><Input type="number" step="0.1" value={f.lateFactor} onChange={(e) => setF({ ...f, lateFactor: e.target.value })} /></Field>
+      </div>
+      <Field label="Forbidden items" hint="One per line. Workers see a warning if the item text matches. They are not blocked.">
+        <Textarea rows={6} value={f.forbidden} onChange={(e) => setF({ ...f, forbidden: e.target.value })} />
+      </Field>
+      <div className="flex justify-end">
+        <Button loading={busy} onClick={() => save({ maxWeightKg: Number(f.maxWeightKg), notPickedUpDays: Number(f.notPickedUpDays), idleLogoutMinutes: Number(f.idleLogoutMinutes), calendar: f.calendar, lateFactor: Number(f.lateFactor), forbiddenItems: f.forbidden.split("\n").map((x: string) => x.trim()).filter(Boolean) })}>Save rules</Button>
+      </div>
+    </div>
+  );
+}
+
+const TEXT_LABELS: Record<string, string> = {
+  savedSender: "1. Saved — to the sender",
+  savedReceiver: "1. Saved — to the receiver (no sender name)",
+  ready: "2. Ready to pick up — to the receiver",
+  pickedUp: "3. Picked up — to the sender",
+  resetCode: "Password reset code — to the worker",
+};
+
+function Texts({ s, defaults, onSaved }: { s: any; defaults: any; onSaved: () => void }) {
+  const [t, setT] = useState<Record<string, string>>(s.messageTexts);
+  const { busy, save } = useSave(onSaved);
+  return (
+    <div className="card max-w-3xl space-y-4 p-5">
+      <Alert>You can use these words in the texts: <b>{"{company}"}</b>, <b>{"{code}"}</b>, <b>{"{branch}"}</b>, <b>{"{link}"}</b>, <b>{"{phone}"}</b> (branch phone). Keep each text short: one SMS is 160 letters.</Alert>
+      {Object.keys(TEXT_LABELS).map((k) => {
+        const len = t[k].replace("{company}", "CargoMS").replace("{code}", "ADD-48213").replace("{branch}", "Bole Branch").replace("{link}", "https://cms.et/t/ADD-48213").replace("{phone}", "+251111234567").length;
+        return (
+          <Field key={k} label={TEXT_LABELS[k]} hint={<span className={len > 160 ? "text-red-600" : ""}>About {len} letters {len > 160 ? "— too long for one SMS" : ""}</span>}>
+            <div className="flex gap-2">
+              <Textarea rows={2} value={t[k]} onChange={(e) => setT({ ...t, [k]: e.target.value })} />
+              <Button variant="ghost" size="sm" onClick={() => setT({ ...t, [k]: defaults.messageTexts[k] })}>Reset</Button>
+            </div>
+          </Field>
+        );
+      })}
+      <div className="flex justify-end"><Button loading={busy} onClick={() => save({ messageTexts: t })}>Save texts</Button></div>
+    </div>
+  );
+}
+
+function PaymentTypes() {
+  const { data, mutate } = useSWR("/payment-types", fetcher);
+  const { data: c } = useSWR("/countries", fetcher);
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ name: "", kind: "MOBILE", countryId: "", needsPhoto: true });
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const patch = async (id: string, body: any) => {
+    try { await api(`/payment-types/${id}`, { method: "PATCH", body }); mutate(); } catch (e: any) { toast.error(e.message); }
+  };
+  return (
+    <div className="card">
+      <div className="flex items-center gap-2 border-b border-slate-200 p-3 dark:border-slate-800">
+        <span className="text-sm text-slate-500">Ways customers can pay. Mobile money and bank need a photo of the proof.</span>
+        <Button className="ml-auto" icon={<Plus className="h-4 w-4" />} onClick={() => setOpen(true)}>Add</Button>
+      </div>
+      {!data ? <Skeleton /> : (
+        <DataList rows={data.types} columns={[
+          { key: "name", label: "Name", mobile: "title", render: (t: any) => t.name },
+          { key: "kind", label: "Type", render: (t: any) => <Badge color={t.kind === "CASH" ? "green" : t.kind === "MOBILE" ? "blue" : "purple"}>{t.kind === "CASH" ? "Cash" : t.kind === "MOBILE" ? "Mobile money" : "Bank transfer"}</Badge> },
+          { key: "country", label: "Country", render: (t: any) => t.country?.name ?? "All countries" },
+          { key: "photo", label: "Needs photo", render: (t: any) => <Toggle checked={t.needsPhoto} onChange={(v) => patch(t.id, { needsPhoto: v })} /> },
+          { key: "on", label: "In use", render: (t: any) => <Toggle checked={t.active} onChange={(v) => patch(t.id, { active: v })} /> },
+        ]} />
+      )}
+      <Modal open={open} onClose={() => setOpen(false)} title="Add payment type" footer={<Button loading={busy} onClick={async () => { setBusy(true); try { await api("/payment-types", { body: { ...f, countryId: f.countryId || null } }); setOpen(false); setF({ name: "", kind: "MOBILE", countryId: "", needsPhoto: true }); mutate(); toast.ok("Saved."); } catch (e: any) { toast.error(e.message); } finally { setBusy(false); } }}>Save</Button>}>
+        <div className="space-y-3">
+          <Field label="Name"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="telebirr" autoFocus /></Field>
+          <Field label="Type">
+            <Select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value, needsPhoto: e.target.value !== "CASH" })}>
+              <option value="MOBILE">Mobile money</option>
+              <option value="BANK">Bank transfer</option>
+              <option value="CASH">Cash</option>
+            </Select>
+          </Field>
+          <Field label="Country">
+            <Select value={f.countryId} onChange={(e) => setF({ ...f, countryId: e.target.value })}>
+              <option value="">All countries</option>
+              {c?.countries?.map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}
+            </Select>
+          </Field>
+          <Checkbox label="Worker must take a photo of the payment proof" checked={f.needsPhoto} onChange={(v) => setF({ ...f, needsPhoto: v })} />
+        </div>
+      </Modal>
+    </div>
+  );
+}

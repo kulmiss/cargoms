@@ -1,0 +1,32 @@
+import { z } from "zod";
+import { route, body, fail } from "@/lib/api";
+import { db } from "@/lib/db";
+import { hashPassword, forgetSessions } from "@/lib/auth";
+import { findUserByPhone, hashCode } from "@/modules/auth/service";
+import { logActivity } from "@/lib/activity";
+
+const Schema = z.object({
+  phone: z.string().min(4),
+  code: z.string().min(6, "The code has 6 numbers."),
+  password: z.string().min(6, "The new password must have at least 6 letters or numbers."),
+});
+
+export const POST = route({ public: true }, async ({ req }) => {
+  const { phone, code, password } = await body(req, Schema);
+  const user = await findUserByPhone(phone);
+  if (!user) fail(400, "The code is wrong or too old.");
+  const rc = await db.passwordResetCode.findFirst({ where: { userId: user!.id, used: false, expiresAt: { gt: new Date() } }, orderBy: { createdAt: "desc" } });
+  if (!rc || rc.tries >= 5) fail(400, "The code is wrong or too old. Ask for a new code.");
+  if (rc!.codeHash !== hashCode(code.trim())) {
+    await db.passwordResetCode.update({ where: { id: rc!.id }, data: { tries: { increment: 1 } } });
+    fail(400, "The code is wrong.");
+  }
+  await db.$transaction([
+    db.passwordResetCode.update({ where: { id: rc!.id }, data: { used: true } }),
+    db.user.update({ where: { id: user!.id }, data: { passwordHash: await hashPassword(password), failedLogins: 0, lockedAt: null } }),
+    db.session.deleteMany({ where: { userId: user!.id } }),
+  ]);
+  forgetSessions(user!.id);
+  await logActivity({ user: user!, action: "password.reset", entity: "user", entityId: user!.id, summary: "Set a new password with an SMS code" });
+  return { ok: true };
+});

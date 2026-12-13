@@ -1,0 +1,56 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --brand: #2563eb;
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-brand: var(--brand);
+  --color-brand-600: color-mix(in srgb, var(--brand) 88%, black);
+  --color-brand-50: color-mix(in srgb, var(--brand) 8%, white);
+  --color-brand-100: color-mix(in srgb, var(--brand) 16%, white);
+  --color-side: #0b1220;
+  --color-side-2: #111a2e;
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  @apply bg-slate-50 text-slate-900 antialiased dark:bg-[#0a0f1a] dark:text-slate-100;
+  font-feature-settings: "cv11", "ss01";
+}
+
+/* Small helpers used across the app */
+@layer components {
+  .card { @apply rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900; }
+  .input {
+    @apply h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm outline-none transition
+      placeholder:text-slate-400 focus:border-brand focus:ring-2 focus:ring-brand/20
+      disabled:bg-slate-100 disabled:text-slate-500
+      dark:border-slate-700 dark:bg-slate-950 dark:disabled:bg-slate-800;
+  }
+  .label { @apply mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400; }
+  .th { @apply px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400; }
+  .td { @apply px-3 py-2.5 text-sm; }
+  .kbd { @apply rounded border border-slate-300 bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300; }
+}
+
+/* Printing: only the print area shows */
+@media print {
+  body * { visibility: hidden; }
+  .print-area, .print-area * { visibility: visible; }
+  .print-area { position: absolute; inset: 0; }
+  .no-print { display: none !important; }
+}
+
+@keyframes slide-in { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pop-in { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
+.animate-slide-in { animation: slide-in .18s ease-out; }
+.animate-fade-in { animation: fade-in .15s ease-out; }
+.animate-pop-in { animation: pop-in .15s ease-out; }

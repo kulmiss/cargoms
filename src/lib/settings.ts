@@ -1,0 +1,56 @@
+import { db } from "./db";
+
+// All settings with their starting values.
+export const DEFAULT_SETTINGS = {
+  branding: {
+    name: "CargoMS",
+    slogan: "Fast and safe cargo between branches",
+    logoUrl: "" as string,
+    loginImageUrl: "" as string,
+    brandColor: "#2563eb",
+  },
+  messageTexts: {
+    savedSender: "{company}: Your item {code} is saved. Pick up at {branch}. Track: {link}",
+    savedReceiver: "{company}: An item {code} is coming for you. Pick up at {branch}. Track: {link}",
+    ready: "{company}: Your item {code} is ready. Come to {branch} with this code and your ID.",
+    pickedUp: "{company}: Your item {code} was picked up at {branch}. Thank you!",
+    resetCode: "{company}: Your code to set a new password is {code}. Do not share it.",
+  },
+  forbiddenItems: ["Weapons", "Drugs", "Fire or gas", "Cash money", "Batteries (loose)"] as string[],
+  maxWeightKg: 50,
+  notPickedUpDays: 14,
+  idleLogoutMinutes: 30,
+  calendar: "gregorian" as "gregorian" | "ethiopian",
+  lateFactor: 1.5, // an item is late when it takes 1.5 times the normal time
+  messageCost: { WHATSAPP: 0.01, SMS: 0.05 } as Record<string, number>, // US dollars, used only if Twilio gives no price
+};
+
+export type Settings = typeof DEFAULT_SETTINGS;
+export type SettingKey = keyof Settings;
+
+let cache: { at: number; value: Settings } | null = null;
+
+export async function getSettings(): Promise<Settings> {
+  if (cache && Date.now() - cache.at < 5000) return cache.value;
+  const rows = await db.setting.findMany();
+  const value = structuredClone(DEFAULT_SETTINGS) as Settings;
+  for (const r of rows) {
+    const k = r.key as SettingKey;
+    if (k in value) {
+      const def = (DEFAULT_SETTINGS as Record<string, unknown>)[k];
+      (value as Record<string, unknown>)[k] =
+        def && typeof def === "object" && !Array.isArray(def) ? { ...(def as object), ...(r.value as object) } : r.value;
+    }
+  }
+  cache = { at: Date.now(), value };
+  return value;
+}
+
+export async function saveSetting<K extends SettingKey>(key: K, value: Settings[K]) {
+  await db.setting.upsert({
+    where: { key },
+    create: { key, value: value as never },
+    update: { value: value as never },
+  });
+  cache = null;
+}

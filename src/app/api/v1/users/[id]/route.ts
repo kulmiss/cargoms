@@ -1,0 +1,45 @@
+import { z } from "zod";
+import { route, body, fail } from "@/lib/api";
+import { db } from "@/lib/db";
+import { canSeeBranch, forgetSessions } from "@/lib/auth";
+import { logActivity, diff } from "@/lib/activity";
+import { checkWorker } from "@/modules/workers/service";
+
+const Schema = z.object({
+  name: z.string().min(2).optional(),
+  phone: z.string().min(5).optional(),
+  roleId: z.string().optional(),
+  branchId: z.string().nullable().optional(),
+  active: z.boolean().optional(),
+});
+
+export const GET = route({ perm: "users.view" }, async ({ user, params }) => {
+  const u = await db.user.findUnique({
+    where: { id: params.id },
+    select: { id: true, name: true, phone: true, active: true, lockedAt: true, lastLoginAt: true, roleId: true, branchId: true, role: true, branch: true, sessions: { select: { id: true, createdAt: true, lastSeenAt: true, userAgent: true, ip: true } } },
+  });
+  if (!u || !canSeeBranch(user, u.branchId)) fail(404, "Worker not found.");
+  return { user: u };
+});
+
+export const PATCH = route({ perm: "users.manage" }, async ({ req, user, params }) => {
+  const data = await body(req, Schema);
+  const before = await db.user.findUniqueOrThrow({ where: { id: params.id }, include: { role: true } });
+  if (before.role.isSuperAdmin && !user.isSuperAdmin) fail(403, "Only the super admin can change this account.");
+  if (before.id === user.id && data.active === false) fail(400, "You cannot turn off your own account.");
+  const merged = { phone: data.phone, roleId: data.roleId ?? before.roleId, branchId: data.branchId !== undefined ? data.branchId : before.branchId };
+  const { phone } = await checkWorker(user, merged);
+  if (phone && phone !== before.phone && (await db.user.findUnique({ where: { phone } }))) fail(400, "A worker with this phone already exists.");
+  const u = await db.user.update({
+    where: { id: params.id },
+    data: { name: data.name, phone: phone ?? undefined, roleId: data.roleId, branchId: data.branchId, active: data.active },
+  });
+  // A worker who leaves is logged out everywhere. Their history stays.
+  if (data.active === false) await db.session.deleteMany({ where: { userId: u.id } });
+  forgetSessions(u.id);
+  const d = diff(before as never, u as never);
+  delete d.before.passwordHash;
+  delete d.after.passwordHash;
+  if (d.changed) await logActivity({ user, action: data.active === false ? "user.turn_off" : data.active === true && !before.active ? "user.turn_on" : "user.update", entity: "user", entityId: u.id, summary: `${data.active === false ? "Turned off" : "Changed"} worker ${u.name}`, before: d.before, after: d.after, branchId: u.branchId });
+  return { ok: true };
+});

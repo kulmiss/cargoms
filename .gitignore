@@ -6,3 +6,8 @@ node_modules/
 .vercel/
 *.log
 .DS_Store
+uploads/
+backups/
+next-env.d.ts
+*.tsbuildinfo
+test-results/

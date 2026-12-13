@@ -1,0 +1,51 @@
+import { z } from "zod";
+import { route, body, fail, query } from "@/lib/api";
+import { db } from "@/lib/db";
+import { hashPassword, branchScope } from "@/lib/auth";
+import { logActivity } from "@/lib/activity";
+import { cleanPhone } from "@/lib/phone";
+import { checkWorker } from "@/modules/workers/service";
+
+const userSelect = {
+  id: true, name: true, phone: true, active: true, lockedAt: true, failedLogins: true, lastLoginAt: true, createdAt: true,
+  role: { select: { id: true, name: true, key: true } },
+  branch: { select: { id: true, name: true, city: { select: { name: true } } } },
+  _count: { select: { sessions: true } },
+};
+
+export const GET = route({ perm: "users.view" }, async ({ req, user }) => {
+  const q = query(req);
+  const search = q.get("q")?.trim();
+  const users = await db.user.findMany({
+    where: {
+      ...branchScope(user),
+      ...(q.get("branchId") ? { branchId: q.get("branchId")! } : {}),
+      ...(search ? { OR: [{ name: { contains: search, mode: "insensitive" } }, { phone: { contains: cleanPhone(search) } }] } : {}),
+      ...(user.isSuperAdmin ? {} : { role: { isSuperAdmin: false } }),
+    },
+    select: userSelect,
+    orderBy: [{ active: "desc" }, { name: "asc" }],
+    take: 500,
+  });
+  return { users };
+});
+
+const Schema = z.object({
+  name: z.string().min(2, "Please type the worker's name."),
+  phone: z.string().min(5, "Please type the phone number."),
+  password: z.string().min(6, "The password must have at least 6 letters or numbers."),
+  roleId: z.string().min(1, "Please pick a role."),
+  branchId: z.string().nullable().optional(),
+});
+
+export const POST = route({ perm: "users.manage" }, async ({ req, user }) => {
+  const data = await body(req, Schema);
+  const { phone, role } = await checkWorker(user, data);
+  if (await db.user.findUnique({ where: { phone: phone! } })) fail(400, "A worker with this phone already exists.");
+  const u = await db.user.create({
+    data: { name: data.name, phone: phone!, passwordHash: await hashPassword(data.password), roleId: data.roleId, branchId: role!.allBranches ? data.branchId || null : data.branchId! },
+    select: userSelect,
+  });
+  await logActivity({ user, action: "user.create", entity: "user", entityId: u.id, summary: `Added worker ${u.name} (${u.role.name})`, after: u, branchId: u.branch?.id ?? null });
+  return { user: u };
+});

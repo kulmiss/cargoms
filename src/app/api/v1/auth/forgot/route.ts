@@ -1,0 +1,31 @@
+import { z } from "zod";
+import { route, body, fail } from "@/lib/api";
+import { db } from "@/lib/db";
+import { isOn } from "@/lib/features";
+import { getSettings } from "@/lib/settings";
+import { findUserByPhone, makeResetCode, hashCode } from "@/modules/auth/service";
+import { sendNow } from "@/modules/messages/service";
+import { logActivity } from "@/lib/activity";
+
+const Schema = z.object({ phone: z.string().min(4, "Please type your phone number.") });
+
+export const POST = route({ public: true }, async ({ req }) => {
+  const { phone } = await body(req, Schema);
+  const demo = process.env.DEMO_MODE === "true";
+  if (!(await isOn("reset_sms")) && !demo) fail(400, "Password reset by SMS is turned off. Ask your manager or the owner to set a new password for you.");
+  const user = await findUserByPhone(phone);
+  // We do not say if the phone exists, to keep accounts safe.
+  if (!user || !user.active) return { ok: true };
+  const recent = await db.passwordResetCode.count({ where: { userId: user.id, createdAt: { gt: new Date(Date.now() - 60 * 60_000) } } });
+  if (recent >= 3) fail(429, "Too many codes. Please wait one hour and try again.");
+  const code = makeResetCode();
+  await db.passwordResetCode.create({ data: { userId: user.id, codeHash: hashCode(code), expiresAt: new Date(Date.now() + 15 * 60_000) } });
+  const s = await getSettings();
+  const text = s.messageTexts.resetCode.replace("{company}", s.branding.name).replace("{code}", code);
+  const sent = await sendNow({ to: user.phone, body: text, kind: "RESET_CODE", smsOnly: true, branchId: user.branchId });
+  await logActivity({ user, action: "password.reset_code", entity: "user", entityId: user.id, summary: "Asked for a password reset code" });
+  // On the demo site there are no real messages, so we show the code.
+  if (demo) return { ok: true, demoCode: code };
+  if (!sent) fail(503, "We could not send the SMS now. Ask your manager or the owner to set a new password for you.");
+  return { ok: true };
+});

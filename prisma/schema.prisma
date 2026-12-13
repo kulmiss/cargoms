@@ -1,0 +1,485 @@
+// CargoMS database plan.
+// Each "model" below is one table in the database.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------- Places ----------
+
+model Country {
+  id           String        @id @default(cuid())
+  code         String        @unique // ISO code, e.g. ET
+  name         String
+  phoneCode    String // e.g. +251
+  phoneLength  Int // digits after the phone code, e.g. 9
+  currencies   String[] // e.g. ["ETB"] or ["USD","SOS"]
+  timeZone     String // e.g. Africa/Addis_Ababa
+  active       Boolean       @default(true)
+  createdAt    DateTime      @default(now())
+  cities       City[]
+  paymentTypes PaymentType[]
+}
+
+model City {
+  id        String   @id @default(cuid())
+  code      String   @unique // 3 letters, e.g. ADD
+  name      String
+  countryId String
+  country   Country  @relation(fields: [countryId], references: [id])
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  branches  Branch[]
+}
+
+model Branch {
+  id        String   @id @default(cuid())
+  name      String
+  cityId    String
+  city      City     @relation(fields: [cityId], references: [id])
+  address   String   @default("")
+  phone     String   @default("")
+  lat       Float?
+  lng       Float?
+  active    Boolean  @default(true) // false = turned off for a while
+  offReason String?
+  createdAt DateTime @default(now())
+  users     User[]
+
+  sentShipments     Shipment[] @relation("originBranch")
+  incomingShipments Shipment[] @relation("destBranch")
+  batches           Batch[]
+
+  @@index([cityId])
+}
+
+// ---------- People and access ----------
+
+model Role {
+  id           String   @id @default(cuid())
+  key          String?  @unique // set for ready-made roles
+  name         String   @unique
+  description  String   @default("")
+  permissions  String[]
+  isSuperAdmin Boolean  @default(false)
+  allBranches  Boolean  @default(false) // can see every branch
+  builtIn      Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  users        User[]
+}
+
+model User {
+  id           String    @id @default(cuid())
+  name         String
+  phone        String    @unique // full phone, e.g. +251911223344
+  passwordHash String
+  roleId       String
+  role         Role      @relation(fields: [roleId], references: [id])
+  branchId     String?
+  branch       Branch?   @relation(fields: [branchId], references: [id])
+  active       Boolean   @default(true) // false = left the company
+  failedLogins Int       @default(0)
+  lockedAt     DateTime?
+  lastLoginAt  DateTime?
+  prefs        Json      @default("{}") // last city/branch picked, menu style...
+  createdAt    DateTime  @default(now())
+  sessions     Session[]
+
+  @@index([branchId])
+}
+
+model Session {
+  id         String   @id @default(cuid())
+  tokenHash  String   @unique
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+  userAgent  String   @default("")
+  ip         String   @default("")
+
+  @@index([userId])
+}
+
+model PasswordResetCode {
+  id        String   @id @default(cuid())
+  userId    String
+  codeHash  String
+  expiresAt DateTime
+  tries     Int      @default(0)
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+// ---------- System ----------
+
+model Setting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model FeatureSwitch {
+  key       String   @id
+  enabled   Boolean
+  updatedAt DateTime @updatedAt
+  updatedBy String?
+}
+
+model FeatureSwitchChange {
+  id       String   @id @default(cuid())
+  key      String
+  enabled  Boolean
+  userId   String?
+  userName String
+  note     String   @default("")
+  at       DateTime @default(now())
+}
+
+// Activity Log. A database rule (see migration) blocks edit and delete.
+model ActivityLog {
+  id       BigInt   @id @default(autoincrement())
+  at       DateTime @default(now())
+  userId   String?
+  userName String   @default("System")
+  branchId String?
+  action   String // e.g. shipment.create
+  entity   String   @default("")
+  entityId String   @default("")
+  summary  String   @default("")
+  before   Json?
+  after    Json?
+  ip       String   @default("")
+
+  @@index([at])
+  @@index([branchId, at])
+  @@index([action])
+  @@index([entityId])
+}
+
+model Alert {
+  id         String      @id @default(cuid())
+  type       String // late, message_failed, watchdog, money_diff, refund, not_picked_up ...
+  level      String      @default("info") // info, warn, danger
+  title      String
+  body       String      @default("")
+  link       String?
+  branchId   String? // null = for owner/admins
+  permission String? // who can see it (a permission key)
+  createdAt  DateTime    @default(now())
+  reads      AlertRead[]
+
+  @@index([createdAt])
+  @@index([branchId])
+}
+
+model AlertRead {
+  alertId String
+  userId  String
+  at      DateTime @default(now())
+  alert   Alert    @relation(fields: [alertId], references: [id], onDelete: Cascade)
+
+  @@id([alertId, userId])
+}
+
+// ---------- Customers and prices ----------
+
+model Customer {
+  id        String     @id @default(cuid())
+  phone     String     @unique
+  name      String
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  sent      Shipment[] @relation("sender")
+  received  Shipment[] @relation("receiver")
+
+  @@index([name])
+}
+
+enum PriceMode {
+  ITEM // price per box
+  KG // price per kg
+  FIXED // fixed price, e.g. passport
+}
+
+model Category {
+  id     String       @id @default(cuid())
+  name   String       @unique
+  mode   PriceMode    @default(ITEM)
+  active Boolean      @default(true)
+  sort   Int          @default(0)
+  prices RoutePrice[]
+}
+
+// Price for one route + one category + one money type
+model RoutePrice {
+  id         String   @id @default(cuid())
+  fromCityId String
+  toCityId   String
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  currency   String
+  amount     Decimal  @db.Decimal(14, 2)
+  updatedAt  DateTime @updatedAt
+
+  @@unique([fromCityId, toCityId, categoryId, currency])
+  @@index([fromCityId, toCityId])
+}
+
+model PaymentType {
+  id         String    @id @default(cuid())
+  name       String // Cash, telebirr, CBE Birr, Bank transfer...
+  kind       String // CASH, MOBILE, BANK
+  countryId  String?
+  country    Country?  @relation(fields: [countryId], references: [id])
+  needsPhoto Boolean   @default(true)
+  active     Boolean   @default(true)
+  payments   Payment[]
+}
+
+// ---------- Shipments ----------
+
+enum ShipmentStatus {
+  SAVED
+  IN_BATCH
+  AT_AIRPORT
+  FLYING
+  ARRIVED
+  READY
+  PICKED_UP
+  CANCELLED
+  RETURNED
+}
+
+model Shipment {
+  id             String         @id @default(cuid())
+  code           String         @unique
+  status         ShipmentStatus @default(SAVED)
+  originBranchId String
+  originBranch   Branch         @relation("originBranch", fields: [originBranchId], references: [id])
+  destBranchId   String
+  destBranch     Branch         @relation("destBranch", fields: [destBranchId], references: [id])
+  fromCityId     String
+  toCityId       String
+  senderId       String
+  sender         Customer       @relation("sender", fields: [senderId], references: [id])
+  receiverId     String
+  receiver       Customer       @relation("receiver", fields: [receiverId], references: [id])
+  payer          String // SENDER or RECEIVER
+  currency       String
+  subtotal       Decimal        @db.Decimal(14, 2)
+  discount       Decimal        @default(0) @db.Decimal(14, 2)
+  discountReason String?
+  total          Decimal        @db.Decimal(14, 2)
+  paid           Boolean        @default(false)
+  note           String         @default("")
+  warnings       String[]
+  batchId        String?
+  batch          Batch?         @relation(fields: [batchId], references: [id])
+  createdById    String
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  readyAt        DateTime?
+  pickedUpAt     DateTime?
+  pickedUpBy     String? // "receiver" or name of other person
+  cancelReason   String?
+  notPickedUpAt  DateTime? // marked as not picked up after X days
+  decision       String? // RETURN or KEEP (owner decides)
+  lateAlertAt    DateTime?
+  archived       Boolean        @default(false)
+  boxes          Box[]
+  payments       Payment[]
+  scans          Scan[]
+  messages       MessageLog[]
+  requests       OwnerRequest[]
+
+  @@index([originBranchId, createdAt])
+  @@index([destBranchId, status])
+  @@index([status])
+  @@index([batchId])
+  @@index([createdAt])
+}
+
+model Box {
+  id            String    @id @default(cuid())
+  shipmentId    String
+  shipment      Shipment  @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  number        Int // 1, 2, 3...
+  categoryId    String
+  description   String
+  declaredValue Decimal   @default(0) @db.Decimal(14, 2)
+  weightKg      Decimal?  @db.Decimal(10, 2)
+  price         Decimal   @db.Decimal(14, 2)
+  photoUrl      String?
+  // scan marks
+  airportOutAt  DateTime?
+  airportInAt   DateTime?
+  branchInAt    DateTime?
+
+  @@unique([shipmentId, number])
+}
+
+model Payment {
+  id            String      @id @default(cuid())
+  shipmentId    String
+  shipment      Shipment    @relation(fields: [shipmentId], references: [id])
+  branchId      String
+  userId        String
+  userName      String
+  amount        Decimal     @db.Decimal(14, 2) // negative = refund
+  currency      String
+  paymentTypeId String
+  paymentType   PaymentType @relation(fields: [paymentTypeId], references: [id])
+  proofUrl      String?
+  at            DateTime    @default(now())
+  dayKey        String // branch local date, YYYY-MM-DD
+
+  @@index([branchId, dayKey])
+  @@index([userId, dayKey])
+}
+
+model Scan {
+  id         String   @id @default(cuid())
+  shipmentId String
+  shipment   Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  boxNumber  Int?
+  step       String // AIRPORT_OUT, AIRPORT_IN, BRANCH_IN, PICKED_UP
+  branchId   String?
+  userId     String?
+  userName   String   @default("")
+  at         DateTime @default(now())
+
+  @@index([shipmentId])
+}
+
+// ---------- Daily money check ----------
+
+model MoneyCheck {
+  id          String    @id @default(cuid())
+  branchId    String
+  dayKey      String
+  status      String    @default("OPEN") // OPEN, CONFIRMED
+  lines       Json      @default("[]") // per worker, per payment type, per currency
+  totals      Json      @default("[]")
+  hasDiff     Boolean   @default(false)
+  note        String    @default("")
+  confirmedBy String?
+  confirmedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([branchId, dayKey])
+}
+
+// ---------- Flight batches ----------
+
+enum BatchStatus {
+  AT_BRANCH
+  AT_AIRPORT
+  FLYING
+  ARRIVED
+  DONE // all items at pickup branches
+}
+
+model Batch {
+  id           String      @id @default(cuid())
+  code         String      @unique
+  branchId     String
+  branch       Branch      @relation(fields: [branchId], references: [id])
+  toCityId     String
+  flightNumber String      @default("")
+  awbNumber    String      @default("")
+  airlineCost  Decimal?    @db.Decimal(14, 2)
+  costCurrency String?
+  status       BatchStatus @default(AT_BRANCH)
+  createdById  String
+  createdAt    DateTime    @default(now())
+  atAirportAt  DateTime?
+  flyingAt     DateTime?
+  arrivedAt    DateTime?
+  doneAt       DateTime?
+  shipments    Shipment[]
+
+  @@index([branchId, status])
+  @@index([toCityId, status])
+}
+
+// ---------- Owner requests (refunds, returns, not picked up) ----------
+
+model OwnerRequest {
+  id          String    @id @default(cuid())
+  type        String // REFUND, RETURN, NOT_PICKED_UP
+  shipmentId  String
+  shipment    Shipment  @relation(fields: [shipmentId], references: [id])
+  branchId    String
+  reason      String
+  amount      Decimal?  @db.Decimal(14, 2)
+  status      String    @default("WAITING") // WAITING, YES, NO
+  decision    String? // RETURN / KEEP for not picked up
+  answerNote  String    @default("")
+  askedById   String
+  askedByName String
+  answeredBy  String?
+  createdAt   DateTime  @default(now())
+  answeredAt  DateTime?
+
+  @@index([status])
+  @@index([branchId])
+}
+
+// ---------- Messages ----------
+
+model MessageLog {
+  id           String    @id @default(cuid())
+  shipmentId   String?
+  shipment     Shipment? @relation(fields: [shipmentId], references: [id])
+  branchId     String?
+  kind         String // SAVED_SENDER, SAVED_RECEIVER, READY, PICKED_UP, RESET_CODE, TEST
+  to           String
+  body         String
+  channel      String? // WHATSAPP or SMS (what worked)
+  status       String    @default("WAITING") // WAITING, SENT, FAILED, OFF
+  tries        Int       @default(0)
+  nextTryAt    DateTime  @default(now())
+  providerId   String?
+  cost         Decimal?  @db.Decimal(10, 4)
+  costCurrency String?
+  error        String?
+  createdAt    DateTime  @default(now())
+  sentAt       DateTime?
+
+  @@index([status, nextTryAt])
+  @@index([createdAt])
+  @@index([shipmentId])
+}
+
+// ---------- Watchdog ----------
+
+model HealthCheck {
+  id        String   @id @default(cuid())
+  at        DateTime @default(now())
+  dbMs      Int
+  ok        Boolean
+  slowCount Int      @default(0)
+  errors    Int      @default(0)
+  note      String   @default("")
+
+  @@index([at])
+}
+
+model RequestStat {
+  id     BigInt   @id @default(autoincrement())
+  at     DateTime @default(now())
+  path   String
+  ms     Int
+  status Int
+
+  @@index([at])
+}

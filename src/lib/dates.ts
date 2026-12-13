@@ -1,0 +1,53 @@
+// Dates and times. Each country has its own time zone.
+// The owner can choose normal (Gregorian) or Ethiopian calendar dates.
+
+export type Calendar = "gregorian" | "ethiopian";
+
+/** The date (YYYY-MM-DD) in a time zone. */
+export function dayKey(d: Date, timeZone: string) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+}
+
+function gregorianToJdn(y: number, m: number, d: number) {
+  const a = Math.floor((14 - m) / 12);
+  const yy = y + 4800 - a;
+  const mm = m + 12 * a - 3;
+  return d + Math.floor((153 * mm + 2) / 5) + 365 * yy + Math.floor(yy / 4) - Math.floor(yy / 100) + Math.floor(yy / 400) - 32045;
+}
+
+export const ETH_MONTHS = ["Meskerem", "Tikimt", "Hidar", "Tahsas", "Tir", "Yekatit", "Megabit", "Miyazya", "Ginbot", "Sene", "Hamle", "Nehase", "Pagume"];
+
+export function toEthiopian(y: number, m: number, d: number) {
+  const jdn = gregorianToJdn(y, m, d);
+  const r = (jdn - 1723856) % 1461;
+  const n = (r % 365) + 365 * Math.floor(r / 1460);
+  const year = 4 * Math.floor((jdn - 1723856) / 1461) + Math.floor(r / 365) - Math.floor(r / 1460);
+  return { year, month: Math.floor(n / 30) + 1, day: (n % 30) + 1 };
+}
+
+function parts(d: Date, timeZone: string) {
+  const f = new Intl.DateTimeFormat("en-GB", { timeZone, year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+  const o = Object.fromEntries(f.formatToParts(d).map((p) => [p.type, p.value]));
+  return { y: +o.year, m: +o.month, d: +o.day, time: `${o.hour}:${o.minute}` };
+}
+
+const G_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+export function formatDate(input: Date | string | null | undefined, opts: { timeZone?: string; calendar?: Calendar; time?: boolean } = {}) {
+  if (!input) return "";
+  const d = typeof input === "string" ? new Date(input) : input;
+  const tz = opts.timeZone || "Africa/Addis_Ababa";
+  const p = parts(d, tz);
+  let s: string;
+  if (opts.calendar === "ethiopian") {
+    const e = toEthiopian(p.y, p.m, p.d);
+    s = `${e.day} ${ETH_MONTHS[e.month - 1]} ${e.year}`;
+  } else {
+    s = `${p.d} ${G_MONTHS[p.m - 1]} ${p.y}`;
+  }
+  return opts.time ? `${s}, ${p.time}` : s;
+}
+
+export function hoursBetween(a: Date, b: Date) {
+  return (b.getTime() - a.getTime()) / 36e5;
+}
