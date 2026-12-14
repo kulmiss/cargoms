@@ -86,6 +86,12 @@ model User {
   failedLogins Int       @default(0)
   lockedAt     DateTime?
   lastLoginAt  DateTime?
+  // Two-step login with an authenticator app (owner and super admin)
+  totpSecret   String? // secret shared with the app (set during setup)
+  totpOnAt     DateTime? // when the app was set up and checked. null = not set up
+  totpLastStep Int       @default(0) // last code used, so a code can't be used twice
+  backupCodes  String[] // sha256 of one-time backup codes
+  loginTickets LoginTicket[]
   prefs        Json      @default("{}") // last city/branch picked, menu style...
   createdAt    DateTime  @default(now())
   sessions     Session[]
@@ -102,6 +108,18 @@ model Session {
   lastSeenAt DateTime @default(now())
   userAgent  String   @default("")
   ip         String   @default("")
+
+  @@index([userId])
+}
+
+// Password was right, but the authenticator code is still needed (5 minutes).
+model LoginTicket {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
 
   @@index([userId])
 }

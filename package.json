@@ -15,7 +15,8 @@
     "test:api": "vitest run --config vitest.api.config.mts",
     "demo:reset": "prisma migrate reset --force --skip-seed && tsx prisma/seed-demo.ts",
     "smoke": "node scripts/smoke.mjs",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "reset-2fa": "tsx scripts/reset-2fa.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

@@ -1,6 +1,10 @@
 // Helpers for the API tests. They talk to a REAL running test app (see scripts/test-server.sh).
 // Each test makes its own items, so tests do not depend on each other.
 import { randomInt } from "crypto";
+import { existsSync, readFileSync, writeFileSync } from "fs";
+import { tmpdir } from "os";
+import { join } from "path";
+import { totpCode, TOTP_PERIOD_MS } from "../../src/lib/totp";
 
 export const BASE = process.env.TEST_BASE_URL ?? "http://localhost:3100";
 export const PASSWORD = "demo1234";
@@ -37,14 +41,47 @@ export async function call<T = any>(token: string | null, method: string, path: 
   return { status: res.status, data };
 }
 
-const tokens = new Map<string, string>();
+// Owner and super admin need an authenticator code. scripts/test-server.sh gives them this
+// secret in the TEST database, so the tests can make the codes like the phone app does.
+export const TEST_TOTP_SECRET = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
+
+// A code can be used only once, so the tests remember the last time step used per person
+// (in a file, because each test file runs on its own) and wait for a new code when needed.
+const STEPS_FILE = join(tmpdir(), "cargoms-test-totp-steps.json");
+export async function freshCode(phone: string, secret = TEST_TOTP_SECRET) {
+  const used: Record<string, number> = existsSync(STEPS_FILE) ? JSON.parse(readFileSync(STEPS_FILE, "utf8")) : {};
+  const key = `${phone}:${secret}`;
+  while (Math.floor(Date.now() / TOTP_PERIOD_MS) <= (used[key] ?? 0)) await sleep(500);
+  used[key] = Math.floor(Date.now() / TOTP_PERIOD_MS);
+  writeFileSync(STEPS_FILE, JSON.stringify(used));
+  return totpCode(secret);
+}
+
+/** Password step, then the code step when the server asks for it. Returns the last answer. */
+export async function loginWithCode(phone: string, password = PASSWORD, secret = TEST_TOTP_SECRET, headers: Record<string, string> = {}) {
+  const r = await call(null, "POST", "/auth/login", { phone, password }, headers);
+  if (r.status !== 200 || r.data.step !== "code") return r;
+  return call(null, "POST", "/auth/login/code", { ticket: r.data.ticket, code: await freshCode(phone, secret) }, headers);
+}
+
+// Tokens are kept in a file too, so owner and super admin log in once per test run.
+const TOKENS_FILE = join(tmpdir(), "cargoms-test-tokens.json");
+const tokens = new Map<string, string>(existsSync(TOKENS_FILE) ? Object.entries(JSON.parse(readFileSync(TOKENS_FILE, "utf8"))) : []);
+const checked = new Set<string>(); // tokens already checked in this test file
 /** Log in and keep the token. */
 export async function login(phone: string, password = PASSWORD): Promise<string> {
-  const key = `${phone}:${password}`;
-  if (tokens.has(key)) return tokens.get(key)!;
-  const r = await call(null, "POST", "/auth/login", { phone, password });
-  if (r.status !== 200) throw new Error(`Login failed for ${phone}: ${r.status} ${JSON.stringify(r.data)}`);
+  const key = `${BASE}|${phone}:${password}`;
+  const old = tokens.get(key);
+  if (old && checked.has(key)) return old;
+  if (old && (await call(old, "GET", "/auth/me")).status === 200) {
+    checked.add(key);
+    return old;
+  }
+  const r = await loginWithCode(phone, password);
+  if (r.status !== 200 || !r.data.token) throw new Error(`Login failed for ${phone}: ${r.status} ${JSON.stringify(r.data)}`);
   tokens.set(key, r.data.token);
+  checked.add(key);
+  writeFileSync(TOKENS_FILE, JSON.stringify(Object.fromEntries(tokens)));
   return r.data.token;
 }
 

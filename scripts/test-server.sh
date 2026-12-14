@@ -12,6 +12,9 @@ export SUPERADMIN_PHONE="+251900000000" SUPERADMIN_PASSWORD="demo1234" SUPERADMI
 echo "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;" | npx prisma db execute --stdin --url "$DATABASE_URL" >/dev/null
 npx prisma migrate deploy >/dev/null
 DEMO_MODE="true" npx tsx prisma/seed-demo.ts   # demo data only goes into the TEST database
+# Owner and super admin need an authenticator app. Give them a known test secret
+# (the same as TEST_TOTP_SECRET in tests/api/helpers.ts), so the tests can make codes.
+echo "UPDATE \"User\" SET \"totpSecret\" = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', \"totpOnAt\" = now() WHERE \"roleId\" IN (SELECT id FROM \"Role\" WHERE key IN ('owner', 'super_admin'));" | npx prisma db execute --stdin --url "$DATABASE_URL" >/dev/null
 PORT="${TEST_PORT:-3100}"
 # TRUST_PROXY=true: the tests act like Caddy and send the visitor address in X-Forwarded-For.
 export APP_URL="http://localhost:$PORT" TRUST_PROXY="true" DEMO_MODE="false" STORAGE="local" UPLOAD_DIR="${TMPDIR:-/tmp}/cargoms-test-uploads"

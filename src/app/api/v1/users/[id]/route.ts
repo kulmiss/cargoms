@@ -16,7 +16,7 @@ const Schema = z.object({
 export const GET = route({ perm: "users.view" }, async ({ user, params }) => {
   const u = await db.user.findUnique({
     where: { id: params.id },
-    select: { id: true, name: true, phone: true, active: true, lockedAt: true, lastLoginAt: true, roleId: true, branchId: true, role: true, branch: true, sessions: { select: { id: true, createdAt: true, lastSeenAt: true, userAgent: true, ip: true } } },
+    select: { id: true, name: true, phone: true, active: true, lockedAt: true, lastLoginAt: true, totpOnAt: true, roleId: true, branchId: true, role: true, branch: true, sessions: { select: { id: true, createdAt: true, lastSeenAt: true, userAgent: true, ip: true } } },
   });
   if (!u || !canSeeBranch(user, u.branchId)) fail(404, "Worker not found.");
   return { user: u };

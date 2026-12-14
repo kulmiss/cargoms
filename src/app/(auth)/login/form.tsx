@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { Phone, Lock } from "lucide-react";
+import { Phone, Lock, ShieldCheck } from "lucide-react";
 import { api } from "@/lib/client";
 import { Alert, Button, Field } from "@/components/ui";
 
@@ -20,19 +20,122 @@ export default function LoginForm({ next, idle, demo, empty }: { next?: string; 
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Owner and super admin: after the password comes a code from the authenticator app.
+  const [step, setStep] = useState<"password" | "code" | "setup" | "backup">("password");
+  const [ticket, setTicket] = useState("");
+  const [code, setCode] = useState("");
+  const [setup, setSetup] = useState<{ secret: string; qr: string } | null>(null);
+  const [backupCodes, setBackupCodes] = useState<string[]>([]);
+  const [fewLeft, setFewLeft] = useState<number | null>(null);
+
+  const goIn = () => (location.href = next && next.startsWith("/") && !next.startsWith("//") ? next : "/");
+  const backToPassword = (msg: string) => {
+    setStep("password");
+    setCode("");
+    setSetup(null);
+    setError(msg);
+  };
 
   const submit = async (e?: React.FormEvent, p = phone, pw = password) => {
     e?.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      await api("/auth/login", { body: { phone: p, password: pw } });
-      location.href = next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
+      const r = await api<{ step?: "code" | "setup"; ticket?: string }>("/auth/login", { body: { phone: p, password: pw } });
+      if (r.step === "code") {
+        setTicket(r.ticket!);
+        setStep("code");
+      } else if (r.step === "setup") {
+        setTicket(r.ticket!);
+        setSetup(await api("/auth/2fa/setup", { body: { ticket: r.ticket } }));
+        setStep("setup");
+      } else return goIn();
     } catch (err: any) {
       setError(err.message);
-      setBusy(false);
     }
+    setBusy(false);
   };
+
+  const sendCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      if (step === "setup") {
+        const r = await api<{ backupCodes: string[] }>("/auth/2fa/confirm", { body: { ticket, code } });
+        setBackupCodes(r.backupCodes);
+        setStep("backup");
+      } else {
+        const r = await api<{ backupLeft?: number }>("/auth/login/code", { body: { ticket, code } });
+        if (r.backupLeft !== undefined && r.backupLeft <= 3) {
+          setFewLeft(r.backupLeft);
+          setBusy(false);
+          return;
+        }
+        return goIn();
+      }
+    } catch (err: any) {
+      if (err.status === 401 && /too long/.test(err.message)) backToPassword(err.message);
+      else if (err.status === 423) backToPassword(err.message);
+      else setError(err.message);
+    }
+    setBusy(false);
+  };
+
+  if (fewLeft !== null)
+    return (
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">You are logged in</h1>
+        <Alert kind="warn" className="mt-4">You have only {fewLeft} backup code{fewLeft === 1 ? "" : "s"} left. Please ask the super admin to reset your app. Then you get new codes.</Alert>
+        <Button size="lg" className="mt-6 w-full" onClick={goIn}>Continue</Button>
+      </div>
+    );
+
+  if (step === "code" || step === "setup")
+    return (
+      <div>
+        <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight"><ShieldCheck className="h-6 w-6 text-brand" /> {step === "setup" ? "Set up your app" : "Type your code"}</h1>
+        {step === "setup" ? (
+          <div className="mt-2 space-y-3 text-sm text-slate-600 dark:text-slate-300">
+            <p>Your account needs a second check. You do this once.</p>
+            <p><b>1.</b> On your phone, open an authenticator app (for example Google Authenticator or Microsoft Authenticator). If you don&apos;t have one, get it free from the app store.</p>
+            <p><b>2.</b> In the app, tap <b>+</b> and scan this picture:</p>
+            {setup && (
+              <div className="flex flex-col items-center gap-2">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={setup.qr} alt="QR code for the authenticator app" width={200} height={200} className="rounded-lg border bg-white p-1" />
+                <div className="text-xs text-slate-500">Can&apos;t scan? Type this key in the app:</div>
+                <code className="select-all break-all rounded bg-slate-100 px-2 py-1 text-xs dark:bg-slate-800" data-testid="totp-secret">{setup.secret}</code>
+              </div>
+            )}
+            <p><b>3.</b> Type the 6-digit code that the app shows.</p>
+          </div>
+        ) : (
+          <p className="mt-1 text-sm text-slate-500">Open the authenticator app on your phone and type the 6-digit code. Lost your phone? Type one of your backup codes.</p>
+        )}
+        <form onSubmit={sendCode} className="mt-6 space-y-4">
+          <Field label={step === "setup" ? "Code from the app" : "Code"}>
+            <input className="input h-11 text-center text-lg tracking-widest" inputMode={step === "setup" ? "numeric" : "text"} autoComplete="one-time-code" maxLength={20} placeholder="123456" value={code} onChange={(e) => setCode(e.target.value)} autoFocus />
+          </Field>
+          {error && <Alert kind="danger">{error}</Alert>}
+          <Button type="submit" size="lg" className="w-full" loading={busy}>{step === "setup" ? "Turn on" : "Log in"}</Button>
+          <button type="button" onClick={() => backToPassword("")} className="w-full text-center text-sm text-brand hover:underline">Back</button>
+        </form>
+      </div>
+    );
+
+  if (step === "backup")
+    return (
+      <div>
+        <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight"><ShieldCheck className="h-6 w-6 text-green-600" /> Your app is on</h1>
+        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">These are your <b>backup codes</b>. If you lose your phone, you can log in with one of them. Each code works only once.</p>
+        <Alert kind="warn" className="mt-4">Write them on paper or save them in a safe place now. You will not see them again.</Alert>
+        <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl border p-3 font-mono text-sm" data-testid="backup-codes">
+          {backupCodes.map((c) => <span key={c} className="select-all text-center">{c}</span>)}
+        </div>
+        <Button size="lg" className="mt-6 w-full" onClick={goIn}>I saved them. Continue</Button>
+      </div>
+    );
 
   return (
     <div>

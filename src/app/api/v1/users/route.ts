@@ -10,6 +10,7 @@ import { lockMinutesLeft } from "@/lib/login-guard";
 const userSelect = {
   id: true, name: true, phone: true, active: true, lockedAt: true, failedLogins: true, lastLoginAt: true, createdAt: true,
   role: { select: { id: true, name: true, key: true } },
+  totpOnAt: true, // authenticator app is set up (the secret itself is never sent)
   branch: { select: { id: true, name: true, city: { select: { name: true } } } },
   _count: { select: { sessions: true } },
 };
