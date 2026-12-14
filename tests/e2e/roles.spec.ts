@@ -37,14 +37,14 @@ for (const b of BLOCKED) {
   });
 }
 
-test("wrong password shows a clear message, 5 wrong passwords show the lock time", async ({ page }) => {
+test("wrong password shows a clear message (without saying if the phone has an account), 5 wrong passwords show the lock time", async ({ page }) => {
   await page.goto("/login");
   const phone = "+251911000015"; // Merkato manager (not used by other tests)
   for (let i = 0; i < 5; i++) {
     await page.getByPlaceholder("0911 223 344").fill(phone);
     await page.locator("input[type=password]").fill("wrong-" + i);
     await page.getByRole("button", { name: "Log in" }).click();
-    await expect(page.getByText(i < 4 ? /tries left/ : /locked for 15 minutes/)).toBeVisible();
+    await expect(page.getByText(i < 4 ? /Wrong phone number or password/ : /locked for 15 minutes/)).toBeVisible();
   }
 });
 

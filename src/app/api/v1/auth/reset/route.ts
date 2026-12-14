@@ -13,14 +13,17 @@ const Schema = z.object({
 
 export const POST = route({ public: true }, async ({ req }) => {
   const { phone, code, password } = await body(req, Schema);
+  // One answer for every problem (unknown phone, no code, too many tries, wrong code),
+  // so nobody can find out which phones have an account.
+  const WRONG = "The code is wrong or too old. Check it, or ask for a new code.";
   const user = await findUserByPhone(phone);
-  if (!user) fail(400, "The code is wrong or too old.");
+  if (!user) fail(400, WRONG);
   const rc = await db.passwordResetCode.findFirst({ where: { userId: user!.id, used: false, expiresAt: { gt: new Date() } }, orderBy: { createdAt: "desc" } });
-  if (!rc) fail(400, "The code is wrong or too old. Ask for a new code.");
+  if (!rc) fail(400, WRONG);
   // Count the guess FIRST, in one step. Many guesses at the same moment still get only 5 tries.
   const took = await db.passwordResetCode.updateMany({ where: { id: rc!.id, used: false, tries: { lt: 5 } }, data: { tries: { increment: 1 } } });
-  if (!took.count) fail(400, "The code is wrong or too old. Ask for a new code.");
-  if (rc!.codeHash !== hashCode(code.trim())) fail(400, "The code is wrong.");
+  if (!took.count) fail(400, WRONG);
+  if (rc!.codeHash !== hashCode(code.trim())) fail(400, WRONG);
   await db.$transaction([
     db.passwordResetCode.update({ where: { id: rc!.id }, data: { used: true } }),
     db.user.update({ where: { id: user!.id }, data: { passwordHash: await hashPassword(password), failedLogins: 0, lockedAt: null } }),

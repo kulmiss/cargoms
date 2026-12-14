@@ -12,6 +12,8 @@ import type { Role, User } from "@prisma/client";
 
 export type LoginUser = User & { role: Role };
 const TICKET_MINUTES = 5;
+/** Same words for "no such phone" and "wrong password", so nobody can find out which phones have an account. */
+export const WRONG_LOGIN = "Wrong phone number or password.";
 export const BACKUP_CODE_COUNT = 10;
 
 /** Owner and super admin need the code. Not on the demo website (everyone shares the demo accounts). */
@@ -45,7 +47,7 @@ export async function countWrong(u: LoginUser, ip: string, what: "password" | "c
   await logActivity({ user: u, action: lock ? "login.locked" : `login.wrong_${what}`, entity: "user", entityId: u.id, summary: lock ? `Account locked for ${LOCK_MINUTES} minutes after ${MAX_WRONG_PASSWORDS} wrong tries` : `Wrong ${what} (${tries} of ${MAX_WRONG_PASSWORDS})`, ip });
   if (lock) fail(423, `Too many wrong ${what === "code" ? "codes" : "passwords"}. Your account is locked for ${LOCK_MINUTES} minutes. Or ask your branch manager to unlock it.`);
   if (what === "code") fail(401, `Wrong code. ${MAX_WRONG_PASSWORDS - tries} tries left.`);
-  fail(401, `Wrong phone number or password. ${MAX_WRONG_PASSWORDS - tries} tries left.`);
+  fail(401, WRONG_LOGIN);
 }
 
 /** All checks passed: make the session and the login cookie. */

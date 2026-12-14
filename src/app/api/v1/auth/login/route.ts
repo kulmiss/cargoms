@@ -1,10 +1,16 @@
 import { z } from "zod";
 import { route, body, fail, clientIp } from "@/lib/api";
 import { db } from "@/lib/db";
-import { checkPassword } from "@/lib/auth";
+import { randomBytes } from "crypto";
+import { checkPassword, hashPassword } from "@/lib/auth";
 import { MAX_WRONG_PASSWORDS, LOCK_MINUTES, lockMinutesLeft, ipBlocked, addIpWrong } from "@/lib/login-guard";
 import { findUserByPhone } from "@/modules/auth/service";
-import { countWrong, finishLogin, needsTwoStep, startTicket } from "@/modules/auth/two-step";
+import { countWrong, finishLogin, needsTwoStep, startTicket, WRONG_LOGIN } from "@/modules/auth/two-step";
+
+// A real password hash of a random password nobody knows (made once). Checking against it
+// takes the same time as checking a real password.
+let dummyHash: Promise<string> | null = null;
+const getDummyHash = () => (dummyHash ??= hashPassword(randomBytes(16).toString("hex")));
 
 const Schema = z.object({ phone: z.string().min(4, "Please type your phone number."), password: z.string().min(1, "Please type your password.") });
 
@@ -13,12 +19,15 @@ export const POST = route({ public: true }, async ({ req }) => {
   const ip = clientIp(req);
   if (ipBlocked(ip)) fail(429, `Too many wrong passwords from this place. Please wait ${LOCK_MINUTES} minutes and try again.`);
   const user = await findUserByPhone(phone);
-  if (!user) {
+  // Unknown phone or turned-off account: same answer and same time as a wrong password,
+  // so nobody can find out which phone numbers have an account.
+  if (!user || !user.active) {
+    const right = await checkPassword(password, user?.passwordHash ?? (await getDummyHash()));
+    if (user && right) fail(403, "This account is turned off. Please talk to the owner.");
     addIpWrong(ip);
-    fail(401, "Wrong phone number or password.");
+    fail(401, WRONG_LOGIN);
   }
   const u = user!;
-  if (!u.active) fail(403, "This account is turned off. Please talk to the owner.");
   const left = lockMinutesLeft(u.lockedAt);
   if (left > 0) fail(423, `This account is locked after ${MAX_WRONG_PASSWORDS} wrong passwords. Try again in ${left} minute${left === 1 ? "" : "s"}, or ask your branch manager to unlock it.`);
   // An old lock is over: start counting again.

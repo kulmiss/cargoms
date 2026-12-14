@@ -102,7 +102,9 @@ describe("password reset code", () => {
     const f = await call(null, "POST", "/auth/forgot", { phone: w.phone }, ip());
     expect([200, 503]).toContain(f.status); // 503 = fake SMS not running in this file; the code is still made
     const guesses = await Promise.all(Array.from({ length: 30 }, (_, i) => call(null, "POST", "/auth/reset", { phone: w.phone, code: String(100000 + i), password: "newpass1" }, ip())));
-    const checked = guesses.filter((g) => g.data.error === "The code is wrong.").length;
-    expect(checked).toBeLessThanOrEqual(5);
+    // The answers all look the same now (to hide which phones have accounts), so count in the database.
+    const rc = await testDb.passwordResetCode.findFirst({ where: { userId: w.id }, orderBy: { createdAt: "desc" } });
+    expect(rc!.tries).toBeLessThanOrEqual(5);
+    expect(guesses.filter((g) => g.status === 200)).toHaveLength(0);
   });
 });
