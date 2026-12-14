@@ -80,7 +80,7 @@ This is a status report only. No code was changed for it.
 
 | Kind | How many | Runs in CI? |
 |---|---|---|
-| Logic tests (vitest) | 21 tests in 2 files (scan codes, phones, dates, money, forbidden items, tracking guard, roles, Twilio signature, message text) | ✅ yes |
+| Logic tests (vitest) | 20 tests in 2 files (scan codes, phones, dates, money, forbidden items, tracking guard, roles, Twilio signature, message text) | ✅ yes |
 | Full day test (`npm run smoke`) | 23 checks (save, batch, driver scans, branch scan, pick up, tracking, reports, permissions) | ❌ no, run by hand (passed on dev, production build and Docker) |
 | Screen (frontend) tests | 0 | ❌ |
 | Browser tests | 0 automatic. Every page was opened by hand on computer and phone size. | ❌ |
