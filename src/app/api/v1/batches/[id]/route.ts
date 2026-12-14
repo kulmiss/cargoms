@@ -1,10 +1,12 @@
 import { z } from "zod";
+import { MAX_MONEY } from "@/lib/limits";
 import { route, body, fail } from "@/lib/api";
 import { db } from "@/lib/db";
 import { can } from "@/lib/auth";
 import { logActivity, diff } from "@/lib/activity";
 import { toNum } from "@/lib/money";
 import { loadBatch } from "@/modules/batches/service";
+import { driverNames } from "@/modules/drivers/service";
 
 export const GET = route({ perm: ["batches.view", "batches.manage"], feature: "batches" }, async ({ user, params }) => {
   const { batch, toCity, isOrigin } = await loadBatch(params.id, user);
@@ -17,19 +19,21 @@ export const GET = route({ perm: ["batches.view", "batches.manage"], feature: "b
     ? await db.shipment.findMany({ where: { originBranchId: batch.branchId, toCityId: batch.toCityId, status: "SAVED", batchId: null }, orderBy: { createdAt: "asc" }, select: { id: true, code: true, createdAt: true, destBranch: { select: { name: true } }, _count: { select: { boxes: true } } } })
     : [];
   const by = await db.user.findUnique({ where: { id: batch.createdById }, select: { name: true } });
+  const names = await driverNames([batch.driverOutId, batch.driverInId]);
   return {
-    batch: { ...batch, airlineCost: batch.airlineCost == null ? null : toNum(batch.airlineCost), toCity, createdByName: by?.name },
+    batch: { ...batch, airlineCost: batch.airlineCost == null ? null : toNum(batch.airlineCost), toCity, createdByName: by?.name, driverOutName: batch.driverOutId ? names[batch.driverOutId] ?? null : null, driverInName: batch.driverInId ? names[batch.driverInId] ?? null : null },
     shipments: shipments.map((s) => ({ ...s, boxes: s.boxes.map((b) => ({ ...b, weightKg: b.weightKg == null ? null : toNum(b.weightKg) })) })),
     available,
     isOrigin,
     canManage: isOrigin && can(user, "batches.manage"),
+    canPickInDriver: can(user, "batches.manage") && (user.allBranches || user.cityId === batch.toCityId),
   };
 });
 
 const Schema = z.object({
   flightNumber: z.string().trim().optional(),
   awbNumber: z.string().trim().optional(),
-  airlineCost: z.number().min(0).nullable().optional(),
+  airlineCost: z.number().min(0).max(MAX_MONEY).nullable().optional(),
   costCurrency: z.string().length(3).nullable().optional(),
 });
 

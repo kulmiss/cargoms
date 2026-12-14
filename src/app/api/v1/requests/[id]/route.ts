@@ -18,7 +18,9 @@ export const POST = route({ perm: "requests.decide", feature: "requests" }, asyn
   if (rq.type === "NOT_PICKED_UP" && !d.decision) fail(400, "Please choose: return the item or keep it.");
   const branch = await db.branch.findUniqueOrThrow({ where: { id: rq.branchId }, include: { city: { include: { country: true } } } });
   await db.$transaction(async (tx) => {
-    await tx.ownerRequest.update({ where: { id: rq.id }, data: { status: rq.type === "NOT_PICKED_UP" ? "YES" : d.answer, decision: d.decision ?? null, answerNote: d.note, answeredBy: user.name, answeredAt: new Date() } });
+    // Only one answer counts, even if "Yes" is clicked twice (no double refund).
+    const won = await tx.ownerRequest.updateMany({ where: { id: rq.id, status: "WAITING" }, data: { status: rq.type === "NOT_PICKED_UP" ? "YES" : d.answer, decision: d.decision ?? null, answerNote: d.note, answeredBy: user.name, answeredAt: new Date() } });
+    if (!won.count) fail(400, "This was already answered.");
     if (rq.type === "REFUND" && d.answer === "YES" && rq.amount) {
       // The money goes back to the customer from this branch. It shows in the money check as minus.
       const last = rq.shipment.payments[0];

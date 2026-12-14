@@ -48,14 +48,31 @@ Possible, but more setup. Vercel does not keep files and does not run things all
 
 1. Make a managed **PostgreSQL** database (Neon, Supabase, AWS RDS...). Copy its address into `DATABASE_URL`.
 2. Make **cloud file storage** (Cloudflare R2 or Amazon S3). Set `STORAGE="s3"` and the `S3_...` values.
-3. Import the GitHub project in Vercel. Add all `.env` values in Vercel "Environment Variables". Set `APP_URL` to your domain with `https://`.
+3. Import the GitHub project in Vercel. Add all `.env` values in Vercel "Environment Variables". Set `APP_URL` to your domain with `https://`, and set `TRUST_PROXY="true"` (Vercel sits in front of the app, like Caddy).
 4. Build command: `npx prisma migrate deploy && npx tsx prisma/seed.ts && npm run build`.
 5. Background work: make a **cron job** that calls `https://your-domain/api/v1/cron` every 5 minutes with the header `Authorization: Bearer <CRON_SECRET>`. (Vercel Cron can do this on paid plans. A free outside cron service also works.)
 6. The demo website needs a **second** Vercel project with its own database and `DEMO_MODE="true"`.
 
+## HTTPS is required
+
+On a real web address, the system only works with **https** (the lock in the browser).
+- If `APP_URL` is a real web address with `http://`, the system **will not start**. It prints why.
+- If someone opens the `http://` address, they are sent to `https://`. Saving over plain `http://` is refused.
+- Phones and computers are told to always use https (this is called HSTS).
+- On your own laptop or office network (`localhost`, `192.168...`, `10....`) http still works.
+
+## Two-step login (owner and super admin)
+
+The owner and the super admin log in with **password + a 6-digit code** from an authenticator app on their phone (Google Authenticator, Microsoft Authenticator, Authy...). Other workers use only the password.
+- **First login:** the system shows a picture (QR code). Scan it with the app, type the code, and **save the 10 backup codes** on paper.
+- **Lost phone (owner):** the super admin opens Workers, the owner, then **Reset authenticator app**. The owner sets it up again at the next login.
+- **Lost phone (super admin):** use a backup code. If none are left, run on the server: `docker compose exec app npm run reset-2fa -- +2519xxxxxxxx`
+- 5 wrong codes lock the account for 15 minutes, the same as wrong passwords.
+- The demo website does not ask for the code.
+
 ## Before you open it to all branches (checklist)
 
-- [ ] Log in as super admin. Change the password.
+- [ ] Log in as super admin. Set up the authenticator app and save the backup codes. Change the password.
 - [ ] Settings: company name, logo, color, rules, message texts.
 - [ ] Countries, cities, branches (with map location).
 - [ ] Categories and prices for every route.

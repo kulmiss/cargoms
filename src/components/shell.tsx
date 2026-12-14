@@ -27,6 +27,31 @@ function useNav() {
   })).filter((g) => g.items.length);
 }
 
+/**
+ * Can this person open this page? We use the same rules as the menu.
+ * (The data is always protected by the server too. This stops people from seeing empty pages of other roles.)
+ */
+function usePageBlock(path: string): "perm" | "feature" | null {
+  const { can, on } = useApp();
+  const item = NAV.flatMap((g) => g.items)
+    .filter((i) => (i.href === "/" ? path === "/" : path === i.href || path.startsWith(i.href + "/")))
+    .sort((a, b) => b.href.length - a.href.length)[0];
+  if (!item) return null;
+  if (item.feature && !on(item.feature)) return "feature";
+  if (item.perm && ![item.perm].flat().some(can)) return "perm";
+  return null;
+}
+
+function NotAllowed({ reason }: { reason: "perm" | "feature" }) {
+  return (
+    <div className="card mx-auto mt-10 max-w-md p-6 text-center">
+      <h1 className="text-lg font-semibold">{reason === "perm" ? "You are not allowed to open this page." : "This part of the system is turned off."}</h1>
+      <p className="mt-2 text-sm text-slate-500">{reason === "perm" ? "Your role cannot use this page. If you need it, ask your manager or the owner." : "Ask the super admin to turn it on."}</p>
+      <Link href="/" className="mt-4 inline-block text-sm font-medium text-brand">Go to the home page</Link>
+    </div>
+  );
+}
+
 function Frame({ children }: { children: ReactNode }) {
   const app = useApp();
   const [collapsed, setCollapsed] = useState(app.user.prefs.menu === "icons");
@@ -36,6 +61,7 @@ function Frame({ children }: { children: ReactNode }) {
   const router = useRouter();
 
   useEffect(() => setMobileOpen(false), [path]);
+  const blocked = usePageBlock(path);
   useIdleLogout(app.idleLogoutMinutes);
 
   // Keyboard shortcuts
@@ -75,7 +101,7 @@ function Frame({ children }: { children: ReactNode }) {
       )}
       <div className={clsx("transition-[padding]", collapsed ? "lg:pl-16" : "lg:pl-60")}>
         <Topbar onMenu={() => setMobileOpen(true)} onSearch={() => setSearchOpen(true)} />
-        <main className="mx-auto max-w-[1600px] p-3 sm:p-5">{children}</main>
+        <main className="mx-auto max-w-[1600px] p-3 sm:p-5">{blocked ? <NotAllowed reason={blocked} /> : children}</main>
       </div>
       <QuickSearch open={searchOpen} onClose={() => setSearchOpen(false)} />
     </div>

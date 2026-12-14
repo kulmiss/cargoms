@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "crypto";
 
 // Talks to Twilio (the service that sends WhatsApp and SMS).
 // We use Twilio's web API directly, so no extra package is needed.
+// TWILIO_API_URL is only for tests (a fake Twilio). Leave it empty in real use.
 
 export type SendResult = { ok: true; sid: string; price: number | null; priceUnit: string | null } | { ok: false; error: string; code?: number };
 
@@ -38,7 +39,7 @@ export async function twilioSend(channel: "WHATSAPP" | "SMS", to: string, body: 
   } else form.set("Body", body);
   if (statusCallback) form.set("StatusCallback", statusCallback);
   try {
-    const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+    const res = await fetch(`${(process.env.TWILIO_API_URL || "https://api.twilio.com").replace(/\/$/, "")}/2010-04-01/Accounts/${sid}/Messages.json`, {
       method: "POST",
       headers: { Authorization: "Basic " + Buffer.from(`${sid}:${token}`).toString("base64"), "Content-Type": "application/x-www-form-urlencoded" },
       body: form,

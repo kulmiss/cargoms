@@ -17,7 +17,8 @@ export const POST = route({ public: true }, async ({ req }) => {
   // We do not say if the phone exists, to keep accounts safe.
   if (!user || !user.active) return { ok: true };
   const recent = await db.passwordResetCode.count({ where: { userId: user.id, createdAt: { gt: new Date(Date.now() - 60 * 60_000) } } });
-  if (recent >= 3) fail(429, "Too many codes. Please wait one hour and try again.");
+  // Too many codes: send nothing, but give the same answer (so the answer can't show the phone has an account).
+  if (recent >= 3) return { ok: true };
   const code = makeResetCode();
   await db.passwordResetCode.create({ data: { userId: user.id, codeHash: hashCode(code), expiresAt: new Date(Date.now() + 15 * 60_000) } });
   const s = await getSettings();
@@ -26,6 +27,6 @@ export const POST = route({ public: true }, async ({ req }) => {
   await logActivity({ user, action: "password.reset_code", entity: "user", entityId: user.id, summary: "Asked for a password reset code" });
   // On the demo site there are no real messages, so we show the code.
   if (demo) return { ok: true, demoCode: code };
-  if (!sent) fail(503, "We could not send the SMS now. Ask your manager or the owner to set a new password for you.");
+  if (!sent) await logActivity({ user, action: "password.reset_code_failed", entity: "user", entityId: user.id, summary: "The reset code SMS could not be sent" });
   return { ok: true };
 });

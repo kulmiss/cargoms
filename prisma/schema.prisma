@@ -86,6 +86,12 @@ model User {
   failedLogins Int       @default(0)
   lockedAt     DateTime?
   lastLoginAt  DateTime?
+  // Two-step login with an authenticator app (owner and super admin)
+  totpSecret   String? // secret shared with the app (set during setup)
+  totpOnAt     DateTime? // when the app was set up and checked. null = not set up
+  totpLastStep Int       @default(0) // last code used, so a code can't be used twice
+  backupCodes  String[] // sha256 of one-time backup codes
+  loginTickets LoginTicket[]
   prefs        Json      @default("{}") // last city/branch picked, menu style...
   createdAt    DateTime  @default(now())
   sessions     Session[]
@@ -102,6 +108,18 @@ model Session {
   lastSeenAt DateTime @default(now())
   userAgent  String   @default("")
   ip         String   @default("")
+
+  @@index([userId])
+}
+
+// Password was right, but the authenticator code is still needed (5 minutes).
+model LoginTicket {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
 
   @@index([userId])
 }
@@ -304,6 +322,8 @@ model Shipment {
 
   @@index([originBranchId, createdAt])
   @@index([destBranchId, status])
+  @@index([senderId])
+  @@index([receiverId])
   @@index([status])
   @@index([batchId])
   @@index([createdAt])
@@ -345,6 +365,8 @@ model Payment {
 
   @@index([branchId, dayKey])
   @@index([userId, dayKey])
+  @@index([shipmentId])
+  @@index([dayKey])
 }
 
 model Scan {
@@ -398,6 +420,9 @@ model Batch {
   toCityId     String
   flightNumber String      @default("")
   awbNumber    String      @default("")
+  awbPhotoUrl  String? // photo of the air waybill paper (taken by the driver)
+  driverOutId  String? // driver who takes the batch to the airport
+  driverInId   String? // driver who collects the batch at the arrival airport
   airlineCost  Decimal?    @db.Decimal(14, 2)
   costCurrency String?
   status       BatchStatus @default(AT_BRANCH)
@@ -411,6 +436,8 @@ model Batch {
 
   @@index([branchId, status])
   @@index([toCityId, status])
+  @@index([driverOutId])
+  @@index([driverInId])
 }
 
 // ---------- Owner requests (refunds, returns, not picked up) ----------
@@ -434,6 +461,7 @@ model OwnerRequest {
 
   @@index([status])
   @@index([branchId])
+  @@index([shipmentId])
 }
 
 // ---------- Messages ----------

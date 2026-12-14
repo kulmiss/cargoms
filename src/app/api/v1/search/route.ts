@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { can } from "@/lib/auth";
 import { cleanPhone } from "@/lib/phone";
 import { SHIPMENT_STATUS } from "@/lib/status";
+import { customerScope } from "@/modules/shipments/service";
 
 // Quick search: code, phone or name. Answers while you type.
 export const GET = route({}, async ({ req, user }) => {
@@ -13,14 +14,17 @@ export const GET = route({}, async ({ req, user }) => {
   const isPhone = digits.length >= 4 && /^\+?[\d\s-]+$/.test(q);
   const scope: Prisma.ShipmentWhereInput = user.allBranches ? {} : { OR: [{ originBranchId: user.branchId ?? "" }, { destBranchId: user.branchId ?? "" }] };
 
+  // Speed: first find the matching people (small table), then their items by index.
+  // Joining people inside the item search was slow with many items. We look at the 500 newest matching people.
+  const personWhere: Prisma.CustomerWhereInput = isPhone ? { phone: { contains: digits } } : { name: { contains: q, mode: "insensitive" } };
+  const people = can(user, "shipments.view") ? (await db.customer.findMany({ where: personWhere, select: { id: true }, orderBy: { updatedAt: "desc" }, take: 500 })).map((c) => c.id) : [];
   const shipWhere: Prisma.ShipmentWhereInput = {
     AND: [
       scope,
       {
         OR: [
           { code: { contains: q.toUpperCase() } },
-          ...(isPhone ? [{ sender: { phone: { contains: digits } } }, { receiver: { phone: { contains: digits } } }] : []),
-          ...(!isPhone ? [{ sender: { name: { contains: q, mode: "insensitive" as const } } }, { receiver: { name: { contains: q, mode: "insensitive" as const } } }] : []),
+          ...(people.length ? [{ senderId: { in: people } }, { receiverId: { in: people } }] : []),
         ],
       },
     ],
@@ -30,14 +34,14 @@ export const GET = route({}, async ({ req, user }) => {
       ? db.shipment.findMany({ where: shipWhere, take: 8, orderBy: { createdAt: "desc" }, select: { id: true, code: true, status: true, sender: { select: { name: true } }, receiver: { select: { name: true } } } })
       : [],
     can(user, "customers.view")
-      ? db.customer.findMany({ where: isPhone ? { phone: { contains: digits } } : { name: { contains: q, mode: "insensitive" } }, take: 5, select: { id: true, name: true, phone: true } })
+      ? db.customer.findMany({ where: { AND: [customerScope(user), isPhone ? { phone: { contains: digits } } : { name: { contains: q, mode: "insensitive" } }] }, take: 5, select: { id: true, name: true, phone: true } })
       : [],
     can(user, "users.view")
       ? db.user.findMany({ where: { ...(user.allBranches ? {} : { branchId: user.branchId }), ...(isPhone ? { phone: { contains: digits } } : { name: { contains: q, mode: "insensitive" } }) }, take: 4, select: { id: true, name: true, phone: true } })
       : [],
   ]);
   return {
-    shipments: shipments.map((s) => ({ id: s.id, code: s.code, status: s.status, statusLabel: SHIPMENT_STATUS[s.status].label, sender: s.sender.name, receiver: s.receiver.name })),
+    shipments: shipments.map((s) => ({ id: s.id, code: s.code, status: s.status, statusLabel: SHIPMENT_STATUS[s.status]?.label ?? s.status, sender: s.sender.name, receiver: s.receiver.name })),
     customers,
     workers,
   };

@@ -1,3 +1,4 @@
+import { ipFrom } from "@/lib/https";
 import { NextResponse } from "next/server";
 import { ZodError, type ZodType } from "zod";
 import { getCurrentUser, can, type CurrentUser } from "./auth";
@@ -30,6 +31,7 @@ export function route(opts: Opts, h: (c: any) => Promise<unknown>) {
     const t0 = Date.now();
     let status = 200;
     try {
+      if (crossSite(req)) fail(403, "This request came from another website. Please open the system and try again.");
       const params = (await ctx?.params) ?? {};
       const user = await getCurrentUser();
       if (!opts.public && !user) fail(401, "Please log in again.");
@@ -65,6 +67,27 @@ export function route(opts: Opts, h: (c: any) => Promise<unknown>) {
   };
 }
 
+/**
+ * Stop requests that another website makes with our login cookie (CSRF).
+ * Only changes (POST, PUT, PATCH, DELETE) are checked. Apps that send "Authorization: Bearer" are fine,
+ * because other websites cannot add that header.
+ */
+export function crossSite(req: Request) {
+  if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return false;
+  if (req.headers.get("authorization")?.startsWith("Bearer ")) return false;
+  if (req.headers.get("sec-fetch-site") === "cross-site") return true;
+  const origin = req.headers.get("origin");
+  if (!origin) return false;
+  let host: string;
+  try {
+    host = new URL(origin).host;
+  } catch {
+    return true;
+  }
+  const ours = [req.headers.get("x-forwarded-host"), req.headers.get("host"), process.env.APP_URL ? new URL(process.env.APP_URL).host : null];
+  return !ours.some((h) => h && h.split(",")[0].trim() === host);
+}
+
 export async function body<T>(req: Request, schema: ZodType<T>): Promise<T> {
   let data: unknown;
   try {
@@ -79,6 +102,7 @@ export function query(req: Request) {
   return new URL(req.url).searchParams;
 }
 
+/** The visitor's address, or "" when it can't be known safely (see src/lib/https.ts). */
 export function clientIp(req: Request) {
-  return (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || req.headers.get("x-real-ip") || "";
+  return ipFrom((n) => req.headers.get(n));
 }

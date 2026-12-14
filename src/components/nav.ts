@@ -1,4 +1,4 @@
-import { Home, PackagePlus, Package, HandHelping, ScanLine, PlaneLanding, Plane, Wallet, Users, MessageSquare, BarChart3, ShieldAlert, ScrollText, Building2, Tags, UserCog, KeyRound, Settings, ToggleRight, Inbox, Bell } from "lucide-react";
+import { Home, PackagePlus, Package, HandHelping, ScanLine, PlaneLanding, Plane, Wallet, Users, MessageSquare, BarChart3, ShieldAlert, ScrollText, Building2, Tags, UserCog, KeyRound, Settings, ToggleRight, Inbox, Bell, Truck } from "lucide-react";
 
 export type NavItem = { href: string; label: string; icon: typeof Home; perm?: string | string[]; feature?: string; key?: string };
 export type NavGroup = { label: string; items: NavItem[] };
@@ -11,7 +11,8 @@ export const NAV: NavGroup[] = [
       { href: "/shipments/new", label: "New shipment", icon: PackagePlus, perm: "shipments.create", key: "N" },
       { href: "/shipments", label: "Shipments", icon: Package, perm: "shipments.view" },
       { href: "/pickup", label: "Pick up", icon: HandHelping, perm: "pickup.do", feature: "pickup" },
-      { href: "/scan", label: "Scan", icon: ScanLine, perm: "scan.do", feature: "scan" },
+      { href: "/trips", label: "My trips", icon: Truck, perm: "trips.drive", feature: "drivers" },
+      { href: "/scan", label: "Scan", icon: ScanLine, perm: ["scan.do", "trips.drive"], feature: "scan" },
       { href: "/incoming", label: "Coming to my branch", icon: PlaneLanding, perm: "batches.view", feature: "incoming" },
       { href: "/batches", label: "Flight batches", icon: Plane, perm: ["batches.view", "batches.manage"], feature: "batches" },
       { href: "/money-check", label: "Money check", icon: Wallet, perm: ["moneycheck.do", "moneycheck.view"], feature: "money_check" },

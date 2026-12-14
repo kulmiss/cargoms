@@ -30,6 +30,7 @@ export const PERMISSION_GROUPS: PermGroup[] = [
       { key: "batches.view", label: "See flight batches" },
       { key: "batches.manage", label: "Make and move flight batches" },
       { key: "scan.do", label: "Scan items" },
+      { key: "trips.drive", label: "Driver: take batches to and from the airport" },
     ],
   },
   {
@@ -87,11 +88,15 @@ const MANAGER = [
   "reports.view", "customers.edit",
 ];
 
-const OWNER = ALL_PERMISSIONS.filter((p) => p !== "features.manage" && p !== "countries.manage");
+const OWNER = ALL_PERMISSIONS.filter((p) => p !== "features.manage" && p !== "countries.manage" && p !== "trips.drive");
+
+// The driver only carries batches and scans them at the airport. No money, no prices, no customers.
+const DRIVER = ["trips.drive"];
 
 export const READY_ROLES = [
   { key: "super_admin", name: "Super admin", description: "Builds and runs the system. Can do everything.", permissions: ALL_PERMISSIONS, isSuperAdmin: true, allBranches: true },
   { key: "owner", name: "Owner", description: "Sees all branches. Sets prices, workers and settings.", permissions: OWNER, isSuperAdmin: false, allBranches: true },
   { key: "branch_manager", name: "Branch manager", description: "Runs one branch. Makes flight batches and checks money.", permissions: MANAGER, isSuperAdmin: false, allBranches: false },
   { key: "counter_worker", name: "Counter worker", description: "Works at the counter of one branch.", permissions: COUNTER, isSuperAdmin: false, allBranches: false },
+  { key: "driver", name: "Driver", description: "Takes flight batches to the airport and brings them back. Works for all branches in his city.", permissions: DRIVER, isSuperAdmin: false, allBranches: false },
 ];

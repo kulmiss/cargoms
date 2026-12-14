@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import useSWR from "swr";
-import { Plus, Lock, Unlock, LogOut, KeyRound, UserX, UserCheck } from "lucide-react";
+import { Plus, Lock, Unlock, LogOut, KeyRound, UserX, UserCheck, ShieldOff } from "lucide-react";
 import { api, fetcher } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { Badge, Button, DataList, Empty, Field, Input, Modal, PageHeader, Select, Skeleton, SearchBox, SidePanel, useToast, Confirm } from "@/components/ui";
@@ -100,7 +100,7 @@ function WorkerPanel({ id, onClose, onChanged }: { id: string; onClose: () => vo
   const toast = useToast();
   const [edit, setEdit] = useState(false);
   const [pw, setPw] = useState(false);
-  const [confirm, setConfirm] = useState<null | "off" | "logout">(null);
+  const [confirm, setConfirm] = useState<null | "off" | "logout" | "app">(null);
   const [busy, setBusy] = useState(false);
   const u = data?.user;
   const act = async (fn: () => Promise<unknown>, msg: string) => {
@@ -129,11 +129,13 @@ function WorkerPanel({ id, onClose, onChanged }: { id: string; onClose: () => vo
           <dl className="grid grid-cols-2 gap-3 text-sm">
             <div><dt className="text-xs text-slate-500">Phone</dt><dd>{u.phone}</dd></div>
             <div><dt className="text-xs text-slate-500">Last login</dt><dd>{u.lastLoginAt ? date(u.lastLoginAt, true) : "Never"}</dd></div>
+            {(u.role.isSuperAdmin || u.role.key === "owner") && <div><dt className="text-xs text-slate-500">Authenticator app</dt><dd>{u.totpOnAt ? `On since ${date(u.totpOnAt)}` : "Not set up yet"}</dd></div>}
           </dl>
           <div className="flex flex-wrap gap-2">
             {can("users.manage") && <Button variant="secondary" size="sm" onClick={() => setEdit(true)}>Change details</Button>}
             {u.lockedAt && can("users.unlock") && <Button size="sm" icon={<Unlock className="h-3.5 w-3.5" />} loading={busy} onClick={() => act(() => api(`/users/${id}/unlock`, { method: "POST" }), "Account unlocked.")}>Unlock</Button>}
             {can("users.manage") && <Button variant="secondary" size="sm" icon={<KeyRound className="h-3.5 w-3.5" />} onClick={() => setPw(true)}>Set new password</Button>}
+            {me.isSuperAdmin && u.id !== me.id && u.totpOnAt && <Button variant="secondary" size="sm" icon={<ShieldOff className="h-3.5 w-3.5" />} onClick={() => setConfirm("app")}>Reset authenticator app</Button>}
             {can("users.logoutAll") && <Button variant="secondary" size="sm" icon={<LogOut className="h-3.5 w-3.5" />} onClick={() => setConfirm("logout")}>Log out of all devices</Button>}
             {can("users.manage") && u.id !== me.id && (u.active ? <Button variant="danger" size="sm" icon={<UserX className="h-3.5 w-3.5" />} onClick={() => setConfirm("off")}>Turn off (left company)</Button> : <Button size="sm" icon={<UserCheck className="h-3.5 w-3.5" />} onClick={() => act(() => api(`/users/${id}`, { method: "PATCH", body: { active: true } }), "Account turned on.")}>Turn on again</Button>)}
           </div>
@@ -153,6 +155,7 @@ function WorkerPanel({ id, onClose, onChanged }: { id: string; onClose: () => vo
       {edit && u && <WorkerForm worker={u} onClose={() => setEdit(false)} onSaved={() => { setEdit(false); mutate(); onChanged(); }} />}
       {pw && <SetPassword id={id} onClose={() => setPw(false)} />}
       <Confirm open={confirm === "off"} danger title="Turn off this account?" text="The worker cannot log in any more. All their history stays saved. You can turn it on again later." yes="Yes, turn off" loading={busy} onNo={() => setConfirm(null)} onYes={() => act(() => api(`/users/${id}`, { method: "PATCH", body: { active: false } }), "Account turned off.")} />
+      <Confirm open={confirm === "app"} danger title="Reset the authenticator app?" text="Do this only if the phone is lost or changed. The person is logged out now. At the next login they set up the app again and get new backup codes." yes="Yes, reset" loading={busy} onNo={() => setConfirm(null)} onYes={() => act(() => api(`/users/${id}/2fa-reset`, { method: "POST" }), "Authenticator app reset.")} />
       <Confirm open={confirm === "logout"} title="Log out of all devices?" text="The worker must log in again on every phone and computer." yes="Yes, log out" loading={busy} onNo={() => setConfirm(null)} onYes={() => act(() => api(`/users/${id}/logout-all`, { method: "POST" }), "Logged out of all devices.")} />
     </SidePanel>
   );

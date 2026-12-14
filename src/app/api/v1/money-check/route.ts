@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_MONEY } from "@/lib/limits";
 import { route, body, query, fail } from "@/lib/api";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
@@ -15,7 +16,7 @@ export const GET = route({ perm: ["moneycheck.do", "moneycheck.view"], feature: 
 const Schema = z.object({
   branchId: z.string().optional(),
   day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  lines: z.array(z.object({ userId: z.string(), paymentTypeId: z.string(), currency: z.string(), counted: z.number().min(0).nullable() })),
+  lines: z.array(z.object({ userId: z.string(), paymentTypeId: z.string(), currency: z.string(), counted: z.number().min(0).max(MAX_MONEY).nullable() })),
   note: z.string().default(""),
 });
 

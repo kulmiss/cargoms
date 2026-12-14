@@ -1,4 +1,5 @@
 # Checks every change: types, tests and a full build.
+# Then the API tests and the browser tests run against a real test copy of the app.
 name: Check
 on:
   push:
@@ -17,3 +18,47 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  app-tests:
+    # The real app with a test database. Twilio is fake (no real messages).
+    runs-on: ubuntu-latest
+    needs: check
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: cargoms_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 3s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/cargoms_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx prisma generate
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Start the test app
+        run: |
+          nohup scripts/test-server.sh > test-app.log 2>&1 &
+          for i in $(seq 1 120); do curl -sf http://localhost:3100/api/health && exit 0; sleep 1; done
+          cat test-app.log; exit 1
+      - name: API tests
+        run: npm run test:api
+      - name: Browser tests
+        run: npm run test:e2e
+      - name: Save the app log and browser report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-output
+          path: |
+            test-app.log
+            playwright-report/
+            test-results/

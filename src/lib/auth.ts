@@ -5,7 +5,7 @@ import { db } from "./db";
 import { getSettings } from "./settings";
 
 export const SESSION_COOKIE = "cms_session";
-export const MAX_WRONG_PASSWORDS = 5;
+export { MAX_WRONG_PASSWORDS } from "./login-guard";
 
 export type CurrentUser = {
   id: string;

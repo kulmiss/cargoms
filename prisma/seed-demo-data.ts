@@ -96,7 +96,7 @@ export async function seedDemoData(db: PrismaClient, ctx: { branches: Record<str
         const r = rnd();
         if (d >= 6) status = r < 0.86 ? "PICKED_UP" : r < 0.96 ? "READY" : "CANCELLED";
         else if (d >= 3) status = r < 0.5 ? "PICKED_UP" : r < 0.85 ? "READY" : "ARRIVED";
-        else if (d >= 1) status = r < 0.2 ? "READY" : r < 0.55 ? "FLYING" : r < 0.8 ? "AT_AIRPORT" : "IN_BATCH";
+        else if (d >= 1) status = r < 0.2 ? "READY" : r < 0.8 ? "AT_AIRPORT" : "IN_BATCH";
         else status = r < 0.7 ? "SAVED" : "IN_BATCH";
         const sender = pick(customers.filter((c) => c.country === o.city.country.code));
         const receiver = pick(customers.filter((c) => c.country === dest.city.country.code && c.id !== sender?.id));
@@ -114,23 +114,22 @@ export async function seedDemoData(db: PrismaClient, ctx: { branches: Record<str
         const past = new Date(now - 10 * 60_000);
         if (status === "PICKED_UP" && tPick > past) status = "READY";
         if (status === "READY" && tIn > past) status = "ARRIVED";
-        if (status === "ARRIVED" && tArr > past) status = "FLYING";
-        if (status === "FLYING" && tFly > past) status = "AT_AIRPORT";
+        if (status === "ARRIVED" && tArr > past) status = "AT_AIRPORT";
         if (status === "AT_AIRPORT" && tOut > past) status = "IN_BATCH";
         const after = (s: string[]) => s.includes(status);
-        const moved = after(["AT_AIRPORT", "FLYING", "ARRIVED", "READY", "PICKED_UP"]);
+        const moved = after(["AT_AIRPORT", "ARRIVED", "READY", "PICKED_UP"]);
         let batchId: string | null = null;
         if (moved || status === "IN_BATCH") {
           const key = `${o.id}|${dest.cityId}|${d}|${status === "IN_BATCH" ? "open" : "x"}`;
           batchId = batchKey.get(key) ?? null;
           if (!batchId) {
-            const bStatus = status === "IN_BATCH" ? "AT_BRANCH" : status === "AT_AIRPORT" ? "AT_AIRPORT" : status === "FLYING" ? "FLYING" : status === "ARRIVED" ? "ARRIVED" : "DONE";
+            const bStatus = status === "IN_BATCH" ? "AT_BRANCH" : status === "AT_AIRPORT" ? "AT_AIRPORT" : status === "ARRIVED" ? "ARRIVED" : "DONE";
             const bt = await db.batch.create({
               data: {
                 code: `B-${o.city.code}-${String(batchNo++).padStart(4, "0")}`, branchId: o.id, toCityId: dest.cityId, flightNumber: `ET ${int(100, 999)}`, awbNumber: `071-${int(10000000, 99999999)}`,
                 airlineCost: moved ? int(8, 40) * 100 * RATE[o.city.country.currencies[0]] : null, costCurrency: o.city.country.currencies[0], status: bStatus as never,
                 createdById: o.users.find((u) => u.roleId)?.id ?? w.id, createdAt: created,
-                atAirportAt: moved ? tOut : null, flyingAt: after(["FLYING", "ARRIVED", "READY", "PICKED_UP"]) ? tFly : null, arrivedAt: after(["ARRIVED", "READY", "PICKED_UP"]) ? tArr : null, doneAt: after(["READY", "PICKED_UP"]) ? tIn : null,
+                atAirportAt: moved ? tOut : null, flyingAt: null, arrivedAt: after(["ARRIVED", "READY", "PICKED_UP"]) ? tArr : null, doneAt: after(["READY", "PICKED_UP"]) ? tIn : null,
               },
             });
             batchId = bt.id;

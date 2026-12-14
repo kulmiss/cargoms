@@ -39,9 +39,10 @@ export const POST = route({ perm: "pickup.do", feature: "pickup" }, async ({ req
   const pickedUpBy = d.who === "receiver" ? "receiver" : `${d.otherName} (receiver agreed by ${d.approvedHow === "SMS" ? "SMS" : "call"})`;
   const now = new Date();
   await db.$transaction(async (tx) => {
+    // Only one click can win. If money is due, it must still be unpaid (no payment taken in the meantime).
+    const upd = await tx.shipment.updateMany({ where: { id: sh.id, status: "READY", ...(due > 0 ? { paid: false } : {}) }, data: { status: "PICKED_UP", pickedUpAt: now, pickedUpBy, paid: true } });
+    if (!upd.count) fail(409, "This item was just picked up or paid by someone else. Please open it again.");
     if (due > 0) await recordPayment(tx, { shipmentId: sh.id, branchId: sh.destBranchId, timeZone: sh.destBranch.city.country.timeZone, user, amount: due, currency: sh.currency, paymentTypeId: d.payment!.paymentTypeId, proofUrl: d.payment!.proofUrl });
-    const upd = await tx.shipment.updateMany({ where: { id: sh.id, status: "READY" }, data: { status: "PICKED_UP", pickedUpAt: now, pickedUpBy, paid: true } });
-    if (!upd.count) fail(409, "This item was just picked up by someone else.");
     await tx.scan.create({ data: { shipmentId: sh.id, step: "PICKED_UP", branchId: sh.destBranchId, userId: user.id, userName: user.name } });
   });
   await logActivity({ user, action: "pickup.done", entity: "shipment", entityId: sh.id, summary: `Gave ${sh.code} to ${d.who === "receiver" ? `the receiver (${sh.receiver.name})` : pickedUpBy}${due > 0 ? `, took ${due} ${sh.currency}` : ""}`, after: { pickedUpBy, paid: due }, branchId: sh.destBranchId });

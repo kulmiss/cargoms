@@ -1,5 +1,5 @@
-import type { Prisma } from "@prisma/client";
-import { route, body, query } from "@/lib/api";
+import { ShipmentStatus, type Prisma } from "@prisma/client";
+import { route, body, query, fail } from "@/lib/api";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
 import { cleanPhone } from "@/lib/phone";
@@ -7,7 +7,10 @@ import { toNum } from "@/lib/money";
 import { ShipmentSchema } from "@/modules/shipments/schema";
 import { createShipment, shipmentScope } from "@/modules/shipments/service";
 import { notifySaved } from "@/modules/messages/notify";
+import { boxCounts } from "@/modules/shipments/counts";
 import { forgetSessions } from "@/lib/auth";
+
+const SHIPMENT_STATUSES: string[] = Object.values(ShipmentStatus);
 
 export const GET = route({ perm: "shipments.view" }, async ({ req, user }) => {
   const q = query(req);
@@ -21,10 +24,13 @@ export const GET = route({ perm: "shipments.view" }, async ({ req, user }) => {
   if (status === "OPEN") and.push({ status: { in: ["SAVED", "IN_BATCH", "AT_AIRPORT", "FLYING", "ARRIVED", "READY"] } });
   else if (status === "LATE") and.push({ lateAlertAt: { not: null }, status: { in: ["SAVED", "IN_BATCH", "AT_AIRPORT", "FLYING", "ARRIVED"] } });
   else if (status === "NOT_PICKED_UP") and.push({ notPickedUpAt: { not: null }, status: "READY" });
-  else if (status) and.push({ status: status as never });
+  else if (status && SHIPMENT_STATUSES.includes(status)) and.push({ status: status as never });
+  else if (status) fail(400, "Unknown status.");
   if (q.get("unpaid") === "1") and.push({ paid: false, status: { notIn: ["CANCELLED", "RETURNED"] } });
   if (q.get("archived") !== "1" && !q.get("q")) and.push({ archived: false });
   const from = q.get("from"), to = q.get("to");
+  if (from && !/^\d{4}-\d{2}-\d{2}$/.test(from)) fail(400, "Bad date.");
+  if (to && !/^\d{4}-\d{2}-\d{2}$/.test(to)) fail(400, "Bad date.");
   if (from) and.push({ createdAt: { gte: new Date(from) } });
   if (to) and.push({ createdAt: { lte: new Date(to + "T23:59:59Z") } });
   const s = q.get("q")?.trim();
@@ -38,8 +44,8 @@ export const GET = route({ perm: "shipments.view" }, async ({ req, user }) => {
       ],
     });
   }
-  const page = Math.max(1, Number(q.get("page") ?? 1));
-  const take = Math.min(100, Number(q.get("take") ?? 50));
+  const page = Math.max(1, Math.floor(Number(q.get("page"))) || 1);
+  const take = Math.min(100, Math.max(1, Math.floor(Number(q.get("take"))) || 50));
   const where = { AND: and };
   const [rows, total] = await Promise.all([
     db.shipment.findMany({
@@ -53,12 +59,12 @@ export const GET = route({ perm: "shipments.view" }, async ({ req, user }) => {
         destBranch: { select: { id: true, name: true, city: { select: { code: true, name: true } } } },
         sender: { select: { name: true, phone: true } },
         receiver: { select: { name: true, phone: true } },
-        _count: { select: { boxes: true } },
       },
     }),
     db.shipment.count({ where }),
   ]);
-  return { shipments: rows.map((r) => ({ ...r, total: toNum(r.total) })), total, page, pages: Math.ceil(total / take) };
+  const boxes = await boxCounts(rows.map((r) => r.id));
+  return { shipments: rows.map((r) => ({ ...r, total: toNum(r.total), _count: { boxes: boxes[r.id] ?? 0 } })), total, page, pages: Math.ceil(total / take) };
 });
 
 export const POST = route({ perm: "shipments.create" }, async ({ req, user }) => {

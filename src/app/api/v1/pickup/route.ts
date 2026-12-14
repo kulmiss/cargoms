@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { cleanPhone } from "@/lib/phone";
 import { toNum, round2 } from "@/lib/money";
 import { parseScan } from "@/modules/scan/parse";
+import { boxCounts } from "@/modules/shipments/counts";
 
 // Find items to give out at my branch: by code, by scan, or by receiver phone.
 export const GET = route({ perm: "pickup.do", feature: "pickup" }, async ({ req, user }) => {
@@ -20,9 +21,10 @@ export const GET = route({ perm: "pickup.do", feature: "pickup" }, async ({ req,
     where,
     orderBy: { readyAt: "desc" },
     take: q ? 20 : 50,
-    select: { id: true, code: true, status: true, readyAt: true, notPickedUpAt: true, decision: true, payer: true, total: true, currency: true, receiver: { select: { name: true, phone: true } }, originBranch: { select: { name: true, city: { select: { name: true } } } }, payments: { select: { amount: true } }, _count: { select: { boxes: true } } },
+    select: { id: true, code: true, status: true, readyAt: true, notPickedUpAt: true, decision: true, payer: true, total: true, currency: true, receiver: { select: { name: true, phone: true } }, originBranch: { select: { name: true, city: { select: { name: true } } } }, payments: { select: { amount: true } } },
   });
+  const boxes = await boxCounts(rows.map((r) => r.id));
   return {
-    shipments: rows.map(({ payments, ...r }) => ({ ...r, total: toNum(r.total), due: round2(toNum(r.total) - payments.reduce((t, p) => t + toNum(p.amount), 0)) })),
+    shipments: rows.map(({ payments, ...r }) => ({ ...r, _count: { boxes: boxes[r.id] ?? 0 }, total: toNum(r.total), due: round2(toNum(r.total) - payments.reduce((t, p) => t + toNum(p.amount), 0)) })),
   };
 });

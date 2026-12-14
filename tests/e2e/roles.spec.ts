@@ -1,0 +1,80 @@
+// Login as each role, and check that a role cannot open the pages of another role.
+import { test, expect } from "@playwright/test";
+import { loginAs } from "./helpers";
+test.setTimeout(90_000); // the authenticator code can need up to 30 seconds to change
+
+const ROLES = [
+  { who: "super admin", phone: "+251900000000", sees: ["Feature Switches", "Prices", "Workers"], notSees: [] as string[] },
+  { who: "owner", phone: "0911000001", sees: ["Prices", "Workers", "Reports"], notSees: ["Feature Switches"] },
+  { who: "branch manager", phone: "0911000010", sees: ["Flight batches", "Money check", "Workers"], notSees: ["Prices", "Settings", "Feature Switches"] },
+  { who: "counter worker", phone: "0911000011", sees: ["New shipment", "Pick up", "Scan"], notSees: ["Money check", "Workers", "Prices", "Reports"] },
+  { who: "driver", phone: "0911000060", sees: ["My trips", "Scan"], notSees: ["New shipment", "Shipments", "Customers", "Prices", "Money check"] },
+];
+
+for (const r of ROLES) {
+  test(`${r.who} can log in and sees only their menu`, async ({ browser }) => {
+    const page = await loginAs(browser, r.phone);
+    const menu = page.getByRole("navigation");
+    for (const s of r.sees) await expect(menu.getByRole("link", { name: s, exact: true })).toBeVisible();
+    for (const s of r.notSees) await expect(menu.getByRole("link", { name: s, exact: true })).toHaveCount(0);
+  });
+}
+
+const BLOCKED = [
+  { who: "driver", phone: "0911000060", pages: ["/prices", "/workers", "/shipments", "/money-check", "/customers", "/settings"] },
+  { who: "counter worker", phone: "0911000011", pages: ["/prices", "/workers", "/money-check", "/reports", "/features", "/roles"] },
+  { who: "branch manager", phone: "0911000010", pages: ["/prices", "/settings", "/features", "/watchdog"] },
+];
+
+for (const b of BLOCKED) {
+  test(`${b.who} typing the address of another role's page sees "not allowed"`, async ({ browser }) => {
+    const page = await loginAs(browser, b.phone);
+    for (const path of b.pages) {
+      await page.goto(path);
+      await expect(page.getByText("You are not allowed to open this page."), path).toBeVisible();
+      await expect(page.locator("main table"), path).toHaveCount(0);
+    }
+  });
+}
+
+test("wrong password shows a clear message (without saying if the phone has an account), 5 wrong passwords show the lock time", async ({ page }) => {
+  await page.goto("/login");
+  const phone = "+251911000015"; // Merkato manager (not used by other tests)
+  for (let i = 0; i < 5; i++) {
+    await page.getByPlaceholder("0911 223 344").fill(phone);
+    await page.locator("input[type=password]").fill("wrong-" + i);
+    await page.getByRole("button", { name: "Log in" }).click();
+    await expect(page.getByText(i < 4 ? /Wrong phone number or password/ : /locked for 15 minutes/)).toBeVisible();
+  }
+});
+
+test("new owner: sets up the authenticator app, sees backup codes, then logs in", async ({ page }) => {
+  // The super admin makes a new owner (through the API, to keep the test short).
+  const { login, call, branch, freshCode, PHONES } = await import("../api/helpers");
+  const sa = await login(PHONES.superAdmin);
+  const roles = (await call(sa, "GET", "/roles")).data.roles;
+  const phone = "+2519" + String(Math.floor(Math.random() * 1e8)).padStart(8, "0");
+  const made = await call(sa, "POST", "/users", { name: "New Owner", phone, password: "owner-pass-1", roleId: roles.find((r: any) => r.key === "owner").id, branchId: (await branch("Bole")).id });
+  expect(made.status).toBe(200);
+
+  await page.goto("/login");
+  await page.getByPlaceholder("0911 223 344").fill(phone);
+  await page.locator("input[type=password]").fill("owner-pass-1");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.getByRole("heading", { name: "Set up your app" })).toBeVisible();
+  await expect(page.getByAltText("QR code for the authenticator app")).toBeVisible();
+  await page.screenshot({ path: "test-results/two-step-setup.png" });
+  const secret = (await page.getByTestId("totp-secret").textContent())!.trim();
+
+  await page.getByPlaceholder("123456").fill("000000");
+  await page.getByRole("button", { name: "Turn on" }).click();
+  await expect(page.getByText(/Wrong code/)).toBeVisible();
+
+  await page.getByPlaceholder("123456").fill(await freshCode(phone, secret));
+  await page.getByRole("button", { name: "Turn on" }).click();
+  await expect(page.getByRole("heading", { name: "Your app is on" })).toBeVisible();
+  await expect(page.getByTestId("backup-codes").locator("span")).toHaveCount(10);
+  await page.screenshot({ path: "test-results/two-step-backup-codes.png" });
+  await page.getByRole("button", { name: "I saved them. Continue" }).click();
+  await expect(page.getByRole("navigation")).toBeVisible();
+});

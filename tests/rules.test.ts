@@ -116,4 +116,9 @@ describe("ready roles", () => {
     expect(hasPerm("OWNER", "features.manage")).toBe(false);
     expect(hasPerm("OWNER", "reports.export")).toBe(true);
   });
+  it("driver only drives: no money, no prices, no customers", () => {
+    expect(hasPerm("DRIVER", "trips.drive")).toBe(true);
+    for (const p of ["payments.take", "shipments.view", "customers.view", "prices.manage", "moneycheck.do", "scan.do"]) expect(hasPerm("DRIVER", p)).toBe(false);
+    expect(hasPerm("OWNER", "trips.drive")).toBe(false);
+  });
 });

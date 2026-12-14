@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_MONEY } from "@/lib/limits";
 import { route, body, query, fail } from "@/lib/api";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
@@ -17,7 +18,7 @@ export const GET = route({ perm: "prices.manage" }, async ({ req }) => {
 const Schema = z.object({
   fromCityId: z.string(),
   toCityId: z.string(),
-  items: z.array(z.object({ categoryId: z.string(), currency: z.string().length(3), amount: z.number().min(0).nullable() })),
+  items: z.array(z.object({ categoryId: z.string(), currency: z.string().length(3), amount: z.number().min(0).max(MAX_MONEY).nullable() })),
 });
 
 // Only the owner and super admin can change prices.

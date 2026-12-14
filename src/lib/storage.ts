@@ -17,6 +17,58 @@ export function uploadDir() {
   return path.resolve(/*turbopackIgnore: true*/ process.env.UPLOAD_DIR || "./uploads");
 }
 
+/** What kind of picture is this? We read the first bytes of the file. Returns null if it is not a picture we accept. */
+export function sniffImage(data: Buffer, allowSvg = false): string | null {
+  if (data.length >= 3 && data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff) return "image/jpeg";
+  if (data.length >= 8 && data.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "image/png";
+  if (data.length >= 12 && data.subarray(0, 4).toString("latin1") === "RIFF" && data.subarray(8, 12).toString("latin1") === "WEBP") return "image/webp";
+  if (allowSvg) {
+    const t = data.toString("utf8").slice(0, 200_000).toLowerCase();
+    const looksSvg = startsWithSvgTag(t);
+    const unsafe = /<script|<foreignobject|javascript:|\son[a-z]+\s*=|<iframe|<embed|<object|xlink:href\s*=\s*["']?(?!#)/.test(t);
+    if (looksSvg && !unsafe) return "image/svg+xml";
+  }
+  return null;
+}
+
+/** Does the text start with <svg (after an optional <?xml ...?>, comments and <!doctype svg>)?
+ * Done step by step, not with one big pattern: a big pattern can take minutes on a bad file
+ * and freeze the server (this is called "ReDoS"). */
+function startsWithSvgTag(t: string) {
+  let i = 0;
+  const skipSpace = () => {
+    while (i < t.length && /\s/.test(t[i])) i++;
+  };
+  skipSpace();
+  if (t.startsWith("<?xml", i)) {
+    const end = t.indexOf(">", i);
+    if (end < 0) return false;
+    i = end + 1;
+    skipSpace();
+  }
+  while (t.startsWith("<!--", i)) {
+    const end = t.indexOf("-->", i + 4);
+    if (end < 0) return false;
+    i = end + 3;
+    skipSpace();
+  }
+  if (t.startsWith("<!doctype svg", i)) {
+    const end = t.indexOf(">", i);
+    if (end < 0) return false;
+    i = end + 1;
+    skipSpace();
+  }
+  return t.startsWith("<svg", i) && (i + 4 === t.length || /[\s>/]/.test(t[i + 4]));
+}
+
+/** Is this one of our own uploaded files? (For links saved with payments and boxes.) */
+export function isOurFile(url: string | null | undefined) {
+  if (!url) return true;
+  if (/^\/api\/v1\/files\/(proof|items|branding)\/[\w./-]+$/.test(url) && !url.includes("..")) return true;
+  const base = process.env.S3_PUBLIC_URL?.replace(/\/$/, "");
+  return !!base && url.startsWith(base + "/") && !url.includes("..");
+}
+
 export async function saveFile(folder: string, type: string, data: Buffer): Promise<string> {
   const ext = ALLOWED.get(type);
   if (!ext) throw new Error("Only photos (JPG, PNG, WEBP, SVG) are allowed.");
@@ -33,10 +85,21 @@ export async function saveFile(folder: string, type: string, data: Buffer): Prom
   return `/api/v1/files/${name}`;
 }
 
+/** A safe file name like "proof/2026-12/abc.png", or null. No "..", no "\\", only our 3 folders. */
+export function cleanFileName(name: string) {
+  const parts = name.split("/");
+  if (name.includes("\\") || name.includes("\0") || parts.length < 2) return null;
+  if (parts.some((p) => p === "" || p === "." || p === "..")) return null;
+  if (!["proof", "items", "branding"].includes(parts[0])) return null;
+  return parts.join("/");
+}
+
 export async function readLocalFile(name: string) {
-  const safe = path.normalize(name).replace(/^(\.\.(\/|\\|$))+/, "");
-  const full = path.join(/*turbopackIgnore: true*/ uploadDir(), safe);
-  if (!full.startsWith(uploadDir())) throw new Error("Bad path");
+  const safe = cleanFileName(name);
+  if (!safe) throw new Error("Bad path");
+  const dir = uploadDir();
+  const full = path.join(/*turbopackIgnore: true*/ dir, safe);
+  if (!full.startsWith(dir + path.sep)) throw new Error("Bad path");
   if (process.env.STORAGE === "s3") return s3Get(safe);
   return readFile(full);
 }
