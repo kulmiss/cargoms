@@ -8,19 +8,21 @@ import { useApp } from "@/components/app-context";
 import { BATCH_STATUS } from "@/lib/status";
 import { Alert, Badge, Button, Checkbox, Confirm, Field, Input, Modal, PageHeader, Select, Skeleton, clsx, useToast } from "@/components/ui";
 import { ShipmentPanel, StatusBadge } from "@/modules/shipments/detail";
+import { PickDriver } from "@/modules/drivers/pick";
 
-const STEPS = ["AT_BRANCH", "AT_AIRPORT", "FLYING", "ARRIVED", "DONE"];
+const STEPS = ["AT_BRANCH", "AT_AIRPORT", "ARRIVED", "DONE"];
 
 export default function BatchPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { data, mutate } = useSWR(`/batches/${id}`, fetcher);
-  const { date } = useApp();
+  const { date, on } = useApp();
   const toast = useToast();
   const [adding, setAdding] = useState(false);
-  const [move, setMove] = useState<null | "AT_AIRPORT" | "FLYING">(null);
+  const [move, setMove] = useState<null | "AT_AIRPORT">(null);
   const [busy, setBusy] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [editCost, setEditCost] = useState(false);
+  const [pick, setPick] = useState<null | "OUT" | "IN">(null);
   if (!data) return <Skeleton rows={8} />;
   const { batch: b, shipments, canManage } = data;
   const stepIdx = STEPS.indexOf(b.status);
@@ -46,7 +48,6 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
         actions={<>
           <a href={`/print/batch/${b.id}`} target="_blank" rel="noreferrer"><Button variant="secondary" icon={<Printer className="h-4 w-4" />}>Print item list</Button></a>
           {canManage && b.status === "AT_BRANCH" && <Button icon={<PackageCheck className="h-4 w-4" />} onClick={() => setMove("AT_AIRPORT")}>Given to airline</Button>}
-          {canManage && b.status === "AT_AIRPORT" && <Button icon={<Plane className="h-4 w-4" />} onClick={() => setMove("FLYING")}>Plane left</Button>}
         </>}
       />
 
@@ -69,6 +70,13 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
           <div><div className="text-xs text-slate-500">Airline cost</div><div className="font-medium">{b.airlineCost != null ? `${b.airlineCost} ${b.costCurrency ?? ""}` : "—"} {canManage && <button onClick={() => setEditCost(true)} className="ml-1 text-xs text-brand hover:underline">change</button>}</div></div>
           <div><div className="text-xs text-slate-500">Boxes</div><div className="font-medium">{boxes.length} · out {outN} · in {inN}</div></div>
         </div>
+        {on("drivers") && (
+          <div className="mt-3 grid gap-3 border-t border-slate-100 pt-3 text-sm sm:grid-cols-4 dark:border-slate-800">
+            <div><div className="text-xs text-slate-500">Driver to the airport</div><div className="font-medium">{b.driverOutName ?? "—"} {canManage && b.status === "AT_BRANCH" && <button onClick={() => setPick("OUT")} className="ml-1 text-xs text-brand hover:underline">change</button>}</div></div>
+            <div><div className="text-xs text-slate-500">Driver from the airport</div><div className="font-medium">{b.driverInName ?? "—"} {data.canPickInDriver && b.status !== "DONE" && <button onClick={() => setPick("IN")} className="ml-1 text-xs text-brand hover:underline">change</button>}</div></div>
+            {b.awbPhotoUrl && <div><div className="text-xs text-slate-500">Waybill photo</div><a href={b.awbPhotoUrl} target="_blank" rel="noreferrer" className="font-medium text-brand hover:underline">Open photo</a></div>}
+          </div>
+        )}
       </div>
 
       {missing.length > 0 && (
@@ -109,8 +117,9 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
           </div>
         )}
       </div>
+      {pick && <PickDriver batchId={b.id} side={pick} cityId={pick === "OUT" ? b.branch.cityId : b.toCityId} current={pick === "OUT" ? b.driverOutId : b.driverInId} onClose={() => setPick(null)} onSaved={() => { setPick(null); mutate(); }} />}
       {adding && <AddItems batchId={id} available={data.available} onClose={() => setAdding(false)} onDone={() => { setAdding(false); mutate(); }} />}
-      <Confirm open={!!move} title={move === "AT_AIRPORT" ? "Given to the airline?" : "Has the plane left?"} text={move === "AT_AIRPORT" ? `All ${shipments.length} items will show "At airport". ${outN < boxes.length ? `Only ${outN} of ${boxes.length} boxes were scanned. The rest will be marked as given too.` : ""}` : "All items will show \"Flying\". The pickup branch will see them coming."} yes="Yes" loading={busy} onNo={() => setMove(null)} onYes={doMove} />
+      <Confirm open={!!move} title="Given to the airline?" text={`All ${shipments.length} items will show "At airport". The pickup branch will see them coming. ${outN < boxes.length ? `Only ${outN} of ${boxes.length} boxes were scanned. The rest will be marked as given too.` : ""}`} yes="Yes" loading={busy} onNo={() => setMove(null)} onYes={doMove} />
       {editCost && <CostModal b={b} onClose={() => setEditCost(false)} onSaved={() => { setEditCost(false); mutate(); }} />}
       {openId && <ShipmentPanel id={openId} onClose={() => setOpenId(null)} onChanged={() => mutate()} />}
     </div>

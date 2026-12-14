@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import { Plus, Plane } from "lucide-react";
 import { api, fetcher } from "@/lib/client";
+import { useDrivers } from "@/modules/drivers/pick";
 import { useApp } from "@/components/app-context";
 import { BATCH_STATUS } from "@/lib/status";
 import { Badge, Button, DataList, Empty, Field, Input, Modal, PageHeader, Select, Skeleton, Tabs, useToast } from "@/components/ui";
@@ -38,23 +39,33 @@ export default function BatchesPage() {
 }
 
 function NewBatch({ onClose, onMade }: { onClose: () => void; onMade: (id: string) => void }) {
-  const { user } = useApp();
+  const { user, on } = useApp();
   const { data: c } = useSWR("/cities", fetcher);
   const { data: br } = useSWR(user.allBranches ? "/branches" : null, fetcher);
   const [branchId, setBranchId] = useState(user.branchId ?? "");
   const [toCityId, setTo] = useState("");
   const [flightNumber, setFlight] = useState("");
   const [awbNumber, setAwb] = useState("");
+  const [driverOutId, setDriver] = useState("");
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const myCity = user.allBranches ? br?.branches?.find((b: any) => b.id === branchId)?.cityId : user.cityId;
+  const { data: dr } = useDrivers(myCity, on("drivers"));
   return (
-    <Modal open onClose={onClose} title="New flight batch" footer={<Button loading={busy} onClick={async () => { setBusy(true); try { const r = await api("/batches", { body: { branchId, toCityId, flightNumber, awbNumber } }); toast.ok(`Batch ${r.batch.code} made.`); onMade(r.batch.id); } catch (e: any) { toast.error(e.message); } finally { setBusy(false); } }}>Make batch</Button>}>
+    <Modal open onClose={onClose} title="New flight batch" footer={<Button loading={busy} onClick={async () => { setBusy(true); try { const r = await api("/batches", { body: { branchId, toCityId, flightNumber, awbNumber, driverOutId: driverOutId || null } }); toast.ok(`Batch ${r.batch.code} made.`); onMade(r.batch.id); } catch (e: any) { toast.error(e.message); } finally { setBusy(false); } }}>Make batch</Button>}>
       <div className="space-y-3">
         {user.allBranches && <Field label="Sending branch"><Select value={branchId} onChange={(e) => setBranchId(e.target.value)}><option value="">— Pick —</option>{br?.branches?.map((b: any) => <option key={b.id} value={b.id}>{b.name}, {b.city.name}</option>)}</Select></Field>}
         <Field label="To city" hint="One batch goes to one city only."><Select value={toCityId} onChange={(e) => setTo(e.target.value)}><option value="">— Pick city —</option>{c?.cities?.filter((x: any) => x.id !== myCity).map((x: any) => <option key={x.id} value={x.id}>{x.name} ({x.code})</option>)}</Select></Field>
         <Field label="Flight number" hint="You can add it later. Needed before going to the airport."><Input value={flightNumber} onChange={(e) => setFlight(e.target.value.toUpperCase())} placeholder="ET 108" /></Field>
-        <Field label="Air waybill number (airline paper number)" hint="You can add it later."><Input value={awbNumber} onChange={(e) => setAwb(e.target.value)} placeholder="071-12345675" /></Field>
+        <Field label="Air waybill number (airline paper number)" hint="You can add it later. The driver can also type it at the airport."><Input value={awbNumber} onChange={(e) => setAwb(e.target.value)} placeholder="071-12345675" /></Field>
+        {on("drivers") && myCity && (
+          <Field label="Driver to the airport" hint={dr?.drivers?.length === 1 ? `If you leave this empty, ${dr.drivers[0].name} is picked (the only driver in your city).` : "You can pick the driver later."}>
+            <Select value={driverOutId} onChange={(e) => setDriver(e.target.value)}>
+              <option value="">— Later —</option>
+              {dr?.drivers?.map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}
+            </Select>
+          </Field>
+        )}
       </div>
     </Modal>
   );

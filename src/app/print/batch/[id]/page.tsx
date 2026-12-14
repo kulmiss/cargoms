@@ -5,6 +5,7 @@ import { getSettings } from "@/lib/settings";
 import { formatDate } from "@/lib/dates";
 import { toNum } from "@/lib/money";
 import { loadBatch } from "@/modules/batches/service";
+import { driverNames } from "@/modules/drivers/service";
 import { PrintButton } from "./print-button";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +20,7 @@ export default async function ManifestPage({ params }: { params: Promise<{ id: s
   const st = await getSettings();
   const items = await db.shipment.findMany({ where: { batchId: batch.id, status: { not: "CANCELLED" } }, orderBy: { code: "asc" }, include: { boxes: { orderBy: { number: "asc" } }, destBranch: true } });
   const tz = batch.branch.city.country.timeZone;
+  const drivers = await driverNames([batch.driverOutId, batch.driverInId]);
   const totalBoxes = items.reduce((t, s) => t + s.boxes.length, 0);
   const totalKg = items.reduce((t, s) => t + s.boxes.reduce((x, b) => x + (b.weightKg ? toNum(b.weightKg) : 0), 0), 0);
   return (
@@ -35,6 +37,7 @@ export default async function ManifestPage({ params }: { params: Promise<{ id: s
             <div className="font-mono text-lg font-bold">{batch.code}</div>
             <div>Flight: <b>{batch.flightNumber || "________"}</b></div>
             <div>Air waybill: <b>{batch.awbNumber || "________"}</b></div>
+            {batch.driverOutId && <div>Driver: <b>{drivers[batch.driverOutId]}</b></div>}
             <div>{formatDate(new Date(), { timeZone: tz, calendar: st.calendar, time: true })}</div>
           </div>
         </div>

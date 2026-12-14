@@ -2,7 +2,9 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Camera, CameraOff, ScanLine, CheckCircle2, XCircle, Info } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { api } from "@/lib/client";
+import { useApp } from "@/components/app-context";
 import { beep } from "@/lib/sound";
 import { Alert, Button, PageHeader, clsx } from "@/components/ui";
 
@@ -17,7 +19,12 @@ const STEPS: { key: Step; label: string; help: string }[] = [
 type Result = { id: number; ok: boolean; text: string; code?: string; progress?: any; ready?: boolean; already?: boolean };
 
 export default function ScanPage() {
-  const [step, setStep] = useState<Step>("BRANCH_IN");
+  const { can } = useApp();
+  const worker = can("scan.do");
+  const sp = useSearchParams();
+  const steps = worker ? STEPS : STEPS.filter((x) => x.key === "AIRPORT_OUT" || x.key === "AIRPORT_IN");
+  const asked = sp.get("step") as Step | null;
+  const [step, setStep] = useState<Step>(asked && steps.some((x) => x.key === asked) ? asked : worker ? "BRANCH_IN" : "AIRPORT_OUT");
   const [results, setResults] = useState<Result[]>([]);
   const [text, setText] = useState("");
   const [camera, setCamera] = useState(false);
@@ -62,8 +69,8 @@ export default function ScanPage() {
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader title="Scan" sub="Use the phone camera or a USB scanner." />
-      <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {STEPS.map((x) => (
+      <div className={clsx("mb-3 grid grid-cols-2 gap-2", worker && "sm:grid-cols-4")}>
+        {steps.map((x) => (
           <button key={x.key} onClick={() => { setStep(x.key); setMissing(null); }} className={clsx("rounded-lg border-2 px-3 py-2 text-sm font-medium transition", step === x.key ? "border-brand bg-brand text-white" : "border-slate-200 bg-white hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900")}>{x.label}</button>
         ))}
       </div>
@@ -80,7 +87,7 @@ export default function ScanPage() {
         {camera && <CameraScanner onCode={send} />}
       </div>
 
-      {lastBatch && step !== "CHECK" && step !== "AIRPORT_OUT" && (
+      {worker && lastBatch && step !== "CHECK" && step !== "AIRPORT_OUT" && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <span className="text-sm text-slate-500">Batch {lastBatch.code}</span>
           <Button size="sm" variant="secondary" onClick={finish}>I finished scanning this batch — show missing boxes</Button>

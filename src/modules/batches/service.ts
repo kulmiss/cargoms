@@ -6,7 +6,7 @@ import { logActivity } from "@/lib/activity";
 import { notifyReady } from "../messages/notify";
 import { addAlert } from "@/lib/alerts";
 
-export const STEP_ORDER = ["AT_BRANCH", "AT_AIRPORT", "FLYING", "ARRIVED", "DONE"] as const;
+export const STEP_ORDER = ["AT_BRANCH", "AT_AIRPORT", "ARRIVED", "DONE"] as const;
 
 export async function newBatchCode(cityCode: string) {
   const n = await db.batch.count({ where: { code: { startsWith: `B-${cityCode}-` } } });
@@ -35,7 +35,7 @@ export async function refreshBatch(batchId: string) {
   if (b.status !== "DONE" && all(["READY", "PICKED_UP", "RETURNED"])) {
     await db.batch.update({ where: { id: b.id }, data: { status: "DONE", doneAt: new Date(), arrivedAt: b.arrivedAt ?? new Date() } });
   } else if ((b.status === "FLYING" || b.status === "AT_AIRPORT") && b.shipments.some((x) => ["ARRIVED", "READY", "PICKED_UP"].includes(x.status))) {
-    await db.batch.update({ where: { id: b.id }, data: { status: "ARRIVED", arrivedAt: new Date(), flyingAt: b.flyingAt ?? new Date() } });
+    await db.batch.update({ where: { id: b.id }, data: { status: "ARRIVED", arrivedAt: new Date() } });
   }
 }
 
@@ -65,4 +65,13 @@ export async function missingBoxes(batchId: string, destBranchId?: string | null
 
 export async function alertMissing(batchId: string, code: string, branchId: string, n: number) {
   await addAlert({ type: "missing", level: "warn", title: `${n} box(es) missing from batch ${code}`, body: "Some boxes were not scanned after arrival. Please check with the airline.", link: `/batches/${batchId}`, branchId, permission: "batches.view" });
+}
+
+/** The batch was given to the airline: batch, items and boxes move to "At airport". */
+export async function markAtAirport(batchId: string, at = new Date()) {
+  await db.$transaction([
+    db.batch.update({ where: { id: batchId }, data: { status: "AT_AIRPORT", atAirportAt: at } }),
+    db.shipment.updateMany({ where: { batchId, status: "IN_BATCH" }, data: { status: "AT_AIRPORT" } }),
+    db.box.updateMany({ where: { shipment: { batchId }, airportOutAt: null }, data: { airportOutAt: at } }),
+  ]);
 }

@@ -1,0 +1,37 @@
+"use client";
+import { useState } from "react";
+import useSWR from "swr";
+import { api, fetcher } from "@/lib/client";
+import { Button, Field, Modal, Select, useToast } from "@/components/ui";
+
+/** Pick the driver of a batch. side OUT = to the airport, IN = from the arrival airport. */
+export function PickDriver({ batchId, cityId, side, current, onClose, onSaved }: { batchId: string; cityId: string; side: "OUT" | "IN"; current: string | null; onClose: () => void; onSaved: () => void }) {
+  const { data } = useSWR(`/drivers?cityId=${cityId}`, fetcher);
+  const [driverId, setDriverId] = useState(current ?? "");
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  const save = async () => {
+    setBusy(true);
+    try {
+      await api(`/batches/${batchId}/driver`, { body: { side, driverId: driverId || null } });
+      toast.ok("Driver saved.");
+      onSaved();
+    } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
+  };
+  return (
+    <Modal open onClose={onClose} title={side === "OUT" ? "Driver to the airport" : "Driver from the airport"} footer={<Button loading={busy} onClick={save}>Save</Button>}>
+      <Field label="Driver" hint={side === "OUT" ? "He takes the batch from the branch to the airport and scans each box there." : "He collects the batch at the airport, scans each box there, and brings it to the branches."}>
+        <Select value={driverId} onChange={(e) => setDriverId(e.target.value)}>
+          <option value="">— No driver —</option>
+          {data?.drivers?.map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}
+        </Select>
+      </Field>
+      {data && !data.drivers.length && <p className="mt-2 text-sm text-amber-600">There is no driver in this city yet. Add a worker with the role "Driver" on the Workers page.</p>}
+    </Modal>
+  );
+}
+
+/** The driver list for a city, for forms. */
+export function useDrivers(cityId?: string | null, enabled = true) {
+  return useSWR(enabled && cityId ? `/drivers?cityId=${cityId}` : null, fetcher);
+}

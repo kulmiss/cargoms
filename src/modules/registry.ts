@@ -28,6 +28,7 @@ export const FEATURES: FeatureDef[] = [
 
   { key: "scan", name: "QR scanning", description: "Scan stickers with a phone camera or USB scanner.", needs: ["shipments"] },
   { key: "batches", name: "Flight batches", description: "Group items for one flight. Print the item list.", needs: ["shipments", "scan"] },
+  { key: "drivers", name: "Drivers", description: "Drivers take batches to and from the airport and scan them there.", needs: ["batches"] },
   { key: "incoming", name: "Coming to my branch", description: "List of items on the way, with sound and pop-up.", needs: ["batches"] },
 
   { key: "pickup", name: "Pick up", description: "Give items to the receiver after the ID check.", needs: ["shipments"] },

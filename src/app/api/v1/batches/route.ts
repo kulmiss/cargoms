@@ -5,6 +5,8 @@ import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
 import { toNum } from "@/lib/money";
 import { newBatchCode } from "@/modules/batches/service";
+import { checkDriver, onlyDriver, driverNames } from "@/modules/drivers/service";
+import { isOn } from "@/lib/features";
 
 export const GET = route({ perm: ["batches.view", "batches.manage"], feature: "batches" }, async ({ req, user }) => {
   const q = query(req);
@@ -21,7 +23,8 @@ export const GET = route({ perm: ["batches.view", "batches.manage"], feature: "b
     include: { branch: { select: { name: true, city: { select: { code: true } } } }, _count: { select: { shipments: true } } },
   });
   const cities = Object.fromEntries((await db.city.findMany({ select: { id: true, name: true, code: true } })).map((c) => [c.id, c]));
-  return { batches: rows.map((b) => ({ ...b, airlineCost: b.airlineCost == null ? null : toNum(b.airlineCost), toCity: cities[b.toCityId] })) };
+  const names = await driverNames(rows.flatMap((b) => [b.driverOutId, b.driverInId]));
+  return { batches: rows.map((b) => ({ ...b, driverOutName: b.driverOutId ? names[b.driverOutId] ?? null : null, airlineCost: b.airlineCost == null ? null : toNum(b.airlineCost), toCity: cities[b.toCityId] })) };
 });
 
 const Schema = z.object({
@@ -30,6 +33,7 @@ const Schema = z.object({
   flightNumber: z.string().trim().default(""),
   awbNumber: z.string().trim().default(""),
   shipmentIds: z.array(z.string()).default([]),
+  driverOutId: z.string().nullable().optional(),
 });
 
 // The branch manager makes a batch: one branch, one flight, one city.
@@ -40,9 +44,12 @@ export const POST = route({ perm: "batches.manage", feature: "batches" }, async 
   const branch = await db.branch.findUniqueOrThrow({ where: { id: branchId! }, include: { city: true } });
   if (d.toCityId === branch.cityId) fail(400, "The city must be different from your city.");
   const ok = await db.shipment.findMany({ where: { id: { in: d.shipmentIds }, originBranchId: branch.id, toCityId: d.toCityId, status: "SAVED", batchId: null }, select: { id: true } });
+  const drivers = await isOn("drivers");
+  const driverOutId = drivers ? (d.driverOutId ? await checkDriver(d.driverOutId, branch.cityId) : await onlyDriver(branch.cityId)) : null;
+  const driverInId = drivers ? await onlyDriver(d.toCityId) : null;
   const code = await newBatchCode(branch.city.code);
   const b = await db.$transaction(async (tx) => {
-    const b = await tx.batch.create({ data: { code, branchId: branch.id, toCityId: d.toCityId, flightNumber: d.flightNumber.toUpperCase(), awbNumber: d.awbNumber, createdById: user.id } });
+    const b = await tx.batch.create({ data: { code, branchId: branch.id, toCityId: d.toCityId, flightNumber: d.flightNumber.toUpperCase(), awbNumber: d.awbNumber, createdById: user.id, driverOutId, driverInId } });
     if (ok.length) await tx.shipment.updateMany({ where: { id: { in: ok.map((s) => s.id) } }, data: { batchId: b.id, status: "IN_BATCH" } });
     return b;
   });

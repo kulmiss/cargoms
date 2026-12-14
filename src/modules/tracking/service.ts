@@ -8,7 +8,7 @@ export async function publicTrack(code: string) {
       code: true, status: true, createdAt: true, readyAt: true, pickedUpAt: true,
       originBranch: { select: { name: true, city: { select: { name: true, country: { select: { name: true, timeZone: true } } } } } },
       destBranch: { select: { name: true, address: true, phone: true, city: { select: { name: true, country: { select: { name: true, timeZone: true } } } } } },
-      batch: { select: { atAirportAt: true, flyingAt: true, arrivedAt: true } },
+      batch: { select: { atAirportAt: true, arrivedAt: true } },
       scans: { select: { step: true, at: true }, orderBy: { at: "asc" } },
       _count: { select: { boxes: true } },
     },
@@ -18,7 +18,6 @@ export async function publicTrack(code: string) {
   const steps = [
     { key: "SAVED", label: "Saved at the branch", at: s.createdAt },
     { key: "AT_AIRPORT", label: "Given to the airline", at: s.batch?.atAirportAt ?? first("AIRPORT_OUT") },
-    { key: "FLYING", label: "On the plane", at: s.batch?.flyingAt ?? null },
     { key: "ARRIVED", label: "Arrived in the city", at: first("AIRPORT_IN") ?? s.batch?.arrivedAt ?? null },
     { key: "READY", label: "Ready to pick up", at: s.readyAt },
     { key: "PICKED_UP", label: "Picked up", at: s.pickedUpAt },

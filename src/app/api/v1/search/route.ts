@@ -37,7 +37,7 @@ export const GET = route({}, async ({ req, user }) => {
       : [],
   ]);
   return {
-    shipments: shipments.map((s) => ({ id: s.id, code: s.code, status: s.status, statusLabel: SHIPMENT_STATUS[s.status].label, sender: s.sender.name, receiver: s.receiver.name })),
+    shipments: shipments.map((s) => ({ id: s.id, code: s.code, status: s.status, statusLabel: SHIPMENT_STATUS[s.status]?.label ?? s.status, sender: s.sender.name, receiver: s.receiver.name })),
     customers,
     workers,
   };

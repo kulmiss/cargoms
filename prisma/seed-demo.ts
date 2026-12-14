@@ -58,6 +58,8 @@ const WORKERS = [
   { name: "Hodan Abdi", phone: "+252610000010", role: "branch_manager", branch: "Mogadishu KM4" },
   { name: "Omar Farah", phone: "+252610000011", role: "counter_worker", branch: "Mogadishu KM4" },
   { name: "Grace Wanjiru", phone: "+254700000010", role: "branch_manager", branch: "Nairobi Eastleigh" },
+  { name: "Kebede Tadesse", phone: "+251911000060", role: "driver", branch: "Bole" },
+  { name: "Hassan Omar", phone: "+251911000061", role: "driver", branch: "Dire Dawa Center" },
 ];
 
 export async function seedPlaces() {
@@ -96,6 +98,17 @@ export async function seedWorkers(branches: Record<string, string>) {
   }
 }
 
+/** Give the demo drivers the open batches of their city (only where no driver is set yet). */
+async function assignDemoDrivers() {
+  const drivers = await db.user.findMany({ where: { role: { key: "driver" }, phone: { in: ["+251911000060", "+251911000061"] } }, select: { id: true, branch: { select: { cityId: true } } } });
+  for (const d of drivers) {
+    const cityId = d.branch?.cityId;
+    if (!cityId) continue;
+    await db.batch.updateMany({ where: { driverOutId: null, status: { in: ["AT_BRANCH", "AT_AIRPORT"] }, branch: { cityId } }, data: { driverOutId: d.id } });
+    await db.batch.updateMany({ where: { driverInId: null, status: { in: ["AT_BRANCH", "AT_AIRPORT", "ARRIVED"] }, toCityId: cityId }, data: { driverInId: d.id } });
+  }
+}
+
 async function main() {
   process.env.SUPERADMIN_PHONE ||= "+251900000000";
   process.env.SUPERADMIN_PASSWORD ||= PASSWORD;
@@ -104,6 +117,7 @@ async function main() {
   const { branches, cities } = await seedPlaces();
   await seedWorkers(branches);
   await seedDemoData(db, { branches, cities });
+  await assignDemoDrivers();
   console.log("Demo data is ready. Password for all demo accounts: " + PASSWORD);
 }
 

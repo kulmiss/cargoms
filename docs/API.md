@@ -55,7 +55,15 @@ After 5 wrong passwords the account is locked. A manager or the owner can unlock
 
 1. `POST /api/v1/batches` with `toCityId, flightNumber, awbNumber, shipmentIds[]`.
 2. `POST /api/v1/batches/{id}/items` with `add[]` / `remove[]`.
-3. `POST /api/v1/batches/{id}/status` with `to: "AT_AIRPORT"` or `"FLYING"`.
+3. `POST /api/v1/batches/{id}/status` with `to: "AT_AIRPORT"` (only when no driver scanned the boxes).
+
+**Driver**
+
+1. `GET /api/v1/trips` - the driver's trips: `kind` is `OUT` (take to the airport) or `IN` (bring from the airport), with boxes scanned and the waybill.
+2. `POST /api/v1/scan` with `step: "AIRPORT_OUT"` or `"AIRPORT_IN"`. A driver can only scan boxes of batches given to him. When the last box is given to the airline, the batch is "At airport" by itself.
+3. `POST /api/v1/trips/{id}/waybill` with `awbNumber` and `awbPhotoUrl` (upload the photo first with `folder=proof`).
+
+Managers pick the driver: `POST /api/v1/batches/{id}/driver` with `side` (`OUT` or `IN`) and `driverId`. `GET /api/v1/drivers?cityId=...` lists the drivers of a city.
 
 **Scan**
 
@@ -104,6 +112,7 @@ If you host on a service that cannot run all the time, call `GET /api/v1/cron` e
 | POST | `/api/v1/batches` | batches.manage |
 | GET | `/api/v1/batches/{id}` | [batches.view, batches.manage] |
 | PATCH | `/api/v1/batches/{id}` | batches.manage |
+| POST | `/api/v1/batches/{id}/driver` | batches.manage |
 | POST | `/api/v1/batches/{id}/items` | batches.manage |
 | GET | `/api/v1/batches/{id}/missing` | [batches.view, scan.do] |
 | POST | `/api/v1/batches/{id}/status` | batches.manage |
@@ -124,6 +133,7 @@ If you host on a service that cannot run all the time, call `GET /api/v1/cron` e
 | GET | `/api/v1/customers/lookup` | shipments.create |
 | PATCH | `/api/v1/customers/{id}` | customers.edit |
 | GET | `/api/v1/dashboard` | (logged in) |
+| GET | `/api/v1/drivers` | batches.manage |
 | GET | `/api/v1/features` | features.manage |
 | POST | `/api/v1/features` | features.manage |
 | GET | `/api/v1/features/history` | features.manage |
@@ -157,7 +167,7 @@ If you host on a service that cannot run all the time, call `GET /api/v1/cron` e
 | POST | `/api/v1/roles` | roles.manage |
 | DELETE | `/api/v1/roles/{id}` | roles.manage |
 | PATCH | `/api/v1/roles/{id}` | roles.manage |
-| POST | `/api/v1/scan` | scan.do |
+| POST | `/api/v1/scan` | [scan.do, trips.drive] |
 | PUT | `/api/v1/scan` | scan.do |
 | GET | `/api/v1/search` | (logged in) |
 | GET | `/api/v1/settings` | settings.manage |
@@ -171,6 +181,8 @@ If you host on a service that cannot run all the time, call `GET /api/v1/cron` e
 | POST | `/api/v1/shipments/{id}/cancel` | shipments.cancel |
 | POST | `/api/v1/shipments/{id}/pay` | payments.take |
 | POST | `/api/v1/shipments/{id}/pickup` | pickup.do |
+| GET | `/api/v1/trips` | trips.drive |
+| POST | `/api/v1/trips/{id}/waybill` | [trips.drive, batches.manage] |
 | POST | `/api/v1/uploads` | (logged in) |
 | GET | `/api/v1/users` | users.view |
 | POST | `/api/v1/users` | users.manage |

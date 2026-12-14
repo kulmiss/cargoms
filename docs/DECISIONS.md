@@ -178,3 +178,12 @@
 - Extra: Must run locally on owner's PC too (simple setup guide + one-command start with Docker).
 - Local: Windows. Can run on two Windows laptops; code synced via GitHub.
 - Local: each laptop has its own separate local database (not shared).
+
+## Changes after the first version (14 Dec 2026)
+
+- **New role: Driver.** He takes flight batches to the airport and brings them back. He works for all branches in his city (later a city can have more drivers).
+- The branch manager picks the driver for each batch. If a city has only one driver, he is picked by himself.
+- Driver scans: **one time at the airport** when he gives boxes to the airline, and **one time at the airport** when he collects boxes. The branch still scans boxes in when they arrive.
+- The driver types the **air waybill number** and can take a photo of the paper. The arrival driver sees the number.
+- The driver only sees "My trips" and Scan. No money, no prices, no customers, and he is not in the daily money check.
+- **The "Flying" step is removed.** Batch steps: At branch, At airport, Arrived, At pickup branch. The batch is "At airport" by itself when the last box is given to the airline.

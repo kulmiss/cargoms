@@ -398,6 +398,9 @@ model Batch {
   toCityId     String
   flightNumber String      @default("")
   awbNumber    String      @default("")
+  awbPhotoUrl  String? // photo of the air waybill paper (taken by the driver)
+  driverOutId  String? // driver who takes the batch to the airport
+  driverInId   String? // driver who collects the batch at the arrival airport
   airlineCost  Decimal?    @db.Decimal(14, 2)
   costCurrency String?
   status       BatchStatus @default(AT_BRANCH)
@@ -411,6 +414,8 @@ model Batch {
 
   @@index([branchId, status])
   @@index([toCityId, status])
+  @@index([driverOutId])
+  @@index([driverInId])
 }
 
 // ---------- Owner requests (refunds, returns, not picked up) ----------

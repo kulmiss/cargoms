@@ -43,7 +43,7 @@ export async function lateCheck() {
   const day = dayKey(new Date(), "UTC");
   for (const [branchId, codes] of byBranch) {
     await addAlert({
-      type: "late", level: "warn", branchId, key: `late:${branchId}:${day}:${codes[0]}`,
+      type: "late", level: "warn", branchId, permission: "shipments.view", key: `late:${branchId}:${day}:${codes[0]}`,
       title: `${codes.length} item${codes.length > 1 ? "s are" : " is"} late`,
       body: `Slower than normal: ${codes.slice(0, 8).join(", ")}${codes.length > 8 ? " ..." : ""}`,
       link: "/shipments?status=LATE",

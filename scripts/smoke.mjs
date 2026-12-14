@@ -39,39 +39,56 @@ ok("save item with 2 boxes", saved.status === 200, saved.data.error || saved.dat
 const sh = saved.data.shipment;
 ok("counter worker cannot switch features", (await worker("/api/v1/features", { body: { key: "reports", enabled: false } })).status === 403);
 
-// 2. Bole branch manager makes a flight batch
+// 2. Bole branch manager makes a flight batch and gives it to the Addis driver
 const manager = await login("0911000010");
-const batch = await manager("/api/v1/batches", { body: { toCityId: dest.cityId, flightNumber: "ET-TEST", shipmentIds: [sh.id] } });
-ok("make flight batch", batch.status === 200 && batch.data.added === 1, batch.data.error || batch.data.batch?.code);
+const drvOut = await login("0911000060");
+const drvIn = await login("0911000061");
+const meOut = (await drvOut("/api/v1/auth/me")).data.user;
+const batch = await manager("/api/v1/batches", { body: { toCityId: dest.cityId, flightNumber: "ET-TEST", shipmentIds: [sh.id], driverOutId: meOut.id } });
+ok("make flight batch with a driver", batch.status === 200 && batch.data.added === 1, batch.data.error || batch.data.batch?.code);
 const b = batch.data.batch;
-for (const n of [1, 2]) {
-  const s = await manager("/api/v1/scan", { body: { text: `${sh.code}-${n}`, step: "AIRPORT_OUT" } });
-  ok(`scan box ${n} at airport (out)`, s.data.ok === true, s.data.error || s.data.message);
-}
-ok("batch at airport", (await manager(`/api/v1/batches/${b.id}/status`, { body: { to: "AT_AIRPORT" } })).status === 200);
-ok("batch flying", (await manager(`/api/v1/batches/${b.id}/status`, { body: { to: "FLYING" } })).status === 200);
+ok("driver cannot see shipments", (await drvOut("/api/v1/shipments")).status === 403);
+const trips = (await drvOut("/api/v1/trips")).data.trips || [];
+ok("driver sees the trip", trips.some((t) => t.batchId === b.id && t.kind === "OUT"));
 
-// 3. Dire Dawa manager scans at the airport and in the branch
+// 3. The driver gives the boxes to the airline. The batch goes "At airport" by itself.
+let lastOut;
+for (const n of [1, 2]) {
+  lastOut = await drvOut("/api/v1/scan", { body: { text: `${sh.code}-${n}`, step: "AIRPORT_OUT" } });
+  ok(`driver scans box ${n} at the airport (out)`, lastOut.data.ok === true, lastOut.data.error || lastOut.data.message);
+}
+ok("batch is at the airport by itself", lastOut.data.batchAtAirport === true);
+ok("driver saves the waybill", (await drvOut(`/api/v1/trips/${b.id}/waybill`, { body: { awbNumber: "071-99887766" } })).status === 200);
+ok("other driver cannot scan it out", (await drvIn("/api/v1/scan", { body: { text: `${sh.code}-1`, step: "AIRPORT_OUT" } })).status === 403);
+
+// 4. Dire Dawa driver collects at the airport, Dire Dawa manager scans in at the branch
 const dd = await login("0911000020");
+const inTrip = ((await drvIn("/api/v1/trips")).data.trips || []).find((t) => t.batchId === b.id && t.kind === "IN");
+ok("arrival driver sees the trip with the waybill", inTrip?.awbNumber === "071-99887766");
+for (const n of [1, 2]) {
+  const r = await drvIn("/api/v1/scan", { body: { text: `${base}/t/${sh.code}?b=${n}`, step: "AIRPORT_IN" } });
+  ok(`driver collects box ${n} at the airport`, r.data.ok === true, r.data.error || r.data.message);
+}
+ok("driver cannot scan in at the branch", (await drvIn("/api/v1/scan", { body: { text: `${sh.code}-1`, step: "BRANCH_IN" } })).status === 403);
 let last;
-for (const step of ["AIRPORT_IN", "BRANCH_IN"]) for (const n of [1, 2]) {
-  last = await dd("/api/v1/scan", { body: { text: `${base}/t/${sh.code}?b=${n}`, step } });
-  ok(`scan box ${n} (${step})`, last.data.ok === true, last.data.error || last.data.message);
+for (const n of [1, 2]) {
+  last = await dd("/api/v1/scan", { body: { text: `${sh.code}-${n}`, step: "BRANCH_IN" } });
+  ok(`scan box ${n} in at the branch`, last.data.ok === true, last.data.error || last.data.message);
 }
 ok("item is ready after last scan", last.data.ready === true);
 ok("wrong branch cannot scan it", (await manager("/api/v1/scan", { body: { text: `${sh.code}-1`, step: "BRANCH_IN" } })).data.ok !== true);
 
-// 4. Pick up
+// 5. Pick up
 const pick = await dd(`/api/v1/shipments/${sh.id}/pickup`, { body: { idChecked: true, who: "receiver" } });
 ok("receiver picks up", pick.status === 200, pick.data.error);
 ok("cannot pick up two times", (await dd(`/api/v1/shipments/${sh.id}/pickup`, { body: { idChecked: true, who: "receiver" } })).status >= 400);
 
-// 5. Public tracking
+// 6. Public tracking
 const page = await fetch(`${base}/t/${sh.code}`).then((r) => r.text());
 ok("tracking page shows picked up", /Picked up/i.test(page));
 ok("tracking page hides names", !page.includes("Test Receiver"));
 
-// 6. Main pages and reports open
+// 7. Main pages and reports open
 const owner = await login("0911000001");
 for (const p of ["/api/v1/dashboard", "/api/v1/reports/money", "/api/v1/reports/smart", "/api/v1/watchdog", "/api/v1/activity", "/api/v1/money-check/history"]) {
   const r = await owner(p);

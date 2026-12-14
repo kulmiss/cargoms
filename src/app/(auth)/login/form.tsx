@@ -11,6 +11,8 @@ const DEMO_USERS = [
   { label: "Branch manager (Bole, Addis Ababa)", phone: "+251911000010" },
   { label: "Counter worker (Bole, Addis Ababa)", phone: "+251911000011" },
   { label: "Branch manager (Dire Dawa)", phone: "+251911000020" },
+  { label: "Driver (Addis Ababa)", phone: "+251911000060" },
+  { label: "Driver (Dire Dawa)", phone: "+251911000061" },
 ];
 
 export default function LoginForm({ next, idle, demo, empty }: { next?: string; idle?: boolean; demo: boolean; empty?: boolean }) {

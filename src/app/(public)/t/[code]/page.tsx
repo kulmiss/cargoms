@@ -10,7 +10,7 @@ import { needsCaptcha, addWrong, clearWrong, newCaptcha, checkCaptcha } from "@/
 export const metadata = { title: "Track your item", robots: { index: false } };
 
 const STATUS_TEXT: Record<string, string> = {
-  SAVED: "Saved at the branch", IN_BATCH: "Waiting for the flight", AT_AIRPORT: "At the airport", FLYING: "On the plane", ARRIVED: "Arrived. Going to the pickup branch",
+  SAVED: "Saved at the branch", IN_BATCH: "Waiting for the flight", AT_AIRPORT: "At the airport", ARRIVED: "Arrived. Going to the pickup branch",
   READY: "Ready to pick up", PICKED_UP: "Picked up", CANCELLED: "Cancelled", RETURNED: "Returned",
 };
 
