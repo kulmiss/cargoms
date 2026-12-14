@@ -20,6 +20,18 @@
 html {
   -webkit-tap-highlight-color: transparent;
 }
+
+/* Hide every scroll bar in the app. Scrolling with the mouse wheel,
+   touch and keyboard still works. */
+* {
+  scrollbar-width: none; /* Firefox, new Chrome/Edge */
+  -ms-overflow-style: none; /* old Edge */
+}
+*::-webkit-scrollbar {
+  display: none; /* Safari, old Chrome */
+  width: 0;
+  height: 0;
+}
 body {
   @apply bg-slate-50 text-slate-900 antialiased dark:bg-[#0a0f1a] dark:text-slate-100;
   font-feature-settings: "cv11", "ss01";
