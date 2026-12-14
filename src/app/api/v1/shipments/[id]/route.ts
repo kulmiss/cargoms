@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { money, personName, photoUrl, MAX_TEXT } from "@/lib/limits";
 import { route, body, fail } from "@/lib/api";
 import { db } from "@/lib/db";
 import { canSeeBranch, can } from "@/lib/auth";
@@ -14,10 +15,10 @@ export const GET = route({ perm: "shipments.view" }, async ({ user, params }) =>
 });
 
 const Schema = z.object({
-  receiver: z.object({ phone: z.string().min(5), name: z.string().trim().min(2) }).optional(),
+  receiver: z.object({ phone: z.string().min(5).max(30), name: personName("Please type the receiver's name.") }).optional(),
   destBranchId: z.string().optional(),
   note: z.string().max(500).optional(),
-  boxes: z.array(z.object({ id: z.string(), description: z.string().trim().min(2), declaredValue: z.coerce.number().min(0), photoUrl: z.string().nullable().optional() })).optional(),
+  boxes: z.array(z.object({ id: z.string(), description: z.string().trim().min(2).max(MAX_TEXT), declaredValue: money("The value"), photoUrl: photoUrl() })).optional(),
 });
 
 // Workers can change a shipment until it leaves for the airport.

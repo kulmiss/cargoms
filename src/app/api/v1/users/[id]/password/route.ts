@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { route, body, fail } from "@/lib/api";
 import { db } from "@/lib/db";
-import { hashPassword, forgetSessions } from "@/lib/auth";
+import { hashPassword, forgetSessions, canSeeBranch } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
 
 const Schema = z.object({ password: z.string().min(6, "The password must have at least 6 letters or numbers.") });
@@ -11,6 +11,7 @@ export const POST = route({ perm: "users.manage" }, async ({ req, user, params }
   const { password } = await body(req, Schema);
   const u = await db.user.findUniqueOrThrow({ where: { id: params.id }, include: { role: true } });
   if (u.role.isSuperAdmin && !user.isSuperAdmin) fail(403, "Only the super admin can change this account.");
+  if (!canSeeBranch(user, u.branchId)) fail(404, "Worker not found.");
   await db.user.update({ where: { id: u.id }, data: { passwordHash: await hashPassword(password), lockedAt: null, failedLogins: 0 } });
   await db.session.deleteMany({ where: { userId: u.id } });
   forgetSessions(u.id);

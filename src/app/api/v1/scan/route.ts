@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { canSeeBranch, can } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
 import { parseScan } from "@/modules/scan/parse";
-import { refreshBatch, checkReady, missingBoxes, alertMissing, markAtAirport } from "@/modules/batches/service";
+import { refreshBatch, checkReady, missingBoxes, alertMissing, markAtAirport, loadBatch } from "@/modules/batches/service";
 
 const Schema = z.object({ text: z.string().min(1), step: z.enum(["AIRPORT_OUT", "AIRPORT_IN", "BRANCH_IN", "CHECK"]) });
 
@@ -44,8 +44,8 @@ export const POST = route({ perm: ["scan.do", "trips.drive"], feature: "scan" },
     if (!driverOut && !(worker && canSeeBranch(user, sh.originBranchId))) fail(403, worker ? `${sh.code} is not from your branch.` : `${sh.code} is not in your trip (batch ${sh.batch?.code}).`);
     if (!["IN_BATCH", "AT_AIRPORT"].includes(sh.status)) fail(400, `${sh.code} has already left (${sh.status}).`);
     branchId = sh.originBranchId;
-    already = !!box!.airportOutAt;
-    if (!already) await db.box.update({ where: { id: box!.id }, data: { airportOutAt: now } });
+    // Only one scan can win, even if the same sticker is scanned twice at the same moment.
+    already = !(await db.box.updateMany({ where: { id: box!.id, airportOutAt: null }, data: { airportOutAt: now } })).count;
     message = `Box ${boxNo} of ${sh.boxes.length} given to airline.`;
   } else {
     const okIn = step === "AIRPORT_IN" && driverIn;
@@ -53,16 +53,14 @@ export const POST = route({ perm: ["scan.do", "trips.drive"], feature: "scan" },
     branchId = sh.destBranchId;
     if (["SAVED", "IN_BATCH"].includes(sh.status)) fail(400, `${sh.code} has not left the sending branch yet.`);
     if (step === "AIRPORT_IN") {
-      already = !!box!.airportInAt;
+      already = !(await db.box.updateMany({ where: { id: box!.id, airportInAt: null }, data: { airportInAt: now } })).count;
       if (!already) {
-        await db.box.update({ where: { id: box!.id }, data: { airportInAt: now } });
         if (["AT_AIRPORT", "FLYING"].includes(sh.status)) await db.shipment.update({ where: { id: sh.id }, data: { status: "ARRIVED" } });
       }
       message = `Box ${boxNo} of ${sh.boxes.length} collected at the airport.`;
     } else {
-      already = !!box!.branchInAt;
+      already = !(await db.box.updateMany({ where: { id: box!.id, branchInAt: null }, data: { branchInAt: now, airportInAt: box!.airportInAt ?? now } })).count;
       if (!already) {
-        await db.box.update({ where: { id: box!.id }, data: { branchInAt: now, airportInAt: box!.airportInAt ?? now } });
         if (["AT_AIRPORT", "FLYING"].includes(sh.status)) await db.shipment.update({ where: { id: sh.id }, data: { status: "ARRIVED" } });
       }
       message = `Box ${boxNo} of ${sh.boxes.length} is in at the branch.`;
@@ -98,11 +96,12 @@ export const POST = route({ perm: ["scan.do", "trips.drive"], feature: "scan" },
 // Finish the arrival: list what is missing and tell the branch.
 export const PUT = route({ perm: "scan.do", feature: "scan" }, async ({ req, user }) => {
   const { batchId } = await body(req, z.object({ batchId: z.string() }));
-  const b = await db.batch.findUnique({ where: { id: batchId } });
-  if (!b) fail(404, "Batch not found.");
-  const boxes = await missingBoxes(b!.id, user.allBranches ? null : user.branchId);
+  // Only branches in the arrival city (or people who see all branches) can finish the arrival.
+  const { batch: b } = await loadBatch(batchId, user);
+  if (!user.allBranches && user.cityId !== b.toCityId) fail(404, "Batch not found.");
+  const boxes = await missingBoxes(b.id, user.allBranches ? null : user.branchId);
   const missing = boxes.filter((x) => !x.branchIn);
-  if (missing.length && user.branchId) await alertMissing(b!.id, b!.code, user.branchId, missing.length);
-  await logActivity({ user, action: "scan.finish", entity: "batch", entityId: b!.id, summary: `Finished arrival scan of ${b!.code}: ${missing.length} box(es) missing` });
+  if (missing.length && user.branchId) await alertMissing(b.id, b.code, user.branchId, missing.length);
+  await logActivity({ user, action: "scan.finish", entity: "batch", entityId: b.id, summary: `Finished arrival scan of ${b.code}: ${missing.length} box(es) missing` });
   return { missing };
 });

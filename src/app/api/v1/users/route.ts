@@ -1,10 +1,11 @@
 import { z } from "zod";
 import { route, body, fail, query } from "@/lib/api";
 import { db } from "@/lib/db";
-import { hashPassword, branchScope } from "@/lib/auth";
+import { hashPassword, branchScope, canSeeBranch } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
 import { cleanPhone } from "@/lib/phone";
 import { checkWorker } from "@/modules/workers/service";
+import { lockMinutesLeft } from "@/lib/login-guard";
 
 const userSelect = {
   id: true, name: true, phone: true, active: true, lockedAt: true, failedLogins: true, lastLoginAt: true, createdAt: true,
@@ -18,8 +19,8 @@ export const GET = route({ perm: "users.view" }, async ({ req, user }) => {
   const search = q.get("q")?.trim();
   const users = await db.user.findMany({
     where: {
-      ...branchScope(user),
-      ...(q.get("branchId") ? { branchId: q.get("branchId")! } : {}),
+      // The branch filter is only for people who see all branches. Others always see only their branch.
+      ...(user.allBranches && q.get("branchId") ? { branchId: q.get("branchId")! } : branchScope(user)),
       ...(search ? { OR: [{ name: { contains: search, mode: "insensitive" } }, { phone: { contains: cleanPhone(search) } }] } : {}),
       ...(user.isSuperAdmin ? {} : { role: { isSuperAdmin: false } }),
     },
@@ -27,7 +28,8 @@ export const GET = route({ perm: "users.view" }, async ({ req, user }) => {
     orderBy: [{ active: "desc" }, { name: "asc" }],
     take: 500,
   });
-  return { users };
+  // A lock that is over (after 15 minutes) is not shown as locked.
+  return { users: users.map((u) => ({ ...u, lockedAt: lockMinutesLeft(u.lockedAt) ? u.lockedAt : null })) };
 });
 
 const Schema = z.object({
@@ -41,6 +43,7 @@ const Schema = z.object({
 export const POST = route({ perm: "users.manage" }, async ({ req, user }) => {
   const data = await body(req, Schema);
   const { phone, role } = await checkWorker(user, data);
+  if (!canSeeBranch(user, data.branchId ?? null)) fail(403, "You can only add workers to your own branch.");
   if (await db.user.findUnique({ where: { phone: phone! } })) fail(400, "A worker with this phone already exists.");
   const u = await db.user.create({
     data: { name: data.name, phone: phone!, passwordHash: await hashPassword(data.password), roleId: data.roleId, branchId: role!.allBranches ? data.branchId || null : data.branchId! },

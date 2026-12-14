@@ -12,6 +12,7 @@ import { routePrices } from "../prices/service";
 import { checkPaymentType, recordPayment } from "../payments/service";
 import type { ShipmentInput } from "./schema";
 import { forbiddenHits } from "@/lib/rules";
+import { MAX_MONEY } from "@/lib/limits";
 
 export const shipmentInclude = {
   originBranch: { include: { city: { include: { country: true } } } },
@@ -61,6 +62,7 @@ export async function priceShipment(input: Pick<ShipmentInput, "boxes" | "curren
     return { ...b, price };
   });
   const subtotal = round2(priced.reduce((s, b) => s + b.price, 0));
+  if (subtotal > MAX_MONEY) fail(400, "The price is too big. Please check the weight.");
   return { priced, subtotal, warnings };
 }
 
@@ -141,6 +143,13 @@ export async function createShipment(user: CurrentUser, input: ShipmentInput) {
 /** Can this shipment still be changed? Only before it leaves for the airport. */
 export function isEditable(status: string) {
   return status === "SAVED" || status === "IN_BATCH";
+}
+
+/** Customers this person may see: people who sent or got an item at their branch. */
+export function customerScope(user: CurrentUser): Prisma.CustomerWhereInput {
+  if (user.allBranches) return {};
+  const s = shipmentScope(user);
+  return { OR: [{ sent: { some: s } }, { received: { some: s } }] };
 }
 
 export function shipmentScope(user: CurrentUser): Prisma.ShipmentWhereInput {

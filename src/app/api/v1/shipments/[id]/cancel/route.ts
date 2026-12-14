@@ -19,7 +19,9 @@ export const POST = route({ perm: "shipments.cancel" }, async ({ req, user, para
   if (!isEditable(sh.status)) fail(400, "This shipment has left the branch. It cannot be cancelled now.");
   const paid = round2(sh.payments.reduce((t, p) => t + toNum(p.amount), 0));
   await db.$transaction(async (tx) => {
-    await tx.shipment.update({ where: { id: sh.id }, data: { status: "CANCELLED", cancelReason: reason, batchId: null } });
+    // Only one click can cancel (no second refund request).
+    const won = await tx.shipment.updateMany({ where: { id: sh.id, status: { in: ["SAVED", "IN_BATCH"] } }, data: { status: "CANCELLED", cancelReason: reason, batchId: null } });
+    if (!won.count) fail(409, "This shipment was just changed by someone else. Please open it again.");
     if (paid > 0 && (await isOn("requests"))) {
       await tx.ownerRequest.create({ data: { type: "REFUND", shipmentId: sh.id, branchId: sh.originBranchId, reason: `Cancelled: ${reason}`, amount: paid, askedById: user.id, askedByName: user.name } });
     }

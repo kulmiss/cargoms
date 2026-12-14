@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_MONEY } from "@/lib/limits";
 import { route, body, fail } from "@/lib/api";
 import { db } from "@/lib/db";
 import { can } from "@/lib/auth";
@@ -32,7 +33,7 @@ export const GET = route({ perm: ["batches.view", "batches.manage"], feature: "b
 const Schema = z.object({
   flightNumber: z.string().trim().optional(),
   awbNumber: z.string().trim().optional(),
-  airlineCost: z.number().min(0).nullable().optional(),
+  airlineCost: z.number().min(0).max(MAX_MONEY).nullable().optional(),
   costCurrency: z.string().length(3).nullable().optional(),
 });
 

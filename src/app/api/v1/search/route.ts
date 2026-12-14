@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { can } from "@/lib/auth";
 import { cleanPhone } from "@/lib/phone";
 import { SHIPMENT_STATUS } from "@/lib/status";
+import { customerScope } from "@/modules/shipments/service";
 
 // Quick search: code, phone or name. Answers while you type.
 export const GET = route({}, async ({ req, user }) => {
@@ -30,7 +31,7 @@ export const GET = route({}, async ({ req, user }) => {
       ? db.shipment.findMany({ where: shipWhere, take: 8, orderBy: { createdAt: "desc" }, select: { id: true, code: true, status: true, sender: { select: { name: true } }, receiver: { select: { name: true } } } })
       : [],
     can(user, "customers.view")
-      ? db.customer.findMany({ where: isPhone ? { phone: { contains: digits } } : { name: { contains: q, mode: "insensitive" } }, take: 5, select: { id: true, name: true, phone: true } })
+      ? db.customer.findMany({ where: { AND: [customerScope(user), isPhone ? { phone: { contains: digits } } : { name: { contains: q, mode: "insensitive" } }] }, take: 5, select: { id: true, name: true, phone: true } })
       : [],
     can(user, "users.view")
       ? db.user.findMany({ where: { ...(user.allBranches ? {} : { branchId: user.branchId }), ...(isPhone ? { phone: { contains: digits } } : { name: { contains: q, mode: "insensitive" } }) }, take: 4, select: { id: true, name: true, phone: true } })

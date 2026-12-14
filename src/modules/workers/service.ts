@@ -3,13 +3,18 @@ import { fail } from "@/lib/api";
 import { normalizePhone, cleanPhone } from "@/lib/phone";
 
 /** Check phone, role and branch for a new or changed worker. */
-export async function checkWorker(actor: { isSuperAdmin: boolean }, data: { phone?: string; roleId?: string; branchId?: string | null }) {
+export async function checkWorker(actor: { isSuperAdmin: boolean; allBranches?: boolean; permissions?: string[] }, data: { phone?: string; roleId?: string; branchId?: string | null }, newRole = true) {
   let phone: string | undefined;
   let role = null;
   if (data.roleId) {
     role = await db.role.findUnique({ where: { id: data.roleId } });
     if (!role) fail(400, "This role does not exist.");
     if (role!.isSuperAdmin && !actor.isSuperAdmin) fail(403, "Only the super admin can give the super admin role.");
+    // Someone who works for one branch cannot give a role that is stronger than their own.
+    if (newRole && !actor.isSuperAdmin && !actor.allBranches) {
+      const mine = new Set([...(actor.permissions ?? []), "trips.drive"]);
+      if (role!.allBranches || role!.permissions.some((p) => !mine.has(p))) fail(403, "You cannot give a role that can do more than your own role.");
+    }
     if (!role!.allBranches && !data.branchId) fail(400, "Please pick the worker's branch.");
   }
   if (data.branchId) {

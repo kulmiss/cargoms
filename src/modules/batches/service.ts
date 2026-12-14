@@ -44,7 +44,9 @@ export async function checkReady(shipmentId: string, user: CurrentUser) {
   const s = await db.shipment.findUnique({ where: { id: shipmentId }, include: { boxes: true } });
   if (!s || ["READY", "PICKED_UP", "CANCELLED", "RETURNED"].includes(s.status)) return false;
   if (s.boxes.every((b) => b.branchInAt)) {
-    await db.shipment.update({ where: { id: s.id }, data: { status: "READY", readyAt: new Date() } });
+    // Only one scan may make it READY (two last boxes can be scanned at the same moment).
+    const won = await db.shipment.updateMany({ where: { id: s.id, status: { notIn: ["READY", "PICKED_UP", "CANCELLED", "RETURNED"] } }, data: { status: "READY", readyAt: new Date() } });
+    if (!won.count) return false;
     await logActivity({ user, action: "shipment.ready", entity: "shipment", entityId: s.id, summary: `${s.code} is ready to pick up`, branchId: s.destBranchId });
     void notifyReady(s.id).catch((e) => console.error("notify ready", e));
     return true;

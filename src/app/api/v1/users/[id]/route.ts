@@ -26,9 +26,11 @@ export const PATCH = route({ perm: "users.manage" }, async ({ req, user, params 
   const data = await body(req, Schema);
   const before = await db.user.findUniqueOrThrow({ where: { id: params.id }, include: { role: true } });
   if (before.role.isSuperAdmin && !user.isSuperAdmin) fail(403, "Only the super admin can change this account.");
+  if (!canSeeBranch(user, before.branchId)) fail(404, "Worker not found.");
+  if (data.branchId !== undefined && !canSeeBranch(user, data.branchId)) fail(403, "You can only move workers inside your own branch.");
   if (before.id === user.id && data.active === false) fail(400, "You cannot turn off your own account.");
   const merged = { phone: data.phone, roleId: data.roleId ?? before.roleId, branchId: data.branchId !== undefined ? data.branchId : before.branchId };
-  const { phone } = await checkWorker(user, merged);
+  const { phone } = await checkWorker(user, merged, data.roleId !== undefined && data.roleId !== before.roleId);
   if (phone && phone !== before.phone && (await db.user.findUnique({ where: { phone } }))) fail(400, "A worker with this phone already exists.");
   const u = await db.user.update({
     where: { id: params.id },

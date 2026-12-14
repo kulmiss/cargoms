@@ -17,6 +17,28 @@ export function uploadDir() {
   return path.resolve(/*turbopackIgnore: true*/ process.env.UPLOAD_DIR || "./uploads");
 }
 
+/** What kind of picture is this? We read the first bytes of the file. Returns null if it is not a picture we accept. */
+export function sniffImage(data: Buffer, allowSvg = false): string | null {
+  if (data.length >= 3 && data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff) return "image/jpeg";
+  if (data.length >= 8 && data.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "image/png";
+  if (data.length >= 12 && data.subarray(0, 4).toString("latin1") === "RIFF" && data.subarray(8, 12).toString("latin1") === "WEBP") return "image/webp";
+  if (allowSvg) {
+    const t = data.toString("utf8").slice(0, 200_000).toLowerCase();
+    const looksSvg = /^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*(<!doctype svg[^>]*>\s*)?<svg[\s>]/.test(t);
+    const unsafe = /<script|<foreignobject|javascript:|\son[a-z]+\s*=|<iframe|<embed|<object|xlink:href\s*=\s*["']?(?!#)/.test(t);
+    if (looksSvg && !unsafe) return "image/svg+xml";
+  }
+  return null;
+}
+
+/** Is this one of our own uploaded files? (For links saved with payments and boxes.) */
+export function isOurFile(url: string | null | undefined) {
+  if (!url) return true;
+  if (/^\/api\/v1\/files\/(proof|items|branding)\/[\w./-]+$/.test(url) && !url.includes("..")) return true;
+  const base = process.env.S3_PUBLIC_URL?.replace(/\/$/, "");
+  return !!base && url.startsWith(base + "/") && !url.includes("..");
+}
+
 export async function saveFile(folder: string, type: string, data: Buffer): Promise<string> {
   const ext = ALLOWED.get(type);
   if (!ext) throw new Error("Only photos (JPG, PNG, WEBP, SVG) are allowed.");

@@ -23,8 +23,10 @@ export const POST = route({ perm: "payments.take" }, async ({ req, user, params 
   const branch = user.branchId && (user.branchId === sh.destBranchId || user.branchId === sh.originBranchId) ? (user.branchId === sh.destBranchId ? sh.destBranch : sh.originBranch) : sh.payer === "RECEIVER" ? sh.destBranch : sh.originBranch;
   await checkPaymentType(data.paymentTypeId, branch.city.countryId, data.proofUrl);
   await db.$transaction(async (tx) => {
+    // Mark it paid first. If two clicks come at the same moment, only one can do this.
+    const won = await tx.shipment.updateMany({ where: { id: sh.id, paid: false }, data: { paid: true } });
+    if (!won.count) fail(409, "This shipment was just paid.");
     await recordPayment(tx, { shipmentId: sh.id, branchId: branch.id, timeZone: branch.city.country.timeZone, user, amount: due, currency: sh.currency, paymentTypeId: data.paymentTypeId, proofUrl: data.proofUrl });
-    await tx.shipment.update({ where: { id: sh.id }, data: { paid: true } });
   });
   await logActivity({ user, action: "payment.take", entity: "shipment", entityId: sh.id, summary: `Took ${due} ${sh.currency} for ${sh.code}`, after: { amount: due, currency: sh.currency, paymentTypeId: data.paymentTypeId }, branchId: branch.id });
   return { ok: true, amount: due };

@@ -16,11 +16,11 @@ export const POST = route({ public: true }, async ({ req }) => {
   const user = await findUserByPhone(phone);
   if (!user) fail(400, "The code is wrong or too old.");
   const rc = await db.passwordResetCode.findFirst({ where: { userId: user!.id, used: false, expiresAt: { gt: new Date() } }, orderBy: { createdAt: "desc" } });
-  if (!rc || rc.tries >= 5) fail(400, "The code is wrong or too old. Ask for a new code.");
-  if (rc!.codeHash !== hashCode(code.trim())) {
-    await db.passwordResetCode.update({ where: { id: rc!.id }, data: { tries: { increment: 1 } } });
-    fail(400, "The code is wrong.");
-  }
+  if (!rc) fail(400, "The code is wrong or too old. Ask for a new code.");
+  // Count the guess FIRST, in one step. Many guesses at the same moment still get only 5 tries.
+  const took = await db.passwordResetCode.updateMany({ where: { id: rc!.id, used: false, tries: { lt: 5 } }, data: { tries: { increment: 1 } } });
+  if (!took.count) fail(400, "The code is wrong or too old. Ask for a new code.");
+  if (rc!.codeHash !== hashCode(code.trim())) fail(400, "The code is wrong.");
   await db.$transaction([
     db.passwordResetCode.update({ where: { id: rc!.id }, data: { used: true } }),
     db.user.update({ where: { id: user!.id }, data: { passwordHash: await hashPassword(password), failedLogins: 0, lockedAt: null } }),

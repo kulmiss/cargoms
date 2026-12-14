@@ -12,6 +12,7 @@
     "db:setup": "prisma migrate deploy && tsx prisma/seed.ts",
     "db:demo": "tsx prisma/seed-demo.ts",
     "test": "vitest run",
+    "test:api": "vitest run --config vitest.api.config.mts",
     "demo:reset": "prisma migrate reset --force --skip-seed && tsx prisma/seed-demo.ts",
     "smoke": "node scripts/smoke.mjs"
   },
