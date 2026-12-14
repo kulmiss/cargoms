@@ -48,10 +48,18 @@ Possible, but more setup. Vercel does not keep files and does not run things all
 
 1. Make a managed **PostgreSQL** database (Neon, Supabase, AWS RDS...). Copy its address into `DATABASE_URL`.
 2. Make **cloud file storage** (Cloudflare R2 or Amazon S3). Set `STORAGE="s3"` and the `S3_...` values.
-3. Import the GitHub project in Vercel. Add all `.env` values in Vercel "Environment Variables". Set `APP_URL` to your domain with `https://`.
+3. Import the GitHub project in Vercel. Add all `.env` values in Vercel "Environment Variables". Set `APP_URL` to your domain with `https://`, and set `TRUST_PROXY="true"` (Vercel sits in front of the app, like Caddy).
 4. Build command: `npx prisma migrate deploy && npx tsx prisma/seed.ts && npm run build`.
 5. Background work: make a **cron job** that calls `https://your-domain/api/v1/cron` every 5 minutes with the header `Authorization: Bearer <CRON_SECRET>`. (Vercel Cron can do this on paid plans. A free outside cron service also works.)
 6. The demo website needs a **second** Vercel project with its own database and `DEMO_MODE="true"`.
+
+## HTTPS is required
+
+On a real web address, the system only works with **https** (the lock in the browser).
+- If `APP_URL` is a real web address with `http://`, the system **will not start**. It prints why.
+- If someone opens the `http://` address, they are sent to `https://`. Saving over plain `http://` is refused.
+- Phones and computers are told to always use https (this is called HSTS).
+- On your own laptop or office network (`localhost`, `192.168...`, `10....`) http still works.
 
 ## Before you open it to all branches (checklist)
 

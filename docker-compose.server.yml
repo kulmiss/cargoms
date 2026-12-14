@@ -7,10 +7,12 @@ services:
     ports: !reset []
     environment:
       APP_URL: https://${DOMAIN}
+      TRUST_PROXY: "true" # Caddy (below) is in front of the app
   demo:
     ports: !reset []
     environment:
       APP_URL: https://${DEMO_DOMAIN:-demo.localhost}
+      TRUST_PROXY: "true"
   caddy:
     image: caddy:2
     restart: unless-stopped

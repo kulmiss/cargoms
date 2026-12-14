@@ -1,3 +1,4 @@
+import { ipFrom } from "@/lib/https";
 import { NextResponse } from "next/server";
 import { ZodError, type ZodType } from "zod";
 import { getCurrentUser, can, type CurrentUser } from "./auth";
@@ -101,6 +102,7 @@ export function query(req: Request) {
   return new URL(req.url).searchParams;
 }
 
+/** The visitor's address, or "" when it can't be known safely (see src/lib/https.ts). */
 export function clientIp(req: Request) {
-  return (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || req.headers.get("x-real-ip") || "";
+  return ipFrom((n) => req.headers.get(n));
 }

@@ -13,7 +13,8 @@ echo "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;" | npx prisma 
 npx prisma migrate deploy >/dev/null
 DEMO_MODE="true" npx tsx prisma/seed-demo.ts   # demo data only goes into the TEST database
 PORT="${TEST_PORT:-3100}"
-export APP_URL="http://localhost:$PORT" DEMO_MODE="false" STORAGE="local" UPLOAD_DIR="${TMPDIR:-/tmp}/cargoms-test-uploads"
+# TRUST_PROXY=true: the tests act like Caddy and send the visitor address in X-Forwarded-For.
+export APP_URL="http://localhost:$PORT" TRUST_PROXY="true" DEMO_MODE="false" STORAGE="local" UPLOAD_DIR="${TMPDIR:-/tmp}/cargoms-test-uploads"
 export TWILIO_ACCOUNT_SID="ACtest" TWILIO_AUTH_TOKEN="test-token" TWILIO_WHATSAPP_FROM="+14155238886" TWILIO_SMS_FROM="+15005550006"
 export TWILIO_API_URL="http://127.0.0.1:4010"
 exec npx next start -p "$PORT"

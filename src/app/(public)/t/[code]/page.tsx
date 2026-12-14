@@ -1,3 +1,4 @@
+import { ipFrom } from "@/lib/https";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { CheckCircle2, Circle, MapPin, Phone, Package, ArrowRight } from "lucide-react";
@@ -20,7 +21,7 @@ export default async function TrackCode({ params, searchParams }: { params: Prom
   const sp = await searchParams;
   const code = decodeURIComponent(raw).toUpperCase();
   const h = await headers();
-  const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || h.get("x-real-ip") || "local";
+  const ip = ipFrom((n) => h.get(n)) || "local";
 
   if (needsCaptcha(ip)) {
     if (checkCaptcha(sp.ct, sp.ca)) clearWrong(ip);
