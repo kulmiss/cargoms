@@ -155,3 +155,23 @@ describe("sessions", () => {
     expect((await call("made-up-token", "GET", "/auth/me")).status).toBe(401);
   });
 });
+
+describe("photo files: private photos need a login (found while checking the Semgrep scan)", () => {
+  it("a payment photo can't be read without login, also with ../ tricks through the public logo folder", async () => {
+    const up = await upload(await login(PHONES.boleCounter), "proof", PNG, "image/png");
+    expect(up.status).toBe(200);
+    const name = up.data.url.replace("/api/v1/files/", ""); // proof/2026-12/abc.png
+    expect((await fetch(`${BASE}/api/v1/files/${name}`)).status).toBe(401);
+    for (const trick of [`branding/..%2F${name}`, `branding/%2e%2e/${name}`, `branding/..%5C${name}`, `branding%2F..%2F${name}`, `branding/x/..%2F..%2F${name}`]) {
+      const r = await fetch(`${BASE}/api/v1/files/${trick}`);
+      expect([400, 401, 404], trick).toContain(r.status);
+    }
+  });
+  it("files outside the upload folder can never be read", async () => {
+    const t = await login(PHONES.boleCounter);
+    for (const trick of ["..%2F..%2F..%2Fetc%2Fpasswd", "%2e%2e/%2e%2e/%2e%2e/etc/passwd", "proof/..%2F..%2Fpackage.json", "..%2Fcargoms-test-uploads-x%2Fa.png"]) {
+      const r = await fetch(`${BASE}/api/v1/files/${trick}`, { headers: { authorization: `Bearer ${t}` } });
+      expect([400, 404], trick).toContain(r.status);
+    }
+  });
+});
