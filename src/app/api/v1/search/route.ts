@@ -14,14 +14,17 @@ export const GET = route({}, async ({ req, user }) => {
   const isPhone = digits.length >= 4 && /^\+?[\d\s-]+$/.test(q);
   const scope: Prisma.ShipmentWhereInput = user.allBranches ? {} : { OR: [{ originBranchId: user.branchId ?? "" }, { destBranchId: user.branchId ?? "" }] };
 
+  // Speed: first find the matching people (small table), then their items by index.
+  // Joining people inside the item search was slow with many items. We look at the 500 newest matching people.
+  const personWhere: Prisma.CustomerWhereInput = isPhone ? { phone: { contains: digits } } : { name: { contains: q, mode: "insensitive" } };
+  const people = can(user, "shipments.view") ? (await db.customer.findMany({ where: personWhere, select: { id: true }, orderBy: { updatedAt: "desc" }, take: 500 })).map((c) => c.id) : [];
   const shipWhere: Prisma.ShipmentWhereInput = {
     AND: [
       scope,
       {
         OR: [
           { code: { contains: q.toUpperCase() } },
-          ...(isPhone ? [{ sender: { phone: { contains: digits } } }, { receiver: { phone: { contains: digits } } }] : []),
-          ...(!isPhone ? [{ sender: { name: { contains: q, mode: "insensitive" as const } } }, { receiver: { name: { contains: q, mode: "insensitive" as const } } }] : []),
+          ...(people.length ? [{ senderId: { in: people } }, { receiverId: { in: people } }] : []),
         ],
       },
     ],

@@ -129,6 +129,20 @@ describe("item journey", () => {
     expect(sh.messages.filter((x: any) => x.kind === "READY")).toHaveLength(1);
   });
 
+  it("quick search finds an item by code, receiver phone and sender name", async () => {
+    const c = await login(PHONES.boleCounter);
+    const phone = "0912" + String(Date.now()).slice(-6);
+    const name = `Searchable Sender ${Date.now()}`;
+    const s = await mustSave(c, { extra: { sender: { phone: "0913" + String(Date.now()).slice(-6), name }, receiver: { phone, name: "Receiver X" } } });
+    const codes = async (q: string) => (await call(c, "GET", `/search?q=${encodeURIComponent(q)}`)).data.shipments.map((x: any) => x.code);
+    expect(await codes(s.code)).toContain(s.code);
+    expect(await codes(phone.slice(1))).toContain(s.code);
+    expect(await codes(name)).toContain(s.code);
+    // another branch does not find it
+    const other = await login(PHONES.piassaCounter);
+    expect((await call(other, "GET", `/search?q=${encodeURIComponent(name)}`)).data.shipments).toHaveLength(0);
+  });
+
   it("scanning in at the wrong branch is refused", async () => {
     const c = await login(PHONES.boleCounter);
     const s = await mustSave(c);

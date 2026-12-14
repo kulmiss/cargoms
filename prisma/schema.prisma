@@ -304,6 +304,8 @@ model Shipment {
 
   @@index([originBranchId, createdAt])
   @@index([destBranchId, status])
+  @@index([senderId])
+  @@index([receiverId])
   @@index([status])
   @@index([batchId])
   @@index([createdAt])
@@ -345,6 +347,8 @@ model Payment {
 
   @@index([branchId, dayKey])
   @@index([userId, dayKey])
+  @@index([shipmentId])
+  @@index([dayKey])
 }
 
 model Scan {
@@ -439,6 +443,7 @@ model OwnerRequest {
 
   @@index([status])
   @@index([branchId])
+  @@index([shipmentId])
 }
 
 // ---------- Messages ----------

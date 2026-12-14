@@ -7,6 +7,7 @@ import { toNum } from "@/lib/money";
 import { newBatchCode } from "@/modules/batches/service";
 import { checkDriver, onlyDriver, driverNames } from "@/modules/drivers/service";
 import { isOn } from "@/lib/features";
+import { batchShipmentCounts } from "@/modules/shipments/counts";
 
 export const GET = route({ perm: ["batches.view", "batches.manage"], feature: "batches" }, async ({ req, user }) => {
   const q = query(req);
@@ -20,11 +21,11 @@ export const GET = route({ perm: ["batches.view", "batches.manage"], feature: "b
     where,
     orderBy: { createdAt: "desc" },
     take: 200,
-    include: { branch: { select: { name: true, city: { select: { code: true } } } }, _count: { select: { shipments: true } } },
+    include: { branch: { select: { name: true, city: { select: { code: true } } } } },
   });
   const cities = Object.fromEntries((await db.city.findMany({ select: { id: true, name: true, code: true } })).map((c) => [c.id, c]));
-  const names = await driverNames(rows.flatMap((b) => [b.driverOutId, b.driverInId]));
-  return { batches: rows.map((b) => ({ ...b, driverOutName: b.driverOutId ? names[b.driverOutId] ?? null : null, airlineCost: b.airlineCost == null ? null : toNum(b.airlineCost), toCity: cities[b.toCityId] })) };
+  const [names, counts] = await Promise.all([driverNames(rows.flatMap((b) => [b.driverOutId, b.driverInId])), batchShipmentCounts(rows.map((b) => b.id))]);
+  return { batches: rows.map((b) => ({ ...b, _count: { shipments: counts[b.id] ?? 0 }, driverOutName: b.driverOutId ? names[b.driverOutId] ?? null : null, airlineCost: b.airlineCost == null ? null : toNum(b.airlineCost), toCity: cities[b.toCityId] })) };
 });
 
 const Schema = z.object({

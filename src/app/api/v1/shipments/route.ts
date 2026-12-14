@@ -7,6 +7,7 @@ import { toNum } from "@/lib/money";
 import { ShipmentSchema } from "@/modules/shipments/schema";
 import { createShipment, shipmentScope } from "@/modules/shipments/service";
 import { notifySaved } from "@/modules/messages/notify";
+import { boxCounts } from "@/modules/shipments/counts";
 import { forgetSessions } from "@/lib/auth";
 
 const SHIPMENT_STATUSES: string[] = Object.values(ShipmentStatus);
@@ -58,12 +59,12 @@ export const GET = route({ perm: "shipments.view" }, async ({ req, user }) => {
         destBranch: { select: { id: true, name: true, city: { select: { code: true, name: true } } } },
         sender: { select: { name: true, phone: true } },
         receiver: { select: { name: true, phone: true } },
-        _count: { select: { boxes: true } },
       },
     }),
     db.shipment.count({ where }),
   ]);
-  return { shipments: rows.map((r) => ({ ...r, total: toNum(r.total) })), total, page, pages: Math.ceil(total / take) };
+  const boxes = await boxCounts(rows.map((r) => r.id));
+  return { shipments: rows.map((r) => ({ ...r, total: toNum(r.total), _count: { boxes: boxes[r.id] ?? 0 } })), total, page, pages: Math.ceil(total / take) };
 });
 
 export const POST = route({ perm: "shipments.create" }, async ({ req, user }) => {

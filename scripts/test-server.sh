@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts a fresh TEST copy of the app on port 3100:
+# Starts a fresh TEST copy of the app on port 3100 (or TEST_PORT):
 #  - a separate test database, filled with the demo data (password demo1234)
 #  - Twilio is FAKE: messages go to a small fake server on port 4010 (started by the tests)
 # Used by "npm run test:api" and "npm run test:e2e", on your computer and on GitHub.
@@ -12,7 +12,8 @@ export SUPERADMIN_PHONE="+251900000000" SUPERADMIN_PASSWORD="demo1234" SUPERADMI
 echo "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;" | npx prisma db execute --stdin --url "$DATABASE_URL" >/dev/null
 npx prisma migrate deploy >/dev/null
 npx tsx prisma/seed-demo.ts
-export APP_URL="http://localhost:3100" DEMO_MODE="false" STORAGE="local" UPLOAD_DIR="${TMPDIR:-/tmp}/cargoms-test-uploads"
+PORT="${TEST_PORT:-3100}"
+export APP_URL="http://localhost:$PORT" DEMO_MODE="false" STORAGE="local" UPLOAD_DIR="${TMPDIR:-/tmp}/cargoms-test-uploads"
 export TWILIO_ACCOUNT_SID="ACtest" TWILIO_AUTH_TOKEN="test-token" TWILIO_WHATSAPP_FROM="+14155238886" TWILIO_SMS_FROM="+15005550006"
 export TWILIO_API_URL="http://127.0.0.1:4010"
-exec npx next start -p 3100
+exec npx next start -p "$PORT"
