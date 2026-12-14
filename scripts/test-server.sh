@@ -11,7 +11,7 @@ export SUPERADMIN_PHONE="+251900000000" SUPERADMIN_PASSWORD="demo1234" SUPERADMI
 # Empty the TEST database (never point this at a real database), then make the tables.
 echo "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;" | npx prisma db execute --stdin --url "$DATABASE_URL" >/dev/null
 npx prisma migrate deploy >/dev/null
-npx tsx prisma/seed-demo.ts
+DEMO_MODE="true" npx tsx prisma/seed-demo.ts   # demo data only goes into the TEST database
 PORT="${TEST_PORT:-3100}"
 export APP_URL="http://localhost:$PORT" DEMO_MODE="false" STORAGE="local" UPLOAD_DIR="${TMPDIR:-/tmp}/cargoms-test-uploads"
 export TWILIO_ACCOUNT_SID="ACtest" TWILIO_AUTH_TOKEN="test-token" TWILIO_WHATSAPP_FROM="+14155238886" TWILIO_SMS_FROM="+15005550006"
