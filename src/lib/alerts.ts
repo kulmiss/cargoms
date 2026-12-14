@@ -1,0 +1,33 @@
+import { db } from "./db";
+import type { CurrentUser } from "./auth";
+import type { Prisma } from "@prisma/client";
+
+type AlertInput = {
+  type: string;
+  title: string;
+  body?: string;
+  level?: "info" | "warn" | "danger";
+  link?: string;
+  branchId?: string | null; // null = owner level
+  permission?: string; // only people with this permission see it
+  key?: string; // same key within `onceHours` = do not repeat
+  onceHours?: number;
+};
+
+/** Make a bell alert. Never throws. */
+export async function addAlert(a: AlertInput) {
+  try {
+    if (a.key && (await db.alert.findFirst({ where: { key: a.key, createdAt: { gt: new Date(Date.now() - (a.onceHours ?? 24) * 36e5) } }, select: { id: true } }))) return;
+    await db.alert.create({
+      data: { type: a.type, title: a.title, body: a.body ?? "", level: a.level ?? "info", link: a.link, branchId: a.branchId ?? null, permission: a.permission ?? null, key: a.key ?? null },
+    });
+  } catch (e) {
+    console.error("Alert failed", e);
+  }
+}
+
+export function alertWhere(user: CurrentUser): Prisma.AlertWhereInput {
+  const permOk: Prisma.AlertWhereInput = user.isSuperAdmin ? {} : { OR: [{ permission: null }, { permission: { in: user.permissions } }] };
+  const scope: Prisma.AlertWhereInput = user.allBranches ? {} : { branchId: user.branchId ?? "__none__" };
+  return { AND: [permOk, scope] };
+}

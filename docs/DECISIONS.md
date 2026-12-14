@@ -14,7 +14,7 @@
 - Cash or mobile/bank transfer; staff must photo the payment proof.
 - Each country has its own currencies (Ethiopia ETB; Somalia USD + shilling...).
 - No storage charges. Uncollected items: branch contacts owner/admin, who decides return or keep.
-- No cash control / daily close for now.
+- (changed) Daily money check: see Extra below.
 
 ## Pickup & messages
 - Pickup needs code + ID.
@@ -105,3 +105,76 @@
 - Q68: Use the name CargoMS for now; changeable on branding page.
 - Q69: Start empty, no sample data.
 - Q70: Owner has an existing GitHub repo (name pending).
+- Q71: Only super admin can add countries.
+- Q72: Same price whoever pays.
+- Q73: Tracking page shows pickup branch phone number.
+- Q74: All pages work well on phone screens.
+- Q75: (changed) No airport worker role. Branch staff handle airport.
+- Q76: Branch manager makes the batch (one batch per branch per flight).
+- Q77: (changed) No country manager role.
+- Q78: (changed) No accountant role.
+- Q79: (changed) Refunds and returns approved by owner only.
+- Q80: (removed) No airport worker role.
+- Q81: 50 to 200 workers at start; medium hosting.
+- Extra: Owner/super admin can create custom roles, tick permissions for each, and give roles to users. The 7 roles above come ready-made.
+- Q82: Super admin and owner can create roles and change permissions.
+- Ready-made roles (4): super admin, owner, branch manager, counter worker. More can be made on the Roles page.
+- Q83: Counter workers see all shipments of their branch.
+- Q84: Only owner/super admin add workers.
+- Q85: (removed) No airport worker role.
+- Q86: (changed) Branch staff collect their items at the airport and scan them in at the branch.
+- Q87: (changed) Branch staff take their own items to the airport.
+- Q88: (changed) Branch manager makes the batch.
+- Q89: No flight schedule; airport worker types flight number each time.
+- Extra: System must be easy to extend with new features (modules/plugins; type pending Q94).
+- Q94: Modules with on/off switches on a Modules page; each feature in its own folder. No plugin store.
+- Extra: Feature Switches page. Every feature has an ON/OFF toggle, works instantly (no restart). Smart: warns about linked features, turns needed ones on/off together, core features (login, shipments) locked ON, change history saved. Super admin only.
+- Extra: Activity Log records every action: who, what, when, which branch, old and new values. Cannot be edited or deleted. Searchable and filterable.
+- Q95: Feature Switches page: super admin only.
+- Q96: Activity Log: super admin and owner see all; branch managers see their own branch.
+- Q97: Auto logout after idle time; owner sets minutes in settings.
+- Q98: Workers can be logged in on several devices at once.
+- Q99: Owner can log a worker out of all devices.
+- Q100: Leaving worker's account is turned off; history kept.
+- Q101: Shipments archived after 2 years, still searchable.
+- Q102: Feature switches are all-or-nothing (no per-branch).
+- Q103: Home page differs per role.
+- Q104: Quick search box on every page (code, phone, name).
+- Q105: Live sound/pop-up alert when new items are coming to the branch.
+- Q106: Keyboard shortcuts for counter work.
+- Q107: Remember last city/branch picked by each worker.
+- Q108: Live price shown while filling the form.
+- Q109: Worker presses Print (no auto print).
+- Q110: Resend message button for workers.
+- Q111: Default brand color blue (changeable).
+- Q112: Side menu: worker can switch between full and icon-only.
+- Q113: Lists: tables on PC, cards on phone.
+- Q114: Shipment details open in a side panel.
+- Q115: Clean modern font (Inter).
+- Q116: Dashboard shows simple charts (items and money per day).
+- Q117: Status colors (saved gray, on the way blue, ready green, late red).
+- Q118: Login page shows logo and an uploaded picture.
+- Q119: Tracking page uses the same branding.
+- Q120: Public page lists all branches with address and phone.
+- Q121: No public price list; prices only at the counter.
+- Q122: Tracking page has anti-guessing protection (captcha after many wrong codes).
+- Q123: Very short messages (1 SMS, 160 letters).
+- Q124: Messages include a short tracking link.
+- Q125: Owner sees message count and cost per month.
+- Q126: Failed messages retry, then alert the branch.
+- Q127: Single company only (not SaaS).
+- Q128: (changed) Yes, a full demo website for testing, filled with demo dummy data (separate from the real system).
+- Q129: No 2-step login; password only.
+- Q130: Phase 1 fast with basic look; polish later.
+- Q91: Batch steps shown: at branch, at airport, flying, arrived, at pickup branch.
+- Q92: 'Ready to pick up' message sent only after the branch scans the item in.
+- Extra: Late item alerts (item slower than normal on its route -> alert in bell). Smart reports: busiest routes, slowest branches, best days. Both in Phase 6, as modules.
+- Extra: Watchdog page (module): system health (up/slow/errors) + suspicious activity (many cancels, big discounts, odd-hour logins, money edits). Alerts in bell. Health part in Phase 7, activity part in Phase 6.
+- Extra: Speed is top priority. Must feel instant: instant UI updates, preloading, caching, small pages, fast search, server near Ethiopia, speed budget checked every phase.
+- Rule: Speed must never remove or reduce any feature. Every feature stays; it is built fast.
+- Extra: Daily money check (module, Phase 2). Day end: system shows expected cash and each mobile money type with payment photos; branch manager types real amounts and confirms; differences flagged to owner and Watchdog; confirmed days locked.
+- Daily money check detail: manager checks each counter worker's money first, then confirms the branch total.
+- Demo website starts in Phase 1 and grows each phase with dummy data (7 phases kept).
+- Extra: Must run locally on owner's PC too (simple setup guide + one-command start with Docker).
+- Local: Windows. Can run on two Windows laptops; code synced via GitHub.
+- Local: each laptop has its own separate local database (not shared).

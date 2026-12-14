@@ -1,0 +1,73 @@
+# One command to start everything:  docker compose up -d --build
+# Real system:  http://localhost:3000
+# Demo website: http://localhost:3001
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: cargoms
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+      - ./docker/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+    ports:
+      - "127.0.0.1:5432:5432" # only this laptop can reach the database
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 3s
+      retries: 20
+
+  app:
+    build: .
+    image: cargoms-app
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/cargoms
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      DEMO_MODE: "false"
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - uploads:/app/uploads
+    ports:
+      - "3000:3000"
+
+  demo:
+    image: cargoms-app
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+      app: { condition: service_started }
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/cargoms_demo
+      APP_URL: http://localhost:3001
+      DEMO_MODE: "true"
+      UPLOAD_DIR: /app/uploads-demo
+      SUPERADMIN_PHONE: "+251900000000"
+      SUPERADMIN_PASSWORD: demo1234
+    volumes:
+      - uploads-demo:/app/uploads-demo
+    ports:
+      - "3001:3000"
+
+  backup:
+    image: postgres:16
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      PGPASSWORD: postgres
+    volumes:
+      - ./backups:/backups
+      - ./docker/backup.sh:/backup.sh:ro
+    entrypoint: ["sh", "/backup.sh"]
+
+volumes:
+  dbdata:
+  uploads:
+  uploads-demo:

@@ -1,34 +1,75 @@
 # CargoMS
 
 CargoMS is a system for a cargo company.
-It helps send items from one branch to another branch.
+It moves items from one branch to another branch by Ethiopian Airlines cargo.
 
-## What it will do
+- Staff save items at the counter and print a receipt and QR stickers.
+- The branch manager puts items into a flight batch.
+- Items are scanned at the airport and at the pickup branch.
+- The receiver picks up the item with the code and an ID.
+- Sender and receiver get WhatsApp messages (SMS if WhatsApp fails).
+- Anyone can check an item on the public tracking page.
+- The owner sees reports, alerts, the Watchdog and the full Activity Log.
 
-- Staff take items from a sender at a branch.
-- Items travel by plane (Ethiopian Airlines cargo) to another city or country.
-- The receiver picks up the items at the other branch with a code and an ID.
-- The sender and the receiver get SMS and WhatsApp messages.
-- Anyone can check where a shipment is on a tracking page.
+## Start it on a Windows laptop
 
-## Status
+See **[docs/SETUP-WINDOWS.md](docs/SETUP-WINDOWS.md)**. In short: install Docker Desktop, then double-click `start.bat`.
 
-Planning. Building has not started yet.
+- Real system: http://localhost:3000 (starts empty)
+- Demo website: http://localhost:3001 (dummy data, password `demo1234`)
 
-## Plans and decisions
+## Put it on the internet
 
-All decisions are in [docs/DECISIONS.md](docs/DECISIONS.md).
+See **[docs/GOING-LIVE.md](docs/GOING-LIVE.md)** (server, domain, HTTPS, backups, checklist).
+WhatsApp and SMS: **[docs/MESSAGES.md](docs/MESSAGES.md)**.
 
-## Work steps (phases)
+## For developers
 
-1. Foundation
-2. Shipments
-3. Airport flow
-4. Pickup
-5. Messages
-6. Tracking and reports
-7. Launch
+Tools: Next.js + TypeScript, Tailwind, PostgreSQL + Prisma, Twilio.
 
-## Safety
+```
+npm install
+cp .env.example .env          # then fill in your values
+npx prisma migrate deploy     # make the tables
+npx tsx prisma/seed.ts        # roles + first super admin
+npm run dev                   # http://localhost:3000
+```
 
-Never put passwords or secret keys in this repository.
+Demo data on a separate database: set `DEMO_MODE=true` and a demo `DATABASE_URL`, then `npm run demo:reset`.
+
+Checks:
+
+```
+npm run lint                               # type check
+npm test                                   # small automatic tests
+npm run smoke -- http://localhost:3001     # full day test on the DEMO site (save, batch, scan, pick up, reports)
+```
+
+### How the code is organized
+
+| Folder | What is inside |
+|---|---|
+| `prisma/` | Database tables (`schema.prisma`), changes (`migrations/`), base setup and demo data |
+| `src/app/(app)/` | Screens for logged-in workers |
+| `src/app/(auth)/` | Login and password reset screens |
+| `src/app/api/v1/` | The API (used by the screens and by future mobile apps) |
+| `src/modules/` | Each feature in its own folder. `registry.ts` lists all features (Feature Switches) |
+| `src/lib/` | Shared helpers: login, permissions, Activity Log, settings, money, dates, phones |
+| `src/components/` | Shared look: buttons, tables, side panels, menu |
+| `docker/` | Start script, daily backup script |
+| `docs/` | Decisions and guides |
+
+### API for mobile apps
+
+All screens use the same API at `/api/v1/...`.
+Log in with `POST /api/v1/auth/login` (`phone`, `password`). It returns a `token`.
+Send it with each call: `Authorization: Bearer <token>`.
+See [docs/API.md](docs/API.md).
+
+### Rules
+
+- Never put passwords or secret keys in this repository. Use `.env` (it is not uploaded).
+- All words in the system use very easy English.
+- The Activity Log cannot be changed or deleted (the database blocks it).
+
+All decisions: [docs/DECISIONS.md](docs/DECISIONS.md).

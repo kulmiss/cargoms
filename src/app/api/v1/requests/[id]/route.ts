@@ -1,0 +1,38 @@
+import { z } from "zod";
+import { route, body, fail } from "@/lib/api";
+import { db } from "@/lib/db";
+import { logActivity } from "@/lib/activity";
+import { addAlert } from "@/lib/alerts";
+import { dayKey } from "@/lib/dates";
+import { toNum } from "@/lib/money";
+
+const Schema = z.object({ answer: z.enum(["YES", "NO"]), decision: z.enum(["RETURN", "KEEP"]).optional(), note: z.string().default("") });
+
+// The owner decides each case.
+export const POST = route({ perm: "requests.decide", feature: "requests" }, async ({ req, user, params }) => {
+  const d = await body(req, Schema);
+  const r = await db.ownerRequest.findUnique({ where: { id: params.id }, include: { shipment: { include: { payments: { orderBy: { at: "desc" } } } } } });
+  if (!r) fail(404, "Not found.");
+  if (r!.status !== "WAITING") fail(400, "This was already answered.");
+  const rq = r!;
+  if (rq.type === "NOT_PICKED_UP" && !d.decision) fail(400, "Please choose: return the item or keep it.");
+  const branch = await db.branch.findUniqueOrThrow({ where: { id: rq.branchId }, include: { city: { include: { country: true } } } });
+  await db.$transaction(async (tx) => {
+    await tx.ownerRequest.update({ where: { id: rq.id }, data: { status: rq.type === "NOT_PICKED_UP" ? "YES" : d.answer, decision: d.decision ?? null, answerNote: d.note, answeredBy: user.name, answeredAt: new Date() } });
+    if (rq.type === "REFUND" && d.answer === "YES" && rq.amount) {
+      // The money goes back to the customer from this branch. It shows in the money check as minus.
+      const last = rq.shipment.payments[0];
+      const cash = await tx.paymentType.findFirst({ where: { kind: "CASH", active: true } });
+      await tx.payment.create({ data: { shipmentId: rq.shipmentId, branchId: rq.branchId, userId: rq.askedById, userName: rq.askedByName, amount: -toNum(rq.amount), currency: rq.shipment.currency, paymentTypeId: last?.paymentTypeId ?? cash!.id, dayKey: dayKey(new Date(), branch.city.country.timeZone) } });
+      await tx.shipment.update({ where: { id: rq.shipmentId }, data: { paid: false } });
+    }
+    if ((rq.type === "RETURN" && d.answer === "YES") || d.decision === "RETURN") {
+      await tx.shipment.update({ where: { id: rq.shipmentId }, data: { status: "RETURNED", decision: "RETURN" } });
+    }
+    if (d.decision === "KEEP") await tx.shipment.update({ where: { id: rq.shipmentId }, data: { decision: "KEEP" } });
+  });
+  const what = rq.type === "NOT_PICKED_UP" ? (d.decision === "RETURN" ? "Return it" : "Keep it") : d.answer === "YES" ? "Yes" : "No";
+  await logActivity({ user, action: "request.answer", entity: "shipment", entityId: rq.shipmentId, summary: `Owner answered ${rq.type.toLowerCase().replace(/_/g, " ")} for ${rq.shipment.code}: ${what}${d.note ? ` (${d.note})` : ""}`, after: d, branchId: rq.branchId });
+  await addAlert({ type: "request_answer", level: "info", title: `Owner answered: ${rq.shipment.code} — ${what}`, body: d.note || (rq.type === "REFUND" && d.answer === "YES" ? "Give the money back to the customer." : ""), link: `/shipments?open=${rq.shipmentId}`, branchId: rq.branchId });
+  return { ok: true };
+});

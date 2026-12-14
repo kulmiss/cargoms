@@ -1,0 +1,236 @@
+import { Prisma } from "@prisma/client";
+import { db } from "@/lib/db";
+import type { CurrentUser } from "@/lib/auth";
+import { dayKey, tzOffsetMinutes } from "@/lib/dates";
+import { round2, toNum } from "@/lib/money";
+import { getSettings } from "@/lib/settings";
+
+export type ReportColumn = { key: string; label: string; type?: "text" | "number" | "money" };
+export type Report = { type: string; title: string; note: string; columns: ReportColumn[]; rows: Record<string, any>[]; from: string; to: string; branchName: string };
+
+export const REPORT_TYPES = [
+  { key: "money", label: "Money per branch", note: "Money taken in each branch. Refunds are taken away." },
+  { key: "items", label: "Items per branch", note: "Items sent from and received in each branch." },
+  { key: "workers", label: "Workers", note: "Items saved and money taken by each worker." },
+  { key: "not_picked_up", label: "Not picked up", note: "Items that are ready but nobody came to take them." },
+  { key: "profit", label: "Profit per route", note: "Money from items minus airline cost, for each route." },
+] as const;
+export type ReportType = (typeof REPORT_TYPES)[number]["key"];
+
+/** Start of a local day (key = YYYY-MM-DD) as a real time. */
+export function localDayStart(key: string, tz: string) {
+  const guess = new Date(key + "T00:00:00Z");
+  return new Date(guess.getTime() - tzOffsetMinutes(tz, guess) * 60000);
+}
+
+export type ReportInput = { type: string; from?: string | null; to?: string | null; branchId?: string | null };
+
+export async function resolveRange(user: CurrentUser, input: ReportInput) {
+  const tz = user.timeZone;
+  const today = dayKey(new Date(), tz);
+  const isKey = (s?: string | null) => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
+  const to = isKey(input.to) ? input.to! : today;
+  const from = isKey(input.from) ? input.from! : dayKey(new Date(Date.now() - 29 * 864e5), tz);
+  const [a, b] = from <= to ? [from, to] : [to, from];
+  const branchId = user.allBranches ? input.branchId || null : user.branchId ?? "__none__";
+  const start = localDayStart(a, tz);
+  const end = new Date(localDayStart(b, tz).getTime() + 864e5);
+  return { from: a, to: b, start, end, branchId, tz };
+}
+
+export async function buildReport(user: CurrentUser, input: ReportInput): Promise<Report> {
+  const r = await resolveRange(user, input);
+  const meta = REPORT_TYPES.find((t) => t.key === input.type);
+  if (!meta) throw new Error("bad type");
+  const branches = await db.branch.findMany({ select: { id: true, name: true, cityId: true }, orderBy: { name: "asc" } });
+  const bName = (id: string) => branches.find((b) => b.id === id)?.name ?? "-";
+  const base = { type: meta.key, title: meta.label, note: meta.note, from: r.from, to: r.to, branchName: r.branchId ? bName(r.branchId) : "All branches" };
+  const inRange = { gte: r.start, lt: r.end };
+
+  if (meta.key === "money") {
+    const rows = await db.payment.groupBy({
+      by: ["branchId", "currency", "paymentTypeId"],
+      where: { dayKey: { gte: r.from, lte: r.to }, ...(r.branchId ? { branchId: r.branchId } : {}) },
+      _sum: { amount: true },
+      _count: true,
+    });
+    const refunds = await db.payment.groupBy({
+      by: ["branchId", "currency", "paymentTypeId"],
+      where: { dayKey: { gte: r.from, lte: r.to }, amount: { lt: 0 }, ...(r.branchId ? { branchId: r.branchId } : {}) },
+      _sum: { amount: true },
+    });
+    const types = await db.paymentType.findMany({ select: { id: true, name: true } });
+    const out = rows.map((x) => {
+      const ref = refunds.find((f) => f.branchId === x.branchId && f.currency === x.currency && f.paymentTypeId === x.paymentTypeId);
+      const net = round2(toNum(x._sum.amount));
+      const back = round2(-toNum(ref?._sum.amount));
+      return { branch: bName(x.branchId), payType: types.find((t) => t.id === x.paymentTypeId)?.name ?? "-", currency: x.currency, count: x._count, taken: round2(net + back), refunds: back, net };
+    }).sort((a, b) => a.branch.localeCompare(b.branch) || a.currency.localeCompare(b.currency));
+    return { ...base, columns: [
+      { key: "branch", label: "Branch" }, { key: "payType", label: "Payment type" }, { key: "currency", label: "Currency" },
+      { key: "count", label: "Payments", type: "number" }, { key: "taken", label: "Money taken", type: "money" },
+      { key: "refunds", label: "Refunds", type: "money" }, { key: "net", label: "Total", type: "money" },
+    ], rows: withTotals(out, ["count", "taken", "refunds", "net"], "currency") };
+  }
+
+  if (meta.key === "items") {
+    const bf = r.branchId ? Prisma.sql`AND (s."originBranchId" = ${r.branchId} OR s."destBranchId" = ${r.branchId})` : Prisma.empty;
+    const sent = await db.$queryRaw<{ b: string; n: bigint; boxes: bigint; kg: number | null; cancelled: bigint }[]>`
+      SELECT s."originBranchId" AS b, count(*) FILTER (WHERE s.status <> 'CANCELLED') AS n,
+        coalesce(sum((SELECT count(*) FROM "Box" x WHERE x."shipmentId" = s.id)) FILTER (WHERE s.status <> 'CANCELLED'), 0) AS boxes,
+        sum((SELECT sum(x."weightKg") FROM "Box" x WHERE x."shipmentId" = s.id)) FILTER (WHERE s.status <> 'CANCELLED')::float AS kg,
+        count(*) FILTER (WHERE s.status = 'CANCELLED') AS cancelled
+      FROM "Shipment" s WHERE s."createdAt" >= ${r.start} AND s."createdAt" < ${r.end} ${bf} GROUP BY 1`;
+    const [arrived, picked] = await Promise.all([
+      db.shipment.groupBy({ by: ["destBranchId"], where: { readyAt: inRange, ...(r.branchId ? { destBranchId: r.branchId } : {}) }, _count: true }),
+      db.shipment.groupBy({ by: ["destBranchId"], where: { pickedUpAt: inRange, ...(r.branchId ? { destBranchId: r.branchId } : {}) }, _count: true }),
+    ]);
+    const ids = new Set([...sent.map((s) => s.b), ...arrived.map((a) => a.destBranchId), ...picked.map((p) => p.destBranchId)]);
+    if (r.branchId) for (const id of [...ids]) if (id !== r.branchId) ids.delete(id);
+    const out = [...ids].map((id) => {
+      const s = sent.find((x) => x.b === id);
+      return {
+        branch: bName(id), sent: Number(s?.n ?? 0), boxes: Number(s?.boxes ?? 0), kg: round2(s?.kg ?? 0), cancelled: Number(s?.cancelled ?? 0),
+        arrived: arrived.find((a) => a.destBranchId === id)?._count ?? 0, picked: picked.find((p) => p.destBranchId === id)?._count ?? 0,
+      };
+    }).sort((a, b) => a.branch.localeCompare(b.branch));
+    return { ...base, columns: [
+      { key: "branch", label: "Branch" }, { key: "sent", label: "Items sent", type: "number" }, { key: "boxes", label: "Boxes", type: "number" },
+      { key: "kg", label: "Weight (kg)", type: "number" }, { key: "cancelled", label: "Cancelled", type: "number" },
+      { key: "arrived", label: "Items arrived", type: "number" }, { key: "picked", label: "Picked up", type: "number" },
+    ], rows: withTotals(out, ["sent", "boxes", "kg", "cancelled", "arrived", "picked"]) };
+  }
+
+  if (meta.key === "workers") {
+    const [items, money, users] = await Promise.all([
+      db.shipment.groupBy({ by: ["createdById"], where: { createdAt: inRange, status: { not: "CANCELLED" }, ...(r.branchId ? { originBranchId: r.branchId } : {}) }, _count: true }),
+      db.payment.groupBy({ by: ["userId", "currency"], where: { dayKey: { gte: r.from, lte: r.to }, ...(r.branchId ? { branchId: r.branchId } : {}) }, _sum: { amount: true }, _count: true }),
+      db.user.findMany({ select: { id: true, name: true, branchId: true } }),
+    ]);
+    const ids = new Set([...items.map((i) => i.createdById), ...money.map((m) => m.userId)]);
+    const out: Record<string, any>[] = [];
+    for (const id of ids) {
+      const u = users.find((x) => x.id === id);
+      const ms = money.filter((m) => m.userId === id);
+      const n = items.find((i) => i.createdById === id)?._count ?? 0;
+      if (!ms.length) out.push({ worker: u?.name ?? "-", branch: u?.branchId ? bName(u.branchId) : "-", items: n, currency: "", payments: 0, money: null });
+      ms.forEach((m, i) => out.push({ worker: u?.name ?? "-", branch: u?.branchId ? bName(u.branchId) : "-", items: i === 0 ? n : 0, currency: m.currency, payments: m._count, money: round2(toNum(m._sum.amount)) }));
+    }
+    out.sort((a, b) => a.branch.localeCompare(b.branch) || a.worker.localeCompare(b.worker));
+    return { ...base, columns: [
+      { key: "worker", label: "Worker" }, { key: "branch", label: "Branch" }, { key: "items", label: "Items saved", type: "number" },
+      { key: "currency", label: "Currency" }, { key: "payments", label: "Payments", type: "number" }, { key: "money", label: "Money taken", type: "money" },
+    ], rows: out };
+  }
+
+  if (meta.key === "not_picked_up") {
+    const s = await getSettings();
+    const limit = new Date(Date.now() - s.notPickedUpDays * 864e5);
+    const list = await db.shipment.findMany({
+      where: { status: "READY", OR: [{ notPickedUpAt: { not: null } }, { readyAt: { lt: limit } }], ...(r.branchId ? { destBranchId: r.branchId } : {}) },
+      select: { code: true, destBranchId: true, readyAt: true, total: true, currency: true, paid: true, decision: true, receiver: { select: { name: true, phone: true } } },
+      orderBy: { readyAt: "asc" },
+      take: 5000,
+    });
+    const rows = list.map((x) => ({
+      code: x.code, branch: bName(x.destBranchId), receiver: x.receiver.name, phone: x.receiver.phone,
+      readyOn: x.readyAt ? dayKey(x.readyAt, r.tz) : "-", days: x.readyAt ? Math.floor((Date.now() - x.readyAt.getTime()) / 864e5) : 0,
+      currency: x.currency, total: round2(toNum(x.total)), paid: x.paid ? "Yes" : "No", decision: x.decision === "RETURN" ? "Send back" : x.decision === "KEEP" ? "Keep" : "Waiting",
+    }));
+    return { ...base, note: `${meta.note} After ${s.notPickedUpDays} days. Date filter is not used here.`, columns: [
+      { key: "code", label: "Code" }, { key: "branch", label: "Branch" }, { key: "receiver", label: "Receiver" }, { key: "phone", label: "Phone" },
+      { key: "readyOn", label: "Ready on" }, { key: "days", label: "Days waiting", type: "number" }, { key: "currency", label: "Currency" },
+      { key: "total", label: "Price", type: "money" }, { key: "paid", label: "Paid" }, { key: "decision", label: "Owner decision" },
+    ], rows };
+  }
+
+  // profit per route
+  const cities = await db.city.findMany({ select: { id: true, name: true } });
+  const cName = (id: string) => cities.find((c) => c.id === id)?.name ?? "-";
+  const branchCity = (id: string) => branches.find((b) => b.id === id)?.cityId ?? "";
+  const [income, batches] = await Promise.all([
+    db.shipment.groupBy({ by: ["fromCityId", "toCityId", "currency"], where: { createdAt: inRange, status: { notIn: ["CANCELLED"] }, ...(r.branchId ? { originBranchId: r.branchId } : {}) }, _sum: { total: true }, _count: true }),
+    db.batch.findMany({ where: { createdAt: inRange, airlineCost: { not: null }, ...(r.branchId ? { branchId: r.branchId } : {}) }, select: { branchId: true, toCityId: true, airlineCost: true, costCurrency: true } }),
+  ]);
+  const map = new Map<string, Record<string, any>>();
+  const key = (f: string, t: string, c: string) => `${f}|${t}|${c}`;
+  for (const i of income) map.set(key(i.fromCityId, i.toCityId, i.currency), { route: `${cName(i.fromCityId)} → ${cName(i.toCityId)}`, currency: i.currency, items: i._count, income: round2(toNum(i._sum.total)), cost: 0, batches: 0 });
+  for (const b of batches) {
+    const k = key(branchCity(b.branchId), b.toCityId, b.costCurrency ?? "");
+    const row = map.get(k) ?? { route: `${cName(branchCity(b.branchId))} → ${cName(b.toCityId)}`, currency: b.costCurrency ?? "", items: 0, income: 0, cost: 0, batches: 0 };
+    row.cost = round2(row.cost + toNum(b.airlineCost));
+    row.batches++;
+    map.set(k, row);
+  }
+  const out = [...map.values()].map((x) => ({ ...x, profit: round2(x.income - x.cost) })).sort((a, b) => b.profit - a.profit);
+  return { ...base, note: meta.note + " Airline cost comes from flight batches.", columns: [
+    { key: "route", label: "Route" }, { key: "currency", label: "Currency" }, { key: "items", label: "Items", type: "number" },
+    { key: "batches", label: "Batches", type: "number" }, { key: "income", label: "Money from items", type: "money" },
+    { key: "cost", label: "Airline cost", type: "money" }, { key: "profit", label: "Profit", type: "money" },
+  ], rows: withTotals(out, ["items", "batches", "income", "cost", "profit"], "currency") };
+}
+
+/** Adds total rows at the end (one per currency when split). */
+function withTotals(rows: Record<string, any>[], sumKeys: string[], splitBy?: string) {
+  if (!rows.length) return rows;
+  const groups = splitBy ? [...new Set(rows.map((r) => r[splitBy]))] : [null];
+  const totals = groups.map((g) => {
+    const t: Record<string, any> = { _total: true };
+    for (const k of sumKeys) t[k] = round2(rows.filter((r) => !splitBy || r[splitBy] === g).reduce((s, r) => s + (Number(r[k]) || 0), 0));
+    if (splitBy) t[splitBy] = g;
+    return t;
+  });
+  return [...rows, ...totals];
+}
+
+/* ---------------- Smart reports ---------------- */
+
+export async function smartReport(user: CurrentUser, input: ReportInput) {
+  const r = await resolveRange(user, input);
+  const [cities, branches] = await Promise.all([
+    db.city.findMany({ select: { id: true, name: true } }),
+    db.branch.findMany({ select: { id: true, name: true } }),
+  ]);
+  const cName = (id: string) => cities.find((c) => c.id === id)?.name ?? "-";
+  const bf = r.branchId ? Prisma.sql`AND ("originBranchId" = ${r.branchId} OR "destBranchId" = ${r.branchId})` : Prisma.empty;
+
+  const [routes, slow, days, hours] = await Promise.all([
+    db.$queryRaw<{ f: string; t: string; n: bigint }[]>`
+      SELECT "fromCityId" AS f, "toCityId" AS t, count(*) AS n FROM "Shipment"
+      WHERE "createdAt" >= ${r.start} AND "createdAt" < ${r.end} AND status <> 'CANCELLED' ${bf}
+      GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 10`,
+    db.$queryRaw<{ b: string; hours: number; n: bigint }[]>`
+      SELECT "destBranchId" AS b, avg(extract(epoch FROM ("readyAt" - "createdAt")) / 3600)::float AS hours, count(*) AS n FROM "Shipment"
+      WHERE "readyAt" >= ${r.start} AND "readyAt" < ${r.end} ${bf}
+      GROUP BY 1 HAVING count(*) >= 3 ORDER BY 2 DESC`,
+    db.$queryRaw<{ d: number; n: bigint }[]>`
+      SELECT extract(isodow FROM ("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${r.tz})::int AS d, count(*) AS n FROM "Shipment"
+      WHERE "createdAt" >= ${r.start} AND "createdAt" < ${r.end} AND status <> 'CANCELLED' ${bf} GROUP BY 1`,
+    db.$queryRaw<{ h: number; n: bigint }[]>`
+      SELECT extract(hour FROM ("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${r.tz})::int AS h, count(*) AS n FROM "Shipment"
+      WHERE "createdAt" >= ${r.start} AND "createdAt" < ${r.end} AND status <> 'CANCELLED' ${bf} GROUP BY 1`,
+  ]);
+  const dayNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  const dayVals = dayNames.map((_, i) => Number(days.find((d) => d.d === i + 1)?.n ?? 0));
+  const hourVals = Array.from({ length: 24 }, (_, h) => Number(hours.find((x) => x.h === h)?.n ?? 0));
+  const best = dayVals.indexOf(Math.max(...dayVals));
+  const quiet = dayVals.indexOf(Math.min(...dayVals));
+  const busyHour = hourVals.indexOf(Math.max(...hourVals));
+  const tips: string[] = [];
+  if (routes[0]) tips.push(`The busiest route is ${cName(routes[0].f)} → ${cName(routes[0].t)} with ${Number(routes[0].n)} items.`);
+  if (dayVals.some((v) => v > 0)) tips.push(`${dayNames[best]} is the busiest day. ${dayNames[quiet]} is the quietest day.`);
+  if (hourVals.some((v) => v > 0)) tips.push(`Most items are saved around ${String(busyHour).padStart(2, "0")}:00. Have enough workers at that time.`);
+  if (slow[0]) tips.push(`Items to ${branches.find((b) => b.id === slow[0].b)?.name} take the longest: about ${fmtHours(slow[0].hours)} from saving to ready.`);
+  return {
+    from: r.from, to: r.to, tips,
+    routes: routes.map((x) => ({ route: `${cName(x.f)} → ${cName(x.t)}`, count: Number(x.n) })),
+    slow: slow.map((x) => ({ branch: branches.find((b) => b.id === x.b)?.name ?? "-", hours: round2(x.hours), count: Number(x.n) })),
+    days: { labels: dayNames.map((d) => d.slice(0, 3)), values: dayVals },
+    hours: { labels: hourVals.map((_, h) => String(h).padStart(2, "0")), values: hourVals },
+  };
+}
+
+export function fmtHours(h: number) {
+  if (h < 48) return `${Math.round(h)} hours`;
+  return `${Math.round(h / 24)} days`;
+}

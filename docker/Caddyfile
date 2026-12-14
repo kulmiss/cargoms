@@ -1,0 +1,11 @@
+# Real system
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy app:3000
+}
+
+# Demo website (set DEMO_DOMAIN in .env, for example demo.yourcompany.com)
+{$DEMO_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy demo:3000
+}

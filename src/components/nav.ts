@@ -1,0 +1,43 @@
+import { Home, PackagePlus, Package, HandHelping, ScanLine, PlaneLanding, Plane, Wallet, Users, MessageSquare, BarChart3, ShieldAlert, ScrollText, Building2, Tags, UserCog, KeyRound, Settings, ToggleRight, Inbox, Bell } from "lucide-react";
+
+export type NavItem = { href: string; label: string; icon: typeof Home; perm?: string | string[]; feature?: string; key?: string };
+export type NavGroup = { label: string; items: NavItem[] };
+
+export const NAV: NavGroup[] = [
+  {
+    label: "Daily work",
+    items: [
+      { href: "/", label: "Home", icon: Home },
+      { href: "/shipments/new", label: "New shipment", icon: PackagePlus, perm: "shipments.create", key: "N" },
+      { href: "/shipments", label: "Shipments", icon: Package, perm: "shipments.view" },
+      { href: "/pickup", label: "Pick up", icon: HandHelping, perm: "pickup.do", feature: "pickup" },
+      { href: "/scan", label: "Scan", icon: ScanLine, perm: "scan.do", feature: "scan" },
+      { href: "/incoming", label: "Coming to my branch", icon: PlaneLanding, perm: "batches.view", feature: "incoming" },
+      { href: "/batches", label: "Flight batches", icon: Plane, perm: ["batches.view", "batches.manage"], feature: "batches" },
+      { href: "/money-check", label: "Money check", icon: Wallet, perm: ["moneycheck.do", "moneycheck.view"], feature: "money_check" },
+      { href: "/customers", label: "Customers", icon: Users, perm: "customers.view", feature: "customers" },
+    ],
+  },
+  {
+    label: "Owner",
+    items: [
+      { href: "/requests", label: "Refunds and returns", icon: Inbox, perm: ["requests.decide", "requests.ask"], feature: "requests" },
+      { href: "/reports", label: "Reports", icon: BarChart3, perm: "reports.view", feature: "reports" },
+      { href: "/messages", label: "Messages", icon: MessageSquare, perm: "messages.view", feature: "messages" },
+      { href: "/watchdog", label: "Watchdog", icon: ShieldAlert, perm: "watchdog.view", feature: "watchdog" },
+      { href: "/activity", label: "Activity Log", icon: ScrollText, perm: "activity.view", feature: "activity" },
+      { href: "/alerts", label: "Alerts", icon: Bell },
+    ],
+  },
+  {
+    label: "Setup",
+    items: [
+      { href: "/places", label: "Branches", icon: Building2, perm: ["branches.manage", "countries.manage"] },
+      { href: "/prices", label: "Prices", icon: Tags, perm: "prices.manage" },
+      { href: "/workers", label: "Workers", icon: UserCog, perm: "users.view" },
+      { href: "/roles", label: "Roles", icon: KeyRound, perm: "roles.manage" },
+      { href: "/settings", label: "Settings", icon: Settings, perm: "settings.manage" },
+      { href: "/features", label: "Feature Switches", icon: ToggleRight, perm: "features.manage" },
+    ],
+  },
+];

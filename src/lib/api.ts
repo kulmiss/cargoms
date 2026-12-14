@@ -1,0 +1,84 @@
+import { NextResponse } from "next/server";
+import { ZodError, type ZodType } from "zod";
+import { getCurrentUser, can, type CurrentUser } from "./auth";
+import { isOn } from "./features";
+import { recordRequest } from "./health";
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+export const fail = (status: number, message: string): never => {
+  throw new ApiError(status, message);
+};
+
+type Ctx = { req: Request; user: CurrentUser; params: Record<string, string> };
+type PublicCtx = { req: Request; user: CurrentUser | null; params: Record<string, string> };
+
+type Opts = { perm?: string | string[]; feature?: string | string[]; public?: boolean };
+
+function json(data: unknown, status = 200) {
+  return NextResponse.json(data, { status, headers: { "Cache-Control": "no-store" } });
+}
+
+export function route(opts: Opts & { public: true }, h: (c: PublicCtx) => Promise<unknown>): (req: Request, ctx: { params: Promise<Record<string, string>> }) => Promise<Response>;
+export function route(opts: Opts, h: (c: Ctx) => Promise<unknown>): (req: Request, ctx: { params: Promise<Record<string, string>> }) => Promise<Response>;
+export function route(opts: Opts, h: (c: any) => Promise<unknown>) {
+  return async (req: Request, ctx: { params: Promise<Record<string, string>> }) => {
+    const t0 = Date.now();
+    let status = 200;
+    try {
+      const params = (await ctx?.params) ?? {};
+      const user = await getCurrentUser();
+      if (!opts.public && !user) fail(401, "Please log in again.");
+      for (const f of [opts.feature ?? []].flat()) {
+        if (!(await isOn(f))) fail(403, "This feature is turned off.");
+      }
+      if (opts.perm && user) {
+        const perms = [opts.perm].flat();
+        if (!perms.some((p) => can(user, p))) fail(403, "You are not allowed to do this.");
+      }
+      const out = await h({ req, user, params });
+      if (out instanceof Response) {
+        status = out.status;
+        return out;
+      }
+      return json(out ?? { ok: true });
+    } catch (e) {
+      if (e instanceof ApiError) {
+        status = e.status;
+        return json({ error: e.message }, e.status);
+      }
+      if (e instanceof ZodError) {
+        status = 400;
+        const i = e.issues[0];
+        return json({ error: i?.message && !i.message.startsWith("Invalid") ? i.message : `Please check "${i?.path.join(".")}".` }, 400);
+      }
+      console.error(e);
+      status = 500;
+      return json({ error: "Something went wrong. Please try again." }, 500);
+    } finally {
+      recordRequest(new URL(req.url).pathname, Date.now() - t0, status);
+    }
+  };
+}
+
+export async function body<T>(req: Request, schema: ZodType<T>): Promise<T> {
+  let data: unknown;
+  try {
+    data = await req.json();
+  } catch {
+    fail(400, "Bad request.");
+  }
+  return schema.parse(data);
+}
+
+export function query(req: Request) {
+  return new URL(req.url).searchParams;
+}
+
+export function clientIp(req: Request) {
+  return (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || req.headers.get("x-real-ip") || "";
+}

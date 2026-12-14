@@ -1,0 +1,31 @@
+import { z } from "zod";
+import { route, body, fail } from "@/lib/api";
+import { db } from "@/lib/db";
+import { canSeeBranch } from "@/lib/auth";
+import { logActivity } from "@/lib/activity";
+import { toNum, round2 } from "@/lib/money";
+import { loadShipment } from "@/modules/shipments/service";
+import { checkPaymentType, recordPayment } from "@/modules/payments/service";
+
+const Schema = z.object({ paymentTypeId: z.string().min(1, "Please pick how the customer pays."), proofUrl: z.string().nullable().optional() });
+
+// Take the money that is still owed (for example the receiver pays at pickup).
+export const POST = route({ perm: "payments.take" }, async ({ req, user, params }) => {
+  const data = await body(req, Schema);
+  const s = await loadShipment(params.id);
+  if (!s || !(canSeeBranch(user, s.originBranchId) || canSeeBranch(user, s.destBranchId))) fail(404, "Shipment not found.");
+  const sh = s!;
+  if (sh.status === "CANCELLED" || sh.status === "RETURNED") fail(400, "This shipment is cancelled or returned.");
+  const paid = round2(sh.payments.reduce((t, p) => t + toNum(p.amount), 0));
+  const due = round2(toNum(sh.total) - paid);
+  if (due <= 0) fail(400, "This shipment is already paid.");
+  // Money is taken at the worker's branch (receiver pays at the pickup branch).
+  const branch = user.branchId && (user.branchId === sh.destBranchId || user.branchId === sh.originBranchId) ? (user.branchId === sh.destBranchId ? sh.destBranch : sh.originBranch) : sh.payer === "RECEIVER" ? sh.destBranch : sh.originBranch;
+  await checkPaymentType(data.paymentTypeId, branch.city.countryId, data.proofUrl);
+  await db.$transaction(async (tx) => {
+    await recordPayment(tx, { shipmentId: sh.id, branchId: branch.id, timeZone: branch.city.country.timeZone, user, amount: due, currency: sh.currency, paymentTypeId: data.paymentTypeId, proofUrl: data.proofUrl });
+    await tx.shipment.update({ where: { id: sh.id }, data: { paid: true } });
+  });
+  await logActivity({ user, action: "payment.take", entity: "shipment", entityId: sh.id, summary: `Took ${due} ${sh.currency} for ${sh.code}`, after: { amount: due, currency: sh.currency, paymentTypeId: data.paymentTypeId }, branchId: branch.id });
+  return { ok: true, amount: due };
+});

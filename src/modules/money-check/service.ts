@@ -1,0 +1,63 @@
+import { db } from "@/lib/db";
+import { fail } from "@/lib/api";
+import type { CurrentUser } from "@/lib/auth";
+import { dayKey } from "@/lib/dates";
+import { round2, toNum } from "@/lib/money";
+
+export type Line = { userId: string; userName: string; paymentTypeId: string; typeName: string; kind: string; currency: string; expected: number; count: number; counted: number | null; proofs: { url: string; code: string; amount: number }[] };
+
+export async function resolveBranch(user: CurrentUser, branchId?: string | null) {
+  const id = user.allBranches ? branchId || user.branchId : user.branchId;
+  if (!id) fail(400, "Please pick a branch.");
+  const b = await db.branch.findUnique({ where: { id: id! }, include: { city: { include: { country: true } } } });
+  if (!b) fail(404, "Branch not found.");
+  return b!;
+}
+
+/** What the branch should have for one day: per worker, per payment type, per money type. */
+export async function buildDay(branchId: string, day: string) {
+  const [payments, check] = await Promise.all([
+    db.payment.findMany({ where: { branchId, dayKey: day }, include: { paymentType: true, shipment: { select: { code: true } } }, orderBy: { at: "asc" } }),
+    db.moneyCheck.findUnique({ where: { branchId_dayKey: { branchId, dayKey: day } } }),
+  ]);
+  const saved = new Map<string, number | null>(((check?.lines as Line[] | undefined) ?? []).map((l) => [`${l.userId}|${l.paymentTypeId}|${l.currency}`, l.counted]));
+  const confirmedAt = check?.status === "CONFIRMED" ? check.confirmedAt : null;
+  const map = new Map<string, Line>();
+  const late: typeof payments = [];
+  for (const p of payments) {
+    if (confirmedAt && p.at > confirmedAt) {
+      late.push(p);
+      continue;
+    }
+    const k = `${p.userId}|${p.paymentTypeId}|${p.currency}`;
+    const l = map.get(k) ?? { userId: p.userId, userName: p.userName, paymentTypeId: p.paymentTypeId, typeName: p.paymentType.name, kind: p.paymentType.kind, currency: p.currency, expected: 0, count: 0, counted: saved.get(k) ?? null, proofs: [] };
+    l.expected = round2(l.expected + toNum(p.amount));
+    l.count++;
+    if (p.proofUrl) l.proofs.push({ url: p.proofUrl, code: p.shipment.code, amount: toNum(p.amount) });
+    map.set(k, l);
+  }
+  // A confirmed day shows exactly what was confirmed.
+  const lines = check?.status === "CONFIRMED" ? (check.lines as Line[]) : [...map.values()].sort((a, b) => a.userName.localeCompare(b.userName) || a.kind.localeCompare(b.kind));
+  return {
+    check,
+    lines,
+    late: late.map((p) => ({ id: p.id, code: p.shipment.code, amount: toNum(p.amount), currency: p.currency, type: p.paymentType.name, userName: p.userName, at: p.at })),
+  };
+}
+
+export function totals(lines: Line[]) {
+  const t = new Map<string, { typeName: string; kind: string; currency: string; expected: number; counted: number; diff: number }>();
+  for (const l of lines) {
+    const k = `${l.paymentTypeId}|${l.currency}`;
+    const x = t.get(k) ?? { typeName: l.typeName, kind: l.kind, currency: l.currency, expected: 0, counted: 0, diff: 0 };
+    x.expected = round2(x.expected + l.expected);
+    x.counted = round2(x.counted + (l.counted ?? 0));
+    x.diff = round2(x.counted - x.expected);
+    t.set(k, x);
+  }
+  return [...t.values()];
+}
+
+export function today(tz: string) {
+  return dayKey(new Date(), tz);
+}

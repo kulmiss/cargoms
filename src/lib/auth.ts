@@ -1,0 +1,132 @@
+import { cookies, headers } from "next/headers";
+import { createHash, randomBytes } from "crypto";
+import bcrypt from "bcryptjs";
+import { db } from "./db";
+import { getSettings } from "./settings";
+
+export const SESSION_COOKIE = "cms_session";
+export const MAX_WRONG_PASSWORDS = 5;
+
+export type CurrentUser = {
+  id: string;
+  name: string;
+  phone: string;
+  roleId: string;
+  roleName: string;
+  roleKey: string | null;
+  isSuperAdmin: boolean;
+  allBranches: boolean;
+  permissions: string[];
+  branchId: string | null;
+  branchName: string | null;
+  cityId: string | null;
+  countryId: string | null;
+  timeZone: string;
+  currencies: string[];
+  prefs: Record<string, unknown>;
+  sessionId: string;
+};
+
+export function hashToken(t: string) {
+  return createHash("sha256").update(t).digest("hex");
+}
+
+export async function hashPassword(p: string) {
+  return bcrypt.hash(p, 10);
+}
+
+export async function checkPassword(p: string, hash: string) {
+  return bcrypt.compare(p, hash);
+}
+
+export function newToken() {
+  return randomBytes(32).toString("base64url");
+}
+
+export async function createSession(userId: string, ua = "", ip = "") {
+  const token = newToken();
+  await db.session.create({ data: { userId, tokenHash: hashToken(token), userAgent: ua.slice(0, 200), ip } });
+  return token;
+}
+
+// Short copy of sessions so each click does not hit the database.
+const sessionCache = new Map<string, { at: number; user: CurrentUser }>();
+const CACHE_MS = 4000;
+
+export function forgetSessions(userId?: string) {
+  if (!userId) return sessionCache.clear();
+  for (const [k, v] of sessionCache) if (v.user.id === userId) sessionCache.delete(k);
+}
+
+async function readToken(): Promise<string | null> {
+  const h = await headers();
+  const auth = h.get("authorization");
+  if (auth?.startsWith("Bearer ")) return auth.slice(7);
+  const c = await cookies();
+  return c.get(SESSION_COOKIE)?.value ?? null;
+}
+
+export async function getUserByToken(token: string): Promise<CurrentUser | null> {
+  const th = hashToken(token);
+  const hit = sessionCache.get(th);
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.user;
+
+  const s = await db.session.findUnique({
+    where: { tokenHash: th },
+    include: { user: { include: { role: true, branch: { include: { city: { include: { country: true } } } } } } },
+  });
+  if (!s || !s.user.active) return null;
+  const settings = await getSettings();
+  const idleMs = settings.idleLogoutMinutes * 60_000;
+  if (idleMs > 0 && Date.now() - s.lastSeenAt.getTime() > idleMs) {
+    await db.session.delete({ where: { id: s.id } }).catch(() => {});
+    return null;
+  }
+  if (Date.now() - s.lastSeenAt.getTime() > 30_000) {
+    await db.session.update({ where: { id: s.id }, data: { lastSeenAt: new Date() } }).catch(() => {});
+  }
+  const u = s.user;
+  const country = u.branch?.city.country;
+  const user: CurrentUser = {
+    id: u.id,
+    name: u.name,
+    phone: u.phone,
+    roleId: u.roleId,
+    roleName: u.role.name,
+    roleKey: u.role.key,
+    isSuperAdmin: u.role.isSuperAdmin,
+    allBranches: u.role.allBranches || u.role.isSuperAdmin,
+    permissions: u.role.permissions,
+    branchId: u.branchId,
+    branchName: u.branch?.name ?? null,
+    cityId: u.branch?.cityId ?? null,
+    countryId: country?.id ?? null,
+    timeZone: country?.timeZone ?? "Africa/Addis_Ababa",
+    currencies: country?.currencies ?? [],
+    prefs: (u.prefs as Record<string, unknown>) ?? {},
+    sessionId: s.id,
+  };
+  sessionCache.set(th, { at: Date.now(), user });
+  return user;
+}
+
+export async function getCurrentUser(): Promise<CurrentUser | null> {
+  const token = await readToken();
+  if (!token) return null;
+  return getUserByToken(token);
+}
+
+export function can(user: CurrentUser | null, perm: string) {
+  if (!user) return false;
+  return user.isSuperAdmin || user.permissions.includes(perm);
+}
+
+/** Limit a database search to the branches this person may see. */
+export function branchScope(user: CurrentUser, field = "branchId"): Record<string, unknown> {
+  if (user.allBranches) return {};
+  return { [field]: user.branchId ?? "__none__" };
+}
+
+export function canSeeBranch(user: CurrentUser, branchId: string | null | undefined) {
+  return user.allBranches || (!!branchId && branchId === user.branchId);
+}

@@ -1,0 +1,68 @@
+import { db } from "@/lib/db";
+import { fail } from "@/lib/api";
+import type { CurrentUser } from "@/lib/auth";
+import { canSeeBranch } from "@/lib/auth";
+import { logActivity } from "@/lib/activity";
+import { notifyReady } from "../messages/notify";
+import { addAlert } from "@/lib/alerts";
+
+export const STEP_ORDER = ["AT_BRANCH", "AT_AIRPORT", "FLYING", "ARRIVED", "DONE"] as const;
+
+export async function newBatchCode(cityCode: string) {
+  const n = await db.batch.count({ where: { code: { startsWith: `B-${cityCode}-` } } });
+  for (let i = n + 1; i < n + 50; i++) {
+    const code = `B-${cityCode}-${String(i).padStart(4, "0")}`;
+    if (!(await db.batch.findUnique({ where: { code } }))) return code;
+  }
+  return `B-${cityCode}-${Date.now().toString().slice(-6)}`;
+}
+
+export async function loadBatch(id: string, user: CurrentUser) {
+  const b = await db.batch.findUnique({ where: { id }, include: { branch: { include: { city: { include: { country: true } } } } } });
+  if (!b) fail(404, "Batch not found.");
+  const toCity = await db.city.findUnique({ where: { id: b!.toCityId } });
+  const isOrigin = canSeeBranch(user, b!.branchId);
+  const isDest = user.allBranches || (!!user.cityId && user.cityId === b!.toCityId);
+  if (!isOrigin && !isDest) fail(404, "Batch not found.");
+  return { batch: b!, toCity: toCity!, isOrigin };
+}
+
+/** After a scan or a change, move the batch to the right step. */
+export async function refreshBatch(batchId: string) {
+  const b = await db.batch.findUnique({ where: { id: batchId }, include: { shipments: { where: { status: { notIn: ["CANCELLED"] } }, select: { status: true } } } });
+  if (!b || !b.shipments.length) return;
+  const all = (s: string[]) => b.shipments.every((x) => s.includes(x.status));
+  if (b.status !== "DONE" && all(["READY", "PICKED_UP", "RETURNED"])) {
+    await db.batch.update({ where: { id: b.id }, data: { status: "DONE", doneAt: new Date(), arrivedAt: b.arrivedAt ?? new Date() } });
+  } else if ((b.status === "FLYING" || b.status === "AT_AIRPORT") && b.shipments.some((x) => ["ARRIVED", "READY", "PICKED_UP"].includes(x.status))) {
+    await db.batch.update({ where: { id: b.id }, data: { status: "ARRIVED", arrivedAt: new Date(), flyingAt: b.flyingAt ?? new Date() } });
+  }
+}
+
+/** A shipment is READY when all its boxes are scanned in at the pickup branch. */
+export async function checkReady(shipmentId: string, user: CurrentUser) {
+  const s = await db.shipment.findUnique({ where: { id: shipmentId }, include: { boxes: true } });
+  if (!s || ["READY", "PICKED_UP", "CANCELLED", "RETURNED"].includes(s.status)) return false;
+  if (s.boxes.every((b) => b.branchInAt)) {
+    await db.shipment.update({ where: { id: s.id }, data: { status: "READY", readyAt: new Date() } });
+    await logActivity({ user, action: "shipment.ready", entity: "shipment", entityId: s.id, summary: `${s.code} is ready to pick up`, branchId: s.destBranchId });
+    void notifyReady(s.id).catch((e) => console.error("notify ready", e));
+    return true;
+  }
+  return false;
+}
+
+/** Boxes of this batch that were not scanned at a step (missing list). */
+export async function missingBoxes(batchId: string, destBranchId?: string | null) {
+  const ships = await db.shipment.findMany({
+    where: { batchId, status: { notIn: ["CANCELLED"] }, ...(destBranchId ? { destBranchId } : {}) },
+    select: { id: true, code: true, destBranch: { select: { name: true } }, boxes: { select: { number: true, description: true, airportOutAt: true, airportInAt: true, branchInAt: true } } },
+  });
+  const out: { shipmentId: string; code: string; box: number; description: string; branch: string; out: boolean; airport: boolean; branchIn: boolean }[] = [];
+  for (const s of ships) for (const b of s.boxes) out.push({ shipmentId: s.id, code: s.code, box: b.number, description: b.description, branch: s.destBranch.name, out: !!b.airportOutAt, airport: !!b.airportInAt, branchIn: !!b.branchInAt });
+  return out;
+}
+
+export async function alertMissing(batchId: string, code: string, branchId: string, n: number) {
+  await addAlert({ type: "missing", level: "warn", title: `${n} box(es) missing from batch ${code}`, body: "Some boxes were not scanned after arrival. Please check with the airline.", link: `/batches/${batchId}`, branchId, permission: "batches.view" });
+}

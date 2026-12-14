@@ -1,0 +1,51 @@
+import { z } from "zod";
+import { route, body, fail } from "@/lib/api";
+import { db } from "@/lib/db";
+import { canSeeBranch } from "@/lib/auth";
+import { logActivity } from "@/lib/activity";
+import { toNum, round2 } from "@/lib/money";
+import { loadShipment } from "@/modules/shipments/service";
+import { checkPaymentType, recordPayment } from "@/modules/payments/service";
+import { notifyPickedUp } from "@/modules/messages/notify";
+import { refreshBatch } from "@/modules/batches/service";
+
+const Schema = z.object({
+  idChecked: z.literal(true, { message: "Please check the ID card first." }),
+  who: z.enum(["receiver", "other"]),
+  otherName: z.string().trim().optional(),
+  approvedHow: z.enum(["SMS", "CALL"]).optional(),
+  payment: z.object({ paymentTypeId: z.string(), proofUrl: z.string().nullable().optional() }).optional(),
+});
+
+// Give the item to the receiver. Nothing about the ID is saved.
+export const POST = route({ perm: "pickup.do", feature: "pickup" }, async ({ req, user, params }) => {
+  const d = await body(req, Schema);
+  const s = await loadShipment(params.id);
+  if (!s || !canSeeBranch(user, s.destBranchId)) fail(404, "This item is not for your branch.");
+  const sh = s!;
+  if (sh.status === "PICKED_UP") fail(400, "This item was already picked up.");
+  if (sh.status !== "READY") fail(400, sh.status === "ARRIVED" ? "Not all boxes are scanned in at the branch yet. Scan them first." : "This item is not ready to pick up.");
+  if (sh.decision === "RETURN") fail(400, "The owner decided to return this item. Do not give it out.");
+  if (d.who === "other") {
+    if (!d.otherName || d.otherName.length < 3) fail(400, "Please type the name of the person who picks up.");
+    if (!d.approvedHow) fail(400, "The receiver must agree first (by SMS reply or a call).");
+  }
+  const paid = round2(sh.payments.reduce((t, p) => t + toNum(p.amount), 0));
+  const due = round2(toNum(sh.total) - paid);
+  if (due > 0) {
+    if (!d.payment) fail(400, `Please take the payment first: ${due} ${sh.currency}.`);
+    await checkPaymentType(d.payment!.paymentTypeId, sh.destBranch.city.countryId, d.payment!.proofUrl);
+  }
+  const pickedUpBy = d.who === "receiver" ? "receiver" : `${d.otherName} (receiver agreed by ${d.approvedHow === "SMS" ? "SMS" : "call"})`;
+  const now = new Date();
+  await db.$transaction(async (tx) => {
+    if (due > 0) await recordPayment(tx, { shipmentId: sh.id, branchId: sh.destBranchId, timeZone: sh.destBranch.city.country.timeZone, user, amount: due, currency: sh.currency, paymentTypeId: d.payment!.paymentTypeId, proofUrl: d.payment!.proofUrl });
+    const upd = await tx.shipment.updateMany({ where: { id: sh.id, status: "READY" }, data: { status: "PICKED_UP", pickedUpAt: now, pickedUpBy, paid: true } });
+    if (!upd.count) fail(409, "This item was just picked up by someone else.");
+    await tx.scan.create({ data: { shipmentId: sh.id, step: "PICKED_UP", branchId: sh.destBranchId, userId: user.id, userName: user.name } });
+  });
+  await logActivity({ user, action: "pickup.done", entity: "shipment", entityId: sh.id, summary: `Gave ${sh.code} to ${d.who === "receiver" ? `the receiver (${sh.receiver.name})` : pickedUpBy}${due > 0 ? `, took ${due} ${sh.currency}` : ""}`, after: { pickedUpBy, paid: due }, branchId: sh.destBranchId });
+  if (sh.batchId) await refreshBatch(sh.batchId);
+  void notifyPickedUp(sh.id).catch((e) => console.error("notify picked up", e));
+  return { ok: true, took: due > 0 ? due : 0 };
+});

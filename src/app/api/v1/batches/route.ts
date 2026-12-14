@@ -1,0 +1,51 @@
+import { z } from "zod";
+import type { Prisma } from "@prisma/client";
+import { route, body, query, fail } from "@/lib/api";
+import { db } from "@/lib/db";
+import { logActivity } from "@/lib/activity";
+import { toNum } from "@/lib/money";
+import { newBatchCode } from "@/modules/batches/service";
+
+export const GET = route({ perm: ["batches.view", "batches.manage"], feature: "batches" }, async ({ req, user }) => {
+  const q = query(req);
+  const where: Prisma.BatchWhereInput = {};
+  if (!user.allBranches) where.branchId = user.branchId ?? "__none__";
+  else if (q.get("branchId")) where.branchId = q.get("branchId")!;
+  const st = q.get("status");
+  if (st === "OPEN") where.status = { not: "DONE" };
+  else if (st) where.status = st as never;
+  const rows = await db.batch.findMany({
+    where,
+    orderBy: { createdAt: "desc" },
+    take: 200,
+    include: { branch: { select: { name: true, city: { select: { code: true } } } }, _count: { select: { shipments: true } } },
+  });
+  const cities = Object.fromEntries((await db.city.findMany({ select: { id: true, name: true, code: true } })).map((c) => [c.id, c]));
+  return { batches: rows.map((b) => ({ ...b, airlineCost: b.airlineCost == null ? null : toNum(b.airlineCost), toCity: cities[b.toCityId] })) };
+});
+
+const Schema = z.object({
+  branchId: z.string().optional(),
+  toCityId: z.string().min(1, "Please pick the city."),
+  flightNumber: z.string().trim().default(""),
+  awbNumber: z.string().trim().default(""),
+  shipmentIds: z.array(z.string()).default([]),
+});
+
+// The branch manager makes a batch: one branch, one flight, one city.
+export const POST = route({ perm: "batches.manage", feature: "batches" }, async ({ req, user }) => {
+  const d = await body(req, Schema);
+  const branchId = user.allBranches && d.branchId ? d.branchId : user.branchId;
+  if (!branchId) fail(400, "Please pick the branch.");
+  const branch = await db.branch.findUniqueOrThrow({ where: { id: branchId! }, include: { city: true } });
+  if (d.toCityId === branch.cityId) fail(400, "The city must be different from your city.");
+  const ok = await db.shipment.findMany({ where: { id: { in: d.shipmentIds }, originBranchId: branch.id, toCityId: d.toCityId, status: "SAVED", batchId: null }, select: { id: true } });
+  const code = await newBatchCode(branch.city.code);
+  const b = await db.$transaction(async (tx) => {
+    const b = await tx.batch.create({ data: { code, branchId: branch.id, toCityId: d.toCityId, flightNumber: d.flightNumber.toUpperCase(), awbNumber: d.awbNumber, createdById: user.id } });
+    if (ok.length) await tx.shipment.updateMany({ where: { id: { in: ok.map((s) => s.id) } }, data: { batchId: b.id, status: "IN_BATCH" } });
+    return b;
+  });
+  await logActivity({ user, action: "batch.create", entity: "batch", entityId: b.id, summary: `Made batch ${b.code} with ${ok.length} item(s)${b.flightNumber ? `, flight ${b.flightNumber}` : ""}`, after: { ...b, items: ok.length }, branchId: branch.id });
+  return { batch: b, added: ok.length };
+});

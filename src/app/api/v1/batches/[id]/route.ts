@@ -1,0 +1,45 @@
+import { z } from "zod";
+import { route, body, fail } from "@/lib/api";
+import { db } from "@/lib/db";
+import { can } from "@/lib/auth";
+import { logActivity, diff } from "@/lib/activity";
+import { toNum } from "@/lib/money";
+import { loadBatch } from "@/modules/batches/service";
+
+export const GET = route({ perm: ["batches.view", "batches.manage"], feature: "batches" }, async ({ user, params }) => {
+  const { batch, toCity, isOrigin } = await loadBatch(params.id, user);
+  const shipments = await db.shipment.findMany({
+    where: { batchId: batch.id, ...(isOrigin ? {} : { destBranchId: user.allBranches ? undefined : user.branchId ?? "__none__" }) },
+    orderBy: { code: "asc" },
+    select: { id: true, code: true, status: true, destBranch: { select: { id: true, name: true } }, receiver: { select: { name: true } }, boxes: { select: { number: true, description: true, weightKg: true, airportOutAt: true, airportInAt: true, branchInAt: true }, orderBy: { number: "asc" } } },
+  });
+  const available = isOrigin && batch.status === "AT_BRANCH"
+    ? await db.shipment.findMany({ where: { originBranchId: batch.branchId, toCityId: batch.toCityId, status: "SAVED", batchId: null }, orderBy: { createdAt: "asc" }, select: { id: true, code: true, createdAt: true, destBranch: { select: { name: true } }, _count: { select: { boxes: true } } } })
+    : [];
+  const by = await db.user.findUnique({ where: { id: batch.createdById }, select: { name: true } });
+  return {
+    batch: { ...batch, airlineCost: batch.airlineCost == null ? null : toNum(batch.airlineCost), toCity, createdByName: by?.name },
+    shipments: shipments.map((s) => ({ ...s, boxes: s.boxes.map((b) => ({ ...b, weightKg: b.weightKg == null ? null : toNum(b.weightKg) })) })),
+    available,
+    isOrigin,
+    canManage: isOrigin && can(user, "batches.manage"),
+  };
+});
+
+const Schema = z.object({
+  flightNumber: z.string().trim().optional(),
+  awbNumber: z.string().trim().optional(),
+  airlineCost: z.number().min(0).nullable().optional(),
+  costCurrency: z.string().length(3).nullable().optional(),
+});
+
+export const PATCH = route({ perm: "batches.manage", feature: "batches" }, async ({ req, user, params }) => {
+  const d = await body(req, Schema);
+  const { batch, isOrigin } = await loadBatch(params.id, user);
+  if (!isOrigin) fail(403, "Only the sending branch can change this batch.");
+  if (d.flightNumber !== undefined && batch.status !== "AT_BRANCH" && batch.status !== "AT_AIRPORT" && d.flightNumber.toUpperCase() !== batch.flightNumber) fail(400, "The flight number cannot change after the plane left.");
+  const b = await db.batch.update({ where: { id: batch.id }, data: { ...d, flightNumber: d.flightNumber?.toUpperCase() } });
+  const df = diff(batch as never, b as never);
+  if (df.changed) await logActivity({ user, action: "batch.update", entity: "batch", entityId: b.id, summary: `Changed batch ${b.code}: ${Object.keys(df.after).join(", ")}`, before: df.before, after: df.after, branchId: b.branchId });
+  return { ok: true };
+});

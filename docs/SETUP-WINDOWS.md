@@ -1,0 +1,68 @@
+# Run CargoMS on a Windows laptop
+
+This guide is in easy steps. You do it one time. After that, you only double-click **start.bat**.
+
+Each laptop has its **own database**. Data is not shared between laptops.
+
+## What you need (one time)
+
+1. **Docker Desktop** — a free program that runs CargoMS in a safe box.
+   - Download: https://www.docker.com/products/docker-desktop/
+   - Install it. Restart the laptop if it asks.
+   - Open Docker Desktop. Wait until it says "Engine running".
+2. **Git** — a program that gets the code from GitHub.
+   - Download: https://git-scm.com/download/win
+   - Install it. You can click "Next" on every step.
+
+## Get the code (one time)
+
+1. Open the **Command Prompt** (press the Windows key, type `cmd`, press Enter).
+2. Type these lines. Press Enter after each one:
+
+```
+cd %USERPROFILE%\Documents
+git clone https://github.com/kulmiss/cargoms.git
+cd cargoms
+copy .env.example .env
+notepad .env
+```
+
+3. Notepad opens the settings file. Change these lines:
+   - `SUPERADMIN_PHONE` — your phone, like `+251911223344`
+   - `SUPERADMIN_PASSWORD` — a strong password
+4. Save and close Notepad.
+
+## Start CargoMS
+
+- Double-click **start.bat** in the `cargoms` folder.
+- The first time takes 5 to 10 minutes. Next times are fast.
+- Your browser opens:
+  - **Real system:** http://localhost:3000 — log in with the phone and password from `.env`.
+  - **Demo website:** http://localhost:3001 — dummy data for testing. Password for all demo accounts: `demo1234`.
+
+## Stop CargoMS
+
+- Double-click **stop.bat**. Your data stays safe.
+
+## Get the newest version
+
+- Double-click **update.bat**. It gets the new code from GitHub and restarts CargoMS.
+
+## Backups
+
+- A copy of both databases is made every day in the `backups` folder.
+- The last 14 days are kept.
+
+## Problems?
+
+| Problem | What to do |
+|---|---|
+| start.bat says "Something went wrong" | Open Docker Desktop and wait until it is running. Try again. |
+| The page does not open | Wait one more minute, then refresh the page. |
+| "Port is already allocated" | Another program uses port 3000 or 5432. Close it, or restart the laptop. |
+| I forgot the super admin password | Change `SUPERADMIN_PASSWORD` only works for a new database. Ask the developer for help. |
+
+## Messages (WhatsApp and SMS)
+
+Messages need a Twilio account (paid by the company). Without it, CargoMS still works. It just does not send messages.
+To turn messages on, put the Twilio keys in `.env` (see the lines that start with `TWILIO_`), then run **start.bat** again.

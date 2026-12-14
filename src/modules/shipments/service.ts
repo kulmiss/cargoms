@@ -1,0 +1,168 @@
+import { randomInt } from "crypto";
+import type { Prisma } from "@prisma/client";
+import { db } from "@/lib/db";
+import { fail } from "@/lib/api";
+import type { CurrentUser } from "@/lib/auth";
+import { normalizePhone } from "@/lib/phone";
+import { boxPrice, round2, toNum } from "@/lib/money";
+import { getSettings } from "@/lib/settings";
+import { isOn } from "@/lib/features";
+import { can } from "@/lib/auth";
+import { routePrices } from "../prices/service";
+import { checkPaymentType, recordPayment } from "../payments/service";
+import type { ShipmentInput } from "./schema";
+import { forbiddenHits } from "@/lib/rules";
+
+export const shipmentInclude = {
+  originBranch: { include: { city: { include: { country: true } } } },
+  destBranch: { include: { city: { include: { country: true } } } },
+  sender: true,
+  receiver: true,
+  boxes: { orderBy: { number: "asc" } },
+  payments: { include: { paymentType: { select: { name: true, kind: true } } }, orderBy: { at: "asc" } },
+  scans: { orderBy: { at: "asc" } },
+  batch: { select: { id: true, code: true, flightNumber: true, status: true } },
+  messages: { orderBy: { createdAt: "asc" }, select: { id: true, kind: true, to: true, status: true, channel: true, createdAt: true, sentAt: true, error: true } },
+  requests: { orderBy: { createdAt: "desc" } },
+} satisfies Prisma.ShipmentInclude;
+
+export type FullShipment = Prisma.ShipmentGetPayload<{ include: typeof shipmentInclude }>;
+
+/** Tracking code with the city letters, like ADD-48213. */
+export async function newCode(cityCode: string, tx: Prisma.TransactionClient = db) {
+  for (let i = 0; i < 20; i++) {
+    const code = `${cityCode}-${randomInt(10000, 99999)}`;
+    if (!(await tx.shipment.findUnique({ where: { code }, select: { id: true } }))) return code;
+  }
+  for (let i = 0; i < 20; i++) {
+    const code = `${cityCode}-${randomInt(100000, 999999)}`;
+    if (!(await tx.shipment.findUnique({ where: { code }, select: { id: true } }))) return code;
+  }
+  throw new Error("Could not make a code");
+}
+
+/** Work out prices, money type and warnings. Used for saving and for changes. */
+export async function priceShipment(input: Pick<ShipmentInput, "boxes" | "currency" | "payer">, fromCityId: string, toCityId: string, originCurrencies: string[], destCurrencies: string[]) {
+  const allowed = input.payer === "SENDER" ? originCurrencies : destCurrencies;
+  if (!allowed.includes(input.currency)) fail(400, `Please pick the money type of the ${input.payer === "SENDER" ? "sending" : "pickup"} country (${allowed.join(" or ")}).`);
+  const [prices, cats, settings] = await Promise.all([routePrices(fromCityId, toCityId), db.category.findMany(), getSettings()]);
+  const catMap = Object.fromEntries(cats.map((c) => [c.id, c]));
+  const warnings: string[] = [];
+  const priced = input.boxes.map((b, i) => {
+    const cat = catMap[b.categoryId];
+    if (!cat || !cat.active) fail(400, `Box ${i + 1}: please pick a category.`);
+    const amount = prices[b.categoryId]?.[input.currency] ?? null;
+    if (amount == null) fail(400, `Box ${i + 1}: there is no price for "${cat.name}" on this route in ${input.currency}. Ask the owner to add it.`);
+    if (cat.mode === "KG" && !b.weightKg) fail(400, `Box ${i + 1}: "${cat.name}" is priced per kg. Please type the weight.`);
+    const price = boxPrice({ categoryId: b.categoryId, mode: cat.mode, amount, weightKg: b.weightKg ?? null })!;
+    if (b.weightKg && b.weightKg > settings.maxWeightKg) warnings.push(`Box ${i + 1} is ${b.weightKg} kg. This is over the max weight (${settings.maxWeightKg} kg).`);
+    const hits = forbiddenHits(b.description, settings.forbiddenItems);
+    if (hits.length) warnings.push(`Box ${i + 1} may be a forbidden item: ${hits.join(", ")}.`);
+    return { ...b, price };
+  });
+  const subtotal = round2(priced.reduce((s, b) => s + b.price, 0));
+  return { priced, subtotal, warnings };
+}
+
+async function loadBranch(id: string) {
+  return db.branch.findUnique({ where: { id }, include: { city: { include: { country: true } } } });
+}
+
+export async function createShipment(user: CurrentUser, input: ShipmentInput) {
+  const originId = user.allBranches && input.originBranchId ? input.originBranchId : user.branchId;
+  if (!originId) fail(400, "Please pick the sending branch.");
+  const [origin, dest] = await Promise.all([loadBranch(originId!), loadBranch(input.destBranchId)]);
+  if (!origin) fail(400, "Sending branch not found.");
+  if (!dest) fail(400, "Pickup branch not found.");
+  const o = origin!, d = dest!;
+  if (!o.active) fail(400, `${o.name} is turned off. It cannot save new items now.`);
+  if (!d.active) fail(400, `${d.name} is turned off. Please pick another pickup branch.`);
+  if (o.cityId === d.cityId) fail(400, "The pickup branch is in the same city. We only send between cities.");
+
+  const senderPhone = normalizePhone(input.sender.phone, o.city.country);
+  if (!senderPhone) fail(400, `Sender phone is not right for ${o.city.country.name} (${o.city.country.phoneCode}, ${o.city.country.phoneLength} numbers).`);
+  const receiverPhone = normalizePhone(input.receiver.phone, d.city.country) ?? normalizePhone(input.receiver.phone, o.city.country);
+  if (!receiverPhone) fail(400, `Receiver phone is not right for ${d.city.country.name} (${d.city.country.phoneCode}, ${d.city.country.phoneLength} numbers).`);
+
+  const { priced, subtotal, warnings } = await priceShipment(input, o.cityId, d.cityId, o.city.country.currencies, d.city.country.currencies);
+
+  let discount = round2(input.discount || 0);
+  if (discount > 0) {
+    if (!(await isOn("discounts"))) fail(400, "Discounts are turned off.");
+    if (!can(user, "shipments.discount")) fail(403, "Only a branch manager can give a discount.");
+    if (!input.discountReason || input.discountReason.length < 3) fail(400, "Please write the reason for the discount.");
+    if (discount > subtotal) fail(400, "The discount cannot be more than the price.");
+  } else discount = 0;
+  const total = round2(subtotal - discount);
+
+  if (input.payer === "SENDER") {
+    if (!input.payment) fail(400, "Please pick how the sender pays.");
+    await checkPaymentType(input.payment!.paymentTypeId, o.city.countryId, input.payment!.proofUrl);
+  }
+
+  const shipment = await db.$transaction(async (tx) => {
+    const [sender, receiver] = await Promise.all([
+      tx.customer.upsert({ where: { phone: senderPhone! }, create: { phone: senderPhone!, name: input.sender.name }, update: { name: input.sender.name } }),
+      tx.customer.upsert({ where: { phone: receiverPhone! }, create: { phone: receiverPhone!, name: input.receiver.name }, update: { name: input.receiver.name } }),
+    ]);
+    const code = await newCode(o.city.code, tx);
+    const s = await tx.shipment.create({
+      data: {
+        code,
+        originBranchId: o.id,
+        destBranchId: d.id,
+        fromCityId: o.cityId,
+        toCityId: d.cityId,
+        senderId: sender.id,
+        receiverId: receiver.id,
+        payer: input.payer,
+        currency: input.currency,
+        subtotal,
+        discount,
+        discountReason: discount ? input.discountReason : null,
+        total,
+        paid: input.payer === "SENDER",
+        note: input.note,
+        warnings,
+        createdById: user.id,
+        boxes: {
+          create: priced.map((b, i) => ({ number: i + 1, categoryId: b.categoryId, description: b.description, declaredValue: b.declaredValue ?? 0, weightKg: b.weightKg ?? null, price: b.price, photoUrl: b.photoUrl ?? null })),
+        },
+      },
+    });
+    if (input.payer === "SENDER" && total > 0) {
+      await recordPayment(tx, { shipmentId: s.id, branchId: o.id, timeZone: o.city.country.timeZone, user, amount: total, currency: input.currency, paymentTypeId: input.payment!.paymentTypeId, proofUrl: input.payment!.proofUrl });
+    }
+    return s;
+  });
+  return { shipment, origin: o, dest: d, warnings, discount };
+}
+
+/** Can this shipment still be changed? Only before it leaves for the airport. */
+export function isEditable(status: string) {
+  return status === "SAVED" || status === "IN_BATCH";
+}
+
+export function shipmentScope(user: CurrentUser): Prisma.ShipmentWhereInput {
+  if (user.allBranches) return {};
+  const b = user.branchId ?? "__none__";
+  return { OR: [{ originBranchId: b }, { destBranchId: b }] };
+}
+
+export function publicShipment(s: FullShipment) {
+  return {
+    ...s,
+    subtotal: toNum(s.subtotal),
+    discount: toNum(s.discount),
+    total: toNum(s.total),
+    paidAmount: round2(s.payments.reduce((t, p) => t + toNum(p.amount), 0)),
+    boxes: s.boxes.map((b) => ({ ...b, price: toNum(b.price), declaredValue: toNum(b.declaredValue), weightKg: b.weightKg == null ? null : toNum(b.weightKg) })),
+    payments: s.payments.map((p) => ({ ...p, amount: toNum(p.amount) })),
+    requests: s.requests.map((r) => ({ ...r, amount: r.amount == null ? null : toNum(r.amount) })),
+  };
+}
+
+/** Find a shipment by id or by its code. */
+export async function loadShipment(id: string) {
+  return db.shipment.findFirst({ where: { OR: [{ id }, { code: id.toUpperCase() }] }, include: shipmentInclude });
+}
