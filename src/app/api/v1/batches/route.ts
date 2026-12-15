@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Prisma } from "@prisma/client";
+import { BatchStatus, type Prisma } from "@prisma/client";
 import { route, body, query, fail } from "@/lib/api";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
@@ -16,7 +16,8 @@ export const GET = route({ perm: ["batches.view", "batches.manage"], feature: "b
   else if (q.get("branchId")) where.branchId = q.get("branchId")!;
   const st = q.get("status");
   if (st === "OPEN") where.status = { not: "DONE" };
-  else if (st) where.status = st as never;
+  else if (st && (Object.values(BatchStatus) as string[]).includes(st)) where.status = st as BatchStatus;
+  else if (st) fail(400, "Unknown step.");
   const rows = await db.batch.findMany({
     where,
     orderBy: { createdAt: "desc" },

@@ -98,8 +98,19 @@ export async function body<T>(req: Request, schema: ZodType<T>): Promise<T> {
   return schema.parse(data);
 }
 
+/** The values after "?" in the address. A zero byte (%00) is taken out: the database cannot store it. */
 export function query(req: Request) {
-  return new URL(req.url).searchParams;
+  const q = new URLSearchParams();
+  for (const [k, v] of new URL(req.url).searchParams) q.append(k, v.replace(/\u0000/g, ""));
+  return q;
+}
+
+/** A "YYYY-MM-DD" day from the address, as a Date. A wrong day gives a clear 400 (not a crash). */
+export function dayParam(value: string | null, endOfDay = false): Date | undefined {
+  if (!value) return undefined;
+  const ok = /^\d{4}-\d{2}-\d{2}$/.test(value) && !isNaN(new Date(value).getTime()) && new Date(value).toISOString().slice(0, 10) === value;
+  if (!ok) fail(400, "Bad date. Please use a real day, like 2026-12-15.");
+  return new Date(endOfDay ? value + "T23:59:59Z" : value);
 }
 
 /** The visitor's address, or "" when it can't be known safely (see src/lib/https.ts). */

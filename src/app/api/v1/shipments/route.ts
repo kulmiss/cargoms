@@ -1,5 +1,5 @@
 import { ShipmentStatus, type Prisma } from "@prisma/client";
-import { route, body, query, fail } from "@/lib/api";
+import { route, body, query, fail, dayParam } from "@/lib/api";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
 import { cleanPhone } from "@/lib/phone";
@@ -29,10 +29,8 @@ export const GET = route({ perm: "shipments.view" }, async ({ req, user }) => {
   if (q.get("unpaid") === "1") and.push({ paid: false, status: { notIn: ["CANCELLED", "RETURNED"] } });
   if (q.get("archived") !== "1" && !q.get("q")) and.push({ archived: false });
   const from = q.get("from"), to = q.get("to");
-  if (from && !/^\d{4}-\d{2}-\d{2}$/.test(from)) fail(400, "Bad date.");
-  if (to && !/^\d{4}-\d{2}-\d{2}$/.test(to)) fail(400, "Bad date.");
-  if (from) and.push({ createdAt: { gte: new Date(from) } });
-  if (to) and.push({ createdAt: { lte: new Date(to + "T23:59:59Z") } });
+  if (from) and.push({ createdAt: { gte: dayParam(from) } });
+  if (to) and.push({ createdAt: { lte: dayParam(to, true) } });
   const s = q.get("q")?.trim();
   if (s) {
     const digits = cleanPhone(s).replace("+", "");
