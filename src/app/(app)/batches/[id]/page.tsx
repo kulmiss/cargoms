@@ -37,7 +37,7 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
     try { await api(`/batches/${id}/status`, { body: { to: move } }); toast.ok("Batch step changed."); setMove(null); mutate(); } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
   };
   const remove = async (sid: string) => {
-    try { await api(`/batches/${id}/items`, { body: { remove: [sid] } }); mutate(); } catch (e: any) { toast.error(e.message); }
+    try { const r = await api<{ message?: string }>(`/batches/${id}/items`, { body: { remove: [sid] } }); if (r.message) toast.error(r.message); mutate(); } catch (e: any) { toast.error(e.message); }
   };
 
   return (
