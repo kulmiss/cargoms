@@ -1,7 +1,7 @@
 "use client";
 import { useEffect } from "react";
 
-// The customer tracking pages always use the light theme.
+// Public pages (tracking and branches) always use the light theme.
 // The theme script in the root layout already skips dark mode on these pages.
 // This also covers moving here from another page without a full reload.
 export function ForceLight() {
