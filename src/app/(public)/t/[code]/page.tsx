@@ -1,22 +1,39 @@
 import { ipFrom } from "@/lib/https";
-import Link from "next/link";
 import { headers } from "next/headers";
-import { CheckCircle2, Circle, MapPin, Phone, Package, ArrowRight } from "lucide-react";
+import { Check, MapPin, Phone, Package, ArrowRight, Navigation, IdCard, SearchX, ShieldQuestion, Warehouse, Layers, Plane, PlaneLanding, Store, PackageCheck, XCircle, Undo2 } from "lucide-react";
 import { isOn } from "@/lib/features";
 import { getSettings } from "@/lib/settings";
 import { formatDate } from "@/lib/dates";
 import { publicTrack } from "@/modules/tracking/service";
 import { needsCaptcha, addWrong, clearWrong, newCaptcha, checkCaptcha } from "@/modules/tracking/guard";
+import { TrackSearch, TrackingOff } from "../../track/search-bar";
 
 export const metadata = { title: "Track your item", robots: { index: false } };
 
-const STATUS_TEXT: Record<string, string> = {
-  SAVED: "Saved at the branch", IN_BATCH: "Waiting for the flight", AT_AIRPORT: "At the airport", ARRIVED: "Arrived. Going to the pickup branch",
-  READY: "Ready to pick up", PICKED_UP: "Picked up", CANCELLED: "Cancelled", RETURNED: "Returned",
+type Look = { title: string; text: string; icon: typeof Check };
+const TONE = {
+  blue: "bg-blue-50 text-blue-900 ring-blue-200 dark:bg-blue-500/10 dark:text-blue-100 dark:ring-blue-500/30",
+  green: "bg-emerald-50 text-emerald-900 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-100 dark:ring-emerald-500/30",
+  violet: "bg-violet-50 text-violet-900 ring-violet-200 dark:bg-violet-500/10 dark:text-violet-100 dark:ring-violet-500/30",
+  red: "bg-red-50 text-red-900 ring-red-200 dark:bg-red-500/10 dark:text-red-100 dark:ring-red-500/30",
 };
+const ICON_BG = { blue: "bg-blue-600", green: "bg-emerald-600", violet: "bg-violet-600", red: "bg-red-600" };
 
-export default async function TrackCode({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ ct?: string; ca?: string }> }) {
-  if (!(await isOn("tracking"))) return <p className="text-center text-slate-500">Tracking is not open now.</p>;
+function look(status: string, city: string): Look & { color: keyof typeof TONE } {
+  switch (status) {
+    case "SAVED": return { title: "Saved at the branch", text: "We have your item. It will go on a flight soon.", icon: Warehouse, color: "blue" };
+    case "IN_BATCH": return { title: "Waiting for the flight", text: "Your item is packed and waits for the flight.", icon: Layers, color: "blue" };
+    case "AT_AIRPORT": return { title: "At the airport", text: "Your item is with the airline. It is on the way.", icon: Plane, color: "blue" };
+    case "ARRIVED": return { title: `Arrived in ${city}`, text: "Your item is going to the pickup branch now.", icon: PlaneLanding, color: "blue" };
+    case "READY": return { title: "Ready to pick up", text: "Come to the branch with this code and your ID card.", icon: Store, color: "green" };
+    case "PICKED_UP": return { title: "Picked up", text: "This item was picked up. Thank you!", icon: PackageCheck, color: "violet" };
+    case "CANCELLED": return { title: "Cancelled", text: "This item was cancelled. Please call the branch.", icon: XCircle, color: "red" };
+    default: return { title: "Returned", text: "This item was sent back. Please call the branch.", icon: Undo2, color: "red" };
+  }
+}
+
+export default async function TrackCode({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ ct?: string; ca?: string; b?: string }> }) {
+  if (!(await isOn("tracking"))) return <TrackingOff />;
   const { code: raw } = await params;
   const sp = await searchParams;
   const code = decodeURIComponent(raw).toUpperCase();
@@ -28,16 +45,21 @@ export default async function TrackCode({ params, searchParams }: { params: Prom
     else {
       const c = newCaptcha();
       return (
-        <div className="card mx-auto max-w-sm p-6 text-center">
-          <h1 className="text-lg font-semibold">Please answer this first</h1>
-          <p className="mt-1 text-sm text-slate-500">Many wrong codes were typed. This keeps our customers safe.</p>
-          <form className="mt-4 space-y-3" method="get">
-            <div className="text-3xl font-bold">{c.question} = ?</div>
-            <input type="hidden" name="ct" value={c.token} />
-            <input name="ca" inputMode="numeric" required autoFocus className="input h-12 text-center text-lg" />
-            <button className="h-11 w-full rounded-lg bg-brand font-medium text-white">Continue</button>
-            {sp.ca && <p className="text-sm text-red-600">Wrong answer. Try again.</p>}
-          </form>
+        <div>
+          <TrackSearch code={code} />
+          <div className="card mx-auto mt-3 max-w-sm p-6 text-center">
+            <ShieldQuestion className="mx-auto h-10 w-10 text-brand" />
+            <h1 className="mt-3 text-lg font-semibold">Please answer this first</h1>
+            <p className="mt-1 text-sm text-slate-500">Many wrong codes were typed. This keeps our customers safe.</p>
+            <form className="mt-4 space-y-3" method="get">
+              <div className="text-3xl font-bold">{c.question} = ?</div>
+              <input type="hidden" name="ct" value={c.token} />
+              {sp.b && <input type="hidden" name="b" value={sp.b} />}
+              <input name="ca" inputMode="numeric" required autoFocus aria-label="Your answer" className="input h-12 text-center text-lg" />
+              <button className="h-12 w-full rounded-xl bg-brand font-semibold text-white hover:bg-brand-600">Continue</button>
+              {sp.ca && <p className="text-sm text-red-600">Wrong answer. Try again.</p>}
+            </form>
+          </div>
         </div>
       );
     }
@@ -47,48 +69,111 @@ export default async function TrackCode({ params, searchParams }: { params: Prom
   if (!t) {
     addWrong(ip);
     return (
-      <div className="py-10 text-center">
-        <h1 className="text-xl font-semibold">Code not found</h1>
-        <p className="mt-1 text-slate-500">Please check the code <span className="font-mono">{code}</span> on your receipt.</p>
-        <Link href="/track" className="mt-4 inline-block text-brand hover:underline">Try again</Link>
+      <div>
+        <TrackSearch code={code} />
+        <div className="card mt-3 px-6 py-10 text-center">
+          <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-red-50 text-red-600 dark:bg-red-500/10">
+            <SearchX className="h-7 w-7" />
+          </div>
+          <h1 className="mt-4 text-xl font-semibold">We can not find this code</h1>
+          <p className="mx-auto mt-1 max-w-sm text-slate-500">
+            Please check <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">{code}</span> on your receipt. Fix it in the box above and press Track.
+          </p>
+        </div>
       </div>
     );
   }
+
   const s = await getSettings();
   const fmt = (d: Date | null) => (d ? formatDate(d, { timeZone: t.timeZone, calendar: s.calendar, time: true }) : "");
   const done = t.status === "CANCELLED" || t.status === "RETURNED";
   const lastIdx = t.steps.reduce((m, x, i) => (x.at ? i : m), 0);
+  const allDone = t.status === "PICKED_UP";
+  const L = look(t.status, t.to.city);
+  const boxNo = Number(sp.b);
+  const showBox = Number.isInteger(boxNo) && boxNo >= 1 && boxNo <= t.boxes && t.boxes > 1;
+  const phone = t.to.phone?.replace(/\s/g, "");
+  const mapQuery = t.to.lat != null && t.to.lng != null ? `${t.to.lat},${t.to.lng}` : [t.to.address, t.to.branch, t.to.city].filter(Boolean).join(", ");
+  const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`;
+
   return (
-    <div className="space-y-4">
-      <div className="card p-5 text-center">
-        <div className="text-xs text-slate-500">Tracking code</div>
-        <div className="font-mono text-3xl font-bold tracking-wider">{t.code}</div>
-        <div className={`mt-2 inline-block rounded-full px-3 py-1 text-sm font-semibold ${t.status === "READY" ? "bg-emerald-100 text-emerald-800" : t.status === "PICKED_UP" ? "bg-violet-100 text-violet-800" : done ? "bg-red-100 text-red-800" : "bg-blue-100 text-blue-800"}`}>{STATUS_TEXT[t.status]}</div>
-        <div className="mt-4 flex items-center justify-center gap-3 text-sm">
-          <span className="font-medium">{t.from.city}</span><ArrowRight className="h-4 w-4 text-slate-400" /><span className="font-medium">{t.to.city}</span>
-          <span className="flex items-center gap-1 text-slate-500"><Package className="h-4 w-4" />{t.boxes} box(es)</span>
+    <div className="space-y-3">
+      <TrackSearch code={t.code} />
+
+      {/* Status: the most important part, at the top */}
+      <section className={`rounded-2xl p-5 ring-1 ${TONE[L.color]}`}>
+        <div className="flex items-start gap-4">
+          <div className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl text-white ${ICON_BG[L.color]}`}>
+            <L.icon className="h-6 w-6" />
+          </div>
+          <div className="min-w-0">
+            <div className="font-mono text-sm font-semibold tracking-wider opacity-70">{t.code}</div>
+            <h1 className="text-2xl font-bold leading-tight">{L.title}</h1>
+            <p className="mt-1 text-sm opacity-80">{L.text}</p>
+          </div>
         </div>
-      </div>
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-current/10 pt-3 text-sm">
+          <span className="flex items-center gap-1.5 font-medium">{t.from.city}<ArrowRight className="h-4 w-4 opacity-50" />{t.to.city}</span>
+          <span className="flex items-center gap-1.5 opacity-80"><Package className="h-4 w-4" />{t.boxes === 1 ? "1 box" : `${t.boxes} boxes`}</span>
+          {showBox && <span className="rounded-full bg-white/70 px-2.5 py-0.5 text-xs font-semibold dark:bg-white/10">This is box {boxNo} of {t.boxes}</span>}
+        </div>
+      </section>
+
+      {/* Steps */}
       {!done && (
-        <div className="card p-5">
-          <ol className="relative ml-3 border-l-2 border-slate-200 dark:border-slate-700">
-            {t.steps.map((x, i) => (
-              <li key={x.key} className="mb-5 ml-5 last:mb-0">
-                <span className="absolute -left-[11px] bg-white dark:bg-slate-900">{x.at || i <= lastIdx ? <CheckCircle2 className="h-5 w-5 text-emerald-500" /> : <Circle className="h-5 w-5 text-slate-300" />}</span>
-                <div className={x.at || i <= lastIdx ? "font-medium" : "text-slate-400"}>{x.label}</div>
-                {x.at && <div className="text-xs text-slate-500">{fmt(x.at)}</div>}
-              </li>
-            ))}
+        <section className="card p-5">
+          <h2 className="mb-4 text-sm font-semibold text-slate-500">Steps</h2>
+          <ol>
+            {t.steps.map((x, i) => {
+              const isDone = allDone || i < lastIdx;
+              const isNow = !allDone && i === lastIdx;
+              const last = i === t.steps.length - 1;
+              return (
+                <li key={x.key} className="relative flex gap-4 pb-5 last:pb-0">
+                  {!last && <span className={`absolute left-[13px] top-7 h-[calc(100%-1.75rem)] w-0.5 ${i < lastIdx || allDone ? "bg-emerald-500" : "bg-slate-200 dark:bg-slate-700"}`} />}
+                  <span className={`relative grid h-7 w-7 shrink-0 place-items-center rounded-full ${isDone ? "bg-emerald-500 text-white" : isNow ? "bg-brand text-white ring-4 ring-brand/20" : "border-2 border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"}`}>
+                    {isDone ? <Check className="h-4 w-4" strokeWidth={3} /> : isNow ? <span className="h-2.5 w-2.5 rounded-full bg-white" /> : null}
+                  </span>
+                  <div className="min-w-0 pt-0.5">
+                    <div className={`flex flex-wrap items-center gap-2 ${isDone || isNow ? "font-semibold" : "text-slate-400"}`}>
+                      {x.label}
+                      {isNow && <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand dark:bg-brand/15">Now</span>}
+                    </div>
+                    {x.at && <div className="text-sm text-slate-500">{fmt(x.at)}</div>}
+                  </div>
+                </li>
+              );
+            })}
           </ol>
-        </div>
+        </section>
       )}
-      <div className="card p-5">
-        <div className="text-xs font-semibold uppercase text-slate-500">Pickup branch</div>
-        <div className="mt-1 text-lg font-semibold">{t.to.branch}, {t.to.city}</div>
-        {t.to.address && <div className="mt-1 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300"><MapPin className="h-4 w-4" />{t.to.address}</div>}
-        {t.to.phone && <a href={`tel:${t.to.phone.replace(/\s/g, "")}`} className="mt-1 flex items-center gap-2 text-sm text-brand"><Phone className="h-4 w-4" />{t.to.phone}</a>}
-        <p className="mt-3 text-sm text-slate-500">Bring this code and your ID card to pick up.</p>
-      </div>
+
+      {/* Pickup branch */}
+      <section className="card p-5">
+        <h2 className="text-sm font-semibold text-slate-500">Pickup branch</h2>
+        <div className="mt-1 text-lg font-semibold">{t.to.branch}</div>
+        <div className="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-300">
+          <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+          <span>{[t.to.address, t.to.city].filter(Boolean).join(", ")}</span>
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          {phone ? (
+            <a href={`tel:${phone}`} className="flex h-12 items-center justify-center gap-2 rounded-xl bg-brand font-semibold text-white hover:bg-brand-600">
+              <Phone className="h-5 w-5" />Call
+            </a>
+          ) : null}
+          <a href={mapUrl} target="_blank" rel="noopener noreferrer" className={`flex h-12 items-center justify-center gap-2 rounded-xl border border-slate-200 font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800 ${phone ? "" : "col-span-2"}`}>
+            <Navigation className="h-5 w-5" />Open map
+          </a>
+        </div>
+        {t.to.phone && <div className="mt-2 text-center text-sm text-slate-500">{t.to.phone}</div>}
+        {!done && t.status !== "PICKED_UP" && (
+          <div className="mt-4 flex items-center gap-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-800/50">
+            <IdCard className="h-5 w-5 shrink-0 text-slate-400" />
+            <span>To pick up, bring this code and your ID card.</span>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

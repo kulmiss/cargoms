@@ -8,7 +8,7 @@ export async function publicTrack(code: string) {
       id: true,
       code: true, status: true, createdAt: true, readyAt: true, pickedUpAt: true,
       originBranch: { select: { name: true, city: { select: { name: true, country: { select: { name: true, timeZone: true } } } } } },
-      destBranch: { select: { name: true, address: true, phone: true, city: { select: { name: true, country: { select: { name: true, timeZone: true } } } } } },
+      destBranch: { select: { name: true, address: true, phone: true, lat: true, lng: true, city: { select: { name: true, country: { select: { name: true, timeZone: true } } } } } },
       batch: { select: { atAirportAt: true, arrivedAt: true } },
       scans: { select: { step: true, at: true }, orderBy: { at: "asc" } },
     },
@@ -27,7 +27,7 @@ export async function publicTrack(code: string) {
     status: s.status,
     boxes: await db.box.count({ where: { shipmentId: s.id } }),
     from: { city: s.originBranch.city.name, country: s.originBranch.city.country.name, branch: s.originBranch.name },
-    to: { city: s.destBranch.city.name, country: s.destBranch.city.country.name, branch: s.destBranch.name, address: s.destBranch.address, phone: s.destBranch.phone },
+    to: { city: s.destBranch.city.name, country: s.destBranch.city.country.name, branch: s.destBranch.name, address: s.destBranch.address, phone: s.destBranch.phone, lat: s.destBranch.lat, lng: s.destBranch.lng },
     timeZone: s.destBranch.city.country.timeZone,
     steps,
   };
