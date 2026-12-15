@@ -8,8 +8,8 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
   const b = s.branding;
   const demo = process.env.DEMO_MODE === "true";
   return (
-    <div className="grid min-h-screen lg:grid-cols-2">
-      <div className="relative flex flex-col px-6 py-8 sm:px-12">
+    <div id="staff-look" className="grid min-h-screen lg:grid-cols-2">
+      <div className="relative flex flex-col px-4 py-6 sm:px-12 sm:py-8">
         <div className="flex items-center gap-2">
           {b.logoUrl ? <img src={b.logoUrl} alt="" className="h-10 w-10 rounded object-contain" /> : <div className="grid h-10 w-10 place-items-center rounded-lg bg-brand text-lg font-bold text-white">{b.name.slice(0, 1)}</div>}
           <div>
@@ -18,12 +18,12 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
           </div>
           <div className="ml-auto"><ThemeSwitch /></div>
         </div>
-        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
+        <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-10">
           {demo && <div className="mb-4 rounded-lg bg-amber-100 px-3 py-2 text-sm text-amber-900">This is the DEMO website. All data is not real.</div>}
-          {children}
+          <div className="card p-6 shadow-sm sm:p-8">{children}</div>
         </div>
       </div>
-      <div className="relative hidden bg-side lg:block">
+      <div className="relative hidden bg-[#111827] lg:block">
         {b.loginImageUrl ? (
           <img src={b.loginImageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
         ) : (

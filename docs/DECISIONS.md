@@ -187,3 +187,20 @@
 - The driver types the **air waybill number** and can take a photo of the paper. The arrival driver sees the number.
 - The driver only sees "My trips" and Scan. No money, no prices, no customers, and he is not in the daily money check.
 - **The "Flying" step is removed.** Batch steps: At branch, At airport, Arrived, At pickup branch. The batch is "At airport" by itself when the last box is given to the airline.
+
+## New look for the staff and admin screens (15 Dec 2026)
+
+- The staff and admin screens look like Fleetbase (the look only). We wrote our own code. We did not copy Fleetbase code or its logo (its license is AGPL).
+- Customer pages (/track and /t/CODE) do not change. They stay light.
+- Light and dark both work. A new person gets the theme of their phone or computer. They can still switch.
+- The top bar is dark blue in light mode and in dark mode. The side menu follows the theme.
+- One side menu with all pages in groups (Shipments, Moving goods, Money, Owner, Setup). Groups open and close. The menu can shrink to icons only.
+- A big blue "New shipment" button is on top of the menu (only for roles that can save items).
+- Every list is a data table: search, sort, filter, show or hide columns, pages. 25 rows at first (25, 50 or 100).
+- Each worker's table choices (hidden columns, rows per page) are kept on their account.
+- Tick boxes on the Shipments list only, to add many items to a flight batch at once. The server still checks each item.
+- No Excel export from the lists (the Reports page still has its own download).
+- On a phone, lists show simple cards.
+- Shipments has a Board view: one column for each step. Cards cannot be dragged, because some steps need a scan or a check. Each card has a button that opens the right screen for the next step, only if the role may do it.
+- The Home page has colored number cards, money cards for each money type, the live map (for the owner) and charts.
+- Quick search (Ctrl K) also finds pages, not only item codes, customers and workers. It only shows pages the role can open.

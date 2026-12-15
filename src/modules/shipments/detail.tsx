@@ -11,9 +11,9 @@ import { PhotoPick } from "./new-form";
 
 export function StatusBadge({ status, late, notPickedUp }: { status: string; late?: boolean; notPickedUp?: boolean }) {
   const s = SHIPMENT_STATUS[status] ?? { label: status, color: "gray" as const };
-  if (notPickedUp && status === "READY") return <Badge color="red">Not picked up</Badge>;
-  if (late && ["AT_AIRPORT", "FLYING", "ARRIVED", "IN_BATCH", "SAVED"].includes(status)) return <Badge color="red">Late · {s.label}</Badge>;
-  return <Badge color={s.color}>{s.label}</Badge>;
+  if (notPickedUp && status === "READY") return <Badge color="red" dot>Not picked up</Badge>;
+  if (late && ["AT_AIRPORT", "FLYING", "ARRIVED", "IN_BATCH", "SAVED"].includes(status)) return <Badge color="red" dot>Late · {s.label}</Badge>;
+  return <Badge color={s.color} dot>{s.label}</Badge>;
 }
 
 const STEP_LABEL: Record<string, string> = { AIRPORT_OUT: "Given to airline", AIRPORT_IN: "Collected at airport", BRANCH_IN: "Scanned in at pickup branch", PICKED_UP: "Picked up" };

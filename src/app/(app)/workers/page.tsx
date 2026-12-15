@@ -5,7 +5,8 @@ import useSWR from "swr";
 import { Plus, Lock, Unlock, LogOut, KeyRound, UserX, UserCheck, ShieldOff } from "lucide-react";
 import { api, fetcher } from "@/lib/client";
 import { useApp } from "@/components/app-context";
-import { Badge, Button, DataList, Empty, Field, Input, Modal, PageHeader, Select, Skeleton, SearchBox, SidePanel, useToast, Confirm } from "@/components/ui";
+import { Badge, Button, Empty, Field, Input, Modal, PageHeader, Select, SidePanel, Skeleton, useToast, Confirm } from "@/components/ui";
+import { DataTable } from "@/components/data-table";
 
 export default function WorkersPage() {
   const { can, date } = useApp();
@@ -16,33 +17,44 @@ export default function WorkersPage() {
   const { data, mutate } = useSWR(`/users?q=${encodeURIComponent(deb)}`, fetcher, { keepPreviousData: true });
   const [adding, setAdding] = useState(false);
   const [openId, setOpenId] = useState<string | null>(sp.get("open"));
+  const [role, setRole] = useState("");
+  const [status, setStatus] = useState("");
+  const roles = [...new Set<string>((data?.users ?? []).map((u: any) => u.role.name))].sort();
+  const rows = data?.users.filter((u: any) => (!role || u.role.name === role) && (!status || workerStatus(u) === status));
 
   return (
     <div>
       <PageHeader title="Workers" sub="People who use the system. Each worker belongs to one branch." actions={can("users.manage") && <Button icon={<Plus className="h-4 w-4" />} onClick={() => setAdding(true)}>Add worker</Button>} />
-      <div className="card">
-        <div className="border-b border-slate-200 p-3 dark:border-slate-800"><SearchBox value={q} onChange={setQ} placeholder="Search by name or phone" className="w-full sm:w-80" /></div>
-        {!data ? <Skeleton /> : (
-          <DataList
-            rows={data.users}
-            onRowClick={(u: any) => setOpenId(u.id)}
-            selectedId={openId}
-            empty={<Empty title="No workers found" />}
-            columns={[
-              { key: "name", label: "Name", mobile: "title", render: (u: any) => <span className="font-medium">{u.name}</span> },
-              { key: "phone", label: "Phone", render: (u: any) => u.phone },
-              { key: "role", label: "Role", render: (u: any) => u.role.name },
-              { key: "branch", label: "Branch", render: (u: any) => (u.branch ? `${u.branch.name}, ${u.branch.city.name}` : "All branches") },
-              { key: "last", label: "Last login", render: (u: any) => (u.lastLoginAt ? date(u.lastLoginAt, true) : "Never") },
-              { key: "st", label: "Status", mobile: "sub", render: (u: any) => (!u.active ? <Badge color="gray">Turned off</Badge> : u.lockedAt ? <Badge color="red"><Lock className="h-3 w-3" /> Locked</Badge> : <Badge color="green">Active</Badge>) },
-            ]}
-          />
-        )}
-      </div>
+      <DataTable
+        id="workers"
+        rows={rows}
+        search={{ value: q, onChange: setQ, placeholder: "Search by name or phone" }}
+        filters={<>
+          <Select value={role} onChange={(e) => setRole(e.target.value)} aria-label="Role"><option value="">All roles</option>{roles.map((r) => <option key={r} value={r}>{r}</option>)}</Select>
+          <Select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status"><option value="">Any status</option><option value="active">Active</option><option value="locked">Locked</option><option value="off">Turned off</option></Select>
+        </>}
+        activeFilters={(role ? 1 : 0) + (status ? 1 : 0)}
+        onClearFilters={() => { setRole(""); setStatus(""); }}
+        onRowClick={(u: any) => setOpenId(u.id)}
+        selectedId={openId}
+        empty={<Empty title="No workers found" />}
+        columns={[
+          { key: "name", label: "Name", mobile: "title", canHide: false, sort: (u: any) => u.name, render: (u: any) => <span className="font-medium">{u.name}</span> },
+          { key: "phone", label: "Phone", sort: (u: any) => u.phone, render: (u: any) => u.phone },
+          { key: "role", label: "Role", sort: (u: any) => u.role.name, render: (u: any) => u.role.name },
+          { key: "branch", label: "Branch", sort: (u: any) => (u.branch ? `${u.branch.name}, ${u.branch.city.name}` : ""), render: (u: any) => (u.branch ? `${u.branch.name}, ${u.branch.city.name}` : "All branches") },
+          { key: "last", label: "Last login", sort: (u: any) => (u.lastLoginAt ? new Date(u.lastLoginAt).getTime() : null), render: (u: any) => (u.lastLoginAt ? date(u.lastLoginAt, true) : "Never") },
+          { key: "st", label: "Status", mobile: "sub", sort: (u: any) => workerStatus(u), render: (u: any) => (!u.active ? <Badge color="gray" dot>Turned off</Badge> : u.lockedAt ? <Badge color="red"><Lock className="h-3 w-3" /> Locked</Badge> : <Badge color="green" dot>Active</Badge>) },
+        ]}
+      />
       {adding && <WorkerForm onClose={() => setAdding(false)} onSaved={() => { setAdding(false); mutate(); }} />}
       {openId && <WorkerPanel id={openId} onClose={() => setOpenId(null)} onChanged={() => mutate()} />}
     </div>
   );
+}
+
+function workerStatus(u: any) {
+  return !u.active ? "off" : u.lockedAt ? "locked" : "active";
 }
 
 function useRolesBranches() {

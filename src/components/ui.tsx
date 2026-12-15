@@ -2,7 +2,7 @@
 import { forwardRef, useEffect, useState, createContext, useContext, useCallback, type ReactNode, type ButtonHTMLAttributes, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { createPortal } from "react-dom";
 import clsx from "clsx";
-import { X, Loader2, CheckCircle2, AlertTriangle, Info, Search } from "lucide-react";
+import { X, Loader2, CheckCircle2, AlertTriangle, Info, Search, ArrowUp, ArrowDown, ChevronsUpDown } from "lucide-react";
 
 export { clsx };
 
@@ -85,16 +85,22 @@ export function Checkbox({ checked, onChange, label, disabled }: { checked: bool
 
 // ---------- Display ----------
 const BADGE = {
-  gray: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
-  blue: "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300",
-  green: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
-  red: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300",
-  amber: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
-  purple: "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300",
+  gray: "bg-slate-100 text-slate-700 ring-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:ring-slate-700",
+  blue: "bg-blue-50 text-blue-700 ring-blue-200 dark:bg-blue-900/50 dark:text-blue-200 dark:ring-blue-800/60",
+  green: "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-900/40 dark:text-emerald-200 dark:ring-emerald-800/60",
+  red: "bg-red-50 text-red-700 ring-red-200 dark:bg-red-900/40 dark:text-red-200 dark:ring-red-800/60",
+  amber: "bg-amber-50 text-amber-800 ring-amber-200 dark:bg-amber-900/40 dark:text-amber-200 dark:ring-amber-800/60",
+  purple: "bg-violet-50 text-violet-700 ring-violet-200 dark:bg-violet-900/40 dark:text-violet-200 dark:ring-violet-800/60",
 };
 export type BadgeColor = keyof typeof BADGE;
-export function Badge({ color = "gray", children, className }: { color?: BadgeColor; children: ReactNode; className?: string }) {
-  return <span className={clsx("inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium", BADGE[color], className)}>{children}</span>;
+/** A small label. dot = a small colored dot in front (used for status). */
+export function Badge({ color = "gray", children, className, dot }: { color?: BadgeColor; children: ReactNode; className?: string; dot?: boolean }) {
+  return (
+    <span className={clsx("inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset", BADGE[color], className)}>
+      {dot && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />}
+      {children}
+    </span>
+  );
 }
 
 export function Spinner({ className }: { className?: string }) {
@@ -155,36 +161,88 @@ export function SearchBox({ value, onChange, placeholder = "Search...", classNam
   );
 }
 
-export function Stat({ label, value, sub, icon }: { label: string; value: ReactNode; sub?: ReactNode; icon?: ReactNode }) {
+export type Tone = "blue" | "green" | "purple" | "amber" | "red" | "gray";
+export const TONE_TEXT: Record<Tone, string> = { blue: "text-blue-500", green: "text-emerald-500", purple: "text-violet-500", amber: "text-amber-500", red: "text-red-500", gray: "text-slate-400" };
+const TONE_BOX: Record<Tone, string> = { blue: "tint-blue", green: "tint-green", purple: "tint-purple", amber: "tint-amber", red: "tint-red", gray: "tint-gray" };
+/** A number card. tone = soft color (like Fleetbase). */
+export function Stat({ label, value, sub, icon, tone }: { label: string; value: ReactNode; sub?: ReactNode; icon?: ReactNode; tone?: Tone }) {
   return (
-    <div className="card p-4">
-      <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+    <div className={clsx("rounded-xl border p-4", tone ? TONE_BOX[tone] : "card")}>
+      <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
         {label}
-        {icon}
+        {icon && <span className={tone ? TONE_TEXT[tone] : undefined}>{icon}</span>}
       </div>
-      <div className="mt-1 text-2xl font-semibold tracking-tight">{value}</div>
+      <div className="mt-1.5 text-2xl font-bold tracking-tight">{value}</div>
       {sub && <div className="mt-0.5 text-xs text-slate-500">{sub}</div>}
     </div>
   );
 }
 
 // ---------- Responsive list: table on computer, cards on phone ----------
-export type Column<T> = { key: string; label: ReactNode; render: (row: T) => ReactNode; className?: string; mobile?: boolean | "title" | "sub" };
-export function DataList<T extends { id: string }>({ rows, columns, onRowClick, empty, selectedId }: { rows: T[]; columns: Column<T>[]; onRowClick?: (r: T) => void; empty?: ReactNode; selectedId?: string | null }) {
+// The full "data table" (search, sort, filter, columns, pages) is in data-table.tsx and uses this list.
+export type SortDir = "asc" | "desc";
+export type SortState = { key: string; dir: SortDir } | null;
+export type Column<T> = {
+  key: string;
+  label: ReactNode;
+  render: (row: T) => ReactNode;
+  className?: string;
+  mobile?: boolean | "title" | "sub";
+  /** Click the column name to sort. A function gives the value to sort by (sorting on the screen). true = the server sorts. */
+  sort?: true | ((row: T) => string | number | null | undefined);
+  /** Text used by the search box (search on the screen). */
+  text?: (row: T) => string | null | undefined;
+  /** Hidden at first. The worker can show it with the "Columns" button. */
+  hidden?: boolean;
+  /** false = this column is always shown (it cannot be hidden). */
+  canHide?: boolean;
+};
+export type Selection = { ids: Set<string>; onChange: (ids: Set<string>) => void };
+
+export function DataList<T extends { id: string }>({ rows, columns, onRowClick, empty, selectedId, sort, onSort, selection }: { rows: T[]; columns: Column<T>[]; onRowClick?: (r: T) => void; empty?: ReactNode; selectedId?: string | null; sort?: SortState; onSort?: (key: string) => void; selection?: Selection }) {
   if (!rows.length) return <>{empty ?? <Empty title="Nothing here yet" />}</>;
   const title = columns.find((c) => c.mobile === "title") ?? columns[0];
   const sub = columns.filter((c) => c.mobile === "sub");
   const rest = columns.filter((c) => c !== title && !sub.includes(c) && c.mobile !== false);
+  const allOn = !!selection && rows.every((r) => selection.ids.has(r.id));
+  const flip = (id: string) => {
+    if (!selection) return;
+    const n = new Set(selection.ids);
+    if (n.has(id)) n.delete(id); else n.add(id);
+    selection.onChange(n);
+  };
+  const flipAll = () => {
+    if (!selection) return;
+    const n = new Set(selection.ids);
+    for (const r of rows) if (allOn) n.delete(r.id); else n.add(r.id);
+    selection.onChange(n);
+  };
+  const box = (on: boolean, onClick: () => void, label: string) => (
+    <input type="checkbox" aria-label={label} checked={on} onChange={onClick} onClick={(e) => e.stopPropagation()} className="h-4 w-4 cursor-pointer rounded accent-[var(--brand)]" />
+  );
   return (
     <>
       <div className="hidden overflow-x-auto md:block">
         <table className="w-full">
-          <thead className="border-b border-slate-200 bg-slate-50/60 dark:border-slate-800 dark:bg-slate-900/60">
-            <tr>{columns.map((c) => <th key={c.key} className={clsx("th", c.className)}>{c.label}</th>)}</tr>
+          <thead className="border-b border-slate-200 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-900">
+            <tr>
+              {selection && <th className="th w-10">{box(allOn, flipAll, "Pick all rows on this page")}</th>}
+              {columns.map((c) => (
+                <th key={c.key} className={clsx("th", c.className)} aria-sort={sort?.key === c.key ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}>
+                  {c.sort && onSort ? (
+                    <button type="button" onClick={() => onSort(c.key)} className={clsx("inline-flex items-center gap-1 uppercase tracking-wider transition hover:text-slate-900 dark:hover:text-white", sort?.key === c.key && "text-slate-900 dark:text-white")} title="Sort">
+                      {c.label}
+                      {sort?.key === c.key ? (sort.dir === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />) : <ChevronsUpDown className="h-3 w-3 opacity-50" />}
+                    </button>
+                  ) : c.label}
+                </th>
+              ))}
+            </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {rows.map((r) => (
-              <tr key={r.id} onClick={onRowClick ? () => onRowClick(r) : undefined} className={clsx(onRowClick && "cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50", selectedId === r.id && "bg-brand-50 dark:bg-slate-800")}>
+              <tr key={r.id} onClick={onRowClick ? () => onRowClick(r) : undefined} className={clsx("transition-colors", onRowClick && "cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50", (selectedId === r.id || selection?.ids.has(r.id)) && "bg-brand-50 dark:bg-slate-800")}>
+                {selection && <td className="td w-10">{box(selection.ids.has(r.id), () => flip(r.id), "Pick this row")}</td>}
                 {columns.map((c) => <td key={c.key} className={clsx("td", c.className)}>{c.render(r)}</td>)}
               </tr>
             ))}
@@ -193,18 +251,21 @@ export function DataList<T extends { id: string }>({ rows, columns, onRowClick, 
       </div>
       <div className="divide-y divide-slate-100 md:hidden dark:divide-slate-800">
         {rows.map((r) => (
-          <div key={r.id} onClick={onRowClick ? () => onRowClick(r) : undefined} className={clsx("p-3", onRowClick && "active:bg-slate-50 dark:active:bg-slate-800")}>
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0 font-medium">{title.render(r)}</div>
-              <div className="flex shrink-0 gap-1">{sub.map((c) => <span key={c.key}>{c.render(r)}</span>)}</div>
-            </div>
-            <div className="mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs text-slate-500">
-              {rest.map((c) => (
-                <div key={c.key} className="truncate">
-                  <span className="text-slate-400">{c.label}: </span>
-                  <span className="text-slate-700 dark:text-slate-300">{c.render(r)}</span>
-                </div>
-              ))}
+          <div key={r.id} onClick={onRowClick ? () => onRowClick(r) : undefined} className={clsx("flex gap-3 p-3", onRowClick && "active:bg-slate-50 dark:active:bg-slate-800", selection?.ids.has(r.id) && "bg-brand-50 dark:bg-slate-800")}>
+            {selection && <div className="pt-0.5">{box(selection.ids.has(r.id), () => flip(r.id), "Pick this row")}</div>}
+            <div className="min-w-0 flex-1">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0 font-medium">{title.render(r)}</div>
+                <div className="flex shrink-0 gap-1">{sub.map((c) => <span key={c.key}>{c.render(r)}</span>)}</div>
+              </div>
+              <div className="mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs text-slate-500">
+                {rest.map((c) => (
+                  <div key={c.key} className="truncate">
+                    {c.label ? <span className="text-slate-400">{c.label}: </span> : null}
+                    <span className="text-slate-700 dark:text-slate-300">{c.render(r)}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         ))}

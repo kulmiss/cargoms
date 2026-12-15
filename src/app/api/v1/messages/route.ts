@@ -11,9 +11,10 @@ export const GET = route({ perm: "messages.view", feature: "messages" }, async (
   if (q.get("kind")) where.kind = q.get("kind")!;
   if (q.get("q")) where.OR = [{ to: { contains: q.get("q")!.replace(/\D/g, "") || "__" } }, { shipment: { code: { contains: q.get("q")!.toUpperCase() } } }];
   const page = Math.max(1, Number(q.get("page") ?? 1));
+  const take = Math.min(100, Math.max(1, Math.floor(Number(q.get("take"))) || 50));
   const [rows, total] = await Promise.all([
-    db.messageLog.findMany({ where, orderBy: { createdAt: "desc" }, skip: (page - 1) * 50, take: 50, include: { shipment: { select: { id: true, code: true } } } }),
+    db.messageLog.findMany({ where, orderBy: { createdAt: "desc" }, skip: (page - 1) * take, take, include: { shipment: { select: { id: true, code: true } } } }),
     db.messageLog.count({ where }),
   ]);
-  return { messages: rows.map((m) => ({ ...m, cost: m.cost == null ? null : toNum(m.cost) })), total, pages: Math.ceil(total / 50), page };
+  return { messages: rows.map((m) => ({ ...m, cost: m.cost == null ? null : toNum(m.cost) })), total, pages: Math.ceil(total / take), page };
 });

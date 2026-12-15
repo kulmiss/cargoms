@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import useSWR from "swr";
-import { Bell, ChevronsLeft, ChevronsRight, LogOut, Menu, Moon, Search, Sun, KeyRound, X, Package, User as UserIcon, UserCog } from "lucide-react";
+import { Bell, ChevronDown, ChevronsLeft, ChevronsRight, LogOut, Menu, Moon, PanelLeft, Search, Sun, KeyRound, X, Package, User as UserIcon, UserCog } from "lucide-react";
 import { AppProvider, useApp, type AppData } from "./app-context";
 import { NAV } from "./nav";
 import { api, fetcher } from "@/lib/client";
@@ -90,17 +90,17 @@ function Frame({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div className="min-h-screen">
+    <div id="staff-look" className="min-h-screen">
       {app.demo && <div className="bg-amber-400 px-3 py-1 text-center text-xs font-medium text-amber-950">This is the DEMO website. All data here is not real.</div>}
-      <Sidebar collapsed={collapsed} onToggle={toggleMenu} className="hidden lg:flex" />
+      <Topbar onMenu={() => setMobileOpen(true)} onToggle={toggleMenu} onSearch={() => setSearchOpen(true)} />
+      <Sidebar collapsed={collapsed} onToggle={toggleMenu} onSearch={() => setSearchOpen(true)} className="hidden lg:flex lg:top-14" />
       {mobileOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-slate-950/50" onClick={() => setMobileOpen(false)} />
-          <Sidebar collapsed={false} className="relative flex" onClose={() => setMobileOpen(false)} />
+          <Sidebar collapsed={false} className="relative flex h-full" onSearch={() => { setMobileOpen(false); setSearchOpen(true); }} onClose={() => setMobileOpen(false)} />
         </div>
       )}
-      <div className={clsx("transition-[padding]", collapsed ? "lg:pl-16" : "lg:pl-60")}>
-        <Topbar onMenu={() => setMobileOpen(true)} onSearch={() => setSearchOpen(true)} />
+      <div className={clsx("transition-[padding]", collapsed ? "lg:pl-[68px]" : "lg:pl-60")}>
         <main className="mx-auto max-w-[1600px] p-3 sm:p-5">{blocked ? <NotAllowed reason={blocked} /> : children}</main>
       </div>
       <QuickSearch open={searchOpen} onClose={() => setSearchOpen(false)} />
@@ -108,67 +108,126 @@ function Frame({ children }: { children: ReactNode }) {
   );
 }
 
-function Sidebar({ collapsed, onToggle, className, onClose }: { collapsed: boolean; onToggle?: () => void; className?: string; onClose?: () => void }) {
+/** Which menu groups are closed. Kept on this computer only. */
+function useClosedGroups() {
+  const [closed, setClosed] = useState<string[]>([]);
+  useEffect(() => {
+    try { setClosed(JSON.parse(localStorage.getItem("menu-closed") || "[]")); } catch {}
+  }, []);
+  const flip = (g: string) => setClosed((c) => {
+    const next = c.includes(g) ? c.filter((x) => x !== g) : [...c, g];
+    localStorage.setItem("menu-closed", JSON.stringify(next));
+    return next;
+  });
+  return [closed, flip] as const;
+}
+
+function Sidebar({ collapsed, onToggle, onSearch, className, onClose }: { collapsed: boolean; onToggle?: () => void; onSearch: () => void; className?: string; onClose?: () => void }) {
   const groups = useNav();
   const path = usePathname();
   const { branding } = useApp();
+  const [closed, flip] = useClosedGroups();
   const active = (href: string) => (href === "/" ? path === "/" : path === href || (path.startsWith(href + "/") && !(href === "/shipments" && path === "/shipments/new")));
+  const cta = groups.flatMap((g) => g.items).find((i) => i.href === "/shipments/new");
   return (
-    <aside className={clsx("fixed inset-y-0 left-0 z-30 flex-col bg-side text-slate-300", collapsed ? "w-16" : "w-60", className)}>
-      <div className="flex h-14 items-center gap-2 border-b border-white/5 px-3">
-        {branding.logoUrl ? <img src={branding.logoUrl} alt="" className="h-8 w-8 rounded object-contain" /> : <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand font-bold text-white">{branding.name.slice(0, 1)}</div>}
-        {!collapsed && <span className="truncate font-semibold text-white">{branding.name}</span>}
-        {onClose && <button onClick={onClose} className="ml-auto rounded p-1 hover:bg-white/10" aria-label="Close menu"><X className="h-5 w-5" /></button>}
-      </div>
-      <nav className="flex-1 overflow-y-auto px-2 py-3">
-        {groups.map((g) => (
-          <div key={g.label} className="mb-4">
-            {!collapsed && <div className="mb-1 px-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">{g.label}</div>}
-            {g.items.map((i) => (
-              <Link
-                key={i.href}
-                href={i.href}
-                prefetch
-                title={collapsed ? i.label : undefined}
-                className={clsx("mb-0.5 flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm transition", active(i.href) ? "bg-brand text-white" : "hover:bg-white/5 hover:text-white", collapsed && "justify-center")}
-              >
-                <i.icon className="h-[18px] w-[18px] shrink-0" />
-                {!collapsed && <span className="truncate">{i.label}</span>}
-              </Link>
-            ))}
-          </div>
-        ))}
+    <aside className={clsx("fixed bottom-0 left-0 top-0 z-30 flex-col border-r border-slate-200 bg-white text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300", collapsed ? "w-[68px]" : "w-60", className)}>
+      {onClose && (
+        <div className="flex h-14 shrink-0 items-center gap-2 border-b border-slate-200 px-3 dark:border-slate-800">
+          <Logo />
+          <span className="truncate font-semibold">{branding.name}</span>
+          <button onClick={onClose} className="ml-auto rounded p-1 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Close menu"><X className="h-5 w-5" /></button>
+        </div>
+      )}
+      <nav className="flex-1 overflow-y-auto px-2.5 py-3">
+        {cta && (
+          <Link href={cta.href} prefetch title={collapsed ? cta.label : undefined} className={clsx("mb-2 flex h-10 items-center gap-2.5 rounded-lg bg-brand px-3 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-600", collapsed && "justify-center px-0")}>
+            <cta.icon className="h-[18px] w-[18px] shrink-0" />
+            {!collapsed && <span className="truncate">{cta.label}</span>}
+          </Link>
+        )}
+        <button onClick={onSearch} title={collapsed ? "Search (Ctrl K)" : undefined} className={clsx("mb-1 flex h-9 w-full items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-sm text-slate-500 transition hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700", collapsed && "justify-center px-0")}>
+          <Search className="h-4 w-4 shrink-0" />
+          {!collapsed && <><span className="truncate">Search...</span><span className="kbd ml-auto">Ctrl K</span></>}
+        </button>
+        {groups.map((g) => {
+          const isClosed = !collapsed && closed.includes(g.label);
+          const items = g.items.filter((i) => i !== cta);
+          if (!items.length) return null;
+          return (
+            <div key={g.label} className="mt-3">
+              {collapsed ? <div className="mx-2 mb-1.5 border-t border-slate-200 dark:border-slate-800" /> : (
+                <button onClick={() => flip(g.label)} className="flex w-full items-center gap-1.5 rounded px-1.5 py-1 text-[13px] font-semibold text-slate-900 hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-slate-900" aria-expanded={!isClosed}>
+                  <ChevronDown className={clsx("h-3.5 w-3.5 text-slate-400 transition", isClosed && "-rotate-90")} />
+                  {g.label}
+                </button>
+              )}
+              {!isClosed && items.map((i) => {
+                const on = active(i.href);
+                return (
+                  <Link
+                    key={i.href}
+                    href={i.href}
+                    prefetch
+                    title={collapsed ? i.label : undefined}
+                    aria-current={on ? "page" : undefined}
+                    className={clsx(
+                      "mt-0.5 flex items-center gap-2.5 rounded-lg py-[7px] text-sm transition",
+                      collapsed ? "justify-center px-0" : "pl-6 pr-2.5",
+                      on ? "bg-slate-100 font-semibold text-slate-900 dark:bg-slate-800 dark:text-white" : "hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-900 dark:hover:text-white",
+                    )}
+                  >
+                    <i.icon className={clsx("h-[17px] w-[17px] shrink-0", on ? "text-brand" : "text-slate-400")} />
+                    {!collapsed && <span className="truncate">{i.label}</span>}
+                  </Link>
+                );
+              })}
+            </div>
+          );
+        })}
       </nav>
       {onToggle && (
-        <button onClick={onToggle} className="flex h-11 items-center gap-2 border-t border-white/5 px-4 text-xs text-slate-400 hover:text-white" title={collapsed ? "Show full menu" : "Show icons only"}>
-          {collapsed ? <ChevronsRight className="h-4 w-4" /> : <><ChevronsLeft className="h-4 w-4" /> Icons only</>}
+        <button onClick={onToggle} className="flex h-11 shrink-0 items-center gap-2 border-t border-slate-200 px-4 text-xs text-slate-500 hover:text-slate-900 dark:border-slate-800 dark:hover:text-white" title={collapsed ? "Show full menu" : "Show icons only"}>
+          {collapsed ? <ChevronsRight className="h-4 w-4" /> : <><ChevronsLeft className="h-4 w-4" /> Icons only<span className="ml-auto truncate">{branding.name}</span></>}
         </button>
       )}
     </aside>
   );
 }
 
-function Topbar({ onMenu, onSearch }: { onMenu: () => void; onSearch: () => void }) {
-  const { user } = useApp();
+function Logo() {
+  const { branding } = useApp();
+  return branding.logoUrl ? <img src={branding.logoUrl} alt="" className="h-8 w-8 shrink-0 rounded-lg object-contain" /> : <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand font-bold text-white shadow-sm">{branding.name.slice(0, 1)}</div>;
+}
+
+// The top bar is dark in light mode AND in dark mode (like Fleetbase).
+function Topbar({ onMenu, onToggle, onSearch }: { onMenu: () => void; onToggle: () => void; onSearch: () => void }) {
+  const { user, branding } = useApp();
+  const icon = "relative rounded-lg p-2 text-slate-300 transition hover:bg-white/10 hover:text-white";
   return (
-    <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-slate-200 bg-white/90 px-3 backdrop-blur sm:px-5 dark:border-slate-800 dark:bg-slate-900/90">
-      <button onClick={onMenu} className="rounded-lg p-2 hover:bg-slate-100 lg:hidden dark:hover:bg-slate-800" aria-label="Open menu"><Menu className="h-5 w-5" /></button>
-      <button onClick={onSearch} className="flex h-9 min-w-0 flex-1 max-w-md items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-500 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800">
-        <Search className="h-4 w-4" />
-        <span className="truncate">Search code, phone or name</span>
-        <span className="kbd ml-auto hidden sm:inline">Ctrl K</span>
-      </button>
-      <div className="ml-auto flex shrink-0 items-center gap-1">
-        {user.branchName && <span className="hidden md:block"><Badge color="blue">{user.branchName}</Badge></span>}
-        <ThemeSwitch />
-        <BellButton />
+    <header className="sticky top-0 z-40 flex h-14 items-center gap-1.5 border-b border-white/10 bg-[var(--topbar,#111827)] px-3 text-slate-200 sm:px-4">
+      <button onClick={onMenu} className={clsx(icon, "lg:hidden")} aria-label="Open menu"><Menu className="h-5 w-5" /></button>
+      <Link href="/" className="flex min-w-0 items-center gap-2.5 pr-1">
+        <Logo />
+        <span className="hidden truncate font-semibold text-white sm:block">{branding.name}</span>
+      </Link>
+      <button onClick={onToggle} className={clsx(icon, "ml-1 hidden lg:flex")} title="Make the menu small or big" aria-label="Make the menu small or big"><PanelLeft className="h-5 w-5" /></button>
+      <div className="ml-auto flex shrink-0 items-center gap-0.5">
+        <button onClick={onSearch} className={icon} title="Search (Ctrl K)" aria-label="Search"><Search className="h-5 w-5" /></button>
+        <ThemeSwitch className={icon} />
+        <BellButton className={icon} />
+        {user.branchName && (
+          <span className="ml-1 hidden items-center gap-2 rounded-lg px-2 py-1 text-sm text-slate-200 md:flex">
+            <span className="grid h-6 w-6 place-items-center rounded-md bg-amber-400 text-xs font-bold text-amber-950">{user.branchName.slice(0, 1).toUpperCase()}</span>
+            <span className="max-w-40 truncate">{user.branchName}</span>
+          </span>
+        )}
         <UserMenu />
       </div>
     </header>
   );
 }
 
-export function ThemeSwitch() {
+export function ThemeSwitch({ className }: { className?: string }) {
   const [dark, setDark] = useState(false);
   useEffect(() => setDark(document.documentElement.classList.contains("dark")), []);
   const flip = () => {
@@ -178,19 +237,19 @@ export function ThemeSwitch() {
     localStorage.setItem("theme", d ? "dark" : "light");
   };
   return (
-    <button onClick={flip} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800" title={dark ? "Light mode" : "Dark mode"} aria-label="Change light or dark">
+    <button onClick={flip} className={className ?? "rounded-lg p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"} title={dark ? "Light mode" : "Dark mode"} aria-label="Change light or dark">
       {dark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
     </button>
   );
 }
 
-function BellButton() {
+function BellButton({ className }: { className: string }) {
   const { data, mutate } = useSWR("/alerts?count=1", fetcher, { refreshInterval: 30_000 });
   const [open, setOpen] = useState(false);
   const unread = data?.unread ?? 0;
   return (
     <div className="relative">
-      <button onClick={() => setOpen(!open)} className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800" aria-label="Alerts">
+      <button onClick={() => setOpen(!open)} className={className} aria-label="Alerts">
         <Bell className="h-5 w-5" />
         {unread > 0 && <span className="absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">{unread > 99 ? "99+" : unread}</span>}
       </button>
@@ -215,7 +274,7 @@ function AlertsPopover({ onClose }: { onClose: () => void }) {
     if (a.link) router.push(a.link);
   };
   return (
-    <div ref={ref} className="card absolute right-0 top-11 z-50 w-[min(92vw,380px)] shadow-xl animate-pop-in">
+    <div ref={ref} className="card absolute right-0 top-11 z-50 text-slate-900 dark:text-slate-100 w-[min(92vw,380px)] shadow-xl animate-pop-in">
       <div className="flex items-center justify-between border-b border-slate-200 px-3 py-2 dark:border-slate-800">
         <span className="text-sm font-semibold">Alerts</span>
         <button className="text-xs text-brand hover:underline" onClick={async () => { await api("/alerts", { method: "POST" }); mutate(); }}>Mark all as read</button>
@@ -247,18 +306,18 @@ function UserMenu() {
   };
   return (
     <div className="relative">
-      <button onClick={() => setOpen(!open)} className="flex items-center gap-2 rounded-lg p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800">
-        <span className="grid h-8 w-8 place-items-center rounded-full bg-brand-100 text-sm font-semibold text-brand">{user.name.slice(0, 1).toUpperCase()}</span>
-        <span className="hidden text-left text-xs leading-tight md:block">
-          <span className="block font-medium">{user.name}</span>
-          <span className="text-slate-500">{user.roleName}</span>
+      <button onClick={() => setOpen(!open)} className="ml-1 flex items-center gap-2 rounded-lg p-1 text-slate-200 hover:bg-white/10" aria-label="My account">
+        <span className="grid h-8 w-8 place-items-center rounded-full bg-slate-700 text-sm font-semibold text-white ring-2 ring-white/10">{user.name.slice(0, 1).toUpperCase()}</span>
+        <span className="hidden text-left text-xs leading-tight xl:block">
+          <span className="block font-medium text-white">{user.name}</span>
+          <span className="text-slate-400">{user.roleName}</span>
         </span>
       </button>
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="card absolute right-0 top-12 z-50 w-56 p-1 shadow-xl animate-pop-in">
-            <div className="px-3 py-2 text-xs text-slate-500">{user.phone}</div>
+          <div className="card absolute right-0 top-12 z-50 w-60 p-1 text-slate-900 shadow-xl animate-pop-in dark:text-slate-100">
+            <div className="px-3 py-2 text-xs"><div className="font-semibold">{user.name}</div><div className="text-slate-500">{user.roleName} · {user.phone}</div></div>
             <button onClick={() => { setPw(true); setOpen(false); }} className="flex w-full items-center gap-2 rounded px-3 py-2 text-sm hover:bg-slate-100 dark:hover:bg-slate-800"><KeyRound className="h-4 w-4" /> Change my password</button>
             <button onClick={logout} className="flex w-full items-center gap-2 rounded px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-950"><LogOut className="h-4 w-4" /> Log out</button>
           </div>
@@ -309,13 +368,18 @@ function QuickSearch({ open, onClose }: { open: boolean; onClose: () => void }) 
   }, [q]);
   useEffect(() => { if (!open) setQ(""); }, [open]);
   const { data, isLoading } = useSWR(open && deb.length >= 2 ? `/search?q=${encodeURIComponent(deb)}` : null, fetcher, { keepPreviousData: true });
+  const nav = useNav();
   const results = useMemo(() => {
     const out: { key: string; href: string; icon: ReactNode; title: string; sub: string; badge?: string }[] = [];
-    for (const s of data?.shipments ?? []) out.push({ key: "s" + s.id, href: `/shipments?open=${s.id}`, icon: <Package className="h-4 w-4" />, title: s.code, sub: `${s.sender} → ${s.receiver}`, badge: s.statusLabel });
-    for (const c of data?.customers ?? []) out.push({ key: "c" + c.id, href: `/shipments?q=${encodeURIComponent(c.phone)}`, icon: <UserIcon className="h-4 w-4" />, title: c.name, sub: c.phone });
-    for (const u of data?.workers ?? []) out.push({ key: "u" + u.id, href: `/workers?open=${u.id}`, icon: <UserCog className="h-4 w-4" />, title: u.name, sub: `Worker · ${u.phone}` });
+    // Pages this person can open (from the menu).
+    const t = q.trim().toLowerCase();
+    if (t) for (const g of nav) for (const i of g.items) if (i.label.toLowerCase().includes(t)) out.push({ key: "p" + i.href, href: i.href, icon: <i.icon className="h-4 w-4" />, title: i.label, sub: `Page · ${g.label}` });
+    const d = deb.length >= 2 ? data : undefined;
+    for (const s of d?.shipments ?? []) out.push({ key: "s" + s.id, href: `/shipments?open=${s.id}`, icon: <Package className="h-4 w-4" />, title: s.code, sub: `${s.sender} → ${s.receiver}`, badge: s.statusLabel });
+    for (const c of d?.customers ?? []) out.push({ key: "c" + c.id, href: `/shipments?q=${encodeURIComponent(c.phone)}`, icon: <UserIcon className="h-4 w-4" />, title: c.name, sub: c.phone });
+    for (const u of d?.workers ?? []) out.push({ key: "u" + u.id, href: `/workers?open=${u.id}`, icon: <UserCog className="h-4 w-4" />, title: u.name, sub: `Worker · ${u.phone}` });
     return out;
-  }, [data]);
+  }, [data, deb, q, nav]);
   const [sel, setSel] = useState(0);
   useEffect(() => setSel(0), [results.length]);
   const go = (href: string) => { onClose(); router.push(href); };
@@ -328,7 +392,7 @@ function QuickSearch({ open, onClose }: { open: boolean; onClose: () => void }) 
           <input
             autoFocus
             className="h-12 flex-1 bg-transparent text-sm outline-none"
-            placeholder="Type a code (ADD-48213), phone or name"
+            placeholder="Page, code (ADD-48213), phone or name"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => {
@@ -341,7 +405,7 @@ function QuickSearch({ open, onClose }: { open: boolean; onClose: () => void }) 
           <span className="kbd">Esc</span>
         </div>
         <div className="max-h-[60vh] overflow-y-auto p-1">
-          {deb.length < 2 ? <p className="p-4 text-center text-sm text-slate-500">Type at least 2 letters or numbers.</p> : isLoading && !data ? <p className="p-4 text-center text-sm text-slate-500">Searching...</p> : results.length === 0 ? <p className="p-4 text-center text-sm text-slate-500">Nothing found.</p> : results.map((r, i) => (
+          {!q.trim() ? <p className="p-4 text-center text-sm text-slate-500">Find a page, an item code, a customer or a worker.</p> : results.length === 0 && deb.length < 2 ? <p className="p-4 text-center text-sm text-slate-500">Type at least 2 letters or numbers.</p> : results.length === 0 && isLoading ? <p className="p-4 text-center text-sm text-slate-500">Searching...</p> : results.length === 0 ? <p className="p-4 text-center text-sm text-slate-500">Nothing found.</p> : results.map((r, i) => (
             <button key={r.key} onMouseEnter={() => setSel(i)} onClick={() => go(r.href)} className={clsx("flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left", i === sel && "bg-slate-100 dark:bg-slate-800")}>
               <span className="text-slate-400">{r.icon}</span>
               <span className="min-w-0 flex-1">

@@ -47,10 +47,18 @@ export const GET = route({ perm: "shipments.view" }, async ({ req, user }) => {
   const page = Math.max(1, Math.floor(Number(q.get("page"))) || 1);
   const take = Math.min(100, Math.max(1, Math.floor(Number(q.get("take"))) || 50));
   const where = { AND: and };
+  // Sort: ?sort=code|createdAt|total|status|sender|receiver&order=asc|desc (newest first if not given).
+  const order: Prisma.SortOrder = q.get("order") === "asc" ? "asc" : "desc";
+  const SORTS: Record<string, Prisma.ShipmentOrderByWithRelationInput> = {
+    code: { code: order }, createdAt: { createdAt: order }, total: { total: order }, status: { status: order },
+    sender: { sender: { name: order } }, receiver: { receiver: { name: order } },
+  };
+  const sortBy = q.get("sort");
+  if (sortBy && !SORTS[sortBy]) fail(400, "Unknown sort.");
   const [rows, total] = await Promise.all([
     db.shipment.findMany({
       where,
-      orderBy: { createdAt: "desc" },
+      orderBy: sortBy ? [SORTS[sortBy], { createdAt: "desc" }, { id: "asc" }] : [{ createdAt: "desc" }, { id: "asc" }],
       skip: (page - 1) * take,
       take,
       select: {
@@ -59,6 +67,7 @@ export const GET = route({ perm: "shipments.view" }, async ({ req, user }) => {
         destBranch: { select: { id: true, name: true, city: { select: { code: true, name: true } } } },
         sender: { select: { name: true, phone: true } },
         receiver: { select: { name: true, phone: true } },
+        batch: { select: { id: true, code: true } },
       },
     }),
     db.shipment.count({ where }),

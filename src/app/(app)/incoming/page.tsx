@@ -8,6 +8,7 @@ import { beep } from "@/lib/sound";
 import { useApp } from "@/components/app-context";
 import { BATCH_STATUS } from "@/lib/status";
 import { Badge, Button, Empty, PageHeader, Select, Skeleton, useToast } from "@/components/ui";
+import { DataTable } from "@/components/data-table";
 import { ShipmentPanel, StatusBadge } from "@/modules/shipments/detail";
 
 export default function IncomingPage() {
@@ -17,6 +18,7 @@ export default function IncomingPage() {
   const { data } = useSWR(branchId || !user.allBranches ? `/incoming?branchId=${branchId}` : null, fetcher, { refreshInterval: 20_000 });
   const [sound, setSound] = useState(true);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [batch, setBatch] = useState("");
   const seen = useRef<Set<string> | null>(null);
   const toast = useToast();
 
@@ -56,31 +58,28 @@ export default function IncomingPage() {
           {br?.branches?.map((b: any) => <option key={b.id} value={b.id}>{b.name}, {b.city.name}</option>)}
         </Select>
       )}
-      {!data ? <Skeleton /> : data.shipments.length === 0 ? <div className="card"><Empty icon={<PlaneLanding className="h-8 w-8" />} title="Nothing on the way" text="New items will show here, with a sound." /></div> : (
-        <div className="space-y-4">
-          {[...groups.values()].map((g) => (
-            <div key={g.batch?.id ?? "none"} className="card">
-              <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
-                <span className="font-mono font-semibold">{g.batch?.code ?? "No batch"}</span>
-                {g.batch && <Badge color={BATCH_STATUS[g.batch.status].color}>{BATCH_STATUS[g.batch.status].label}</Badge>}
-                {g.batch?.flightNumber && <span className="text-sm text-slate-500">Flight {g.batch.flightNumber}</span>}
-                <span className="ml-auto text-sm text-slate-500">{g.items.length} item(s) · {g.items.reduce((t: number, s: any) => t + s.boxes.length, 0)} box(es)</span>
-              </div>
-              <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                {g.items.map((s: any) => (
-                  <button key={s.id} onClick={() => setOpenId(s.id)} className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                    <span className="font-mono font-semibold">{s.code}</span>
-                    <span className="text-slate-500">from {s.originBranch.name}, {s.originBranch.city.name}</span>
-                    <span>{s.receiver.name}</span>
-                    <span className="text-xs text-slate-500">{s.boxes.filter((b: any) => b.branchInAt).length}/{s.boxes.length} in</span>
-                    <span className="ml-auto"><StatusBadge status={s.status} /></span>
-                    <span className="w-full text-xs text-slate-400 sm:w-auto">{date(s.createdAt)}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
+      {user.allBranches && !branchId && <div className="card"><Empty icon={<PlaneLanding className="h-8 w-8" />} title="Pick a branch" text="Pick a branch above to see the items coming to it." /></div>}
+      {(branchId || !user.allBranches) && (
+        <DataTable
+          id="incoming"
+          rows={data?.shipments.filter((s: any) => !batch || (s.batch?.id ?? "none") === batch)}
+          search={{ placeholder: "Code, receiver or branch" }}
+          filters={<Select value={batch} onChange={(e) => setBatch(e.target.value)} aria-label="Batch"><option value="">All batches</option>{[...groups.values()].map((g) => <option key={g.batch?.id ?? "none"} value={g.batch?.id ?? "none"}>{g.batch?.code ?? "No batch"} ({g.items.length})</option>)}</Select>}
+          activeFilters={batch ? 1 : 0}
+          onClearFilters={() => setBatch("")}
+          defaultSort={{ key: "batch", dir: "asc" }}
+          onRowClick={(s: any) => setOpenId(s.id)}
+          empty={<Empty icon={<PlaneLanding className="h-8 w-8" />} title="Nothing on the way" text="New items will show here, with a sound." />}
+          columns={[
+            { key: "code", label: "Code", mobile: "title", canHide: false, sort: (s: any) => s.code, text: (s: any) => `${s.code} ${s.receiver.name} ${s.originBranch.name} ${s.originBranch.city.name} ${s.batch?.code ?? ""}`, render: (s: any) => <span className="whitespace-nowrap font-mono font-semibold text-brand">{s.code}</span> },
+            { key: "batch", label: "Batch", sort: (s: any) => s.batch?.code ?? "", render: (s: any) => s.batch ? <span className="whitespace-nowrap"><span className="font-mono">{s.batch.code}</span> <Badge color={BATCH_STATUS[s.batch.status].color}>{BATCH_STATUS[s.batch.status].label}</Badge>{s.batch.flightNumber && <span className="ml-1 text-xs text-slate-500">{s.batch.flightNumber}</span>}</span> : "No batch" },
+            { key: "from", label: "From", sort: (s: any) => s.originBranch.name, render: (s: any) => `${s.originBranch.name}, ${s.originBranch.city.name}` },
+            { key: "receiver", label: "Receiver", sort: (s: any) => s.receiver.name, render: (s: any) => s.receiver.name },
+            { key: "in", label: "Boxes in", sort: (s: any) => s.boxes.filter((b: any) => b.branchInAt).length / (s.boxes.length || 1), render: (s: any) => `${s.boxes.filter((b: any) => b.branchInAt).length}/${s.boxes.length}` },
+            { key: "saved", label: "Saved", sort: (s: any) => new Date(s.createdAt).getTime(), render: (s: any) => <span className="whitespace-nowrap">{date(s.createdAt)}</span> },
+            { key: "status", label: "Step", mobile: "sub", sort: (s: any) => s.status, render: (s: any) => <StatusBadge status={s.status} /> },
+          ]}
+        />
       )}
       {openId && <ShipmentPanel id={openId} onClose={() => setOpenId(null)} />}
     </div>

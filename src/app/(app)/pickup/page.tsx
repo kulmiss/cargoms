@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import useSWR from "swr";
+import { useSearchParams } from "next/navigation";
 import { HandHelping, ScanLine, IdCard, CheckCircle2, UserCheck, Users, Camera } from "lucide-react";
 import { api, fetcher } from "@/lib/client";
 import { beep } from "@/lib/sound";
@@ -12,7 +13,9 @@ import { PhotoPick } from "@/modules/shipments/new-form";
 
 export default function PickupPage() {
   const { date } = useApp();
-  const [q, setQ] = useState("");
+  const sp = useSearchParams();
+  // ?code=ADD-48213 (from the Shipments board) fills the box.
+  const [q, setQ] = useState(sp.get("code") ?? "");
   const [deb, setDeb] = useState("");
   const [pick, setPick] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
