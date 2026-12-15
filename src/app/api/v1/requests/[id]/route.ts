@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
 import { addAlert } from "@/lib/alerts";
 import { dayKey } from "@/lib/dates";
-import { toNum } from "@/lib/money";
+import { toNum, round2 } from "@/lib/money";
 
 const Schema = z.object({ answer: z.enum(["YES", "NO"]), decision: z.enum(["RETURN", "KEEP"]).optional(), note: z.string().default("") });
 
@@ -21,14 +21,23 @@ export const POST = route({ perm: "requests.decide", feature: "requests" }, asyn
     // Only one answer counts, even if "Yes" is clicked twice (no double refund).
     const won = await tx.ownerRequest.updateMany({ where: { id: rq.id, status: "WAITING" }, data: { status: rq.type === "NOT_PICKED_UP" ? "YES" : d.answer, decision: d.decision ?? null, answerNote: d.note, answeredBy: user.name, answeredAt: new Date() } });
     if (!won.count) fail(400, "This was already answered.");
+    // Lock the item, so two answers at the same moment wait for each other.
+    await tx.$executeRaw`SELECT id FROM "Shipment" WHERE id = ${rq.shipmentId} FOR UPDATE`;
+    const now = await tx.shipment.findUniqueOrThrow({ where: { id: rq.shipmentId }, select: { status: true, payments: { select: { amount: true } } } });
     if (rq.type === "REFUND" && d.answer === "YES" && rq.amount) {
+      // Never give back more than what is still paid (the money goes back only once).
+      const left = round2(now.payments.reduce((t, p) => t + toNum(p.amount), 0));
+      if (left <= 0) fail(400, "This money was already given back.");
+      const amount = Math.min(toNum(rq.amount), left);
       // The money goes back to the customer from this branch. It shows in the money check as minus.
       const last = rq.shipment.payments[0];
       const cash = await tx.paymentType.findFirst({ where: { kind: "CASH", active: true } });
-      await tx.payment.create({ data: { shipmentId: rq.shipmentId, branchId: rq.branchId, userId: rq.askedById, userName: rq.askedByName, amount: -toNum(rq.amount), currency: rq.shipment.currency, paymentTypeId: last?.paymentTypeId ?? cash!.id, dayKey: dayKey(new Date(), branch.city.country.timeZone) } });
+      await tx.payment.create({ data: { shipmentId: rq.shipmentId, branchId: rq.branchId, userId: rq.askedById, userName: rq.askedByName, amount: -amount, currency: rq.shipment.currency, paymentTypeId: last?.paymentTypeId ?? cash!.id, dayKey: dayKey(new Date(), branch.city.country.timeZone) } });
       await tx.shipment.update({ where: { id: rq.shipmentId }, data: { paid: false } });
     }
     if ((rq.type === "RETURN" && d.answer === "YES") || d.decision === "RETURN") {
+      // The receiver may have taken it while the owner was deciding.
+      if (["PICKED_UP", "CANCELLED", "RETURNED"].includes(now.status)) fail(400, "This item is already picked up, cancelled or returned. It cannot be returned now.");
       await tx.shipment.update({ where: { id: rq.shipmentId }, data: { status: "RETURNED", decision: "RETURN" } });
     }
     if (d.decision === "KEEP") await tx.shipment.update({ where: { id: rq.shipmentId }, data: { decision: "KEEP" } });

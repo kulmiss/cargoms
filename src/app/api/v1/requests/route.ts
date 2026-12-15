@@ -24,6 +24,7 @@ export const POST = route({ perm: "requests.ask", feature: "requests" }, async (
   const d = await body(req, Schema);
   const s = await db.shipment.findUnique({ where: { id: d.shipmentId }, include: { payments: true } });
   if (!s || !(canSeeBranch(user, s.originBranchId) || canSeeBranch(user, s.destBranchId))) fail(404, "Shipment not found.");
+  if (["PICKED_UP", "CANCELLED", "RETURNED"].includes(s!.status)) fail(400, "This item is picked up, cancelled or returned. You cannot ask the owner about it now.");
   if (await db.ownerRequest.findFirst({ where: { shipmentId: s!.id, type: d.type, status: "WAITING" } })) fail(400, "There is already a question waiting for the owner about this.");
   const paid = round2(s!.payments.reduce((t, p) => t + toNum(p.amount), 0));
   if (d.type === "REFUND" && paid <= 0) fail(400, "Nothing was paid, so there is nothing to give back.");
