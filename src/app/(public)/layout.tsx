@@ -16,18 +16,18 @@ export default async function PublicLayout({ children }: { children: React.React
       {/* Runs before the page shows, so there is no dark flash on a dark phone. */}
       <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.remove('dark')" }} />
       <ForceLight />
-      <header className="bg-side text-white">
+      <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
           <Link href="/" className="flex min-w-0 items-center gap-3">
-            {b.logoUrl ? <img src={b.logoUrl} alt="" className="h-9 w-9 rounded object-contain" /> : <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand font-bold">{b.name.slice(0, 1)}</div>}
+            {b.logoUrl ? <img src={b.logoUrl} alt="" className="h-9 w-9 rounded object-contain" /> : <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand font-bold text-white">{b.name.slice(0, 1)}</div>}
             <div className="min-w-0">
-              <div className="font-semibold">{b.name}</div>
-              <div className="hidden truncate text-xs text-slate-400 sm:block">{b.slogan}</div>
+              <div className="font-bold">{b.name}</div>
+              <div className="hidden truncate text-xs text-slate-500 sm:block">{b.slogan}</div>
             </div>
           </Link>
           <nav className="ml-auto flex gap-1 text-sm">
-            {track && <Link href="/track" className="rounded-lg px-3 py-1.5 hover:bg-white/10">Track</Link>}
-            {list && <Link href="/branches" className="rounded-lg px-3 py-1.5 hover:bg-white/10">Branches</Link>}
+            {track && <Link href="/track" className="rounded-lg px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100">Track</Link>}
+            {list && <Link href="/branches" className="rounded-lg px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100">Branches</Link>}
           </nav>
         </div>
       </header>

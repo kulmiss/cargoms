@@ -52,6 +52,22 @@ body {
   .kbd { @apply rounded border border-slate-300 bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300; }
 }
 
+/* Landing page: cards that float up and down a little. Off for people who ask for less motion. */
+@keyframes float {
+  0%, 100% { transform: translateY(0) rotate(var(--tilt, 0deg)); }
+  50% { transform: translateY(-10px) rotate(var(--tilt, 0deg)); }
+}
+@keyframes fly {
+  0% { transform: translateX(-10%) translateY(0) rotate(8deg); }
+  50% { transform: translateX(10%) translateY(-6px) rotate(8deg); }
+  100% { transform: translateX(-10%) translateY(0) rotate(8deg); }
+}
+.float { transform: rotate(var(--tilt, 0deg)); }
+@media (prefers-reduced-motion: no-preference) {
+  .float { animation: float 6s ease-in-out infinite; }
+  .fly { animation: fly 8s ease-in-out infinite; }
+}
+
 /* Printing: only the print area shows */
 @media print {
   body * { visibility: hidden; }
