@@ -52,16 +52,6 @@ body {
   .kbd { @apply rounded border border-slate-300 bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300; }
 }
 
-/* Landing page: a small plane flies along the line. Off for people who ask for less motion. */
-@keyframes plane {
-  0% { left: 0%; }
-  100% { left: calc(100% - 1.5rem); }
-}
-.plane { left: 40%; }
-@media (prefers-reduced-motion: no-preference) {
-  .plane { animation: plane 4s ease-in-out infinite alternate; }
-}
-
 /* Printing: only the print area shows */
 @media print {
   body * { visibility: hidden; }
