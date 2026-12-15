@@ -5,12 +5,15 @@ import { toNum } from "@/lib/money";
 
 export const GET = route({ perm: "messages.view", feature: "messages" }, async ({ req, user }) => {
   const q = query(req);
-  const where: Prisma.MessageLogWhereInput = { kind: { not: "RESET_CODE" } };
+  // Password reset codes are secret: they never show here, whatever filter is asked for.
+  const where: Prisma.MessageLogWhereInput = {};
+  const and: Prisma.MessageLogWhereInput[] = [{ kind: { not: "RESET_CODE" } }];
   if (!user.allBranches) where.branchId = user.branchId ?? "__none__";
   if (q.get("status")) where.status = q.get("status")!;
-  if (q.get("kind")) where.kind = q.get("kind")!;
+  if (q.get("kind")) and.push({ kind: q.get("kind")! });
   if (q.get("q")) where.OR = [{ to: { contains: q.get("q")!.replace(/\D/g, "") || "__" } }, { shipment: { code: { contains: q.get("q")!.toUpperCase() } } }];
-  const page = Math.max(1, Number(q.get("page") ?? 1));
+  where.AND = and;
+  const page = Math.max(1, Math.floor(Number(q.get("page"))) || 1);
   const take = Math.min(100, Math.max(1, Math.floor(Number(q.get("take"))) || 50));
   const [rows, total] = await Promise.all([
     db.messageLog.findMany({ where, orderBy: { createdAt: "desc" }, skip: (page - 1) * take, take, include: { shipment: { select: { id: true, code: true } } } }),
