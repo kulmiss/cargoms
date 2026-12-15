@@ -10,10 +10,10 @@ import { Alert, Button, PageHeader, clsx } from "@/components/ui";
 
 type Step = "AIRPORT_OUT" | "AIRPORT_IN" | "BRANCH_IN" | "CHECK";
 const STEPS: { key: Step; label: string; help: string }[] = [
-  { key: "AIRPORT_OUT", label: "Give to airline", help: "At the airport: scan each box you give to the airline (sending branch)." },
-  { key: "AIRPORT_IN", label: "Collect at airport", help: "At the airport: scan each box you collect for your branch." },
-  { key: "BRANCH_IN", label: "In at branch", help: "At your branch: scan each box when it arrives. When all boxes are in, the receiver gets a message." },
-  { key: "CHECK", label: "Just check", help: "See where an item is. Nothing is saved." },
+  { key: "AIRPORT_OUT", label: "Give to airline", help: "At the airport: scan every box when you give it to the airline." },
+  { key: "AIRPORT_IN", label: "Collect at airport", help: "At the airport: scan every box when you take it from the airline." },
+  { key: "BRANCH_IN", label: "In at branch", help: "At your branch: scan every box when it comes in. When all boxes of an item are in, the receiver gets a message." },
+  { key: "CHECK", label: "Just check", help: "Only look: see where an item is now. Nothing is saved." },
 ];
 
 type Result = { id: number; ok: boolean; text: string; code?: string; progress?: any; ready?: boolean; already?: boolean };
@@ -68,7 +68,7 @@ export default function ScanPage() {
   const s = STEPS.find((x) => x.key === step)!;
   return (
     <div className="mx-auto max-w-3xl">
-      <PageHeader title="Scan" sub="Use the phone camera or a USB scanner." />
+      <PageHeader title="Scan" sub="Scan the QR sticker on each box with the phone camera or a USB scanner. Or type the box code." />
       <div className={clsx("mb-3 grid grid-cols-2 gap-2", worker && "sm:grid-cols-4")}>
         {steps.map((x) => (
           <button key={x.key} onClick={() => { setStep(x.key); setMissing(null); }} className={clsx("rounded-lg border-2 px-3 py-2 text-sm font-medium transition", step === x.key ? "border-brand bg-brand text-white" : "border-slate-200 bg-white hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900")}>{x.label}</button>
@@ -79,7 +79,7 @@ export default function ScanPage() {
         <form onSubmit={(e) => { e.preventDefault(); send(text); }} className="flex gap-2">
           <div className="relative flex-1">
             <ScanLine className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-            <input ref={inputRef} className="input h-12 pl-10 font-mono text-base" value={text} onChange={(e) => setText(e.target.value)} placeholder="Scan or type the code, e.g. ADD-48213-1" autoComplete="off" />
+            <input ref={inputRef} className="input h-12 pl-10 font-mono text-base" value={text} onChange={(e) => setText(e.target.value)} aria-label="Code" placeholder="Scan, or type the box code, like ADD-48213-1" autoComplete="off" />
           </div>
           <Button type="submit" size="lg">OK</Button>
           <Button type="button" size="lg" variant={camera ? "danger" : "secondary"} onClick={() => setCamera(!camera)} icon={camera ? <CameraOff className="h-5 w-5" /> : <Camera className="h-5 w-5" />}><span className="hidden sm:inline">{camera ? "Stop" : "Camera"}</span></Button>
@@ -89,16 +89,16 @@ export default function ScanPage() {
 
       {worker && lastBatch && step !== "CHECK" && step !== "AIRPORT_OUT" && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <span className="text-sm text-slate-500">Batch {lastBatch.code}</span>
-          <Button size="sm" variant="secondary" onClick={finish}>I finished scanning this batch — show missing boxes</Button>
+          <span className="text-sm text-slate-500">Flight batch {lastBatch.code}</span>
+          <Button size="sm" variant="secondary" onClick={finish}>I scanned all I have. Show me the missing boxes</Button>
         </div>
       )}
       {missing && (
         <Alert kind={missing.length ? "warn" : "ok"} className="mt-3">
-          {missing.length === 0 ? "All boxes for your branch are scanned in. Nothing is missing." : (
+          {missing.length === 0 ? "Good. All boxes for your branch are scanned. Nothing is missing." : (
             <div>
-              <div className="font-medium">{missing.length} box(es) missing. Your branch was alerted.</div>
-              <ul className="mt-1 list-inside list-disc">{missing.map((m) => <li key={m.code + m.box}>{m.code} box {m.box} — {m.description}</li>)}</ul>
+              <div className="font-medium">{missing.length === 1 ? "1 box is missing." : `${missing.length} boxes are missing.`} We told your branch.</div>
+              <ul className="mt-1 list-inside list-disc">{missing.map((m) => <li key={m.code + m.box}><span className="font-mono">{m.code}-{m.box}</span> — {m.description}</li>)}</ul>
             </div>
           )}
         </Alert>
@@ -112,7 +112,12 @@ export default function ScanPage() {
               {r.code && <Link href={`/shipments?open=${r.code}`} className="font-mono font-semibold hover:underline">{r.code}</Link>}
               <div>{r.text}</div>
             </div>
-            {r.progress && <span className="whitespace-nowrap text-xs text-slate-500">{r.progress.done} of {r.progress.total} boxes</span>}
+            {r.progress && (
+              <div className="whitespace-nowrap text-right text-xs text-slate-500">
+                <div>Flight batch {r.progress.batch}</div>
+                <div><b className="text-slate-700 dark:text-slate-200">{r.progress.done} of {r.progress.total}</b> boxes scanned</div>
+              </div>
+            )}
           </div>
         ))}
       </div>
@@ -138,7 +143,7 @@ function CameraScanner({ onCode }: { onCode: (t: string) => void }) {
         if (cancelled) controls.stop();
         stop = () => controls.stop();
       } catch (e: any) {
-        setErr(e?.name === "NotAllowedError" ? "The camera is blocked. Please allow the camera for this website." : "Could not open the camera. Use a USB scanner or type the code.");
+        setErr(e?.name === "NotAllowedError" ? "The camera is blocked. Please allow the camera for this website, then try again." : "We could not open the camera. Use a USB scanner, or type the box code.");
       }
     })();
     return () => { cancelled = true; stop(); };

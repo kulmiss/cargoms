@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { route, body, fail } from "@/lib/api";
+import { SHIPMENT_STATUS } from "@/lib/status";
 import { db } from "@/lib/db";
 import { canSeeBranch, can } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
@@ -9,61 +10,62 @@ import { refreshBatch, checkReady, missingBoxes, alertMissing, markAtAirport, lo
 const Schema = z.object({ text: z.string().min(1), step: z.enum(["AIRPORT_OUT", "AIRPORT_IN", "BRANCH_IN", "CHECK"]) });
 
 const STEP_TEXT: Record<string, string> = { AIRPORT_OUT: "Given to airline", AIRPORT_IN: "Collected at airport", BRANCH_IN: "In at branch" };
+const statusText = (st: string) => SHIPMENT_STATUS[st]?.label ?? st;
 
 // One scan of a QR sticker (phone camera or USB scanner).
 // Drivers can only scan at the airport, and only boxes of batches given to them.
 export const POST = route({ perm: ["scan.do", "trips.drive"], feature: "scan" }, async ({ req, user }) => {
   const { text, step } = await body(req, Schema);
   const p = parseScan(text);
-  if (!p) fail(400, "This is not a CargoMS code.");
+  if (!p) fail(400, "We cannot read this code. Please scan the QR sticker on a box, or type the box code, like ADD-48213-1.");
   const s = await db.shipment.findUnique({ where: { code: p!.code }, include: { boxes: { orderBy: { number: "asc" } }, destBranch: { select: { name: true } }, originBranch: { select: { name: true } }, batch: { select: { id: true, code: true, status: true, driverOutId: true, driverInId: true } } } });
-  if (!s) fail(404, `Code ${p!.code} was not found.`);
+  if (!s) fail(404, `${p!.code}: no item has this code. Check the code and try again.`);
   const sh = s!;
   const info = { code: sh.code, status: sh.status, from: sh.originBranch.name, to: sh.destBranch.name, boxes: sh.boxes.length, batch: sh.batch?.code ?? null };
   const worker = can(user, "scan.do");
   const driverOut = !!sh.batch && sh.batch.driverOutId === user.id;
   const driverIn = !!sh.batch && sh.batch.driverInId === user.id;
-  if (!worker && (step === "CHECK" || step === "BRANCH_IN")) fail(403, "Drivers only scan at the airport.");
+  if (!worker && (step === "CHECK" || step === "BRANCH_IN")) fail(403, "Drivers can only scan at the airport.");
   if (step === "CHECK") {
-    if (!(canSeeBranch(user, sh.originBranchId) || canSeeBranch(user, sh.destBranchId))) fail(403, "This item is not from or for your branch.");
-    return { ok: true, info, shipmentId: sh.id, message: `${sh.code}: ${sh.status}` };
+    if (!(canSeeBranch(user, sh.originBranchId) || canSeeBranch(user, sh.destBranchId))) fail(403, "You cannot see this item. It is not from your branch or for your branch.");
+    return { ok: true, info, shipmentId: sh.id, message: `Now: ${statusText(sh.status)}. ${SHIPMENT_STATUS[sh.status]?.help ?? ""}`.trim() };
   }
-  if (sh.status === "CANCELLED") fail(400, `${sh.code} is CANCELLED. Do not send it.`);
-  if (sh.status === "PICKED_UP") fail(400, `${sh.code} was already picked up.`);
+  if (sh.status === "CANCELLED") fail(400, `STOP: ${sh.code} is cancelled. Do not send it. Put it to the side.`);
+  if (sh.status === "PICKED_UP") fail(400, `${sh.code} was already picked up by the receiver.`);
   const boxNo = p!.box ?? (sh.boxes.length === 1 ? 1 : null);
-  if (boxNo == null) fail(400, `${sh.code} has ${sh.boxes.length} boxes. Please scan the sticker on the box.`);
+  if (boxNo == null) fail(400, `${sh.code} has ${sh.boxes.length} boxes, so we need to know which box. Scan the QR sticker on the box, or type the box code, like ${sh.code}-1.`);
   const box = sh.boxes.find((b) => b.number === boxNo);
-  if (!box) fail(400, `${sh.code} has no box ${boxNo}.`);
+  if (!box) fail(400, `${sh.code} has only ${sh.boxes.length} box${sh.boxes.length === 1 ? "" : "es"}. There is no box ${boxNo}.`);
 
   const now = new Date();
   let message = "";
   let already = false;
   let branchId: string;
   if (step === "AIRPORT_OUT") {
-    if (!sh.batchId) fail(400, `${sh.code} is not in a flight batch. Ask the branch manager.`);
-    if (!driverOut && !(worker && canSeeBranch(user, sh.originBranchId))) fail(403, worker ? `${sh.code} is not from your branch.` : `${sh.code} is not in your trip (batch ${sh.batch?.code}).`);
-    if (!["IN_BATCH", "AT_AIRPORT"].includes(sh.status)) fail(400, `${sh.code} has already left (${sh.status}).`);
+    if (!sh.batchId) fail(400, `${sh.code} is not in a flight batch yet. Ask the branch manager to add it.`);
+    if (!driverOut && !(worker && canSeeBranch(user, sh.originBranchId))) fail(403, worker ? `${sh.code} is not from your branch. Do not send it.` : `${sh.code} is not in your trip. It is in batch ${sh.batch?.code ?? "(none)"}.`);
+    if (!["IN_BATCH", "AT_AIRPORT"].includes(sh.status)) fail(400, `${sh.code} has already left. Now: ${statusText(sh.status)}.`);
     branchId = sh.originBranchId;
     // Only one scan can win, even if the same sticker is scanned twice at the same moment.
     already = !(await db.box.updateMany({ where: { id: box!.id, airportOutAt: null }, data: { airportOutAt: now } })).count;
-    message = `Box ${boxNo} of ${sh.boxes.length} given to airline.`;
+    message = `Given to the airline.`;
   } else {
     const okIn = step === "AIRPORT_IN" && driverIn;
-    if (!okIn && !(worker && canSeeBranch(user, sh.destBranchId))) fail(403, worker ? `${sh.code} is NOT for your branch. It goes to ${sh.destBranch.name}.` : `${sh.code} is not in your trip.`);
+    if (!okIn && !(worker && canSeeBranch(user, sh.destBranchId))) fail(403, worker ? `${sh.code} is NOT for your branch. It goes to ${sh.destBranch.name}.` : `${sh.code} is not in your trip. Do not take it.`);
     branchId = sh.destBranchId;
-    if (["SAVED", "IN_BATCH"].includes(sh.status)) fail(400, `${sh.code} has not left the sending branch yet.`);
+    if (["SAVED", "IN_BATCH"].includes(sh.status)) fail(400, `${sh.code} is still at the sending branch. It has not been sent yet.`);
     if (step === "AIRPORT_IN") {
       already = !(await db.box.updateMany({ where: { id: box!.id, airportInAt: null }, data: { airportInAt: now } })).count;
       if (!already) {
         if (["AT_AIRPORT", "FLYING"].includes(sh.status)) await db.shipment.update({ where: { id: sh.id }, data: { status: "ARRIVED" } });
       }
-      message = `Box ${boxNo} of ${sh.boxes.length} collected at the airport.`;
+      message = `Collected at the airport.`;
     } else {
       already = !(await db.box.updateMany({ where: { id: box!.id, branchInAt: null }, data: { branchInAt: now, airportInAt: box!.airportInAt ?? now } })).count;
       if (!already) {
         if (["AT_AIRPORT", "FLYING"].includes(sh.status)) await db.shipment.update({ where: { id: sh.id }, data: { status: "ARRIVED" } });
       }
-      message = `Box ${boxNo} of ${sh.boxes.length} is in at the branch.`;
+      message = `Arrived at your branch.`;
     }
   }
   let ready = false;
@@ -90,7 +92,16 @@ export const POST = route({ perm: ["scan.do", "trips.drive"], feature: "scan" },
     const done = boxes.filter((b) => (step === "AIRPORT_OUT" ? b.out : step === "AIRPORT_IN" ? b.airport : b.branchIn)).length;
     progress = { batchId: sh.batchId, batch: sh.batch?.code, done, total: boxes.length };
   }
-  return { ok: true, already, ready, message: already ? `Already scanned. ${message}` : ready ? `${message} ${sh.code} is READY. The receiver gets a message.` : batchAtAirport ? `${message} All boxes of ${sh.batch?.code} are with the airline.` : message, batchAtAirport, info, progress, shipmentId: sh.id };
+  const boxCode = `${sh.code}-${boxNo}`;
+  const boxText = `Box ${boxCode} (box ${boxNo} of ${sh.boxes.length} in this item).`;
+  const reply = already
+    ? `You scanned this box before. Nothing changed. ${boxText}`
+    : ready
+      ? `${message} ${boxText} All boxes of ${sh.code} are here. It is READY. The receiver gets a message.`
+      : batchAtAirport
+        ? `${message} ${boxText} All boxes of batch ${sh.batch?.code} are now with the airline.`
+        : `${message} ${boxText}`;
+  return { ok: true, already, ready, message: reply, batchAtAirport, info, progress, shipmentId: sh.id, box: { code: boxCode, number: boxNo, of: sh.boxes.length } };
 });
 
 // Finish the arrival: list what is missing and tell the branch.

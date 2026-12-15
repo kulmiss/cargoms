@@ -74,8 +74,9 @@ export function ShipmentPanel({ id, onClose, onChanged, actions }: { id: string;
                 <div key={b.id} className="flex items-center gap-3 p-2.5">
                   <span className="grid h-7 w-7 shrink-0 place-items-center rounded bg-slate-100 text-xs font-bold dark:bg-slate-800">{b.number}</span>
                   <div className="min-w-0 flex-1">
+                    <div className="font-mono text-xs font-semibold" title="Box code. It is on the sticker of this box.">{s.code}-{b.number}</div>
                     <div className="truncate">{b.description}</div>
-                    <div className="text-xs text-slate-500">{b.weightKg ? `${b.weightKg} kg · ` : ""}Value {b.declaredValue} · {[b.airportOutAt && "out", b.airportInAt && "airport", b.branchInAt && "branch"].filter(Boolean).join(" → ") || "not scanned"}</div>
+                    <div className="text-xs text-slate-500">{b.weightKg ? `${b.weightKg} kg · ` : ""}Value {b.declaredValue} · {[b.airportOutAt && "given to airline", b.airportInAt && "collected at airport", b.branchInAt && "at branch"].filter(Boolean).join(" → ") || "not scanned yet"}</div>
                   </div>
                   {b.photoUrl && <button onClick={() => setPhoto(b.photoUrl)} className="text-slate-400 hover:text-brand" aria-label="See photo"><ImageIcon className="h-4 w-4" /></button>}
                   <span className="font-medium">{formatMoney(b.price, s.currency)}</span>
@@ -104,7 +105,7 @@ export function ShipmentPanel({ id, onClose, onChanged, actions }: { id: string;
               <li className="mb-3 ml-4"><span className="absolute -left-1.5 mt-1 h-3 w-3 rounded-full bg-slate-400" /><div>Saved at {s.originBranch.name}</div><div className="text-xs text-slate-500">{date(s.createdAt, true)}</div></li>
               {s.scans.map((sc: any) => (
                 <li key={sc.id} className="mb-3 ml-4"><span className={clsx("absolute -left-1.5 mt-1 h-3 w-3 rounded-full", sc.step === "PICKED_UP" ? "bg-violet-500" : sc.step === "BRANCH_IN" ? "bg-emerald-500" : "bg-blue-500")} />
-                  <div>{STEP_LABEL[sc.step] ?? sc.step}{sc.boxNumber ? ` (box ${sc.boxNumber})` : ""}</div><div className="text-xs text-slate-500">{date(sc.at, true)} · {sc.userName}</div></li>
+                  <div>{STEP_LABEL[sc.step] ?? sc.step}{sc.boxNumber ? ` (box ${s.code}-${sc.boxNumber})` : ""}</div><div className="text-xs text-slate-500">{date(sc.at, true)} · {sc.userName}</div></li>
               ))}
               {s.pickedUpAt && <li className="ml-4"><span className="absolute -left-1.5 mt-1 h-3 w-3 rounded-full bg-violet-500" /><div>Given to {s.pickedUpBy === "receiver" ? "the receiver" : s.pickedUpBy}</div><div className="text-xs text-slate-500">{date(s.pickedUpAt, true)}</div></li>}
             </ol>

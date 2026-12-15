@@ -43,7 +43,7 @@ export default async function ManifestPage({ params }: { params: Promise<{ id: s
         </div>
         <table className="mt-3 w-full border-collapse">
           <thead>
-            <tr className="border-b border-black text-left"><th className="py-1">#</th><th>Code</th><th>Box</th><th>What is inside</th><th>kg</th><th>Pickup branch</th><th>Check</th></tr>
+            <tr className="border-b border-black text-left"><th className="py-1">#</th><th>Code</th><th>Box</th><th>Box code</th><th>What is inside</th><th>kg</th><th>Pickup branch</th><th>Check</th></tr>
           </thead>
           <tbody>
             {items.flatMap((s, i) => s.boxes.map((b) => (
@@ -51,6 +51,7 @@ export default async function ManifestPage({ params }: { params: Promise<{ id: s
                 <td className="py-1">{b.number === 1 ? i + 1 : ""}</td>
                 <td className="font-mono">{b.number === 1 ? s.code : ""}</td>
                 <td>{b.number}/{s.boxes.length}</td>
+                <td className="font-mono">{s.code}-{b.number}</td>
                 <td>{b.description}</td>
                 <td>{b.weightKg ? toNum(b.weightKg) : ""}</td>
                 <td>{b.number === 1 ? s.destBranch.name : ""}</td>
