@@ -124,13 +124,14 @@ export default async function TrackCode({ params, searchParams }: { params: Prom
         <section className="card p-5">
           <h2 className="mb-4 text-sm font-semibold text-slate-500">Steps</h2>
           <ol>
-            {t.steps.map((x, i) => {
+            {/* Newest step on top, first step at the bottom */}
+            {t.steps.map((x, i) => ({ x, i })).reverse().map(({ x, i }) => {
               const isDone = allDone || i < lastIdx;
               const isNow = !allDone && i === lastIdx;
-              const last = i === t.steps.length - 1;
+              const last = i === 0;
               return (
                 <li key={x.key} className="relative flex gap-4 pb-5 last:pb-0">
-                  {!last && <span className={`absolute left-[13px] top-7 h-[calc(100%-1.75rem)] w-0.5 ${i < lastIdx || allDone ? "bg-emerald-500" : "bg-slate-200 dark:bg-slate-700"}`} />}
+                  {!last && <span className={`absolute left-[13px] top-7 h-[calc(100%-1.75rem)] w-0.5 ${i <= lastIdx || allDone ? "bg-emerald-500" : "bg-slate-200 dark:bg-slate-700"}`} />}
                   <span className={`relative grid h-7 w-7 shrink-0 place-items-center rounded-full ${isDone ? "bg-emerald-500 text-white" : isNow ? "bg-brand text-white ring-4 ring-brand/20" : "border-2 border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"}`}>
                     {isDone ? <Check className="h-4 w-4" strokeWidth={3} /> : isNow ? <span className="h-2.5 w-2.5 rounded-full bg-white" /> : null}
                   </span>
