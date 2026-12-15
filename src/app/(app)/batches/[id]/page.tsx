@@ -82,7 +82,7 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
       {missing.length > 0 && (
         <Alert kind="warn" className="mb-4">
           <div className="font-medium">{missing.length} box(es) not scanned in at the pickup branch yet:</div>
-          <div className="mt-1 flex flex-wrap gap-1">{missing.slice(0, 30).map((m: any) => <Badge key={m.code + m.n} color="amber">{m.code} box {m.n}</Badge>)}</div>
+          <div className="mt-1 flex flex-wrap gap-1">{missing.slice(0, 30).map((m: any) => <Badge key={m.code + m.n} color="amber"><span className="font-mono">{m.code}-{m.n}</span></Badge>)}</div>
         </Alert>
       )}
 
@@ -103,7 +103,7 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
                     <td className="td">{s.boxes.length}</td>
                     <td className="td">
                       <div className="flex gap-1">{s.boxes.map((x: any) => (
-                        <span key={x.number} title={`Box ${x.number}`} className="flex gap-0.5 rounded border border-slate-200 px-1 py-0.5 dark:border-slate-700">
+                        <span key={x.number} title={`Box ${s.code}-${x.number}: given to airline, collected at airport, at branch (green = done)`} className="flex gap-0.5 rounded border border-slate-200 px-1 py-0.5 dark:border-slate-700">
                           {[x.airportOutAt, x.airportInAt, x.branchInAt].map((t, i) => <span key={i} className={clsx("h-2 w-2 rounded-full", t ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-600")} />)}
                         </span>
                       ))}</div>

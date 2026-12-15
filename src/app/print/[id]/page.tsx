@@ -98,7 +98,7 @@ export default async function PrintPage({ params, searchParams }: { params: Prom
                 <img src={qrs[i]} alt="" style={{ width: size === "label" ? "62mm" : "34mm", height: size === "label" ? "62mm" : "34mm" }} />
                 <div className="text-center">
                   <div className="font-mono font-bold tracking-wider" style={{ fontSize: size === "label" ? 30 : 18 }}>{s.code}</div>
-                  <div style={{ fontSize: size === "label" ? 18 : 12 }}>Box <b>{bx.number}</b> of {s.boxes.length}</div>
+                  <div style={{ fontSize: size === "label" ? 18 : 12 }}>Box <b>{bx.number}</b> of {s.boxes.length} · <span className="font-mono">{s.code}-{bx.number}</span></div>
                 </div>
                 <div className="w-full border-t border-black pt-1 text-center" style={{ fontSize: size === "label" ? 16 : 11 }}>
                   <b>{s.destBranch.city.code}</b> · {s.destBranch.name}
