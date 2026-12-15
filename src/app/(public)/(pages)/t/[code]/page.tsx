@@ -7,15 +7,16 @@ import { formatDate } from "@/lib/dates";
 import { publicTrack } from "@/modules/tracking/service";
 import { needsCaptcha, addWrong, clearWrong, newCaptcha, checkCaptcha } from "@/modules/tracking/guard";
 import { TrackSearch, TrackingOff } from "../../track/search-bar";
+import { mapLink } from "../../../map-link";
 
 export const metadata = { title: "Track your item", robots: { index: false } };
 
 type Look = { title: string; text: string; icon: typeof Check };
 const TONE = {
-  blue: "bg-blue-50 text-blue-900 ring-blue-200 dark:bg-blue-500/10 dark:text-blue-100 dark:ring-blue-500/30",
-  green: "bg-emerald-50 text-emerald-900 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-100 dark:ring-emerald-500/30",
-  violet: "bg-violet-50 text-violet-900 ring-violet-200 dark:bg-violet-500/10 dark:text-violet-100 dark:ring-violet-500/30",
-  red: "bg-red-50 text-red-900 ring-red-200 dark:bg-red-500/10 dark:text-red-100 dark:ring-red-500/30",
+  blue: "bg-blue-50 text-blue-900 ring-blue-200",
+  green: "bg-emerald-50 text-emerald-900 ring-emerald-200",
+  violet: "bg-violet-50 text-violet-900 ring-violet-200",
+  red: "bg-red-50 text-red-900 ring-red-200",
 };
 const ICON_BG = { blue: "bg-blue-600", green: "bg-emerald-600", violet: "bg-violet-600", red: "bg-red-600" };
 
@@ -72,12 +73,12 @@ export default async function TrackCode({ params, searchParams }: { params: Prom
       <div>
         <TrackSearch code={code} />
         <div className="card mt-3 px-6 py-10 text-center">
-          <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-red-50 text-red-600 dark:bg-red-500/10">
+          <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-red-50 text-red-600">
             <SearchX className="h-7 w-7" />
           </div>
           <h1 className="mt-4 text-xl font-semibold">We can not find this code</h1>
           <p className="mx-auto mt-1 max-w-sm text-slate-500">
-            Please check <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">{code}</span> on your receipt. Fix it in the box above and press Track.
+            Please check <span className="font-mono font-semibold text-slate-700">{code}</span> on your receipt. Fix it in the box above and press Track.
           </p>
         </div>
       </div>
@@ -93,8 +94,7 @@ export default async function TrackCode({ params, searchParams }: { params: Prom
   const boxNo = Number(sp.b);
   const showBox = Number.isInteger(boxNo) && boxNo >= 1 && boxNo <= t.boxes && t.boxes > 1;
   const phone = t.to.phone?.replace(/\s/g, "");
-  const mapQuery = t.to.lat != null && t.to.lng != null ? `${t.to.lat},${t.to.lng}` : [t.to.address, t.to.branch, t.to.city].filter(Boolean).join(", ");
-  const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`;
+  const mapUrl = mapLink({ lat: t.to.lat, lng: t.to.lng, address: t.to.address, name: t.to.branch, city: t.to.city });
 
   return (
     <div className="space-y-3">
@@ -115,7 +115,7 @@ export default async function TrackCode({ params, searchParams }: { params: Prom
         <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-current/10 pt-3 text-sm">
           <span className="flex items-center gap-1.5 font-medium">{t.from.city}<ArrowRight className="h-4 w-4 opacity-50" />{t.to.city}</span>
           <span className="flex items-center gap-1.5 opacity-80"><Package className="h-4 w-4" />{t.boxes === 1 ? "1 box" : `${t.boxes} boxes`}</span>
-          {showBox && <span className="rounded-full bg-white/70 px-2.5 py-0.5 text-xs font-semibold dark:bg-white/10">This is box {boxNo} of {t.boxes}</span>}
+          {showBox && <span className="rounded-full bg-white/70 px-2.5 py-0.5 text-xs font-semibold">This is box {boxNo} of {t.boxes}</span>}
         </div>
       </section>
 
@@ -131,14 +131,14 @@ export default async function TrackCode({ params, searchParams }: { params: Prom
               const last = i === 0;
               return (
                 <li key={x.key} className="relative flex gap-4 pb-5 last:pb-0">
-                  {!last && <span className={`absolute left-[13px] top-7 h-[calc(100%-1.75rem)] w-0.5 ${i <= lastIdx || allDone ? "bg-emerald-500" : "bg-slate-200 dark:bg-slate-700"}`} />}
-                  <span className={`relative grid h-7 w-7 shrink-0 place-items-center rounded-full ${isDone ? "bg-emerald-500 text-white" : isNow ? "bg-brand text-white ring-4 ring-brand/20" : "border-2 border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"}`}>
+                  {!last && <span className={`absolute left-[13px] top-7 h-[calc(100%-1.75rem)] w-0.5 ${i <= lastIdx || allDone ? "bg-emerald-500" : "bg-slate-200"}`} />}
+                  <span className={`relative grid h-7 w-7 shrink-0 place-items-center rounded-full ${isDone ? "bg-emerald-500 text-white" : isNow ? "bg-brand text-white ring-4 ring-brand/20" : "border-2 border-slate-200 bg-white"}`}>
                     {isDone ? <Check className="h-4 w-4" strokeWidth={3} /> : isNow ? <span className="h-2.5 w-2.5 rounded-full bg-white" /> : null}
                   </span>
                   <div className="min-w-0 pt-0.5">
                     <div className={`flex flex-wrap items-center gap-2 ${isDone || isNow ? "font-semibold" : "text-slate-400"}`}>
                       {x.label}
-                      {isNow && <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand dark:bg-brand/15">Now</span>}
+                      {isNow && <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand">Now</span>}
                     </div>
                     {x.at && <div className="text-sm text-slate-500">{fmt(x.at)}</div>}
                   </div>
@@ -153,7 +153,7 @@ export default async function TrackCode({ params, searchParams }: { params: Prom
       <section className="card p-5">
         <h2 className="text-sm font-semibold text-slate-500">Pickup branch</h2>
         <div className="mt-1 text-lg font-semibold">{t.to.branch}</div>
-        <div className="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-300">
+        <div className="flex items-start gap-2 text-sm text-slate-600">
           <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
           <span>{[t.to.address, t.to.city].filter(Boolean).join(", ")}</span>
         </div>
@@ -163,13 +163,13 @@ export default async function TrackCode({ params, searchParams }: { params: Prom
               <Phone className="h-5 w-5" />Call
             </a>
           ) : null}
-          <a href={mapUrl} target="_blank" rel="noopener noreferrer" className={`flex h-12 items-center justify-center gap-2 rounded-xl border border-slate-200 font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800 ${phone ? "" : "col-span-2"}`}>
+          <a href={mapUrl} target="_blank" rel="noopener noreferrer" className={`flex h-12 items-center justify-center gap-2 rounded-xl border border-slate-200 font-semibold hover:bg-slate-50 ${phone ? "" : "col-span-2"}`}>
             <Navigation className="h-5 w-5" />Open map
           </a>
         </div>
         {t.to.phone && <div className="mt-2 text-center text-sm text-slate-500">{t.to.phone}</div>}
         {!done && t.status !== "PICKED_UP" && (
-          <div className="mt-4 flex items-center gap-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-800/50">
+          <div className="mt-4 flex items-center gap-3 rounded-xl bg-slate-50 p-3 text-sm">
             <IdCard className="h-5 w-5 shrink-0 text-slate-400" />
             <span>To pick up, bring this code and your ID card.</span>
           </div>
