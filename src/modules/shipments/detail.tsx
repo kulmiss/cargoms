@@ -151,8 +151,9 @@ function EditShipment({ s, onClose, onSaved }: { s: any; onClose: () => void; on
   const save = async () => {
     setBusy(true);
     try {
-      await api(`/shipments/${s.id}`, { method: "PATCH", body: { receiver, destBranchId, note, boxes: boxes.map((b: any) => ({ id: b.id, description: b.description, declaredValue: Number(b.declaredValue) || 0, photoUrl: b.photoUrl })) } });
-      toast.ok("Changes saved.");
+      const r: any = await api(`/shipments/${s.id}`, { method: "PATCH", body: { receiver, destBranchId, note, boxes: boxes.map((b: any) => ({ id: b.id, description: b.description, declaredValue: Number(b.declaredValue) || 0, photoUrl: b.photoUrl })) } });
+      if (r?.warnings?.length) toast.error(`Saved. Please check: ${r.warnings.join(" ")}`);
+      else toast.ok("Changes saved.");
       onSaved();
     } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
   };

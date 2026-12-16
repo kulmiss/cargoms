@@ -1,0 +1,118 @@
+// Round 7: new weak spots. Each test failed BEFORE its fix (see bug-hunt/evidence/R7-*).
+import { describe, it, expect } from "vitest";
+import { call, login, PHONES, mustSave, saveItem, category, shipment, BASE } from "./helpers";
+
+describe("R7-1 weight and price always match", () => {
+  it("a weight with many decimals is saved with 2 decimals, and the price uses that same weight", async () => {
+    const c = await login(PHONES.boleCounter);
+    const kg = await category("Large or heavy (per kg)");
+    const s = await mustSave(c, { box: { categoryId: kg.id, weightKg: 2.555 } });
+    const sh = await shipment(s.id);
+    const box = sh.boxes[0];
+    expect(box.weightKg).toBe(2.56);
+    // Price of the same box with exactly 1 kg tells us the price per kg.
+    const one = await shipment((await mustSave(c, { box: { categoryId: kg.id, weightKg: 1 } })).id);
+    const perKg = one.boxes[0].price;
+    expect(box.price).toBe(Math.round(perKg * 2.56 * 100 + 1e-9) / 100);
+  });
+
+  it("a weight under 0.01 kg is refused (it would be saved as 0 kg)", async () => {
+    const c = await login(PHONES.boleCounter);
+    const kg = await category("Large or heavy (per kg)");
+    const r = await saveItem(c, { box: { categoryId: kg.id, weightKg: 0.004 } });
+    expect(r.status).toBe(400);
+  });
+});
+
+describe("R7-2 forbidden items are checked when a box is changed", () => {
+  it("changing 'what is inside' to a forbidden item gives the warning", async () => {
+    const c = await login(PHONES.boleCounter);
+    const s = await mustSave(c);
+    const sh = await shipment(s.id);
+    const r = await call(c, "PATCH", `/shipments/${s.id}`, { boxes: [{ id: sh.boxes[0].id, description: "Weapons and clothes", declaredValue: 100 }] });
+    expect(r.status).toBe(200);
+    expect((await shipment(s.id)).warnings.join(" ")).toMatch(/forbidden/i);
+  });
+});
+
+describe("R7-3 public tracking page with a broken code in the address", () => {
+  it("shows the page, not a crash (500)", async () => {
+    const res = await fetch(`${BASE}/t/%E0%A4%A`, { headers: { "x-forwarded-for": "10.7.3.1" } });
+    expect(res.status).toBeLessThan(500);
+    // Also other pages and the API
+    for (const p of ["/print/%E0%A4%A", "/api/v1/shipments/%E0%A4%A"]) expect((await fetch(`${BASE}${p}`, { redirect: "manual" })).status, p).toBeLessThan(500);
+  });
+});
+
+/** Read the small sum and its token from the tracking page. */
+function captchaOf(html: string) {
+  const q = html.match(/(\d+) \+ (\d+)/);
+  const t = html.match(/name="ct" value="([^"]+)"/);
+  return q && t ? { answer: String(Number(q[1]) + Number(q[2])), token: t[1] } : null;
+}
+
+describe("R7-4 the small sum on the tracking page cannot be used again", () => {
+  it("an answer that was already used does not open the page again", async () => {
+    const ip = `10.7.4.${Math.floor(Math.random() * 200) + 1}`;
+    const get = (code: string, extra = "") => fetch(`${BASE}/t/${code}${extra}`, { headers: { "x-forwarded-for": ip } }).then((r) => r.text());
+    for (let i = 0; i < 5; i++) await get(`ZZZ-0000${i}`);
+    const first = captchaOf(await get("ZZZ-00010"));
+    expect(first).not.toBeNull();
+    const ok = await get("ZZZ-00011", `?ct=${encodeURIComponent(first!.token)}&ca=${first!.answer}`);
+    expect(ok).toMatch(/can not find this code/);
+    // Five more wrong codes: the sum is asked again. The OLD answer must not work again.
+    for (let i = 0; i < 5; i++) await get(`ZZZ-0002${i}`);
+    const again = await get("ZZZ-00030", `?ct=${encodeURIComponent(first!.token)}&ca=${first!.answer}`);
+    expect(again).not.toMatch(/can not find this code/);
+    expect(captchaOf(again)).not.toBeNull();
+  });
+
+  it("many wrong answers stop the guessing for a while", async () => {
+    const ip = `10.7.5.${Math.floor(Math.random() * 200) + 1}`;
+    const get = (code: string, extra = "") => fetch(`${BASE}/t/${code}${extra}`, { headers: { "x-forwarded-for": ip } }).then((r) => r.text());
+    for (let i = 0; i < 5; i++) await get(`ZZZ-0100${i}`);
+    for (let i = 0; i < 5; i++) {
+      const c = captchaOf(await get("ZZZ-01010"))!;
+      await get("ZZZ-01010", `?ct=${encodeURIComponent(c.token)}&ca=999`);
+    }
+    // Even the right answer does not help now.
+    const c = captchaOf(await get("ZZZ-01010"));
+    const html = await get("ZZZ-01010", c ? `?ct=${encodeURIComponent(c.token)}&ca=${c.answer}` : "");
+    expect(html).not.toMatch(/can not find this code/);
+    expect(html).toMatch(/wait/i);
+  });
+});
+
+describe("R7-5 reports with a day that does not exist", () => {
+  it("give a clear 400, not a crash (500)", async () => {
+    const m = await login(PHONES.boleManager);
+    for (const type of ["items", "workers", "profit", "money", "not_picked_up", "smart"]) {
+      for (const day of ["2026-13-45", "0000-00-00", "2026-02-30"]) {
+        const r = await call(m, "GET", `/reports/${type}?from=${day}`);
+        expect(r.status, `${type} ${day}`).toBe(400);
+      }
+    }
+  });
+});
+
+describe("R7-6 a giant page number", () => {
+  it("does not crash the Shipments and Messages lists", async () => {
+    const o = await login(PHONES.owner);
+    for (const p of ["/shipments", "/messages"]) {
+      for (const page of ["1e309", "99999999999999999999", "Infinity"]) {
+        const r = await call(o, "GET", `${p}?page=${page}`);
+        expect(r.status, `${p} ${page}`).toBeLessThan(500);
+      }
+    }
+  });
+});
+
+describe("R7-7 changing something that does not exist (or was just removed)", () => {
+  it("gives 404 Not found, not a crash (500)", async () => {
+    const o = await login(PHONES.owner);
+    for (const p of ["/branches", "/categories", "/payment-types", "/roles", "/users"]) {
+      const r = await call(o, "PATCH", `${p}/doesnotexist123`, {});
+      expect(r.status, p).toBe(404);
+    }
+  });
+});

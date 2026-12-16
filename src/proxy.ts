@@ -6,6 +6,13 @@ import { httpsCheck, isHttpsSite } from "@/lib/https";
 const SESSION_COOKIE = "cms_session";
 
 export function proxy(req: NextRequest) {
+  // A broken address (like /t/%E0%A4) makes Next.js crash (500). Stop it here with a clear answer.
+  try {
+    decodeURIComponent(req.nextUrl.pathname);
+  } catch {
+    if (req.nextUrl.pathname.startsWith("/t/")) return NextResponse.redirect(new URL("/track", req.url), 303);
+    return new NextResponse("Bad address. Please check the link.", { status: 400, headers: { "content-type": "text/plain; charset=utf-8" } });
+  }
   const get = (n: string) => req.headers.get(n);
   const block = httpsCheck(req.method, req.nextUrl.pathname + req.nextUrl.search, get);
   if (block?.location) return NextResponse.redirect(block.location, block.status);

@@ -51,7 +51,7 @@ export const GET = route({ perm: "shipments.view" }, async ({ req, user }) => {
     }
     and.push({ OR: [{ code: { contains: s.toUpperCase() } }, ...byPerson] });
   }
-  const page = Math.max(1, Math.floor(Number(q.get("page"))) || 1);
+  const page = Math.min(1_000_000, Math.max(1, Math.floor(Number(q.get("page"))) || 1)); // a giant page number must not crash
   const take = Math.min(100, Math.max(1, Math.floor(Number(q.get("take"))) || 50));
   const where = { AND: and };
   // Sort: ?sort=code|createdAt|total|status|sender|receiver&order=asc|desc (newest first if not given).

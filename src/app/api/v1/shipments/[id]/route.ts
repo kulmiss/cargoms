@@ -6,6 +6,8 @@ import { canSeeBranch, can } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
 import { normalizePhone } from "@/lib/phone";
 import { loadShipment, publicShipment, isEditable } from "@/modules/shipments/service";
+import { getSettings } from "@/lib/settings";
+import { forbiddenHits } from "@/lib/rules";
 
 export const GET = route({ perm: "shipments.view" }, async ({ user, params }) => {
   const s = await loadShipment(params.id);
@@ -31,6 +33,9 @@ export const PATCH = route({ perm: "shipments.edit" }, async ({ req, user, param
   const LEFT = "This shipment has left the branch. It cannot be changed now.";
   if (!isEditable(sh.status) || sh.boxes.some((b) => b.airportOutAt)) fail(400, LEFT);
   const before: Record<string, unknown> = {}, after: Record<string, unknown> = {};
+  // A changed "what is inside" is checked for forbidden items, the same as a new item.
+  const forbidden = (await getSettings()).forbiddenItems;
+  const newWarnings: string[] = [];
   await db.$transaction(async (tx) => {
     // Lock the item and check again: the batch may be given to the airline at this same moment.
     await tx.$executeRaw`SELECT id FROM "Shipment" WHERE id = ${sh.id} FOR UPDATE`;
@@ -66,12 +71,16 @@ export const PATCH = route({ perm: "shipments.edit" }, async ({ req, user, param
       if (!old) continue;
       if (old.description !== b.description || Number(old.declaredValue) !== b.declaredValue || (b.photoUrl !== undefined && b.photoUrl !== old.photoUrl)) {
         await tx.box.update({ where: { id: b.id }, data: { description: b.description, declaredValue: b.declaredValue, photoUrl: b.photoUrl === undefined ? undefined : b.photoUrl } });
+        const hits = old.description !== b.description ? forbiddenHits(b.description, forbidden) : [];
+        if (hits.length) newWarnings.push(`Box ${old.number} may be a forbidden item: ${hits.join(", ")}.`);
         before[`box${old.number}`] = { description: old.description, declaredValue: Number(old.declaredValue) };
         after[`box${old.number}`] = { description: b.description, declaredValue: b.declaredValue };
       }
     }
+    const add = newWarnings.filter((w) => !sh.warnings.includes(w));
+    if (add.length) await tx.shipment.update({ where: { id: sh.id }, data: { warnings: [...sh.warnings, ...add] } });
   });
   if (Object.keys(after).length) await logActivity({ user, action: "shipment.update", entity: "shipment", entityId: sh.id, summary: `Changed ${sh.code}: ${Object.keys(after).join(", ")}`, before, after, branchId: sh.originBranchId });
   const fresh = await loadShipment(sh.id);
-  return { shipment: publicShipment(fresh!), canEdit: can(user, "shipments.edit") };
+  return { shipment: publicShipment(fresh!), canEdit: can(user, "shipments.edit"), warnings: newWarnings };
 });

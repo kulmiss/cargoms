@@ -58,6 +58,11 @@ export function route(opts: Opts, h: (c: any) => Promise<unknown>) {
         const i = e.issues[0];
         return json({ error: i?.message && !i.message.startsWith("Invalid") ? i.message : `Please check "${i?.path.join(".")}".` }, 400);
       }
+      // Prisma "record not found" (P2025): the thing does not exist, or someone just removed it.
+      if ((e as { code?: string })?.code === "P2025" || (e as Error)?.name === "NotFoundError") {
+        status = 404;
+        return json({ error: "Not found. It may have been removed. Please open the list again." }, 404);
+      }
       console.error(e);
       status = 500;
       return json({ error: "Something went wrong. Please try again." }, 500);

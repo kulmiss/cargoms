@@ -83,7 +83,7 @@ export default function NewShipmentForm() {
   const lines = boxes.map((b) => {
     const cat = cats[b.categoryId];
     const amount = rp?.prices?.[b.categoryId]?.[currency] ?? null;
-    const w = b.weightKg ? Number(b.weightKg) : null;
+    const w = b.weightKg ? round2(Number(b.weightKg)) : null; // same 2 decimals as the server
     const price = cat ? boxPrice({ categoryId: b.categoryId, mode: cat.mode, amount, weightKg: w }) : null;
     let problem: string | null = null;
     if (cat && amount == null && rp) problem = `No price for "${cat.name}" on this route in ${currency}.`;
