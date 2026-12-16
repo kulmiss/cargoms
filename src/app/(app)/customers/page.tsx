@@ -5,7 +5,8 @@ import useSWR from "swr";
 import { Users, Pencil } from "lucide-react";
 import { api, fetcher } from "@/lib/client";
 import { useApp } from "@/components/app-context";
-import { Button, DataList, Empty, Field, Input, Modal, PageHeader, Skeleton, SearchBox, useToast } from "@/components/ui";
+import { Button, Empty, Field, Input, Modal, PageHeader, useToast } from "@/components/ui";
+import { DataTable } from "@/components/data-table";
 
 export default function CustomersPage() {
   const { can, date } = useApp();
@@ -17,15 +18,17 @@ export default function CustomersPage() {
   return (
     <div>
       <PageHeader title="Customers" sub="Saved senders and receivers. Typing a phone at the counter fills in the name." />
-      <div className="card">
-        <div className="border-b border-slate-200 p-3 dark:border-slate-800"><SearchBox value={q} onChange={setQ} placeholder="Search by phone or name" className="w-full sm:w-80" /></div>
-        {!data ? <Skeleton /> : (
-          <DataList rows={data.customers} empty={<Empty icon={<Users className="h-8 w-8" />} title="No customers found" />} columns={[
-            { key: "name", label: "Name", mobile: "title", render: (c: any) => <span className="font-medium">{c.name}</span> },
-            { key: "phone", label: "Phone", render: (c: any) => c.phone },
-            { key: "sent", label: "Sent", render: (c: any) => c._count.sent },
-            { key: "received", label: "Received", render: (c: any) => c._count.received },
-            { key: "since", label: "Since", render: (c: any) => date(c.createdAt) },
+      <DataTable
+            id="customers"
+            rows={data?.customers}
+            search={{ value: q, onChange: setQ, placeholder: "Search by phone or name" }}
+            actions={data && data.customers.length >= 100 && <span className="text-xs text-slate-500">Showing the 100 newest. Search to find others.</span>}
+            empty={<Empty icon={<Users className="h-8 w-8" />} title="No customers found" />} columns={[
+            { key: "name", label: "Name", mobile: "title", canHide: false, sort: (c: any) => c.name, render: (c: any) => <span className="font-medium">{c.name}</span> },
+            { key: "phone", label: "Phone", sort: (c: any) => c.phone, render: (c: any) => c.phone },
+            { key: "sent", label: "Sent", sort: (c: any) => c._count.sent, render: (c: any) => c._count.sent },
+            { key: "received", label: "Received", sort: (c: any) => c._count.received, render: (c: any) => c._count.received },
+            { key: "since", label: "Since", sort: (c: any) => new Date(c.createdAt).getTime(), render: (c: any) => date(c.createdAt) },
             { key: "act", label: "", className: "text-right", render: (c: any) => (
               <div className="flex justify-end gap-1">
                 <Link href={`/shipments?q=${encodeURIComponent(c.phone)}`}><Button size="sm" variant="ghost">Shipments</Button></Link>
@@ -33,8 +36,6 @@ export default function CustomersPage() {
               </div>
             ) },
           ]} />
-        )}
-      </div>
       {edit && <EditName c={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); mutate(); }} />}
     </div>
   );

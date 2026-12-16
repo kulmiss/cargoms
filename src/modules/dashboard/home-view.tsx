@@ -2,12 +2,12 @@
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import useSWR from "swr";
-import { PackagePlus, HandHelping, ScanLine, Plane, Wallet, Package, Clock, AlertTriangle, PlaneLanding, Building2, UserCog, Tags, Settings } from "lucide-react";
+import { PackagePlus, HandHelping, ScanLine, Plane, Wallet, Package, Clock, AlertTriangle, PlaneLanding, Building2, UserCog, Tags, Settings, Timer, Map as MapIcon } from "lucide-react";
 import { fetcher } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { formatMoney } from "@/lib/money";
 import { BarChart } from "@/components/charts";
-import { PageHeader, Skeleton, Stat } from "@/components/ui";
+import { PageHeader, Skeleton, clsx } from "@/components/ui";
 
 const BranchMap = dynamic(() => import("@/components/branch-map"), { ssr: false, loading: () => <div className="h-80 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" /> });
 
@@ -28,65 +28,102 @@ export default function HomeView() {
   ].filter(Boolean) as { href: string; label: string; icon: typeof PackagePlus; key?: string }[];
 
   const c = data?.cards;
+  const QUICK_TONE = ["text-blue-500 bg-blue-500/10", "text-emerald-500 bg-emerald-500/10", "text-violet-500 bg-violet-500/10", "text-amber-500 bg-amber-500/10", "text-rose-500 bg-rose-500/10"];
   return (
     <div>
       <PageHeader title={`Hello, ${user.name.split(" ")[0]}`} sub={user.branchName ? `${user.roleName} · ${user.branchName}` : `${user.roleName} · ${branding.name}`} />
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        {links.slice(0, 5).map((l) => (
-          <Link key={l.href} href={l.href} className="card flex items-center gap-3 p-3 transition hover:border-brand">
-            <span className="grid h-10 w-10 place-items-center rounded-lg bg-brand-50 text-brand dark:bg-slate-800"><l.icon className="h-5 w-5" /></span>
+        {links.slice(0, 5).map((l, i) => (
+          <Link key={l.href} href={l.href} className="card group flex items-center gap-3 p-3 transition hover:border-brand hover:shadow-sm">
+            <span className={clsx("grid h-10 w-10 shrink-0 place-items-center rounded-lg transition group-hover:scale-105", QUICK_TONE[i % QUICK_TONE.length])}><l.icon className="h-5 w-5" /></span>
             <span className="min-w-0">
-              <span className="block truncate font-medium">{l.label}</span>
-              {l.key && on("shortcuts") && <span className="text-[10px] text-slate-400">{l.key}</span>}
+              <span className="block truncate font-semibold">{l.label}</span>
+              {l.key && on("shortcuts") && <span className="text-[11px] text-slate-500">{l.key}</span>}
             </span>
           </Link>
         ))}
       </div>
       {can("shipments.view") && (!data ? <Skeleton rows={6} /> : (
         <div className="space-y-4">
-          {/* Money today */}
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <div className="card col-span-2 p-4">
-              <div className="flex items-center justify-between text-xs font-medium text-slate-500">{data.role === "worker" ? "Money I took today" : data.role === "manager" ? "Today's branch income" : "Money today (all branches)"}<Wallet className="h-4 w-4" /></div>
-              {data.moneyToday.length === 0 ? <div className="mt-1 text-2xl font-semibold text-slate-400">0</div> : (
-                <div className="mt-1 flex flex-wrap gap-x-6 gap-y-1">{data.moneyToday.map((m: any) => <div key={m.currency}><div className="text-2xl font-semibold tracking-tight">{formatMoney(m.amount, m.currency)}</div><div className="text-xs text-slate-500">{m.count} payment(s)</div></div>)}</div>
-              )}
-            </div>
-            <Stat label={data.role === "worker" ? "Items I saved today" : "Items saved today"} value={data.role === "worker" ? c.mine : c.savedToday} icon={<Package className="h-4 w-4" />} />
-            <Stat label="Waiting for a batch" value={c.waitingBatch} icon={<Clock className="h-4 w-4" />} />
-            <Link href="/incoming"><Stat label={user.allBranches ? "On the way" : "Coming to my branch"} value={c.onTheWay} icon={<PlaneLanding className="h-4 w-4" />} /></Link>
-            <Link href="/pickup"><Stat label="Ready to pick up" value={c.ready} icon={<HandHelping className="h-4 w-4" />} /></Link>
-            <Link href="/shipments?status=NOT_PICKED_UP"><Stat label="Not picked up (too long)" value={<span className={c.notPicked ? "text-red-600" : ""}>{c.notPicked}</span>} icon={<AlertTriangle className="h-4 w-4" />} /></Link>
-            <Stat label="Late items" value={<span className={c.late ? "text-red-600" : ""}>{c.late}</span>} icon={<AlertTriangle className="h-4 w-4" />} />
+          {/* Number cards (soft colors, like Fleetbase) */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+            <Tile tone="blue" icon={Package} value={data.role === "worker" ? c.mine : c.savedToday} label={data.role === "worker" ? "Items I saved today" : "Items saved today"} />
+            <Tile tone="amber" icon={Clock} value={c.waitingBatch} label="Waiting for a batch" />
+            <Tile tone="purple" icon={PlaneLanding} value={c.onTheWay} label={user.allBranches ? "On the way" : "Coming to my branch"} href="/incoming" />
+            <Tile tone="green" icon={HandHelping} value={c.ready} label="Ready to pick up" href="/pickup" />
+            <Tile tone="red" icon={AlertTriangle} value={c.notPicked} label="Not picked up (too long)" href="/shipments?status=NOT_PICKED_UP" />
+            <Tile tone="red" icon={Timer} value={c.late} label="Late items" href="/shipments?status=LATE" />
           </div>
-          {on("dashboard") && (
-            <div className="grid gap-4 lg:grid-cols-2">
-              <div className="card p-4">
-                <div className="mb-3 text-sm font-semibold">Items per day (last 14 days)</div>
-                <BarChart labels={data.chart.days} values={data.chart.items} format={(v) => `${v} items`} />
+          {/* Money today: one card for each money type */}
+          <div className="card overflow-hidden">
+            <div className="flex items-center gap-2 border-b border-slate-200 px-4 py-3 text-sm font-semibold dark:border-slate-800">
+              <Wallet className="h-4 w-4 text-emerald-500" />
+              {data.role === "worker" ? "Money I took today" : data.role === "manager" ? "Today's branch income" : "Money today (all branches)"}
+            </div>
+            {data.moneyToday.length === 0 ? <div className="px-4 py-5 text-2xl font-bold text-slate-400">0</div> : (
+              <div className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
+                {data.moneyToday.map((m: any) => (
+                  <div key={m.currency} className="tint-green rounded-lg border px-4 py-3">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">{m.currency}</div>
+                    <div className="mt-0.5 text-2xl font-bold tracking-tight">{formatMoney(m.amount, m.currency)}</div>
+                    <div className="text-xs text-slate-500">{m.count} payment(s)</div>
+                  </div>
+                ))}
               </div>
-              {data.chart.money.slice(0, 1).map((m: any) => (
-                <div key={m.currency} className="card p-4">
-                  <div className="mb-3 text-sm font-semibold">Money per day in {m.currency} (last 14 days)</div>
-                  <BarChart labels={data.chart.days} values={m.values} format={(v) => formatMoney(v, m.currency)} color="#10b981" />
-                </div>
-              ))}
-              {data.chart.money.slice(1).map((m: any) => (
-                <div key={m.currency} className="card p-4">
-                  <div className="mb-3 text-sm font-semibold">Money per day in {m.currency}</div>
-                  <BarChart labels={data.chart.days} values={m.values} format={(v) => formatMoney(v, m.currency)} color="#10b981" height={110} />
-                </div>
-              ))}
+            )}
+          </div>
+          {data.map && (
+            <div className="card overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 text-sm font-semibold dark:border-slate-800">
+                <span className="flex items-center gap-2"><MapIcon className="h-4 w-4 text-blue-500" />Live map: branches and items on the way</span>
+                <span className="text-xs font-normal text-slate-500">Orange lines = items on the way. Updates every minute.</span>
+              </div>
+              <div className="p-3"><BranchMap branches={data.map.branches} routes={data.map.routes} /></div>
             </div>
           )}
-          {data.map && (
-            <div className="card p-4">
-              <div className="mb-3 flex items-center justify-between text-sm font-semibold">Branches and items on the way<span className="text-xs font-normal text-slate-500">Orange lines = items on the way</span></div>
-              <BranchMap branches={data.map.branches} routes={data.map.routes} />
+          {on("dashboard") && (
+            <div className="grid gap-4 lg:grid-cols-2">
+              <ChartCard title="Items per day (last 14 days)">
+                <BarChart labels={data.chart.days} values={data.chart.items} format={(v) => `${v} items`} />
+              </ChartCard>
+              {data.chart.money.map((m: any, i: number) => (
+                <ChartCard key={m.currency} title={`Money per day in ${m.currency}${i === 0 ? " (last 14 days)" : ""}`}>
+                  <BarChart labels={data.chart.days} values={m.values} format={(v) => formatMoney(v, m.currency)} color="#10b981" height={i === 0 ? undefined : 110} />
+                </ChartCard>
+              ))}
             </div>
           )}
         </div>
       ))}
+    </div>
+  );
+}
+
+const TILE: Record<string, { box: string; icon: string }> = {
+  blue: { box: "tint-blue", icon: "text-blue-500" },
+  green: { box: "tint-green", icon: "text-emerald-500" },
+  purple: { box: "tint-purple", icon: "text-violet-500" },
+  amber: { box: "tint-amber", icon: "text-amber-500" },
+  red: { box: "tint-red", icon: "text-red-500" },
+};
+
+/** A big number with a colored icon on top (like Fleetbase). */
+function Tile({ tone, icon: Icon, value, label, href }: { tone: keyof typeof TILE; icon: typeof Package; value: number; label: string; href?: string }) {
+  const body = (
+    <div className={clsx("flex h-full flex-col items-center justify-center rounded-xl border px-3 py-4 text-center transition", TILE[tone].box, href && "hover:-translate-y-0.5 hover:shadow-md")}>
+      <Icon className={clsx("mb-2 h-7 w-7", TILE[tone].icon)} />
+      <div className={clsx("text-3xl font-bold tracking-tight", tone === "red" && value > 0 && "text-red-600 dark:text-red-400")}>{value}</div>
+      <div className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">{label}</div>
+    </div>
+  );
+  return href ? <Link href={href} className="block">{body}</Link> : body;
+}
+
+function ChartCard({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="card overflow-hidden">
+      <div className="border-b border-slate-200 px-4 py-3 text-sm font-semibold dark:border-slate-800">{title}</div>
+      <div className="p-4">{children}</div>
     </div>
   );
 }

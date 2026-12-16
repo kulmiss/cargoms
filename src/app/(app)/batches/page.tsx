@@ -8,31 +8,40 @@ import { api, fetcher } from "@/lib/client";
 import { useDrivers } from "@/modules/drivers/pick";
 import { useApp } from "@/components/app-context";
 import { BATCH_STATUS } from "@/lib/status";
-import { Badge, Button, DataList, Empty, Field, Input, Modal, PageHeader, Select, Skeleton, Tabs, useToast } from "@/components/ui";
+import { Badge, Button, Empty, Field, Input, Modal, PageHeader, Select, Skeleton, Tabs, useToast } from "@/components/ui";
+import { DataTable } from "@/components/data-table";
 
 export default function BatchesPage() {
   const { can, date, user } = useApp();
   const [tab, setTab] = useState<"OPEN" | "">("OPEN");
   const { data } = useSWR(`/batches?status=${tab}`, fetcher);
   const [open, setOpen] = useState(false);
+  const [step, setStep] = useState("");
   const router = useRouter();
   return (
     <div>
       <PageHeader title="Flight batches" sub="Items for one flight to one city. The branch manager makes the batch." actions={can("batches.manage") && (user.branchId || user.allBranches) && <Button icon={<Plus className="h-4 w-4" />} onClick={() => setOpen(true)}>New batch</Button>} />
       <Tabs tabs={[{ key: "OPEN" as const, label: "Not finished" }, { key: "" as const, label: "All" }]} value={tab} onChange={setTab} />
-      <div className="card">
-        {!data ? <Skeleton /> : (
-          <DataList rows={data.batches} onRowClick={(b: any) => router.push(`/batches/${b.id}`)} empty={<Empty icon={<Plane className="h-8 w-8" />} title="No batches" text="Make a batch to send items on a flight." />} columns={[
-            { key: "code", label: "Batch", mobile: "title", render: (b: any) => <span className="whitespace-nowrap font-mono font-semibold">{b.code}</span> },
-            { key: "route", label: "Route", render: (b: any) => `${b.branch.name} → ${b.toCity?.name}` },
-            { key: "flight", label: "Flight", render: (b: any) => b.flightNumber || "—" },
-            { key: "awb", label: "Air waybill", render: (b: any) => b.awbNumber || "—" },
-            { key: "items", label: "Items", render: (b: any) => b._count.shipments },
-            { key: "date", label: "Made", render: (b: any) => date(b.createdAt, true) },
-            { key: "status", label: "Step", mobile: "sub", render: (b: any) => <Badge color={BATCH_STATUS[b.status].color}>{BATCH_STATUS[b.status].label}</Badge> },
-          ]} />
-        )}
-      </div>
+      <DataTable
+        id="batches"
+        rows={data?.batches.filter((b: any) => !step || b.status === step)}
+        search={{ placeholder: "Batch, flight, air waybill or city" }}
+        filters={<Select value={step} onChange={(e) => setStep(e.target.value)} aria-label="Step"><option value="">All steps</option>{Object.entries(BATCH_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</Select>}
+        activeFilters={step ? 1 : 0}
+        onClearFilters={() => setStep("")}
+        onRowClick={(b: any) => router.push(`/batches/${b.id}`)}
+        empty={<Empty icon={<Plane className="h-8 w-8" />} title="No batches" text="Make a batch to send items on a flight." />}
+        columns={[
+          { key: "code", label: "Batch", mobile: "title", canHide: false, sort: (b: any) => b.code, text: (b: any) => `${b.code} ${b.flightNumber} ${b.awbNumber} ${b.branch.name} ${b.toCity?.name ?? ""}`, render: (b: any) => <span className="whitespace-nowrap font-mono font-semibold text-brand">{b.code}</span> },
+          { key: "route", label: "Route", sort: (b: any) => `${b.branch.name} ${b.toCity?.name}`, render: (b: any) => `${b.branch.name} → ${b.toCity?.name}` },
+          { key: "flight", label: "Flight", sort: (b: any) => b.flightNumber, render: (b: any) => b.flightNumber || "—" },
+          { key: "awb", label: "Air waybill", render: (b: any) => b.awbNumber || "—" },
+          { key: "items", label: "Items", sort: (b: any) => b._count.shipments, render: (b: any) => b._count.shipments },
+          { key: "date", label: "Made", sort: (b: any) => new Date(b.createdAt).getTime(), render: (b: any) => date(b.createdAt, true) },
+          { key: "status", label: "Step", mobile: "sub", sort: (b: any) => b.status, render: (b: any) => <Badge color={BATCH_STATUS[b.status].color} dot>{BATCH_STATUS[b.status].label}</Badge> },
+        ]}
+        defaultSort={null}
+      />
       {open && <NewBatch onClose={() => setOpen(false)} onMade={(id) => router.push(`/batches/${id}`)} />}
     </div>
   );

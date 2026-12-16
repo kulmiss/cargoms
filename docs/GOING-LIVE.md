@@ -38,7 +38,20 @@ Background work (message retries, late alerts, Watchdog) runs by itself. Photos 
 
 **Update later:** `git pull` then the same `docker compose ... up -d --build` command.
 
-**Backups:** a copy is made every day in the `backups` folder on the server. Also copy that folder to another place (for example your own laptop or cloud storage) every week. A backup on the same server is not enough if the server breaks.
+**Backups:** a copy of the databases AND the photos is made every day in the `backups` folder on the server. Copies are kept 14 days. Also copy that folder to another place (for example your own laptop or cloud storage) every week. A backup on the same server is not enough if the server breaks.
+
+- If a backup does not work, the owner sees a red alert in the system ("The daily backup is not working"). `https://your-domain/api/health` also shows `"backup": "ok"`, `"failed"` or `"old"`.
+- A broken day never deletes good copies. Old copies are removed only after a new good copy is made.
+
+**Put a backup back (restore):**
+1. Look at the file names: `ls backups`
+2. Stop the app: `docker compose stop app demo`
+3. Put the copy back (use your file names):
+   `docker compose run --rm -e PGPASSWORD=postgres backup sh /restore.sh cargoms_2026-12-16_0300.dump photos-uploads_2026-12-16_0300.tar.gz`
+4. Start the app: `docker compose start app demo`
+5. Log in and check the newest items.
+
+Practice this once before you go live (for example on the demo database: `cargoms_demo_....dump`), so you know it works.
 
 **Database password:** the database is only reachable inside the server. If you want, change `postgres` to a strong password in `docker-compose.yml` (in 3 places) before the first start.
 
@@ -83,8 +96,9 @@ The owner and the super admin log in with **password + a 6-digit code** from an 
 - [ ] Print a test receipt and stickers on the real printer.
 - [ ] Scan a test sticker with the real scanner or phone.
 - [ ] Do one full test item from saving to pick up. Then cancel it.
-- [ ] Add `https://your-domain/api/health` to a free uptime monitor (it tells you if the system goes down).
-- [ ] Check that the daily backup file appears in `backups`.
+- [ ] Add `https://your-domain/api/health` to a free uptime monitor, like UptimeRobot (it sends you an SMS or email when the system goes down). Set it to also look for the word `"ok":true`.
+- [ ] Check that the daily backup files (database and photos) appear in `backups`, and that `last-backup.json` says `"ok":true`.
+- [ ] Practice one restore (see "Put a backup back").
 
 ## Test that everything works
 

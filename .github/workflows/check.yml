@@ -43,7 +43,8 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npx prisma generate
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
+      # Chrome, Firefox and Safari's engine (WebKit), so the screens are tested in all three.
+      - run: npx playwright install --with-deps chromium firefox webkit
       - name: Start the test app
         run: |
           nohup scripts/test-server.sh > test-app.log 2>&1 &
@@ -51,8 +52,10 @@ jobs:
           cat test-app.log; exit 1
       - name: API tests
         run: npm run test:api
-      - name: Browser tests
+      - name: Browser tests (Chrome, Firefox, Safari engine, phones and tablet)
         run: npm run test:e2e
+        env:
+          PW_ALL_BROWSERS: "1"
       - name: Save the app log and browser report
         if: failure()
         uses: actions/upload-artifact@v4

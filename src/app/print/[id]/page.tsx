@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { isOn } from "@/lib/features";
 import { formatDate } from "@/lib/dates";
 import { formatMoney, toNum } from "@/lib/money";
-import { loadShipment } from "@/modules/shipments/service";
+import { loadShipment, itemNames } from "@/modules/shipments/service";
 import { trackLink } from "@/modules/messages/notify";
 import { PrintBar } from "./print-bar";
 
@@ -23,7 +23,8 @@ export default async function PrintPage({ params, searchParams }: { params: Prom
   const sp = await searchParams;
   const doc = sp.doc === "stickers" ? "stickers" : "receipt";
   const size = sp.size === "a4" ? "a4" : "label";
-  const s = await loadShipment(id);
+  const raw = await loadShipment(id);
+  const s = raw ? itemNames(raw) : null;
   if (!s || !(canSeeBranch(user, s.originBranchId) || canSeeBranch(user, s.destBranchId))) notFound();
   const st = await getSettings();
   const creator = await db.user.findUnique({ where: { id: s.createdById }, select: { name: true } });

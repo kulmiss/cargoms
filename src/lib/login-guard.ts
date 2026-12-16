@@ -19,7 +19,10 @@ export function lockMinutesLeft(lockedAt: Date | null | undefined, now = Date.no
   return left > 0 ? Math.ceil(left / 60_000) : 0;
 }
 
-const wrongByIp = new Map<string, { n: number; first: number }>();
+// Kept on globalThis so the login page and the code page share one count
+// (each page can get its own copy of this file).
+const g = globalThis as unknown as { __cargomsWrongByIp?: Map<string, { n: number; first: number }> };
+const wrongByIp = (g.__cargomsWrongByIp ??= new Map());
 
 export function ipBlocked(ip: string, now = Date.now()) {
   if (!ip) return false;

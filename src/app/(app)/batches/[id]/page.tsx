@@ -7,6 +7,7 @@ import { api, fetcher } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { BATCH_STATUS } from "@/lib/status";
 import { Alert, Badge, Button, Checkbox, Confirm, Field, Input, Modal, PageHeader, Select, Skeleton, clsx, useToast } from "@/components/ui";
+import { DataTable } from "@/components/data-table";
 import { ShipmentPanel, StatusBadge } from "@/modules/shipments/detail";
 import { PickDriver } from "@/modules/drivers/pick";
 
@@ -36,7 +37,7 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
     try { await api(`/batches/${id}/status`, { body: { to: move } }); toast.ok("Batch step changed."); setMove(null); mutate(); } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
   };
   const remove = async (sid: string) => {
-    try { await api(`/batches/${id}/items`, { body: { remove: [sid] } }); mutate(); } catch (e: any) { toast.error(e.message); }
+    try { const r = await api<{ message?: string }>(`/batches/${id}/items`, { body: { remove: [sid] } }); if (r.message) toast.error(r.message); mutate(); } catch (e: any) { toast.error(e.message); }
   };
 
   return (
@@ -86,37 +87,29 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
         </Alert>
       )}
 
-      <div className="card">
-        <div className="flex items-center gap-2 border-b border-slate-200 p-3 dark:border-slate-800">
-          <span className="font-semibold">Items ({shipments.length})</span>
-          {canManage && b.status === "AT_BRANCH" && <Button size="sm" className="ml-auto" icon={<Plus className="h-4 w-4" />} onClick={() => setAdding(true)}>Add items ({data.available.length} waiting)</Button>}
-        </div>
-        {shipments.length === 0 ? <div className="p-8 text-center text-sm text-slate-500">No items yet. Press "Add items".</div> : (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="border-b border-slate-200 dark:border-slate-800"><tr><th className="th">Code</th><th className="th">Pickup branch</th><th className="th">Boxes</th><th className="th">Scans (out / airport / branch)</th><th className="th">Status</th><th className="th" /></tr></thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {shipments.map((s: any) => (
-                  <tr key={s.id} className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50" onClick={() => setOpenId(s.id)}>
-                    <td className="td whitespace-nowrap font-mono font-semibold">{s.code}</td>
-                    <td className="td">{s.destBranch.name}</td>
-                    <td className="td">{s.boxes.length}</td>
-                    <td className="td">
-                      <div className="flex gap-1">{s.boxes.map((x: any) => (
-                        <span key={x.number} title={`Box ${s.code}-${x.number}: given to airline, collected at airport, at branch (green = done)`} className="flex gap-0.5 rounded border border-slate-200 px-1 py-0.5 dark:border-slate-700">
-                          {[x.airportOutAt, x.airportInAt, x.branchInAt].map((t, i) => <span key={i} className={clsx("h-2 w-2 rounded-full", t ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-600")} />)}
-                        </span>
-                      ))}</div>
-                    </td>
-                    <td className="td"><StatusBadge status={s.status} /></td>
-                    <td className="td text-right">{canManage && b.status === "AT_BRANCH" && <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); remove(s.id); }} icon={<X className="h-3.5 w-3.5" />}>Take out</Button>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      <DataTable
+        id="batch-items"
+        rows={shipments}
+        search={{ placeholder: "Search items" }}
+        top={<div className="border-b border-slate-200 px-3 pt-3 font-semibold dark:border-slate-800">Items ({shipments.length})<div className="h-3" /></div>}
+        actions={canManage && b.status === "AT_BRANCH" && <Button icon={<Plus className="h-4 w-4" />} onClick={() => setAdding(true)}>Add items ({data.available.length} waiting)</Button>}
+        onRowClick={(s: any) => setOpenId(s.id)}
+        empty={<div className="p-8 text-center text-sm text-slate-500">No items yet. Press &quot;Add items&quot;.</div>}
+        columns={[
+          { key: "code", label: "Code", mobile: "title", canHide: false, sort: (s: any) => s.code, text: (s: any) => `${s.code} ${s.destBranch.name}`, render: (s: any) => <span className="whitespace-nowrap font-mono font-semibold text-brand">{s.code}</span> },
+          { key: "dest", label: "Pickup branch", sort: (s: any) => s.destBranch.name, render: (s: any) => s.destBranch.name },
+          { key: "boxes", label: "Boxes", sort: (s: any) => s.boxes.length, render: (s: any) => s.boxes.length },
+          { key: "scans", label: "Scans (out / airport / branch)", render: (s: any) => (
+            <div className="flex gap-1">{s.boxes.map((x: any) => (
+              <span key={x.number} title={`Box ${s.code}-${x.number}: given to airline, collected at airport, at branch (green = done)`} className="flex gap-0.5 rounded border border-slate-200 px-1 py-0.5 dark:border-slate-700">
+                {[x.airportOutAt, x.airportInAt, x.branchInAt].map((t, i) => <span key={i} className={clsx("h-2 w-2 rounded-full", t ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-600")} />)}
+              </span>
+            ))}</div>
+          ) },
+          { key: "status", label: "Status", mobile: "sub", sort: (s: any) => s.status, render: (s: any) => <StatusBadge status={s.status} /> },
+          { key: "act", label: "", className: "text-right", render: (s: any) => canManage && b.status === "AT_BRANCH" && <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); remove(s.id); }} icon={<X className="h-3.5 w-3.5" />}>Take out</Button> },
+        ]}
+      />
       {pick && <PickDriver batchId={b.id} side={pick} cityId={pick === "OUT" ? b.branch.cityId : b.toCityId} current={pick === "OUT" ? b.driverOutId : b.driverInId} onClose={() => setPick(null)} onSaved={() => { setPick(null); mutate(); }} />}
       {adding && <AddItems batchId={id} available={data.available} onClose={() => setAdding(false)} onDone={() => { setAdding(false); mutate(); }} />}
       <Confirm open={!!move} title="Given to the airline?" text={`All ${shipments.length} items will show "At airport". The pickup branch will see them coming. ${outN < boxes.length ? `Only ${outN} of ${boxes.length} boxes were scanned. The rest will be marked as given too.` : ""}`} yes="Yes" loading={busy} onNo={() => setMove(null)} onYes={doMove} />

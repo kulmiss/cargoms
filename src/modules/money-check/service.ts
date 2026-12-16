@@ -61,3 +61,11 @@ export function totals(lines: Line[]) {
 export function today(tz: string) {
   return dayKey(new Date(), tz);
 }
+
+/** A real day (YYYY-MM-DD) that is today or before. A day that has not come yet cannot be counted or locked. */
+export function checkDay(day: string, tz: string) {
+  const d = new Date(day + "T00:00:00Z");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== day) fail(400, "Bad date. Please use a real day, like 2026-12-15.");
+  if (day > today(tz)) fail(400, "This day has not come yet. You can only check today or a day before.");
+  return day;
+}

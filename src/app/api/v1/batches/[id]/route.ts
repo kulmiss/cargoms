@@ -6,6 +6,7 @@ import { can } from "@/lib/auth";
 import { logActivity, diff } from "@/lib/activity";
 import { toNum } from "@/lib/money";
 import { loadBatch } from "@/modules/batches/service";
+import { itemNames } from "@/modules/shipments/service";
 import { driverNames } from "@/modules/drivers/service";
 
 export const GET = route({ perm: ["batches.view", "batches.manage"], feature: "batches" }, async ({ user, params }) => {
@@ -13,7 +14,7 @@ export const GET = route({ perm: ["batches.view", "batches.manage"], feature: "b
   const shipments = await db.shipment.findMany({
     where: { batchId: batch.id, ...(isOrigin ? {} : { destBranchId: user.allBranches ? undefined : user.branchId ?? "__none__" }) },
     orderBy: { code: "asc" },
-    select: { id: true, code: true, status: true, destBranch: { select: { id: true, name: true } }, receiver: { select: { name: true } }, boxes: { select: { number: true, description: true, weightKg: true, airportOutAt: true, airportInAt: true, branchInAt: true }, orderBy: { number: "asc" } } },
+    select: { id: true, code: true, status: true, destBranch: { select: { id: true, name: true } }, receiverName: true, receiver: { select: { name: true } }, boxes: { select: { number: true, description: true, weightKg: true, airportOutAt: true, airportInAt: true, branchInAt: true }, orderBy: { number: "asc" } } },
   });
   const available = isOrigin && batch.status === "AT_BRANCH"
     ? await db.shipment.findMany({ where: { originBranchId: batch.branchId, toCityId: batch.toCityId, status: "SAVED", batchId: null }, orderBy: { createdAt: "asc" }, select: { id: true, code: true, createdAt: true, destBranch: { select: { name: true } }, _count: { select: { boxes: true } } } })
@@ -22,7 +23,7 @@ export const GET = route({ perm: ["batches.view", "batches.manage"], feature: "b
   const names = await driverNames([batch.driverOutId, batch.driverInId]);
   return {
     batch: { ...batch, airlineCost: batch.airlineCost == null ? null : toNum(batch.airlineCost), toCity, createdByName: by?.name, driverOutName: batch.driverOutId ? names[batch.driverOutId] ?? null : null, driverInName: batch.driverInId ? names[batch.driverInId] ?? null : null },
-    shipments: shipments.map((s) => ({ ...s, boxes: s.boxes.map((b) => ({ ...b, weightKg: b.weightKg == null ? null : toNum(b.weightKg) })) })),
+    shipments: shipments.map((s) => ({ ...itemNames(s), boxes: s.boxes.map((b) => ({ ...b, weightKg: b.weightKg == null ? null : toNum(b.weightKg) })) })),
     available,
     isOrigin,
     canManage: isOrigin && can(user, "batches.manage"),
@@ -31,8 +32,8 @@ export const GET = route({ perm: ["batches.view", "batches.manage"], feature: "b
 });
 
 const Schema = z.object({
-  flightNumber: z.string().trim().optional(),
-  awbNumber: z.string().trim().optional(),
+  flightNumber: z.string().trim().max(20, "The flight number is too long.").optional(),
+  awbNumber: z.string().trim().max(40, "The waybill number is too long.").optional(),
   airlineCost: z.number().min(0).max(MAX_MONEY).nullable().optional(),
   costCurrency: z.string().length(3).nullable().optional(),
 });

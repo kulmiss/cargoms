@@ -6,6 +6,12 @@ export function cleanPhone(input: string) {
   return input.replace(/[^\d+]/g, "");
 }
 
+/** The numbers to look for when someone searches a phone. Phones are saved as +251912..., but workers
+ *  type 0912... or 00251912..., so the "+", "00" and the first "0" are taken away. */
+export function searchDigits(input: string) {
+  return cleanPhone(input).replace(/^\+/, "").replace(/^0+/, "");
+}
+
 /** Turn what a worker typed into a full phone number for that country. Returns null if wrong. */
 export function normalizePhone(input: string, rule: PhoneRule): string | null {
   let p = cleanPhone(input);
