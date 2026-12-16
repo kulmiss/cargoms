@@ -4,7 +4,7 @@ import { goTrack } from "./actions";
 // The code search box. It stays at the top of the screen on the search page and the result page.
 export function TrackSearch({ code = "", autoFocus = false }: { code?: string; autoFocus?: boolean }) {
   return (
-    <div className="sticky top-0 z-20 -mx-4 bg-slate-50/90 px-4 py-3 backdrop-blur dark:bg-slate-950/90">
+    <div className="sticky top-0 z-20 -mx-4 bg-slate-50/90 px-4 py-3 backdrop-blur">
       <form action={goTrack} role="search" className="flex gap-2">
         <label htmlFor="track-code" className="sr-only">Tracking code</label>
         <div className="relative flex-1">
