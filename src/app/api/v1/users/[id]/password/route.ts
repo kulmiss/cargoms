@@ -3,8 +3,9 @@ import { route, body, fail } from "@/lib/api";
 import { db } from "@/lib/db";
 import { hashPassword, forgetSessions, canSeeBranch } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
+import { checkTarget } from "@/modules/workers/service";
 
-const Schema = z.object({ password: z.string().min(6, "The password must have at least 6 letters or numbers.") });
+const Schema = z.object({ password: z.string().min(6, "The password must have at least 6 letters or numbers.").max(72, "The password is too long (72 letters max).") });
 
 // The owner sets a new password for a worker (when SMS reset is not possible).
 export const POST = route({ perm: "users.manage" }, async ({ req, user, params }) => {
@@ -12,6 +13,7 @@ export const POST = route({ perm: "users.manage" }, async ({ req, user, params }
   const u = await db.user.findUniqueOrThrow({ where: { id: params.id }, include: { role: true } });
   if (u.role.isSuperAdmin && !user.isSuperAdmin) fail(403, "Only the super admin can change this account.");
   if (!canSeeBranch(user, u.branchId)) fail(404, "Worker not found.");
+  checkTarget(user, u.role);
   await db.user.update({ where: { id: u.id }, data: { passwordHash: await hashPassword(password), lockedAt: null, failedLogins: 0 } });
   await db.session.deleteMany({ where: { userId: u.id } });
   forgetSessions(u.id);

@@ -32,3 +32,10 @@ export async function checkWorker(actor: { isSuperAdmin: boolean; allBranches?: 
   return { phone, role };
 }
 
+
+/** Someone who works for one branch can only change workers whose role is not stronger than their own. */
+export function checkTarget(actor: { isSuperAdmin: boolean; allBranches?: boolean; permissions?: string[] }, target: { allBranches: boolean; isSuperAdmin: boolean; permissions: string[] }) {
+  if (actor.isSuperAdmin || actor.allBranches) return;
+  const mine = new Set([...(actor.permissions ?? []), "trips.drive"]);
+  if (target.isSuperAdmin || target.allBranches || target.permissions.some((p) => !mine.has(p))) fail(403, "This worker's role can do more than your own role. Ask the owner.");
+}
