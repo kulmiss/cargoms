@@ -24,8 +24,9 @@ export const POST = route({ perm: "payments.take" }, async ({ req, user, params 
   await checkPaymentType(data.paymentTypeId, branch.city.countryId, data.proofUrl);
   await db.$transaction(async (tx) => {
     // Mark it paid first. If two clicks come at the same moment, only one can do this.
-    const won = await tx.shipment.updateMany({ where: { id: sh.id, paid: false }, data: { paid: true } });
-    if (!won.count) fail(409, "This shipment was just paid.");
+    // Also not when the item was just cancelled (by a manager at this same moment).
+    const won = await tx.shipment.updateMany({ where: { id: sh.id, paid: false, status: { notIn: ["CANCELLED", "RETURNED"] } }, data: { paid: true } });
+    if (!won.count) fail(409, "This shipment was just paid or cancelled. Please open it again.");
     await recordPayment(tx, { shipmentId: sh.id, branchId: branch.id, timeZone: branch.city.country.timeZone, user, amount: due, currency: sh.currency, paymentTypeId: data.paymentTypeId, proofUrl: data.proofUrl });
   });
   await logActivity({ user, action: "payment.take", entity: "shipment", entityId: sh.id, summary: `Took ${due} ${sh.currency} for ${sh.code}`, after: { amount: due, currency: sh.currency, paymentTypeId: data.paymentTypeId }, branchId: branch.id });

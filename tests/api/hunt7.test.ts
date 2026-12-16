@@ -136,3 +136,54 @@ describe("R8-2 picking a thing that does not exist (city, country)", () => {
     expect(c.status).toBe(400);
   });
 });
+
+describe("R8-4 cancel and take payment at the same moment", () => {
+  it("money taken for a cancelled item always gets a refund question for the owner", async () => {
+    const { payType } = await import("./helpers");
+    const c = await login(PHONES.boleCounter);
+    const m = await login(PHONES.boleManager);
+    const cash = await payType("Cash");
+    for (let i = 0; i < 10; i++) {
+      const s = await mustSave(c, { payer: "RECEIVER" });
+      await Promise.all([call(m, "POST", `/shipments/${s.id}/cancel`, { reason: "same moment" }), call(c, "POST", `/shipments/${s.id}/pay`, { paymentTypeId: cash.id })]);
+      const sh = await shipment(s.id);
+      const paid = sh.payments.reduce((t: number, p: { amount: number }) => t + p.amount, 0);
+      if (sh.status === "CANCELLED" && paid > 0) expect(sh.requests.some((r: { type: string }) => r.type === "REFUND"), sh.code).toBe(true);
+    }
+  });
+});
+
+describe("R8-5 a driver cannot open receipts", () => {
+  it("the receipt page (names, phones, money) is closed to a driver of the same branch", async () => {
+    const c = await login(PHONES.boleCounter);
+    const s = await mustSave(c);
+    const d = await login(PHONES.boleDriver);
+    const r = await fetch(`${BASE}/print/${s.id}`, { headers: { cookie: `cms_session=${d}` }, redirect: "manual" });
+    const html = await r.text();
+    expect(html).not.toContain("Test Sender");
+    // Control: the counter worker can open it.
+    const ok = await fetch(`${BASE}/print/${s.id}`, { headers: { cookie: `cms_session=${c}` }, redirect: "manual" });
+    expect(await ok.text()).toContain("Test Sender");
+  });
+});
+
+describe("R8-6 two branches or payment types with the same name", () => {
+  it("are refused (they would be mixed up in lists and in the money check)", async () => {
+    const { branch } = await import("./helpers");
+    const o = await login(PHONES.owner);
+    const bole = await branch("Bole");
+    expect((await call(o, "POST", "/branches", { name: "bole", cityId: bole.cityId, address: "x", phone: "0911000000" })).status).toBe(400);
+    expect((await call(o, "POST", "/payment-types", { name: "cash", kind: "CASH" })).status).toBe(400);
+    expect((await call(o, "POST", "/branches", { name: "B".repeat(500), cityId: bole.cityId })).status).toBe(400);
+  });
+});
+
+describe("R8-7 a country time zone must be real", () => {
+  it("a wrong time zone is refused (it would break every date of that country)", async () => {
+    const sa = await login(PHONES.superAdmin);
+    const list = (await call(sa, "GET", "/countries")).data;
+    const country = (list.countries ?? list)[0];
+    const r = await call(sa, "PATCH", `/countries/${country.id}`, { timeZone: "Africa/Nowhere" });
+    expect(r.status).toBe(400);
+  });
+});

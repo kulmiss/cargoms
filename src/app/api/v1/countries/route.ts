@@ -11,11 +11,12 @@ export const GET = route({}, async () => {
 
 const Schema = z.object({
   code: z.string().length(2, "Country code has 2 letters, like ET.").transform((s) => s.toUpperCase()),
-  name: z.string().min(2, "Please type the country name."),
+  name: z.string().trim().min(2, "Please type the country name.").max(60, "The name is too long (60 letters max)."),
   phoneCode: z.string().regex(/^\+\d{1,4}$/, "Phone code looks like +251."),
   phoneLength: z.number().int().min(5).max(12),
   currencies: z.array(z.string().length(3).transform((s) => s.toUpperCase())).min(1, "Add at least one money type."),
-  timeZone: z.string().min(3),
+  // A wrong time zone would break every date of this country (and the saving of items). Only real ones.
+  timeZone: z.string().refine((tz) => { try { new Intl.DateTimeFormat("en", { timeZone: tz }); return true; } catch { return false; } }, "Unknown time zone. Use one like Africa/Addis_Ababa."),
 });
 
 export const POST = route({ perm: "countries.manage" }, async ({ req, user }) => {

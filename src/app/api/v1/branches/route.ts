@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { route, body } from "@/lib/api";
+import { route, body, fail } from "@/lib/api";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
 
@@ -13,16 +13,18 @@ export const GET = route({}, async () => {
 });
 
 const BranchSchema = z.object({
-  name: z.string().min(2, "Please type the branch name."),
+  name: z.string().trim().min(2, "Please type the branch name.").max(60, "The branch name is too long (60 letters max)."),
   cityId: z.string().min(1, "Please pick a city."),
-  address: z.string().default(""),
-  phone: z.string().default(""),
+  address: z.string().trim().max(200, "The address is too long (200 letters max).").default(""),
+  phone: z.string().trim().max(30, "The phone is too long.").default(""),
   lat: z.number().min(-90).max(90).nullable().optional(),
   lng: z.number().min(-180).max(180).nullable().optional(),
 });
 
 export const POST = route({ perm: "branches.manage" }, async ({ req, user }) => {
   const data = await body(req, BranchSchema);
+  // Two branches with the same name in one city would be mixed up everywhere (lists, receipts, messages).
+  if (await db.branch.findFirst({ where: { cityId: data.cityId, name: { equals: data.name, mode: "insensitive" } }, select: { id: true } })) fail(400, "This city already has a branch with this name.");
   const b = await db.branch.create({ data });
   await logActivity({ user, action: "branch.create", entity: "branch", entityId: b.id, summary: `Added branch ${b.name}`, after: b, branchId: b.id });
   return { branch: b };

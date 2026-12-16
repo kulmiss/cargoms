@@ -1,6 +1,6 @@
 import { redirect, notFound } from "next/navigation";
 import QRCode from "qrcode";
-import { getCurrentUser, canSeeBranch } from "@/lib/auth";
+import { getCurrentUser, canSeeBranch, can } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { db } from "@/lib/db";
 import { isOn } from "@/lib/features";
@@ -18,6 +18,8 @@ export const metadata = { title: "Print" };
 export default async function PrintPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ doc?: string; size?: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
+  // The receipt shows names, phones and money: only people who may see shipments (not drivers).
+  if (!can(user, "shipments.view")) notFound();
   if (!(await isOn("printing"))) return <p className="p-6">Printing is turned off.</p>;
   const { id } = await params;
   const sp = await searchParams;

@@ -18,12 +18,15 @@ export const POST = route({ perm: "shipments.cancel" }, async ({ req, user, para
   const sh = s!;
   if (!isEditable(sh.status)) fail(400, "This shipment has left the branch. It cannot be cancelled now.");
   if (sh.boxes.some((b) => b.airportOutAt)) fail(400, "A box of this item is already with the airline. It cannot be cancelled now.");
-  const paid = round2(sh.payments.reduce((t, p) => t + toNum(p.amount), 0));
+  let paid = 0;
   await db.$transaction(async (tx) => {
     // Only one click can cancel (no second refund request).
     // Not when a box was just given to the airline.
     const won = await tx.shipment.updateMany({ where: { id: sh.id, status: { in: ["SAVED", "IN_BATCH"] }, boxes: { none: { airportOutAt: { not: null } } } }, data: { status: "CANCELLED", cancelReason: reason, batchId: null } });
     if (!won.count) fail(409, "This shipment was just changed by someone else. Please open it again.");
+    // Count the money AFTER the cancel won: a payment may have been taken at this same moment.
+    const pays = await tx.payment.findMany({ where: { shipmentId: sh.id }, select: { amount: true } });
+    paid = round2(pays.reduce((t, p) => t + toNum(p.amount), 0));
     // If a refund question is already waiting, do not ask a second time (the money must go back only once).
     const waiting = await tx.ownerRequest.findFirst({ where: { shipmentId: sh.id, type: "REFUND", status: "WAITING" }, select: { id: true } });
     if (paid > 0 && !waiting && (await isOn("requests"))) {

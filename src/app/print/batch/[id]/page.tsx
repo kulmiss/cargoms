@@ -1,5 +1,5 @@
 import { redirect, notFound } from "next/navigation";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
 import { formatDate } from "@/lib/dates";
@@ -15,6 +15,8 @@ export const metadata = { title: "Item list" };
 export default async function ManifestPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
+  // The item list is for people who may see flight batches.
+  if (!can(user, "batches.view") && !can(user, "batches.manage")) notFound();
   const { id } = await params;
   const { batch, toCity } = await loadBatch(id, user).catch(() => notFound());
   const st = await getSettings();

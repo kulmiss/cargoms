@@ -5,7 +5,7 @@ import { logActivity } from "@/lib/activity";
 
 export const GET = route({}, async () => ({ categories: await db.category.findMany({ orderBy: [{ sort: "asc" }, { name: "asc" }] }) }));
 
-const Schema = z.object({ name: z.string().trim().min(2, "Please type the category name."), mode: z.enum(["ITEM", "KG", "FIXED"]) });
+const Schema = z.object({ name: z.string().trim().min(2, "Please type the category name.").max(60, "The name is too long (60 letters max)."), mode: z.enum(["ITEM", "KG", "FIXED"]) });
 
 export const POST = route({ perm: "prices.manage" }, async ({ req, user }) => {
   const data = await body(req, Schema);
