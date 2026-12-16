@@ -321,3 +321,17 @@ describe("RULE-2 a branch takes money only in its own country's money", () => {
     expect((await call(mq, "POST", `/shipments/${s.id}/pay`, { paymentTypeId: cash.id })).status).toBe(200);
   });
 });
+
+// ---------------- Round 14 (days and times) ----------------
+describe("R14-1 the date filter on Shipments uses the local day (Addis), not the UTC day", () => {
+  it("an item saved at 01:00 Addis time shows on that day, not the day before", async () => {
+    const { testDb } = await import("./db");
+    const c = await login(PHONES.boleCounter);
+    const s = await mustSave(c);
+    await testDb.shipment.update({ where: { id: s.id }, data: { createdAt: new Date("2026-11-20T01:00:00+03:00") } });
+    const on20 = await call(c, "GET", `/shipments?from=2026-11-20&to=2026-11-20&q=${s.code}`);
+    expect(on20.data.shipments.map((x: { id: string }) => x.id)).toContain(s.id);
+    const on19 = await call(c, "GET", `/shipments?from=2026-11-19&to=2026-11-19&q=${s.code}`);
+    expect(on19.data.shipments.map((x: { id: string }) => x.id)).not.toContain(s.id);
+  });
+});

@@ -12,7 +12,7 @@ export const GET = route({ perm: "activity.view", feature: "activity" }, async (
   if (q.get("action")) where.action = { startsWith: q.get("action")! };
   if (q.get("entityId")) where.entityId = q.get("entityId")!;
   const from = q.get("from"), to = q.get("to");
-  if (from || to) where.at = { ...(from ? { gte: dayParam(from) } : {}), ...(to ? { lte: dayParam(to, true) } : {}) };
+  if (from || to) where.at = { ...(from ? { gte: dayParam(from, false, user.timeZone) } : {}), ...(to ? { lte: dayParam(to, true, user.timeZone) } : {}) };
   const s = q.get("q")?.trim();
   if (s) where.OR = [{ summary: { contains: s, mode: "insensitive" } }, { userName: { contains: s, mode: "insensitive" } }, { entityId: s }];
   const cursor = q.get("cursor");

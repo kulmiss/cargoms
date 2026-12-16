@@ -4,6 +4,7 @@ import { ZodError, type ZodType } from "zod";
 import { getCurrentUser, can, type CurrentUser } from "./auth";
 import { isOn } from "./features";
 import { recordRequest } from "./health";
+import { tzOffsetMinutes } from "./dates";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -145,11 +146,14 @@ export function query(req: Request) {
 }
 
 /** A "YYYY-MM-DD" day from the address, as a Date. A wrong day gives a clear 400 (not a crash). */
-export function dayParam(value: string | null, endOfDay = false): Date | undefined {
+/** The day is a LOCAL day in the person's time zone (Addis: 00:00 to 24:00 Addis time, not UTC). */
+export function dayParam(value: string | null, endOfDay = false, timeZone = "Africa/Addis_Ababa"): Date | undefined {
   if (!value) return undefined;
   const ok = /^\d{4}-\d{2}-\d{2}$/.test(value) && !isNaN(new Date(value).getTime()) && new Date(value).toISOString().slice(0, 10) === value;
   if (!ok) fail(400, "Bad date. Please use a real day, like 2026-12-15.");
-  return new Date(endOfDay ? value + "T23:59:59Z" : value);
+  const guess = new Date(value + "T00:00:00Z");
+  const start = new Date(guess.getTime() - tzOffsetMinutes(timeZone, guess) * 60000);
+  return endOfDay ? new Date(start.getTime() + 864e5 - 1) : start;
 }
 
 /** The visitor's address, or "" when it can't be known safely (see src/lib/https.ts). */
