@@ -11,7 +11,7 @@ export const GET = route({ perm: "customers.view", feature: "customers" }, async
   const q = (p.get("q") ?? "").trim();
   const digits = searchDigits(q);
   const where = q ? (digits.length >= 3 && /^[\d\s+-]+$/.test(q) ? { phone: { contains: digits } } : { name: { contains: q, mode: "insensitive" as const } }) : {};
-  const page = Math.max(1, Math.floor(Number(p.get("page"))) || 1);
+  const page = Math.min(1_000_000, Math.max(1, Math.floor(Number(p.get("page"))) || 1)); // a giant page number must not crash
   const take = Math.min(100, Math.max(1, Math.floor(Number(p.get("take"))) || 100));
   const order: Prisma.SortOrder = p.get("order") === "asc" ? "asc" : "desc";
   const SORTS: Record<string, Prisma.CustomerOrderByWithRelationInput> = { name: { name: order }, phone: { phone: order }, since: { createdAt: order } };

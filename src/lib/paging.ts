@@ -4,7 +4,7 @@ import { fail } from "./api";
 // "paged" is false when the caller did not ask for a page (old callers, like small boxes on other screens).
 export function pageArgs<O>(q: URLSearchParams, sorts: Record<string, (dir: "asc" | "desc") => O>, maxTake = 100) {
   const paged = q.has("page");
-  const page = Math.max(1, Math.floor(Number(q.get("page"))) || 1);
+  const page = Math.min(1_000_000, Math.max(1, Math.floor(Number(q.get("page"))) || 1)); // a giant page number must not crash
   const take = Math.min(maxTake, Math.max(1, Math.floor(Number(q.get("take"))) || 25));
   const dir: "asc" | "desc" = q.get("order") === "asc" ? "asc" : "desc";
   const key = q.get("sort");

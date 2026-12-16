@@ -72,3 +72,14 @@ describe("pages keep the branch wall and the filters", () => {
     expect(d.total).toBeUndefined();
   });
 });
+
+// Round 7: strange page values and filters must give an answer, never a crash (500).
+describe.each(LISTS)("strange values for $path", ({ path, who }) => {
+  it("a giant page number, a strange size or an unknown filter does not crash", async () => {
+    const t = await login(who);
+    for (const more of ["page=1e309", "page=99999999999999999999", "page=Infinity&take=Infinity", "page=1&status=NOPE", "page=1&type=NOPE", "page=1&level=NOPE", "page=1&step=NOPE"]) {
+      const r = await call(t, "GET", join(path, more));
+      expect(r.status, more).toBeLessThan(500);
+    }
+  });
+});
