@@ -45,7 +45,7 @@ export const POST = route({ perm: "pickup.do", feature: "pickup" }, async ({ req
     if (due > 0) await recordPayment(tx, { shipmentId: sh.id, branchId: sh.destBranchId, timeZone: sh.destBranch.city.country.timeZone, user, amount: due, currency: sh.currency, paymentTypeId: d.payment!.paymentTypeId, proofUrl: d.payment!.proofUrl });
     await tx.scan.create({ data: { shipmentId: sh.id, step: "PICKED_UP", branchId: sh.destBranchId, userId: user.id, userName: user.name } });
   });
-  await logActivity({ user, action: "pickup.done", entity: "shipment", entityId: sh.id, summary: `Gave ${sh.code} to ${d.who === "receiver" ? `the receiver (${sh.receiver.name})` : pickedUpBy}${due > 0 ? `, took ${due} ${sh.currency}` : ""}`, after: { pickedUpBy, paid: due }, branchId: sh.destBranchId });
+  await logActivity({ user, action: "pickup.done", entity: "shipment", entityId: sh.id, summary: `Gave ${sh.code} to ${d.who === "receiver" ? `the receiver (${sh.receiverName || sh.receiver.name})` : pickedUpBy}${due > 0 ? `, took ${due} ${sh.currency}` : ""}`, after: { pickedUpBy, paid: due }, branchId: sh.destBranchId });
   if (sh.batchId) await refreshBatch(sh.batchId);
   void notifyPickedUp(sh.id).catch((e) => console.error("notify picked up", e));
   return { ok: true, took: due > 0 ? due : 0 };

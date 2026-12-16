@@ -204,3 +204,11 @@
 - Shipments has a Board view: one column for each step. Cards cannot be dragged, because some steps need a scan or a check. Each card has a button that opens the right screen for the next step, only if the role may do it.
 - The Home page has colored number cards, money cards for each money type, the live map (for the owner) and charts.
 - Quick search (Ctrl K) also finds pages, not only item codes, customers and workers. It only shows pages the role can open.
+
+## Names on each item (16 Dec 2026)
+
+- Each item keeps the sender and receiver names that were typed for it.
+- The customer record (one per phone) keeps the newest name. It is used to fill the form next time.
+- Before, typing a known phone with a new name changed the name on all older items of that person. At pickup the worker checks the ID against the receiver name, so an old item could show the wrong name.
+- Changing the receiver on one item changes only that item. Changing a customer's name on the Customers page changes only the customer record, not old items.
+- Search by name looks at the names on the items. Search by phone looks at the customer phone.

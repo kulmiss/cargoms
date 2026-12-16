@@ -108,3 +108,25 @@ describe("R5-3 very big requests are refused early", () => {
     expect(r.status).toBe(413);
   });
 });
+
+describe("R5-4 each item keeps its own sender and receiver names", () => {
+  it("typing a known phone with a new name does not rename the person on older items", async () => {
+    const c = await login(PHONES.boleCounter);
+    const phone = "0914" + String(Date.now()).slice(-6);
+    const a = await mustSave(c, { extra: { receiver: { phone, name: "Old Name" } } });
+    const b = await mustSave(c, { extra: { receiver: { phone, name: "New Name" } } });
+    expect((await shipment(a.id)).receiver.name).toBe("Old Name");
+    expect((await shipment(b.id)).receiver.name).toBe("New Name");
+    // lists and quick search show the item's own name too
+    const list = (await call(c, "GET", `/shipments?q=${phone}`)).data.shipments;
+    expect(list.find((x: any) => x.id === a.id).receiver.name).toBe("Old Name");
+    const quick = (await call(c, "GET", `/search?q=${a.code}`)).data.shipments;
+    expect(quick.find((x: any) => x.id === a.id).receiver).toBe("Old Name");
+    // changing the receiver name on item B does not touch item A
+    expect((await call(c, "PATCH", `/shipments/${b.id}`, { receiver: { phone, name: "Fixed Name" } })).status).toBe(200);
+    expect((await shipment(a.id)).receiver.name).toBe("Old Name");
+    expect((await shipment(b.id)).receiver.name).toBe("Fixed Name");
+    // searching the old name still finds item A
+    expect((await call(c, "GET", `/shipments?q=${encodeURIComponent("Old Name")}`)).data.shipments.map((x: any) => x.id)).toContain(a.id);
+  });
+});

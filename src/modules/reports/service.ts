@@ -130,12 +130,12 @@ export async function buildReport(user: CurrentUser, input: ReportInput): Promis
     const limit = new Date(Date.now() - s.notPickedUpDays * 864e5);
     const list = await db.shipment.findMany({
       where: { status: "READY", OR: [{ notPickedUpAt: { not: null } }, { readyAt: { lt: limit } }], ...(r.branchId ? { destBranchId: r.branchId } : {}) },
-      select: { code: true, destBranchId: true, readyAt: true, total: true, currency: true, paid: true, decision: true, receiver: { select: { name: true, phone: true } } },
+      select: { code: true, destBranchId: true, readyAt: true, total: true, currency: true, paid: true, decision: true, receiverName: true, receiver: { select: { name: true, phone: true } } },
       orderBy: { readyAt: "asc" },
       take: 5000,
     });
     const rows = list.map((x) => ({
-      code: x.code, branch: bName(x.destBranchId), receiver: x.receiver.name, phone: x.receiver.phone,
+      code: x.code, branch: bName(x.destBranchId), receiver: x.receiverName || x.receiver.name, phone: x.receiver.phone,
       readyOn: x.readyAt ? dayKey(x.readyAt, r.tz) : "-", days: x.readyAt ? Math.floor((Date.now() - x.readyAt.getTime()) / 864e5) : 0,
       currency: x.currency, total: round2(toNum(x.total)), paid: x.paid ? "Yes" : "No", decision: x.decision === "RETURN" ? "Send back" : x.decision === "KEEP" ? "Keep" : "Waiting",
     }));

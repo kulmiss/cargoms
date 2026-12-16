@@ -16,8 +16,9 @@ export const GET = route({}, async ({ req, user }) => {
 
   // Speed: first find the matching people (small table), then their items by index.
   // Joining people inside the item search was slow with many items. We look at the 500 newest matching people.
-  const personWhere: Prisma.CustomerWhereInput = isPhone ? { phone: { contains: digits } } : { name: { contains: q, mode: "insensitive" } };
-  const people = can(user, "shipments.view") ? (await db.customer.findMany({ where: personWhere, select: { id: true }, orderBy: { updatedAt: "desc" }, take: 500 })).map((c) => c.id) : [];
+  // Phones live on the customer; names are the names saved on each item (indexed for search).
+  const people = can(user, "shipments.view") && isPhone ? (await db.customer.findMany({ where: { phone: { contains: digits } }, select: { id: true }, orderBy: { updatedAt: "desc" }, take: 500 })).map((c) => c.id) : [];
+  const byName: Prisma.ShipmentWhereInput[] = isPhone ? [] : [{ senderName: { contains: q, mode: "insensitive" } }, { receiverName: { contains: q, mode: "insensitive" } }];
   const shipWhere: Prisma.ShipmentWhereInput = {
     AND: [
       scope,
@@ -25,13 +26,14 @@ export const GET = route({}, async ({ req, user }) => {
         OR: [
           { code: { contains: q.toUpperCase() } },
           ...(people.length ? [{ senderId: { in: people } }, { receiverId: { in: people } }] : []),
+          ...byName,
         ],
       },
     ],
   };
   const [shipments, customers, workers] = await Promise.all([
     can(user, "shipments.view")
-      ? db.shipment.findMany({ where: shipWhere, take: 8, orderBy: { createdAt: "desc" }, select: { id: true, code: true, status: true, sender: { select: { name: true } }, receiver: { select: { name: true } } } })
+      ? db.shipment.findMany({ where: shipWhere, take: 8, orderBy: { createdAt: "desc" }, select: { id: true, code: true, status: true, senderName: true, receiverName: true, sender: { select: { name: true } }, receiver: { select: { name: true } } } })
       : [],
     can(user, "customers.view")
       ? db.customer.findMany({ where: { AND: [customerScope(user), isPhone ? { phone: { contains: digits } } : { name: { contains: q, mode: "insensitive" } }] }, take: 5, select: { id: true, name: true, phone: true } })
@@ -41,7 +43,7 @@ export const GET = route({}, async ({ req, user }) => {
       : [],
   ]);
   return {
-    shipments: shipments.map((s) => ({ id: s.id, code: s.code, status: s.status, statusLabel: SHIPMENT_STATUS[s.status]?.label ?? s.status, sender: s.sender.name, receiver: s.receiver.name })),
+    shipments: shipments.map((s) => ({ id: s.id, code: s.code, status: s.status, statusLabel: SHIPMENT_STATUS[s.status]?.label ?? s.status, sender: s.senderName || s.sender.name, receiver: s.receiverName || s.receiver.name })),
     customers,
     workers,
   };

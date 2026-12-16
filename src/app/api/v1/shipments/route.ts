@@ -5,7 +5,7 @@ import { logActivity } from "@/lib/activity";
 import { searchDigits } from "@/lib/phone";
 import { toNum } from "@/lib/money";
 import { ShipmentSchema } from "@/modules/shipments/schema";
-import { createShipment, shipmentScope } from "@/modules/shipments/service";
+import { createShipment, shipmentScope, itemNames } from "@/modules/shipments/service";
 import { notifySaved } from "@/modules/messages/notify";
 import { boxCounts } from "@/modules/shipments/counts";
 import { forgetSessions } from "@/lib/auth";
@@ -35,14 +35,20 @@ export const GET = route({ perm: "shipments.view" }, async ({ req, user }) => {
   if (s) {
     const digits = searchDigits(s);
     const isPhone = digits.length >= 4 && /^[\d\s+-]+$/.test(s);
-    const person: Prisma.CustomerWhereInput = isPhone ? { phone: { contains: digits } } : { name: { contains: s, mode: "insensitive" } };
-    // Speed: find the people first (small table, indexed), then their items by index.
-    // Joining people inside the item search was slow with many items. If very many people match, use the slow way (always right).
-    const LIMIT = 2000;
-    const people = (await db.customer.findMany({ where: person, select: { id: true }, take: LIMIT + 1 })).map((c) => c.id);
-    const byPerson: Prisma.ShipmentWhereInput[] = people.length > LIMIT
-      ? [{ sender: person }, { receiver: person }]
-      : people.length ? [{ senderId: { in: people } }, { receiverId: { in: people } }] : [];
+    let byPerson: Prisma.ShipmentWhereInput[];
+    if (isPhone) {
+      // Phones live on the customer. Speed: find the people first (small table, indexed), then their items by index.
+      // If very many people match, use the slow way (always right).
+      const LIMIT = 2000;
+      const person: Prisma.CustomerWhereInput = { phone: { contains: digits } };
+      const people = (await db.customer.findMany({ where: person, select: { id: true }, take: LIMIT + 1 })).map((c) => c.id);
+      byPerson = people.length > LIMIT
+        ? [{ sender: person }, { receiver: person }]
+        : people.length ? [{ senderId: { in: people } }, { receiverId: { in: people } }] : [];
+    } else {
+      // Names: the names saved on each item (indexed for search).
+      byPerson = [{ senderName: { contains: s, mode: "insensitive" } }, { receiverName: { contains: s, mode: "insensitive" } }];
+    }
     and.push({ OR: [{ code: { contains: s.toUpperCase() } }, ...byPerson] });
   }
   const page = Math.max(1, Math.floor(Number(q.get("page"))) || 1);
@@ -52,7 +58,7 @@ export const GET = route({ perm: "shipments.view" }, async ({ req, user }) => {
   const order: Prisma.SortOrder = q.get("order") === "asc" ? "asc" : "desc";
   const SORTS: Record<string, Prisma.ShipmentOrderByWithRelationInput> = {
     code: { code: order }, createdAt: { createdAt: order }, total: { total: order }, status: { status: order },
-    sender: { sender: { name: order } }, receiver: { receiver: { name: order } },
+    sender: { senderName: order }, receiver: { receiverName: order },
   };
   const sortBy = q.get("sort");
   if (sortBy && !SORTS[sortBy]) fail(400, "Unknown sort.");
@@ -66,6 +72,7 @@ export const GET = route({ perm: "shipments.view" }, async ({ req, user }) => {
         id: true, code: true, status: true, payer: true, currency: true, total: true, paid: true, createdAt: true, readyAt: true, notPickedUpAt: true, lateAlertAt: true, warnings: true,
         originBranch: { select: { id: true, name: true, city: { select: { code: true, name: true } } } },
         destBranch: { select: { id: true, name: true, city: { select: { code: true, name: true } } } },
+        senderName: true, receiverName: true,
         sender: { select: { name: true, phone: true } },
         receiver: { select: { name: true, phone: true } },
         batch: { select: { id: true, code: true } },
@@ -74,7 +81,7 @@ export const GET = route({ perm: "shipments.view" }, async ({ req, user }) => {
     db.shipment.count({ where }),
   ]);
   const boxes = await boxCounts(rows.map((r) => r.id));
-  return { shipments: rows.map((r) => ({ ...r, total: toNum(r.total), _count: { boxes: boxes[r.id] ?? 0 } })), total, page, pages: Math.ceil(total / take) };
+  return { shipments: rows.map((r) => ({ ...itemNames(r), total: toNum(r.total), _count: { boxes: boxes[r.id] ?? 0 } })), total, page, pages: Math.ceil(total / take) };
 });
 
 export const POST = route({ perm: "shipments.create" }, async ({ req, user }) => {
