@@ -37,9 +37,12 @@ for (const b of BLOCKED) {
   });
 }
 
-test("wrong password shows a clear message (without saying if the phone has an account), 5 wrong passwords show the lock time", async ({ page }) => {
+test("wrong password shows a clear message (without saying if the phone has an account), 5 wrong passwords show the lock time", async ({ page }, info) => {
   await page.goto("/login");
-  const phone = "+251911000015"; // Merkato manager (not used by other tests)
+  // This test locks the account for 15 minutes, so each browser uses its own user
+  // (none of them is used by other tests).
+  const phones: Record<string, string> = { firefox: "+251911000030", safari: "+251911000040", iphone: "+251911000050" };
+  const phone = phones[info.project.name] ?? "+251911000015"; // Merkato manager
   for (let i = 0; i < 5; i++) {
     await page.getByPlaceholder("0911 223 344").fill(phone);
     await page.locator("input[type=password]").fill("wrong-" + i);
