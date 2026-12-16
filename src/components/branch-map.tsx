@@ -13,6 +13,8 @@ export default function BranchMap({ branches, routes }: Props) {
   useEffect(() => {
     let map: import("leaflet").Map | null = null;
     let gone = false;
+    // When the box changes size (side menu "Icons only", window size), tell the map, so it fills the whole box.
+    const watch = new ResizeObserver(() => map?.invalidateSize());
     (async () => {
       const L = (await import("leaflet")).default;
       if (gone || !el.current) return;
@@ -29,11 +31,13 @@ export default function BranchMap({ branches, routes }: Props) {
       }
       if (pts.length) map.fitBounds(pts, { padding: [30, 30] });
       else map.setView([9.0, 38.7], 5);
+      watch.observe(el.current);
     })();
     return () => {
       gone = true;
+      watch.disconnect();
       map?.remove();
     };
   }, [branches, routes]);
-  return <div ref={el} className="h-80 w-full overflow-hidden rounded-lg" />;
+  return <div ref={el} className="relative z-0 isolate h-80 w-full overflow-hidden rounded-lg" />;
 }

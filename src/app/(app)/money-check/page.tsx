@@ -125,7 +125,7 @@ export default function MoneyCheckPage() {
               );
             })}
           </div>
-          <aside className="xl:sticky xl:top-20 xl:self-start">
+          <aside className="xl:sticky xl:top-[calc(var(--head,3.5rem)+1.5rem)] xl:self-start">
             <div className="card p-4">
               <h3 className="font-semibold">Branch total</h3>
               <div className="mt-3 space-y-2">
