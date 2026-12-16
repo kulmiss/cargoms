@@ -80,9 +80,9 @@ export const POST = route({ perm: ["scan.do", "trips.drive"], feature: "scan" },
   if (step === "AIRPORT_OUT" && sh.batchId && sh.batch?.status === "AT_BRANCH") {
     const all = await missingBoxes(sh.batchId, null);
     if (all.length && all.every((b) => b.out)) {
-      await markAtAirport(sh.batchId);
-      batchAtAirport = true;
-      await logActivity({ user, action: "batch.status", entity: "batch", entityId: sh.batchId, summary: `Batch ${sh.batch.code}: all boxes given to the airline`, before: { status: "AT_BRANCH" }, after: { status: "AT_AIRPORT" }, branchId: sh.originBranchId });
+      // Two last boxes scanned at the same moment: only one moves the batch (and logs it).
+      batchAtAirport = await markAtAirport(sh.batchId);
+      if (batchAtAirport) await logActivity({ user, action: "batch.status", entity: "batch", entityId: sh.batchId, summary: `Batch ${sh.batch.code}: all boxes given to the airline`, before: { status: "AT_BRANCH" }, after: { status: "AT_AIRPORT" }, branchId: sh.originBranchId });
     }
   }
   // Progress of the batch for this step

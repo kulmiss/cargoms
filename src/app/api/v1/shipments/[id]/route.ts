@@ -28,9 +28,14 @@ export const PATCH = route({ perm: "shipments.edit" }, async ({ req, user, param
   const s = await loadShipment(params.id);
   if (!s || !canSeeBranch(user, s.originBranchId)) fail(404, "Shipment not found.");
   const sh = s!;
-  if (!isEditable(sh.status)) fail(400, "This shipment has left the branch. It cannot be changed now.");
+  const LEFT = "This shipment has left the branch. It cannot be changed now.";
+  if (!isEditable(sh.status) || sh.boxes.some((b) => b.airportOutAt)) fail(400, LEFT);
   const before: Record<string, unknown> = {}, after: Record<string, unknown> = {};
   await db.$transaction(async (tx) => {
+    // Lock the item and check again: the batch may be given to the airline at this same moment.
+    await tx.$executeRaw`SELECT id FROM "Shipment" WHERE id = ${sh.id} FOR UPDATE`;
+    const now = await tx.shipment.findUniqueOrThrow({ where: { id: sh.id }, select: { status: true, boxes: { select: { airportOutAt: true } } } });
+    if (!isEditable(now.status) || now.boxes.some((b) => b.airportOutAt)) fail(400, LEFT);
     if (data.receiver) {
       const phone = normalizePhone(data.receiver.phone, sh.destBranch.city.country) ?? normalizePhone(data.receiver.phone, sh.originBranch.city.country);
       if (!phone) fail(400, "The receiver phone is not right.");
