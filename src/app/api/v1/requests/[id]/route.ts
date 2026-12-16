@@ -6,7 +6,7 @@ import { addAlert } from "@/lib/alerts";
 import { dayKey } from "@/lib/dates";
 import { toNum, round2 } from "@/lib/money";
 
-const Schema = z.object({ answer: z.enum(["YES", "NO"]), decision: z.enum(["RETURN", "KEEP"]).optional(), note: z.string().default("") });
+const Schema = z.object({ answer: z.enum(["YES", "NO"]), decision: z.enum(["RETURN", "KEEP"]).optional(), note: z.string().max(500, "The note is too long (500 letters max).").default("") });
 
 // The owner decides each case.
 export const POST = route({ perm: "requests.decide", feature: "requests" }, async ({ req, user, params }) => {

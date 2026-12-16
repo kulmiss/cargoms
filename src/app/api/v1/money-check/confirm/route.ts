@@ -5,7 +5,7 @@ import { logActivity } from "@/lib/activity";
 import { addAlert } from "@/lib/alerts";
 import { buildDay, checkDay, resolveBranch, totals } from "@/modules/money-check/service";
 
-const Schema = z.object({ branchId: z.string().optional(), day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), note: z.string().default("") });
+const Schema = z.object({ branchId: z.string().optional(), day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), note: z.string().max(500, "The note is too long (500 letters max).").default("") });
 
 // Confirm the branch total. After this the day is locked. Differences go to the owner and the Watchdog.
 export const POST = route({ perm: "moneycheck.do", feature: "money_check" }, async ({ req, user }) => {

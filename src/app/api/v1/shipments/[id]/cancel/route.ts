@@ -8,7 +8,7 @@ import { addAlert } from "@/lib/alerts";
 import { toNum, round2 } from "@/lib/money";
 import { loadShipment, isEditable } from "@/modules/shipments/service";
 
-const Schema = z.object({ reason: z.string().trim().min(3, "Please write why you cancel.") });
+const Schema = z.object({ reason: z.string().trim().min(3, "Please write why you cancel.").max(200, "The reason is too long (200 letters max).") });
 
 // Only a branch manager can cancel. If money was paid, the owner decides about the refund.
 export const POST = route({ perm: "shipments.cancel" }, async ({ req, user, params }) => {

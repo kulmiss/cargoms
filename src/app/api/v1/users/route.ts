@@ -34,9 +34,9 @@ export const GET = route({ perm: "users.view" }, async ({ req, user }) => {
 });
 
 const Schema = z.object({
-  name: z.string().min(2, "Please type the worker's name."),
-  phone: z.string().min(5, "Please type the phone number."),
-  password: z.string().min(6, "The password must have at least 6 letters or numbers."),
+  name: z.string().trim().min(2, "Please type the worker's name.").max(100, "The name is too long (100 letters max)."),
+  phone: z.string().min(5, "Please type the phone number.").max(30),
+  password: z.string().min(6, "The password must have at least 6 letters or numbers.").max(72, "The password is too long (72 letters max)."),
   roleId: z.string().min(1, "Please pick a role."),
   branchId: z.string().nullable().optional(),
 });

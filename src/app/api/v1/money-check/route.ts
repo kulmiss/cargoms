@@ -17,7 +17,7 @@ const Schema = z.object({
   branchId: z.string().optional(),
   day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   lines: z.array(z.object({ userId: z.string(), paymentTypeId: z.string(), currency: z.string(), counted: z.number().min(0).max(MAX_MONEY).nullable() })),
-  note: z.string().default(""),
+  note: z.string().max(500, "The note is too long (500 letters max).").default(""),
 });
 
 // Save the counted amounts (not confirmed yet).

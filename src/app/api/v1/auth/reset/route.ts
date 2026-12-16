@@ -8,7 +8,7 @@ import { logActivity } from "@/lib/activity";
 const Schema = z.object({
   phone: z.string().min(4),
   code: z.string().min(6, "The code has 6 numbers."),
-  password: z.string().min(6, "The new password must have at least 6 letters or numbers."),
+  password: z.string().min(6, "The new password must have at least 6 letters or numbers.").max(72, "The password is too long (72 letters max)."),
 });
 
 export const POST = route({ public: true }, async ({ req }) => {

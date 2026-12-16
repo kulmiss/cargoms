@@ -12,7 +12,7 @@ import { refreshBatch } from "@/modules/batches/service";
 const Schema = z.object({
   idChecked: z.literal(true, { message: "Please check the ID card first." }),
   who: z.enum(["receiver", "other"]),
-  otherName: z.string().trim().optional(),
+  otherName: z.string().trim().max(100, "The name is too long.").optional(),
   approvedHow: z.enum(["SMS", "CALL"]).optional(),
   payment: z.object({ paymentTypeId: z.string(), proofUrl: z.string().nullable().optional() }).optional(),
 });

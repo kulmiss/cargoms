@@ -18,7 +18,7 @@ export const GET = route({ perm: ["requests.decide", "requests.ask"], feature: "
   return { requests: rows.map((r) => ({ ...r, amount: r.amount == null ? null : toNum(r.amount), branchName: branches[r.branchId], shipment: { ...r.shipment, total: toNum(r.shipment.total) } })), canDecide: can(user, "requests.decide") };
 });
 
-const Schema = z.object({ type: z.enum(["REFUND", "RETURN"]), shipmentId: z.string(), reason: z.string().trim().min(3, "Please write the reason.") });
+const Schema = z.object({ type: z.enum(["REFUND", "RETURN"]), shipmentId: z.string(), reason: z.string().trim().min(3, "Please write the reason.").max(500, "The reason is too long (500 letters max).") });
 
 export const POST = route({ perm: "requests.ask", feature: "requests" }, async ({ req, user }) => {
   const d = await body(req, Schema);
