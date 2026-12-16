@@ -32,8 +32,8 @@ export const GET = route({ perm: ["batches.view", "batches.manage"], feature: "b
 const Schema = z.object({
   branchId: z.string().optional(),
   toCityId: z.string().min(1, "Please pick the city."),
-  flightNumber: z.string().trim().default(""),
-  awbNumber: z.string().trim().default(""),
+  flightNumber: z.string().trim().max(20, "The flight number is too long.").default(""),
+  awbNumber: z.string().trim().max(40, "The waybill number is too long.").default(""),
   shipmentIds: z.array(z.string()).default([]),
   driverOutId: z.string().nullable().optional(),
 });
@@ -49,12 +49,23 @@ export const POST = route({ perm: "batches.manage", feature: "batches" }, async 
   const drivers = await isOn("drivers");
   const driverOutId = drivers ? (d.driverOutId ? await checkDriver(d.driverOutId, branch.cityId) : await onlyDriver(branch.cityId)) : null;
   const driverInId = drivers ? await onlyDriver(d.toCityId) : null;
-  const code = await newBatchCode(branch.city.code);
-  const b = await db.$transaction(async (tx) => {
-    const b = await tx.batch.create({ data: { code, branchId: branch.id, toCityId: d.toCityId, flightNumber: d.flightNumber.toUpperCase(), awbNumber: d.awbNumber, createdById: user.id, driverOutId, driverInId } });
-    if (ok.length) await tx.shipment.updateMany({ where: { id: { in: ok.map((s) => s.id) } }, data: { batchId: b.id, status: "IN_BATCH" } });
-    return b;
-  });
-  await logActivity({ user, action: "batch.create", entity: "batch", entityId: b.id, summary: `Made batch ${b.code} with ${ok.length} item(s)${b.flightNumber ? `, flight ${b.flightNumber}` : ""}`, after: { ...b, items: ok.length }, branchId: branch.id });
-  return { batch: b, added: ok.length };
+  // Two batches made at the same moment can get the same code: then try the next code.
+  let made: { b: Awaited<ReturnType<typeof db.batch.create>>; added: number } | null = null;
+  for (let i = 0; i < 5 && !made; i++) {
+    const code = await newBatchCode(branch.city.code);
+    try {
+      made = await db.$transaction(async (tx) => {
+        const b = await tx.batch.create({ data: { code, branchId: branch.id, toCityId: d.toCityId, flightNumber: d.flightNumber.toUpperCase(), awbNumber: d.awbNumber, createdById: user.id, driverOutId, driverInId } });
+        // Check again here: another batch (or a cancel) may have taken the item a moment ago.
+        const r = ok.length ? await tx.shipment.updateMany({ where: { id: { in: ok.map((s) => s.id) }, status: "SAVED", batchId: null }, data: { batchId: b.id, status: "IN_BATCH" } }) : { count: 0 };
+        return { b, added: r.count };
+      });
+    } catch (e) {
+      if ((e as { code?: string }).code !== "P2002") throw e;
+    }
+  }
+  if (!made) fail(409, "Please try again.");
+  const { b, added } = made!;
+  await logActivity({ user, action: "batch.create", entity: "batch", entityId: b.id, summary: `Made batch ${b.code} with ${added} item(s)${b.flightNumber ? `, flight ${b.flightNumber}` : ""}`, after: { ...b, items: added }, branchId: branch.id });
+  return { batch: b, added };
 });

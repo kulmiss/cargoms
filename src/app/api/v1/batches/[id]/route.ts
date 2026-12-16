@@ -31,8 +31,8 @@ export const GET = route({ perm: ["batches.view", "batches.manage"], feature: "b
 });
 
 const Schema = z.object({
-  flightNumber: z.string().trim().optional(),
-  awbNumber: z.string().trim().optional(),
+  flightNumber: z.string().trim().max(20, "The flight number is too long.").optional(),
+  awbNumber: z.string().trim().max(40, "The waybill number is too long.").optional(),
   airlineCost: z.number().min(0).max(MAX_MONEY).nullable().optional(),
   costCurrency: z.string().length(3).nullable().optional(),
 });
