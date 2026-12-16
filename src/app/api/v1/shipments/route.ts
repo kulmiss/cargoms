@@ -2,7 +2,7 @@ import { ShipmentStatus, type Prisma } from "@prisma/client";
 import { route, body, query, fail, dayParam } from "@/lib/api";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
-import { cleanPhone } from "@/lib/phone";
+import { searchDigits } from "@/lib/phone";
 import { toNum } from "@/lib/money";
 import { ShipmentSchema } from "@/modules/shipments/schema";
 import { createShipment, shipmentScope } from "@/modules/shipments/service";
@@ -33,14 +33,17 @@ export const GET = route({ perm: "shipments.view" }, async ({ req, user }) => {
   if (to) and.push({ createdAt: { lte: dayParam(to, true) } });
   const s = q.get("q")?.trim();
   if (s) {
-    const digits = cleanPhone(s).replace("+", "");
+    const digits = searchDigits(s);
     const isPhone = digits.length >= 4 && /^[\d\s+-]+$/.test(s);
-    and.push({
-      OR: [
-        { code: { contains: s.toUpperCase() } },
-        ...(isPhone ? [{ sender: { phone: { contains: digits } } }, { receiver: { phone: { contains: digits } } }] : [{ sender: { name: { contains: s, mode: "insensitive" as const } } }, { receiver: { name: { contains: s, mode: "insensitive" as const } } }]),
-      ],
-    });
+    const person: Prisma.CustomerWhereInput = isPhone ? { phone: { contains: digits } } : { name: { contains: s, mode: "insensitive" } };
+    // Speed: find the people first (small table, indexed), then their items by index.
+    // Joining people inside the item search was slow with many items. If very many people match, use the slow way (always right).
+    const LIMIT = 2000;
+    const people = (await db.customer.findMany({ where: person, select: { id: true }, take: LIMIT + 1 })).map((c) => c.id);
+    const byPerson: Prisma.ShipmentWhereInput[] = people.length > LIMIT
+      ? [{ sender: person }, { receiver: person }]
+      : people.length ? [{ senderId: { in: people } }, { receiverId: { in: people } }] : [];
+    and.push({ OR: [{ code: { contains: s.toUpperCase() } }, ...byPerson] });
   }
   const page = Math.max(1, Math.floor(Number(q.get("page"))) || 1);
   const take = Math.min(100, Math.max(1, Math.floor(Number(q.get("take"))) || 50));

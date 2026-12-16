@@ -3,7 +3,7 @@ import { route, body, fail, query } from "@/lib/api";
 import { db } from "@/lib/db";
 import { hashPassword, branchScope, canSeeBranch } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
-import { cleanPhone } from "@/lib/phone";
+import { searchDigits } from "@/lib/phone";
 import { checkWorker } from "@/modules/workers/service";
 import { lockMinutesLeft } from "@/lib/login-guard";
 
@@ -22,7 +22,8 @@ export const GET = route({ perm: "users.view" }, async ({ req, user }) => {
     where: {
       // The branch filter is only for people who see all branches. Others always see only their branch.
       ...(user.allBranches && q.get("branchId") ? { branchId: q.get("branchId")! } : branchScope(user)),
-      ...(search ? { OR: [{ name: { contains: search, mode: "insensitive" } }, { phone: { contains: cleanPhone(search) } }] } : {}),
+      // A name search must not match every phone (an empty phone part matched all workers).
+      ...(search ? { OR: [{ name: { contains: search, mode: "insensitive" } }, ...(searchDigits(search).length >= 3 ? [{ phone: { contains: searchDigits(search) } }] : [])] } : {}),
       ...(user.isSuperAdmin ? {} : { role: { isSuperAdmin: false } }),
     },
     select: userSelect,

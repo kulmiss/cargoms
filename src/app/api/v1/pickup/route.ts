@@ -1,6 +1,6 @@
 import { route, query } from "@/lib/api";
 import { db } from "@/lib/db";
-import { cleanPhone } from "@/lib/phone";
+import { searchDigits } from "@/lib/phone";
 import { toNum, round2 } from "@/lib/money";
 import { parseScan } from "@/modules/scan/parse";
 import { boxCounts } from "@/modules/shipments/counts";
@@ -12,7 +12,7 @@ export const GET = route({ perm: "pickup.do", feature: "pickup" }, async ({ req,
   if (!user.allBranches) where.destBranchId = user.branchId ?? "__none__";
   if (q) {
     const p = parseScan(q);
-    const digits = cleanPhone(q).replace("+", "");
+    const digits = searchDigits(q);
     if (p) where.code = p.code;
     else if (digits.length >= 4 && /^[\d\s+-]+$/.test(q)) where.receiver = { phone: { contains: digits } };
     else where.OR = [{ code: { contains: q.toUpperCase() } }, { receiver: { name: { contains: q, mode: "insensitive" } } }];

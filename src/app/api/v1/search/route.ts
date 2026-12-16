@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { route, query } from "@/lib/api";
 import { db } from "@/lib/db";
 import { can } from "@/lib/auth";
-import { cleanPhone } from "@/lib/phone";
+import { searchDigits } from "@/lib/phone";
 import { SHIPMENT_STATUS } from "@/lib/status";
 import { customerScope } from "@/modules/shipments/service";
 
@@ -10,7 +10,7 @@ import { customerScope } from "@/modules/shipments/service";
 export const GET = route({}, async ({ req, user }) => {
   const q = (query(req).get("q") ?? "").trim();
   if (q.length < 2) return { shipments: [], customers: [], workers: [] };
-  const digits = cleanPhone(q).replace("+", "");
+  const digits = searchDigits(q);
   const isPhone = digits.length >= 4 && /^\+?[\d\s-]+$/.test(q);
   const scope: Prisma.ShipmentWhereInput = user.allBranches ? {} : { OR: [{ originBranchId: user.branchId ?? "" }, { destBranchId: user.branchId ?? "" }] };
 

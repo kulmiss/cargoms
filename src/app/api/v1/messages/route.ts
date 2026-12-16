@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { route, query } from "@/lib/api";
 import { db } from "@/lib/db";
 import { toNum } from "@/lib/money";
+import { searchDigits } from "@/lib/phone";
 
 export const GET = route({ perm: "messages.view", feature: "messages" }, async ({ req, user }) => {
   const q = query(req);
@@ -11,7 +12,13 @@ export const GET = route({ perm: "messages.view", feature: "messages" }, async (
   if (!user.allBranches) where.branchId = user.branchId ?? "__none__";
   if (q.get("status")) where.status = q.get("status")!;
   if (q.get("kind")) and.push({ kind: q.get("kind")! });
-  if (q.get("q")) where.OR = [{ to: { contains: q.get("q")!.replace(/\D/g, "") || "__" } }, { shipment: { code: { contains: q.get("q")!.toUpperCase() } } }];
+  const s = q.get("q")?.trim();
+  if (s) {
+    // Speed: find the items by code first (small, indexed), instead of joining every message to its item.
+    const codes = await db.shipment.findMany({ where: { code: { contains: s.toUpperCase() } }, select: { id: true }, take: 500 });
+    const digits = searchDigits(s);
+    where.OR = [...(digits.length >= 3 ? [{ to: { contains: digits } }] : []), { shipmentId: { in: codes.map((c) => c.id) } }];
+  }
   where.AND = and;
   const page = Math.max(1, Math.floor(Number(q.get("page"))) || 1);
   const take = Math.min(100, Math.max(1, Math.floor(Number(q.get("take"))) || 50));
