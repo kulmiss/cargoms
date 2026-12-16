@@ -40,7 +40,7 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
           {demo && <div className="mb-6 rounded-lg bg-amber-100 px-3 py-2 text-sm text-amber-900">This is the DEMO website. All data is not real.</div>}
           {children}
         </div>
-        <div className="text-[13px] text-slate-400">© {new Date().getFullYear()} {b.name} · Need help? Ask your branch manager.</div>
+        <div className="text-[13px] text-slate-500 dark:text-slate-400">© {new Date().getFullYear()} {b.name} · Need help? Ask your branch manager.</div>
       </div>
       <div className="relative hidden overflow-hidden bg-brand-50 lg:flex lg:flex-col lg:justify-center lg:px-20 dark:bg-slate-900">
         {b.loginImageUrl ? (
