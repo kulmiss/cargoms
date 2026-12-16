@@ -297,7 +297,7 @@ export default function NewShipmentForm() {
         </div>
 
         {/* Live summary */}
-        <aside className="lg:sticky lg:top-20 lg:self-start">
+        <aside className="lg:sticky lg:top-[calc(var(--head,3.5rem)+1.5rem)] lg:self-start">
           <div className="card p-4">
             <div className="text-sm font-semibold">Price</div>
             <div className="mt-3 space-y-1.5 text-sm">

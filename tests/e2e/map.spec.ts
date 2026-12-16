@@ -30,3 +30,82 @@ test("the owner's live map shows the map squares, every branch with a place, and
   // The OpenStreetMap credit is shown (their rule for using the map).
   await expect(map.getByText("OpenStreetMap")).toBeVisible();
 });
+
+// What the owner saw in a screen video: when the page scrolled, the map went OVER the dark top bar,
+// and the top bar covered the top of the side menu (the "New shipment" button was cut).
+test("the top bar stays on top of the map, and the side menu starts below the top bar, also after scrolling", async ({ browser }) => {
+  const page = await loginAs(browser, "0911000001");
+  await page.context().route(/tile\.openstreetmap\.org/, (r) => r.fulfill({ status: 200, contentType: "image/png", body: PNG }));
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/");
+  const map = page.locator(".leaflet-container");
+  await expect(map).toBeVisible();
+  // Map squares and lines do not react to the mouse, so the browser's "what is at this point" skips them.
+  // For this check only, make every part of the map react, so we really see what is drawn on top.
+  await page.addStyleTag({ content: ".leaflet-container * { pointer-events: auto !important; }" });
+  await expect.poll(() => page.locator(".leaflet-tile-loaded").count()).toBeGreaterThan(3);
+  const header = page.locator("header").first();
+  const menu = page.locator("aside").first();
+  const cta = menu.getByRole("link", { name: "New shipment" });
+
+  // What is drawn at a point: the element on top there.
+  const topAt = (x: number, y: number) => page.evaluate(([x, y]) => {
+    const el = document.elementFromPoint(x, y);
+    return el?.closest("header") ? "header" : el?.closest(".leaflet-container") ? "map" : el?.closest("aside") ? "menu" : el?.tagName ?? "none";
+  }, [x, y] as const);
+
+  for (const scroll of [0, 150, 300, 600]) {
+    await page.evaluate((y) => window.scrollTo(0, y), scroll);
+    await page.waitForTimeout(100);
+    const h = (await header.boundingBox())!;
+    const m = (await menu.boundingBox())!;
+    const b = (await cta.boundingBox())!;
+    // The menu (and its "New shipment" button) begins at or below the bottom of the top bar.
+    expect(m.y).toBeGreaterThanOrEqual(h.y + h.height - 1);
+    expect(b.y).toBeGreaterThanOrEqual(h.y + h.height - 1);
+    expect(await topAt(b.x + b.width / 2, b.y + b.height / 2)).toBe("menu");
+    // The top bar is always fully on screen.
+    expect(h.y).toBeGreaterThanOrEqual(0);
+    // Middle of the top bar, right side (where the name and buttons are): the top bar is on top, not the map.
+    expect(await topAt(1000, h.y + h.height / 2)).toBe("header");
+  }
+  // The map is under the top bar now: scroll so the map is right below the top, and check the top bar row.
+  await map.evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await page.evaluate(() => window.scrollBy(0, 60));
+  const h = (await header.boundingBox())!;
+  for (const x of [400, 700, 1000, 1200]) expect(await topAt(x, h.y + h.height / 2)).toBe("header");
+
+  // The demo banner (only on the demo website) stays on screen above the top bar and covers nothing.
+  const banner = page.getByTestId("demo-banner");
+  if (await banner.count()) {
+    const bb = (await banner.boundingBox())!;
+    expect(bb.y).toBe(0);
+    expect(h.y).toBeGreaterThanOrEqual(bb.y + bb.height - 1);
+  }
+});
+
+// After "Icons only" (the menu gets small), the map box gets wider. The map must learn its new size and fill
+// the new space (before, a gray strip was left on the right).
+test("the map fills its box after the side menu changes size", async ({ browser }) => {
+  const page = await loginAs(browser, "0911000001");
+  await page.context().route(/tile\.openstreetmap\.org/, (r) => r.fulfill({ status: 200, contentType: "image/png", body: PNG }));
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/");
+  const map = page.locator(".leaflet-container");
+  await expect(map).toBeVisible();
+  await expect.poll(() => page.locator(".leaflet-tile-loaded").count()).toBeGreaterThan(3);
+  const toggle = page.locator("aside").first().getByTitle(/Show icons only|Show full menu/);
+  // The map draws its lines on a picture that is 1.2 times the size the map THINKS it has.
+  // So: picture width / 1.2 = the width the map knows. It must be the same as the real box width.
+  const sizes = () => map.evaluate((el) => {
+    const svg = el.querySelector("svg");
+    return Math.abs(Number(svg?.getAttribute("width") ?? 0) / 1.2 - el.clientWidth);
+  });
+  expect(await sizes()).toBeLessThanOrEqual(2);
+  for (let i = 0; i < 2; i++) {
+    const before = await map.evaluate((el) => el.clientWidth);
+    await toggle.click(); // small menu, then full menu again (the test leaves it as it was)
+    await expect.poll(() => map.evaluate((el) => el.clientWidth)).not.toBe(before);
+    await expect.poll(sizes).toBeLessThanOrEqual(2);
+  }
+});

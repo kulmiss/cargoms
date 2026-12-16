@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import useSWR from "swr";
 import { Bell, ChevronDown, ChevronsLeft, ChevronsRight, LogOut, Menu, Moon, PanelLeft, Search, Sun, KeyRound, X, Package, User as UserIcon, UserCog } from "lucide-react";
 import { AppProvider, useApp, type AppData } from "./app-context";
@@ -90,10 +90,14 @@ function Frame({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div id="staff-look" className="min-h-screen">
-      {app.demo && <div className="bg-amber-400 px-3 py-1 text-center text-xs font-medium text-amber-950">This is the DEMO website. All data here is not real.</div>}
-      <Topbar onMenu={() => setMobileOpen(true)} onToggle={toggleMenu} onSearch={() => setSearchOpen(true)} />
-      <Sidebar collapsed={collapsed} onToggle={toggleMenu} onSearch={() => setSearchOpen(true)} className="hidden lg:flex lg:top-14" />
+    // --head = the height of the top part that stays on screen (demo banner + top bar).
+    // The side menu and other sticky boxes start below it, so nothing is covered.
+    <div id="staff-look" className="min-h-screen" style={{ "--head": app.demo ? "5rem" : "3.5rem" } as CSSProperties}>
+      <div className="sticky top-0 z-40">
+        {app.demo && <div data-testid="demo-banner" className="h-6 truncate bg-amber-400 px-3 text-center text-xs font-medium leading-6 text-amber-950">This is the DEMO website. All data here is not real.</div>}
+        <Topbar onMenu={() => setMobileOpen(true)} onToggle={toggleMenu} onSearch={() => setSearchOpen(true)} />
+      </div>
+      <Sidebar collapsed={collapsed} onToggle={toggleMenu} onSearch={() => setSearchOpen(true)} className="hidden lg:flex lg:top-[var(--head)]" />
       {mobileOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-slate-950/50" onClick={() => setMobileOpen(false)} />
@@ -204,7 +208,7 @@ function Topbar({ onMenu, onToggle, onSearch }: { onMenu: () => void; onToggle: 
   const { user, branding } = useApp();
   const icon = "relative rounded-lg p-2 text-slate-300 transition hover:bg-white/10 hover:text-white";
   return (
-    <header className="sticky top-0 z-40 flex h-14 items-center gap-1.5 border-b border-white/10 bg-[var(--topbar,#111827)] px-3 text-slate-200 sm:px-4">
+    <header className="flex h-14 items-center gap-1.5 border-b border-white/10 bg-[var(--topbar,#111827)] px-3 text-slate-200 sm:px-4">
       <button onClick={onMenu} className={clsx(icon, "lg:hidden")} aria-label="Open menu"><Menu className="h-5 w-5" /></button>
       <Link href="/" className="flex min-w-0 items-center gap-2.5 pr-1">
         <Logo />
