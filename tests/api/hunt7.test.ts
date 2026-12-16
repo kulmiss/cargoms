@@ -281,3 +281,14 @@ describe("R11-2 changing my own password", () => {
     expect((await call(b, "GET", "/auth/me")).status).toBe(401);
   });
 });
+
+// ---------------- Round 12 ----------------
+describe("R12-1 copying prices to a route inside one city", () => {
+  it("is refused, like typing prices for it", async () => {
+    const { branch } = await import("./helpers");
+    const o = await login(PHONES.owner);
+    const add = (await branch("Bole")).cityId, dir = (await branch("Dire Dawa Center")).cityId;
+    const r = await call(o, "POST", "/prices/copy", { fromCityId: add, toCityId: add, sourceFrom: add, sourceTo: dir });
+    expect(r.status).toBe(400);
+  });
+});
