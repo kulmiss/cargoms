@@ -88,10 +88,34 @@ export function crossSite(req: Request) {
   return !ours.some((h) => h && h.split(",")[0].trim() === host);
 }
 
+/** Forms send small JSON. Anything bigger than this is refused early (photos use the upload, not this). */
+export const MAX_JSON_BYTES = 1024 * 1024;
+
+/** Read the request text, but stop at MAX_JSON_BYTES (also when the sender does not say the size). */
+async function readSmall(req: Request): Promise<string> {
+  if (Number(req.headers.get("content-length") ?? 0) > MAX_JSON_BYTES) fail(413, "This is too big. Please send less.");
+  if (!req.body) return "";
+  const reader = req.body.getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_JSON_BYTES) {
+      await reader.cancel().catch(() => {});
+      fail(413, "This is too big. Please send less.");
+    }
+    parts.push(value);
+  }
+  return Buffer.concat(parts).toString("utf8");
+}
+
 export async function body<T>(req: Request, schema: ZodType<T>): Promise<T> {
+  const text = await readSmall(req);
   let data: unknown;
   try {
-    data = await req.json();
+    data = JSON.parse(text);
   } catch {
     fail(400, "Bad request.");
   }

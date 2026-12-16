@@ -1,11 +1,18 @@
 # Real system
 {$DOMAIN} {
 	encode zstd gzip
+	# Refuse very big requests before they reach the app. The biggest real one is a 6 MB photo.
+	request_body {
+		max_size 8MB
+	}
 	reverse_proxy app:3000
 }
 
 # Demo website (set DEMO_DOMAIN in .env, for example demo.yourcompany.com)
 {$DEMO_DOMAIN} {
 	encode zstd gzip
+	request_body {
+		max_size 8MB
+	}
 	reverse_proxy demo:3000
 }
