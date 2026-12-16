@@ -292,3 +292,32 @@ describe("R12-1 copying prices to a route inside one city", () => {
     expect(r.status).toBe(400);
   });
 });
+
+// ---------------- Money rules decided on 16 Dec 2026 ----------------
+describe("RULE-1 a refund comes out of the branch that took the money", () => {
+  it("the pickup branch in another country asks; the money goes back from the sending branch, in its money", async () => {
+    const { branch } = await import("./helpers");
+    const c = await login(PHONES.boleCounter);
+    const s = await mustSave(c, { to: "Mogadishu KM4" }); // sender pays in ETB at Bole
+    const km4Manager = await login("+252610000010");
+    const ask = await call(km4Manager, "POST", "/requests", { type: "REFUND", shipmentId: s.id, reason: "Customer asked" });
+    expect(ask.status).toBe(200);
+    const o = await login(PHONES.owner);
+    expect((await call(o, "POST", `/requests/${ask.data.request.id}`, { answer: "YES" })).status).toBe(200);
+    const back = (await shipment(s.id)).payments.find((p: { amount: number }) => p.amount < 0);
+    expect(back.branchId).toBe((await branch("Bole")).id);
+    expect(back.currency).toBe("ETB");
+  });
+});
+
+describe("RULE-2 a branch takes money only in its own country's money", () => {
+  it("a 'receiver pays' item to Somalia (USD) is paid in Mogadishu, not at the sending branch", async () => {
+    const { payType } = await import("./helpers");
+    const c = await login(PHONES.boleCounter);
+    const s = await mustSave(c, { to: "Mogadishu KM4", payer: "RECEIVER", extra: { currency: "USD" } });
+    const cash = await payType("Cash");
+    expect((await call(c, "POST", `/shipments/${s.id}/pay`, { paymentTypeId: cash.id })).status).toBe(400);
+    const mq = await login(PHONES.mogadishuCounter);
+    expect((await call(mq, "POST", `/shipments/${s.id}/pay`, { paymentTypeId: cash.id })).status).toBe(200);
+  });
+});

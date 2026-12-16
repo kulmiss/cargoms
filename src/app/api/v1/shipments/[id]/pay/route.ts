@@ -21,6 +21,9 @@ export const POST = route({ perm: "payments.take" }, async ({ req, user, params 
   if (due <= 0) fail(400, "This shipment is already paid.");
   // Money is taken at the worker's branch (receiver pays at the pickup branch).
   const branch = user.branchId && (user.branchId === sh.destBranchId || user.branchId === sh.originBranchId) ? (user.branchId === sh.destBranchId ? sh.destBranch : sh.originBranch) : sh.payer === "RECEIVER" ? sh.destBranch : sh.originBranch;
+  // Rule (16 Dec 2026): a branch takes money only in its own country's money type. A "receiver pays" item
+  // going to another country is priced in that country's money, so it is paid at the pickup branch.
+  if (!branch.city.country.currencies.includes(sh.currency)) fail(400, `${branch.name} cannot take ${sh.currency}. The receiver pays at the pickup branch (${sh.destBranch.name}). Or cancel and save the item again with "Sender pays".`);
   await checkPaymentType(data.paymentTypeId, branch.city.countryId, data.proofUrl);
   await db.$transaction(async (tx) => {
     // Mark it paid first. If two clicks come at the same moment, only one can do this.
