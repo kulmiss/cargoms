@@ -51,12 +51,12 @@ export async function seedDemoData(db: PrismaClient, ctx: { branches: Record<str
   const owner = await db.user.findFirst({ where: { role: { key: "owner" } } });
 
   // Customers
-  const customers: { id: string; phone: string; country: string }[] = [];
+  const customers: { id: string; phone: string; name: string; country: string }[] = [];
   for (let i = 0; i < 160; i++) {
     const country = pick(["ET", "ET", "ET", "ET", "SO", "KE"]);
     const phone = country === "ET" ? `+2519${int(10000000, 99999999)}` : country === "SO" ? `+25261${int(1000000, 9999999)}` : `+2547${int(10000000, 99999999)}`;
     const c = await db.customer.upsert({ where: { phone }, create: { phone, name: `${pick(FIRST)} ${pick(LAST)}` }, update: {} });
-    customers.push({ id: c.id, phone: c.phone, country });
+    customers.push({ id: c.id, phone: c.phone, name: c.name, country });
   }
 
   const now = Date.now();
@@ -139,7 +139,7 @@ export async function seedDemoData(db: PrismaClient, ctx: { branches: Record<str
         const notPicked = status === "READY" && d >= 15;
         const s = await db.shipment.create({
           data: {
-            code, status: status as never, originBranchId: o.id, destBranchId: dest.id, fromCityId: o.cityId, toCityId: dest.cityId, senderId: sender.id, receiverId: receiver.id, payer, currency,
+            code, status: status as never, originBranchId: o.id, destBranchId: dest.id, fromCityId: o.cityId, toCityId: dest.cityId, senderId: sender.id, receiverId: receiver.id, senderName: sender.name, receiverName: receiver.name, payer, currency,
             subtotal, discount, discountReason: discount ? "Loyal customer" : null, total, paid: payer === "SENDER" || status === "PICKED_UP", warnings: boxes.some((b) => b.description.startsWith("Medicine")) ? ["Box 1 may be a forbidden item: Drugs."] : [],
             batchId: status === "CANCELLED" ? null : batchId, createdById: w.id, createdAt: created, cancelReason: status === "CANCELLED" ? "Customer changed mind" : null,
             readyAt: after(["READY", "PICKED_UP"]) ? tIn : null, pickedUpAt: status === "PICKED_UP" ? tPick : null, pickedUpBy: status === "PICKED_UP" ? (rnd() < 0.9 ? "receiver" : `${pick(FIRST)} ${pick(LAST)} (approved by receiver)`) : null,

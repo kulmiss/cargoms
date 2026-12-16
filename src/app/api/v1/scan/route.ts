@@ -80,9 +80,9 @@ export const POST = route({ perm: ["scan.do", "trips.drive"], feature: "scan" },
   if (step === "AIRPORT_OUT" && sh.batchId && sh.batch?.status === "AT_BRANCH") {
     const all = await missingBoxes(sh.batchId, null);
     if (all.length && all.every((b) => b.out)) {
-      await markAtAirport(sh.batchId);
-      batchAtAirport = true;
-      await logActivity({ user, action: "batch.status", entity: "batch", entityId: sh.batchId, summary: `Batch ${sh.batch.code}: all boxes given to the airline`, before: { status: "AT_BRANCH" }, after: { status: "AT_AIRPORT" }, branchId: sh.originBranchId });
+      // Two last boxes scanned at the same moment: only one moves the batch (and logs it).
+      batchAtAirport = await markAtAirport(sh.batchId);
+      if (batchAtAirport) await logActivity({ user, action: "batch.status", entity: "batch", entityId: sh.batchId, summary: `Batch ${sh.batch.code}: all boxes given to the airline`, before: { status: "AT_BRANCH" }, after: { status: "AT_AIRPORT" }, branchId: sh.originBranchId });
     }
   }
   // Progress of the batch for this step
@@ -110,6 +110,7 @@ export const PUT = route({ perm: "scan.do", feature: "scan" }, async ({ req, use
   // Only branches in the arrival city (or people who see all branches) can finish the arrival.
   const { batch: b } = await loadBatch(batchId, user);
   if (!user.allBranches && user.cityId !== b.toCityId) fail(404, "Batch not found.");
+  if (b.status === "AT_BRANCH") fail(400, "This batch has not left the sending branch yet. You can finish the arrival after it comes.");
   const boxes = await missingBoxes(b.id, user.allBranches ? null : user.branchId);
   const missing = boxes.filter((x) => !x.branchIn);
   if (missing.length && user.branchId) await alertMissing(b.id, b.code, user.branchId, missing.length);

@@ -71,9 +71,15 @@ export async function alertMissing(batchId: string, code: string, branchId: stri
 
 /** The batch was given to the airline: batch, items and boxes move to "At airport". */
 export async function markAtAirport(batchId: string, at = new Date()) {
-  await db.$transaction([
-    db.batch.update({ where: { id: batchId }, data: { status: "AT_AIRPORT", atAirportAt: at } }),
-    db.shipment.updateMany({ where: { batchId, status: "IN_BATCH" }, data: { status: "AT_AIRPORT" } }),
-    db.box.updateMany({ where: { shipment: { batchId }, airportOutAt: null }, data: { airportOutAt: at } }),
-  ]);
+  return db.$transaction(async (tx) => {
+    // Lock the batch's items first, so a change that is being saved right now finishes before they leave
+    // (and a change that comes later sees "At airport" and is refused).
+    await tx.$executeRaw`SELECT id FROM "Shipment" WHERE "batchId" = ${batchId} FOR UPDATE`;
+    // Only one click (or the last scan) moves the batch.
+    const won = await tx.batch.updateMany({ where: { id: batchId, status: "AT_BRANCH" }, data: { status: "AT_AIRPORT", atAirportAt: at } });
+    if (!won.count) return false;
+    await tx.shipment.updateMany({ where: { batchId, status: "IN_BATCH" }, data: { status: "AT_AIRPORT" } });
+    await tx.box.updateMany({ where: { shipment: { batchId }, airportOutAt: null }, data: { airportOutAt: at } });
+    return true;
+  });
 }

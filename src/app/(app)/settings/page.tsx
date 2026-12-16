@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import useSWR from "swr";
 import { Plus, Upload, X } from "lucide-react";
 import { api, fetcher, upload } from "@/lib/client";
-import { Alert, Badge, Button, DataList, Field, Input, Modal, PageHeader, Select, Skeleton, Tabs, Textarea, Toggle, useToast, Checkbox } from "@/components/ui";
+import { Alert, Badge, Button, Field, Input, Modal, PageHeader, Select, Skeleton, Tabs, Textarea, Toggle, useToast, Checkbox } from "@/components/ui";
+import { DataTable } from "@/components/data-table";
 
 type Tab = "branding" | "rules" | "messages" | "payments";
 
@@ -158,20 +159,15 @@ function PaymentTypes() {
     try { await api(`/payment-types/${id}`, { method: "PATCH", body }); mutate(); } catch (e: any) { toast.error(e.message); }
   };
   return (
-    <div className="card">
-      <div className="flex items-center gap-2 border-b border-slate-200 p-3 dark:border-slate-800">
-        <span className="text-sm text-slate-500">Ways customers can pay. Mobile money and bank need a photo of the proof.</span>
-        <Button className="ml-auto" icon={<Plus className="h-4 w-4" />} onClick={() => setOpen(true)}>Add</Button>
-      </div>
-      {!data ? <Skeleton /> : (
-        <DataList rows={data.types} columns={[
-          { key: "name", label: "Name", mobile: "title", render: (t: any) => t.name },
-          { key: "kind", label: "Type", render: (t: any) => <Badge color={t.kind === "CASH" ? "green" : t.kind === "MOBILE" ? "blue" : "purple"}>{t.kind === "CASH" ? "Cash" : t.kind === "MOBILE" ? "Mobile money" : "Bank transfer"}</Badge> },
+    <>
+      <p className="mb-3 text-sm text-slate-500">Ways customers can pay. Mobile money and bank need a photo of the proof.</p>
+        <DataTable id="payment-types" rows={data?.types} search={{ placeholder: "Search payment types" }} actions={<Button icon={<Plus className="h-4 w-4" />} onClick={() => setOpen(true)}>Add</Button>} columns={[
+          { key: "name", label: "Name", mobile: "title", canHide: false, sort: (t: any) => t.name, text: (t: any) => `${t.name} ${t.country?.name ?? ""}`, render: (t: any) => t.name },
+          { key: "kind", label: "Type", sort: (t: any) => t.kind, render: (t: any) => <Badge color={t.kind === "CASH" ? "green" : t.kind === "MOBILE" ? "blue" : "purple"}>{t.kind === "CASH" ? "Cash" : t.kind === "MOBILE" ? "Mobile money" : "Bank transfer"}</Badge> },
           { key: "country", label: "Country", render: (t: any) => t.country?.name ?? "All countries" },
           { key: "photo", label: "Needs photo", render: (t: any) => <Toggle checked={t.needsPhoto} onChange={(v) => patch(t.id, { needsPhoto: v })} /> },
           { key: "on", label: "In use", render: (t: any) => <Toggle checked={t.active} onChange={(v) => patch(t.id, { active: v })} /> },
         ]} />
-      )}
       <Modal open={open} onClose={() => setOpen(false)} title="Add payment type" footer={<Button loading={busy} onClick={async () => { setBusy(true); try { await api("/payment-types", { body: { ...f, countryId: f.countryId || null } }); setOpen(false); setF({ name: "", kind: "MOBILE", countryId: "", needsPhoto: true }); mutate(); toast.ok("Saved."); } catch (e: any) { toast.error(e.message); } finally { setBusy(false); } }}>Save</Button>}>
         <div className="space-y-3">
           <Field label="Name"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="telebirr" autoFocus /></Field>
@@ -191,6 +187,6 @@ function PaymentTypes() {
           <Checkbox label="Worker must take a photo of the payment proof" checked={f.needsPhoto} onChange={(v) => setF({ ...f, needsPhoto: v })} />
         </div>
       </Modal>
-    </div>
+    </>
   );
 }

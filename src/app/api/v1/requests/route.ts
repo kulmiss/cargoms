@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { route, body, query, fail } from "@/lib/api";
 import { db } from "@/lib/db";
+import { itemNames } from "@/modules/shipments/service";
 import { can, canSeeBranch } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
 import { addAlert } from "@/lib/alerts";
@@ -13,17 +14,18 @@ export const GET = route({ perm: ["requests.decide", "requests.ask"], feature: "
   if (!user.allBranches) where.branchId = user.branchId ?? "__none__";
   const st = q.get("status");
   if (st) where.status = st;
-  const rows = await db.ownerRequest.findMany({ where, orderBy: { createdAt: "desc" }, take: 200, include: { shipment: { select: { id: true, code: true, currency: true, total: true, status: true, sender: { select: { name: true, phone: true } }, receiver: { select: { name: true, phone: true } } } } } });
+  const rows = await db.ownerRequest.findMany({ where, orderBy: { createdAt: "desc" }, take: 200, include: { shipment: { select: { id: true, code: true, currency: true, total: true, status: true, senderName: true, receiverName: true, sender: { select: { name: true, phone: true } }, receiver: { select: { name: true, phone: true } } } } } });
   const branches = Object.fromEntries((await db.branch.findMany({ select: { id: true, name: true } })).map((b) => [b.id, b.name]));
-  return { requests: rows.map((r) => ({ ...r, amount: r.amount == null ? null : toNum(r.amount), branchName: branches[r.branchId], shipment: { ...r.shipment, total: toNum(r.shipment.total) } })), canDecide: can(user, "requests.decide") };
+  return { requests: rows.map((r) => ({ ...r, amount: r.amount == null ? null : toNum(r.amount), branchName: branches[r.branchId], shipment: { ...itemNames(r.shipment), total: toNum(r.shipment.total) } })), canDecide: can(user, "requests.decide") };
 });
 
-const Schema = z.object({ type: z.enum(["REFUND", "RETURN"]), shipmentId: z.string(), reason: z.string().trim().min(3, "Please write the reason.") });
+const Schema = z.object({ type: z.enum(["REFUND", "RETURN"]), shipmentId: z.string(), reason: z.string().trim().min(3, "Please write the reason.").max(500, "The reason is too long (500 letters max).") });
 
 export const POST = route({ perm: "requests.ask", feature: "requests" }, async ({ req, user }) => {
   const d = await body(req, Schema);
   const s = await db.shipment.findUnique({ where: { id: d.shipmentId }, include: { payments: true } });
   if (!s || !(canSeeBranch(user, s.originBranchId) || canSeeBranch(user, s.destBranchId))) fail(404, "Shipment not found.");
+  if (["PICKED_UP", "CANCELLED", "RETURNED"].includes(s!.status)) fail(400, "This item is picked up, cancelled or returned. You cannot ask the owner about it now.");
   if (await db.ownerRequest.findFirst({ where: { shipmentId: s!.id, type: d.type, status: "WAITING" } })) fail(400, "There is already a question waiting for the owner about this.");
   const paid = round2(s!.payments.reduce((t, p) => t + toNum(p.amount), 0));
   if (d.type === "REFUND" && paid <= 0) fail(400, "Nothing was paid, so there is nothing to give back.");

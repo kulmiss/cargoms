@@ -117,6 +117,8 @@ export async function createShipment(user: CurrentUser, input: ShipmentInput) {
         toCityId: d.cityId,
         senderId: sender.id,
         receiverId: receiver.id,
+        senderName: input.sender.name,
+        receiverName: input.receiver.name,
         payer: input.payer,
         currency: input.currency,
         subtotal,
@@ -158,9 +160,18 @@ export function shipmentScope(user: CurrentUser): Prisma.ShipmentWhereInput {
   return { OR: [{ originBranchId: b }, { destBranchId: b }] };
 }
 
-export function publicShipment(s: FullShipment) {
+/** Show the names saved on the item (not the newest name of the customer). Old rows without a saved name use the customer name. */
+export function itemNames<T extends { senderName?: string; receiverName?: string; sender?: { name: string } | null; receiver?: { name: string } | null }>(s: T): T {
   return {
     ...s,
+    ...(s.sender ? { sender: { ...s.sender, name: s.senderName || s.sender.name } } : {}),
+    ...(s.receiver ? { receiver: { ...s.receiver, name: s.receiverName || s.receiver.name } } : {}),
+  };
+}
+
+export function publicShipment(s: FullShipment) {
+  return {
+    ...itemNames(s),
     subtotal: toNum(s.subtotal),
     discount: toNum(s.discount),
     total: toNum(s.total),

@@ -3,11 +3,11 @@ import { route, body, fail } from "@/lib/api";
 import { db } from "@/lib/db";
 import { canSeeBranch, forgetSessions } from "@/lib/auth";
 import { logActivity, diff } from "@/lib/activity";
-import { checkWorker } from "@/modules/workers/service";
+import { checkWorker, checkTarget } from "@/modules/workers/service";
 
 const Schema = z.object({
-  name: z.string().min(2).optional(),
-  phone: z.string().min(5).optional(),
+  name: z.string().trim().min(2).max(100, "The name is too long (100 letters max).").optional(),
+  phone: z.string().min(5).max(30).optional(),
   roleId: z.string().optional(),
   branchId: z.string().nullable().optional(),
   active: z.boolean().optional(),
@@ -27,6 +27,7 @@ export const PATCH = route({ perm: "users.manage" }, async ({ req, user, params 
   const before = await db.user.findUniqueOrThrow({ where: { id: params.id }, include: { role: true } });
   if (before.role.isSuperAdmin && !user.isSuperAdmin) fail(403, "Only the super admin can change this account.");
   if (!canSeeBranch(user, before.branchId)) fail(404, "Worker not found.");
+  if (before.id !== user.id) checkTarget(user, before.role);
   if (data.branchId !== undefined && !canSeeBranch(user, data.branchId)) fail(403, "You can only move workers inside your own branch.");
   if (before.id === user.id && data.active === false) fail(400, "You cannot turn off your own account.");
   const merged = { phone: data.phone, roleId: data.roleId ?? before.roleId, branchId: data.branchId !== undefined ? data.branchId : before.branchId };

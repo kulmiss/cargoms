@@ -1,11 +1,11 @@
 import { ShipmentStatus, type Prisma } from "@prisma/client";
-import { route, body, query, fail } from "@/lib/api";
+import { route, body, query, fail, dayParam } from "@/lib/api";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
-import { cleanPhone } from "@/lib/phone";
+import { searchDigits } from "@/lib/phone";
 import { toNum } from "@/lib/money";
 import { ShipmentSchema } from "@/modules/shipments/schema";
-import { createShipment, shipmentScope } from "@/modules/shipments/service";
+import { createShipment, shipmentScope, itemNames } from "@/modules/shipments/service";
 import { notifySaved } from "@/modules/messages/notify";
 import { boxCounts } from "@/modules/shipments/counts";
 import { forgetSessions } from "@/lib/auth";
@@ -29,42 +29,59 @@ export const GET = route({ perm: "shipments.view" }, async ({ req, user }) => {
   if (q.get("unpaid") === "1") and.push({ paid: false, status: { notIn: ["CANCELLED", "RETURNED"] } });
   if (q.get("archived") !== "1" && !q.get("q")) and.push({ archived: false });
   const from = q.get("from"), to = q.get("to");
-  if (from && !/^\d{4}-\d{2}-\d{2}$/.test(from)) fail(400, "Bad date.");
-  if (to && !/^\d{4}-\d{2}-\d{2}$/.test(to)) fail(400, "Bad date.");
-  if (from) and.push({ createdAt: { gte: new Date(from) } });
-  if (to) and.push({ createdAt: { lte: new Date(to + "T23:59:59Z") } });
+  if (from) and.push({ createdAt: { gte: dayParam(from) } });
+  if (to) and.push({ createdAt: { lte: dayParam(to, true) } });
   const s = q.get("q")?.trim();
   if (s) {
-    const digits = cleanPhone(s).replace("+", "");
+    const digits = searchDigits(s);
     const isPhone = digits.length >= 4 && /^[\d\s+-]+$/.test(s);
-    and.push({
-      OR: [
-        { code: { contains: s.toUpperCase() } },
-        ...(isPhone ? [{ sender: { phone: { contains: digits } } }, { receiver: { phone: { contains: digits } } }] : [{ sender: { name: { contains: s, mode: "insensitive" as const } } }, { receiver: { name: { contains: s, mode: "insensitive" as const } } }]),
-      ],
-    });
+    let byPerson: Prisma.ShipmentWhereInput[];
+    if (isPhone) {
+      // Phones live on the customer. Speed: find the people first (small table, indexed), then their items by index.
+      // If very many people match, use the slow way (always right).
+      const LIMIT = 2000;
+      const person: Prisma.CustomerWhereInput = { phone: { contains: digits } };
+      const people = (await db.customer.findMany({ where: person, select: { id: true }, take: LIMIT + 1 })).map((c) => c.id);
+      byPerson = people.length > LIMIT
+        ? [{ sender: person }, { receiver: person }]
+        : people.length ? [{ senderId: { in: people } }, { receiverId: { in: people } }] : [];
+    } else {
+      // Names: the names saved on each item (indexed for search).
+      byPerson = [{ senderName: { contains: s, mode: "insensitive" } }, { receiverName: { contains: s, mode: "insensitive" } }];
+    }
+    and.push({ OR: [{ code: { contains: s.toUpperCase() } }, ...byPerson] });
   }
   const page = Math.max(1, Math.floor(Number(q.get("page"))) || 1);
   const take = Math.min(100, Math.max(1, Math.floor(Number(q.get("take"))) || 50));
   const where = { AND: and };
+  // Sort: ?sort=code|createdAt|total|status|sender|receiver&order=asc|desc (newest first if not given).
+  const order: Prisma.SortOrder = q.get("order") === "asc" ? "asc" : "desc";
+  const SORTS: Record<string, Prisma.ShipmentOrderByWithRelationInput> = {
+    code: { code: order }, createdAt: { createdAt: order }, total: { total: order }, status: { status: order },
+    sender: { senderName: order }, receiver: { receiverName: order },
+  };
+  const sortBy = q.get("sort");
+  if (sortBy && !SORTS[sortBy]) fail(400, "Unknown sort.");
   const [rows, total] = await Promise.all([
     db.shipment.findMany({
       where,
-      orderBy: { createdAt: "desc" },
+      orderBy: sortBy ? [SORTS[sortBy], { createdAt: "desc" }, { id: "asc" }] : [{ createdAt: "desc" }, { id: "asc" }],
       skip: (page - 1) * take,
       take,
       select: {
         id: true, code: true, status: true, payer: true, currency: true, total: true, paid: true, createdAt: true, readyAt: true, notPickedUpAt: true, lateAlertAt: true, warnings: true,
         originBranch: { select: { id: true, name: true, city: { select: { code: true, name: true } } } },
         destBranch: { select: { id: true, name: true, city: { select: { code: true, name: true } } } },
+        senderName: true, receiverName: true,
         sender: { select: { name: true, phone: true } },
         receiver: { select: { name: true, phone: true } },
+        batch: { select: { id: true, code: true } },
       },
     }),
     db.shipment.count({ where }),
   ]);
   const boxes = await boxCounts(rows.map((r) => r.id));
-  return { shipments: rows.map((r) => ({ ...r, total: toNum(r.total), _count: { boxes: boxes[r.id] ?? 0 } })), total, page, pages: Math.ceil(total / take) };
+  return { shipments: rows.map((r) => ({ ...itemNames(r), total: toNum(r.total), _count: { boxes: boxes[r.id] ?? 0 } })), total, page, pages: Math.ceil(total / take) };
 });
 
 export const POST = route({ perm: "shipments.create" }, async ({ req, user }) => {

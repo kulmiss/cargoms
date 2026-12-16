@@ -292,6 +292,10 @@ model Shipment {
   sender         Customer       @relation("sender", fields: [senderId], references: [id])
   receiverId     String
   receiver       Customer       @relation("receiver", fields: [receiverId], references: [id])
+  // The names typed for THIS item. The customer record keeps the newest name (to fill the form),
+  // but an item always shows the names it was saved with (the receiver's ID is checked against it).
+  senderName     String         @default("")
+  receiverName   String         @default("")
   payer          String // SENDER or RECEIVER
   currency       String
   subtotal       Decimal        @db.Decimal(14, 2)

@@ -4,7 +4,8 @@ import useSWR from "swr";
 import { Plus, Building2, Pencil, Power } from "lucide-react";
 import { api, fetcher } from "@/lib/client";
 import { useApp } from "@/components/app-context";
-import { Badge, Button, DataList, Empty, Field, Input, Modal, PageHeader, Select, Skeleton, Tabs, SearchBox, useToast, Textarea, Alert } from "@/components/ui";
+import { Badge, Button, Empty, Field, Input, Modal, PageHeader, Select, Tabs, useToast, Textarea, Alert } from "@/components/ui";
+import { DataTable } from "@/components/data-table";
 
 type Tab = "branches" | "cities" | "countries";
 
@@ -29,9 +30,9 @@ function Branches() {
   const { can } = useApp();
   const [edit, setEdit] = useState<any | null>(null);
   const [off, setOff] = useState<any | null>(null);
-  const [q, setQ] = useState("");
+  const [status, setStatus] = useState("");
   const toast = useToast();
-  const list = (data?.branches ?? []).filter((b: any) => !q || `${b.name} ${b.city.name} ${b.address}`.toLowerCase().includes(q.toLowerCase()));
+  const list = data?.branches.filter((b: any) => !status || (status === "on") === b.active);
 
   const turnOn = async (b: any) => {
     try {
@@ -44,22 +45,23 @@ function Branches() {
   };
 
   return (
-    <div className="card">
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 p-3 dark:border-slate-800">
-        <SearchBox value={q} onChange={setQ} placeholder="Search branches" className="w-full sm:w-72" />
-        {can("branches.manage") && <Button className="ml-auto" icon={<Plus className="h-4 w-4" />} onClick={() => setEdit({})} disabled={!cities?.cities?.length}>Add branch</Button>}
-      </div>
-      {!data ? <Skeleton /> : (
-        <DataList
+    <>
+        <DataTable
+          id="branches"
           rows={list}
+          search={{ placeholder: "Search branches" }}
+          filters={<Select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status"><option value="">ON and OFF</option><option value="on">ON only</option><option value="off">OFF only</option></Select>}
+          activeFilters={status ? 1 : 0}
+          onClearFilters={() => setStatus("")}
+          actions={can("branches.manage") && <Button icon={<Plus className="h-4 w-4" />} onClick={() => setEdit({})} disabled={!cities?.cities?.length}>Add branch</Button>}
           empty={<Empty icon={<Building2 className="h-8 w-8" />} title="No branches yet" text={cities?.cities?.length ? "Add the first branch." : "First add a country and a city."} />}
           columns={[
-            { key: "name", label: "Branch", mobile: "title", render: (b: any) => <span className="font-medium">{b.name}</span> },
-            { key: "city", label: "City", render: (b: any) => `${b.city.name} (${b.city.code}), ${b.city.country.name}` },
+            { key: "name", label: "Branch", mobile: "title", canHide: false, sort: (b: any) => b.name, text: (b: any) => `${b.name} ${b.city.name} ${b.city.code} ${b.address} ${b.phone ?? ""}`, render: (b: any) => <span className="font-medium">{b.name}</span> },
+            { key: "city", label: "City", sort: (b: any) => b.city.name, render: (b: any) => `${b.city.name} (${b.city.code}), ${b.city.country.name}` },
             { key: "address", label: "Address", render: (b: any) => b.address || "—" },
             { key: "phone", label: "Phone", render: (b: any) => b.phone || "—" },
-            { key: "workers", label: "Workers", render: (b: any) => b._count.users },
-            { key: "status", label: "Status", mobile: "sub", render: (b: any) => (b.active ? <Badge color="green">ON</Badge> : <Badge color="red" >OFF</Badge>) },
+            { key: "workers", label: "Workers", sort: (b: any) => b._count.users, render: (b: any) => b._count.users },
+            { key: "status", label: "Status", mobile: "sub", sort: (b: any) => (b.active ? 0 : 1), render: (b: any) => (b.active ? <Badge color="green" dot>ON</Badge> : <Badge color="red" dot>OFF</Badge>) },
             ...(can("branches.manage")
               ? [{ key: "act", label: "", className: "text-right", render: (b: any) => (
                   <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
@@ -70,10 +72,9 @@ function Branches() {
               : []),
           ]}
         />
-      )}
       {edit && <BranchForm branch={edit} cities={cities?.cities ?? []} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); mutate(); }} />}
       {off && <TurnOff branch={off} onClose={() => setOff(null)} onDone={() => { setOff(null); mutate(); }} />}
-    </div>
+    </>
   );
 }
 
@@ -159,21 +160,19 @@ function Cities() {
     }
   };
   return (
-    <div className="card">
-      <div className="flex border-b border-slate-200 p-3 dark:border-slate-800">
-        <Button className="ml-auto" icon={<Plus className="h-4 w-4" />} onClick={() => setOpen(true)} disabled={!c?.countries?.length}>Add city</Button>
-      </div>
-      {!data ? <Skeleton /> : (
-        <DataList
-          rows={data.cities}
+    <>
+        <DataTable
+          id="cities"
+          rows={data?.cities}
+          search={{ placeholder: "Search cities" }}
+          actions={<Button icon={<Plus className="h-4 w-4" />} onClick={() => setOpen(true)} disabled={!c?.countries?.length}>Add city</Button>}
           empty={<Empty title="No cities yet" text={c?.countries?.length ? "Add the first city." : "First add a country."} />}
           columns={[
-            { key: "code", label: "Code", render: (x: any) => <Badge color="blue">{x.code}</Badge> },
-            { key: "name", label: "City", mobile: "title", render: (x: any) => x.name },
-            { key: "country", label: "Country", render: (x: any) => x.country.name },
+            { key: "code", label: "Code", sort: (x: any) => x.code, text: (x: any) => `${x.code} ${x.name} ${x.country.name}`, render: (x: any) => <Badge color="blue">{x.code}</Badge> },
+            { key: "name", label: "City", mobile: "title", canHide: false, sort: (x: any) => x.name, render: (x: any) => x.name },
+            { key: "country", label: "Country", sort: (x: any) => x.country.name, render: (x: any) => x.country.name },
           ]}
         />
-      )}
       <Modal open={open} onClose={() => setOpen(false)} title="Add city" footer={<Button loading={busy} onClick={save}>Save</Button>}>
         <div className="space-y-3">
           <Field label="City name"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Addis Ababa" autoFocus /></Field>
@@ -185,7 +184,7 @@ function Cities() {
           </Field>
         </div>
       </Modal>
-    </div>
+    </>
   );
 }
 
@@ -215,24 +214,21 @@ function Countries() {
     }
   };
   return (
-    <div className="card">
-      <div className="flex items-center border-b border-slate-200 p-3 dark:border-slate-800">
-        <span className="text-sm text-slate-500">Only the super admin can add countries.</span>
-        <Button className="ml-auto" icon={<Plus className="h-4 w-4" />} onClick={() => setOpen(true)}>Add country</Button>
-      </div>
-      {!data ? <Skeleton /> : (
-        <DataList
-          rows={data.countries}
+    <>
+        <DataTable
+          id="countries"
+          rows={data?.countries}
+          search={{ placeholder: "Search countries" }}
+          actions={<><span className="text-sm text-slate-500">Only the super admin can add countries.</span><Button icon={<Plus className="h-4 w-4" />} onClick={() => setOpen(true)}>Add country</Button></>}
           empty={<Empty title="No countries yet" text="Add the first country, for example Ethiopia." />}
           columns={[
-            { key: "name", label: "Country", mobile: "title", render: (x: any) => x.name },
+            { key: "name", label: "Country", mobile: "title", canHide: false, sort: (x: any) => x.name, text: (x: any) => `${x.name} ${x.phoneCode} ${x.currencies.join(" ")} ${x.timeZone}`, render: (x: any) => x.name },
             { key: "phone", label: "Phone", render: (x: any) => `${x.phoneCode} + ${x.phoneLength} numbers` },
             { key: "money", label: "Money", render: (x: any) => x.currencies.join(", ") },
-            { key: "tz", label: "Time zone", render: (x: any) => x.timeZone },
-            { key: "cities", label: "Cities", render: (x: any) => x.cities.length },
+            { key: "tz", label: "Time zone", sort: (x: any) => x.timeZone, render: (x: any) => x.timeZone },
+            { key: "cities", label: "Cities", sort: (x: any) => x.cities.length, render: (x: any) => x.cities.length },
           ]}
         />
-      )}
       <Modal open={open} onClose={() => setOpen(false)} title="Add country" footer={<Button loading={busy} onClick={save} disabled={!f}>Save</Button>}>
         <div className="space-y-3">
           <Field label="Pick a country">
@@ -251,6 +247,6 @@ function Countries() {
           )}
         </div>
       </Modal>
-    </div>
+    </>
   );
 }

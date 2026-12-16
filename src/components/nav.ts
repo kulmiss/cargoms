@@ -3,26 +3,37 @@ import { Home, PackagePlus, Package, HandHelping, ScanLine, PlaneLanding, Plane,
 export type NavItem = { href: string; label: string; icon: typeof Home; perm?: string | string[]; feature?: string; key?: string };
 export type NavGroup = { label: string; items: NavItem[] };
 
+// The side menu. "New shipment" is the big blue button on top of the menu (see shell.tsx).
 export const NAV: NavGroup[] = [
   {
-    label: "Daily work",
+    label: "Shipments",
     items: [
       { href: "/", label: "Home", icon: Home },
       { href: "/shipments/new", label: "New shipment", icon: PackagePlus, perm: "shipments.create", key: "N" },
       { href: "/shipments", label: "Shipments", icon: Package, perm: "shipments.view" },
       { href: "/pickup", label: "Pick up", icon: HandHelping, perm: "pickup.do", feature: "pickup" },
+      { href: "/customers", label: "Customers", icon: Users, perm: "customers.view", feature: "customers" },
+    ],
+  },
+  {
+    label: "Moving goods",
+    items: [
       { href: "/trips", label: "My trips", icon: Truck, perm: "trips.drive", feature: "drivers" },
       { href: "/scan", label: "Scan", icon: ScanLine, perm: ["scan.do", "trips.drive"], feature: "scan" },
       { href: "/incoming", label: "Coming to my branch", icon: PlaneLanding, perm: "batches.view", feature: "incoming" },
       { href: "/batches", label: "Flight batches", icon: Plane, perm: ["batches.view", "batches.manage"], feature: "batches" },
+    ],
+  },
+  {
+    label: "Money",
+    items: [
       { href: "/money-check", label: "Money check", icon: Wallet, perm: ["moneycheck.do", "moneycheck.view"], feature: "money_check" },
-      { href: "/customers", label: "Customers", icon: Users, perm: "customers.view", feature: "customers" },
+      { href: "/requests", label: "Refunds and returns", icon: Inbox, perm: ["requests.decide", "requests.ask"], feature: "requests" },
     ],
   },
   {
     label: "Owner",
     items: [
-      { href: "/requests", label: "Refunds and returns", icon: Inbox, perm: ["requests.decide", "requests.ask"], feature: "requests" },
       { href: "/reports", label: "Reports", icon: BarChart3, perm: "reports.view", feature: "reports" },
       { href: "/messages", label: "Messages", icon: MessageSquare, perm: "messages.view", feature: "messages" },
       { href: "/watchdog", label: "Watchdog", icon: ShieldAlert, perm: "watchdog.view", feature: "watchdog" },

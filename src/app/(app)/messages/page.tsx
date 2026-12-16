@@ -1,10 +1,11 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import useSWR from "swr";
 import { Send, MessageSquare, CheckCircle2, XCircle } from "lucide-react";
 import { api, fetcher } from "@/lib/client";
 import { useApp } from "@/components/app-context";
-import { Alert, Badge, Button, DataList, Empty, Field, Input, Modal, PageHeader, Select, Skeleton, Stat, useToast } from "@/components/ui";
+import { Alert, Badge, Button, Empty, Field, Input, Modal, PageHeader, Select, Stat, useToast } from "@/components/ui";
+import { DataTable, useTableState } from "@/components/data-table";
 import { ShipmentPanel } from "@/modules/shipments/detail";
 
 const KIND: Record<string, string> = { SAVED_SENDER: "Saved → sender", SAVED_RECEIVER: "Saved → receiver", READY: "Ready → receiver", PICKED_UP: "Picked up → sender", TEST: "Test" };
@@ -15,10 +16,14 @@ export default function MessagesPage() {
   const [status, setStatus] = useState("");
   const [kind, setKind] = useState("");
   const [page, setPage] = useState(1);
+  const [q, setQ] = useState("");
+  const [deb, setDeb] = useState("");
+  useEffect(() => { const t = setTimeout(() => setDeb(q.trim()), 250); return () => clearTimeout(t); }, [q]);
+  const table = useTableState("messages");
   const [openId, setOpenId] = useState<string | null>(null);
   const [test, setTest] = useState(false);
   const { data: stats } = useSWR("/messages/stats", fetcher);
-  const { data, mutate } = useSWR(`/messages?status=${status}&kind=${kind}&page=${page}`, fetcher, { keepPreviousData: true });
+  const { data, mutate } = useSWR(`/messages?${new URLSearchParams({ status, kind, page: String(page), take: String(table.size), q: deb })}`, fetcher, { keepPreviousData: true });
   const toast = useToast();
   const now = stats?.months?.[0];
   const resend = async (id: string) => {
@@ -51,30 +56,30 @@ export default function MessagesPage() {
           </table>
         </div>
       )}
-      <div className="card">
-        <div className="flex flex-wrap gap-2 border-b border-slate-200 p-3 dark:border-slate-800">
-          <Select className="w-44" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}><option value="">All statuses</option>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</Select>
-          <Select className="w-52" value={kind} onChange={(e) => { setKind(e.target.value); setPage(1); }}><option value="">All messages</option>{Object.entries(KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
-        </div>
-        {!data ? <Skeleton /> : (
-          <DataList rows={data.messages} empty={<Empty icon={<MessageSquare className="h-8 w-8" />} title="No messages" />} columns={[
-            { key: "when", label: "When", render: (m: any) => date(m.createdAt, true) },
-            { key: "kind", label: "Message", mobile: "title", render: (m: any) => KIND[m.kind] ?? m.kind },
-            { key: "code", label: "Code", render: (m: any) => (m.shipment ? <button className="font-mono hover:underline" onClick={() => setOpenId(m.shipment.id)}>{m.shipment.code}</button> : "—") },
-            { key: "to", label: "To", render: (m: any) => m.to },
-            { key: "via", label: "Via", render: (m: any) => (m.channel === "WHATSAPP" ? "WhatsApp" : m.channel === "SMS" ? "SMS" : "—") },
-            { key: "st", label: "Status", mobile: "sub", render: (m: any) => <span title={m.error ?? ""}><Badge color={STATUS[m.status]?.color ?? "gray"}>{STATUS[m.status]?.label ?? m.status}</Badge></span> },
-            { key: "err", label: "Note", render: (m: any) => <span className="text-xs text-slate-500">{m.error ?? ""}</span> },
-            { key: "act", label: "", render: (m: any) => can("messages.resend") && m.kind !== "TEST" && <Button size="sm" variant="ghost" onClick={() => resend(m.id)}>Resend</Button> },
-          ]} />
-        )}
-        {data && data.pages > 1 && (
-          <div className="flex items-center justify-between border-t border-slate-200 p-3 text-sm dark:border-slate-800">
-            <span className="text-slate-500">Page {data.page} of {data.pages}</span>
-            <div className="flex gap-2"><Button size="sm" variant="secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>Back</Button><Button size="sm" variant="secondary" disabled={page >= data.pages} onClick={() => setPage(page + 1)}>Next</Button></div>
-          </div>
-        )}
-      </div>
+      <DataTable
+        id="messages"
+        state={table}
+        rows={data?.messages}
+        server={{ total: data?.total ?? 0, page, onPage: setPage }}
+        search={{ value: q, onChange: (v) => { setQ(v); setPage(1); }, placeholder: "Phone or item code" }}
+        filters={<>
+          <Select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} aria-label="Status"><option value="">All statuses</option>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</Select>
+          <Select value={kind} onChange={(e) => { setKind(e.target.value); setPage(1); }} aria-label="Message"><option value="">All messages</option>{Object.entries(KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
+        </>}
+        activeFilters={(status ? 1 : 0) + (kind ? 1 : 0)}
+        onClearFilters={() => { setStatus(""); setKind(""); setPage(1); }}
+        empty={<Empty icon={<MessageSquare className="h-8 w-8" />} title="No messages" />}
+        columns={[
+          { key: "when", label: "When", render: (m: any) => <span className="whitespace-nowrap">{date(m.createdAt, true)}</span> },
+          { key: "kind", label: "Message", mobile: "title", canHide: false, render: (m: any) => KIND[m.kind] ?? m.kind },
+          { key: "code", label: "Code", render: (m: any) => (m.shipment ? <button className="font-mono text-brand hover:underline" onClick={() => setOpenId(m.shipment.id)}>{m.shipment.code}</button> : "—") },
+          { key: "to", label: "To", render: (m: any) => m.to },
+          { key: "via", label: "Via", render: (m: any) => (m.channel === "WHATSAPP" ? "WhatsApp" : m.channel === "SMS" ? "SMS" : "—") },
+          { key: "st", label: "Status", mobile: "sub", render: (m: any) => <span title={m.error ?? ""}><Badge color={STATUS[m.status]?.color ?? "gray"} dot>{STATUS[m.status]?.label ?? m.status}</Badge></span> },
+          { key: "err", label: "Note", render: (m: any) => <span className="text-xs text-slate-500">{m.error ?? ""}</span> },
+          { key: "act", label: "", render: (m: any) => can("messages.resend") && m.kind !== "TEST" && <Button size="sm" variant="ghost" onClick={() => resend(m.id)}>Resend</Button> },
+        ]}
+      />
       {test && <TestModal onClose={() => setTest(false)} />}
       {openId && <ShipmentPanel id={openId} onClose={() => setOpenId(null)} />}
     </div>

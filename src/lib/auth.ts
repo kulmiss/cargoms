@@ -50,7 +50,10 @@ export async function createSession(userId: string, ua = "", ip = "") {
 }
 
 // Short copy of sessions so each click does not hit the database.
-const sessionCache = new Map<string, { at: number; user: CurrentUser }>();
+// It is kept on globalThis: pages and API parts of the app load their own copy of this file,
+// and each copy must see the same list. Otherwise a turned-off worker or a changed role still worked on pages for 4 seconds.
+const g = globalThis as unknown as { __cargomsSessions?: Map<string, { at: number; user: CurrentUser }> };
+const sessionCache = (g.__cargomsSessions ??= new Map<string, { at: number; user: CurrentUser }>());
 const CACHE_MS = 4000;
 
 export function forgetSessions(userId?: string) {

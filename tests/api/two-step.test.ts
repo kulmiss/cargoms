@@ -78,7 +78,7 @@ describe("two-step login: the code step", () => {
     expect(first.status).toBe(200);
     const again = await codeStep((await passwordStep(o.phone, o.password)).data.ticket, code);
     expect(again.status).toBe(401);
-  });
+  }, 120_000); // waits for up to three 30-second code windows
   it("the ticket is not a login: it can't open any page", async () => {
     const t = (await passwordStep(PHONES.owner)).data.ticket;
     expect((await call(t, "GET", "/auth/me")).status).toBe(401);

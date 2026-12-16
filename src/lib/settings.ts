@@ -30,9 +30,11 @@ export const DEFAULT_SETTINGS = {
 export type Settings = typeof DEFAULT_SETTINGS;
 export type SettingKey = keyof Settings;
 
-let cache: { at: number; value: Settings } | null = null;
+// One copy for the whole app (pages and API load their own copy of this file), so a change shows everywhere at once.
+const store = globalThis as unknown as { __cargomsSettings?: { at: number; value: Settings } | null };
 
 export async function getSettings(): Promise<Settings> {
+  const cache = store.__cargomsSettings;
   if (cache && Date.now() - cache.at < 5000) return cache.value;
   const rows = await db.setting.findMany();
   const value = structuredClone(DEFAULT_SETTINGS) as Settings;
@@ -44,7 +46,7 @@ export async function getSettings(): Promise<Settings> {
         def && typeof def === "object" && !Array.isArray(def) ? { ...(def as object), ...(r.value as object) } : r.value;
     }
   }
-  cache = { at: Date.now(), value };
+  store.__cargomsSettings = { at: Date.now(), value };
   return value;
 }
 
@@ -54,5 +56,5 @@ export async function saveSetting<K extends SettingKey>(key: K, value: Settings[
     create: { key, value: value as never },
     update: { value: value as never },
   });
-  cache = null;
+  store.__cargomsSettings = null;
 }

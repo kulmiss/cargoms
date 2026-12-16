@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { checkPassword, hashPassword } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
 
-const Schema = z.object({ current: z.string().min(1, "Type your password now."), password: z.string().min(6, "The new password must have at least 6 letters or numbers.") });
+const Schema = z.object({ current: z.string().min(1, "Type your password now."), password: z.string().min(6, "The new password must have at least 6 letters or numbers.").max(72, "The password is too long (72 letters max).") });
 
 export const POST = route({}, async ({ req, user }) => {
   const { current, password } = await body(req, Schema);
