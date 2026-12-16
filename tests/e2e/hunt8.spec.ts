@@ -26,3 +26,13 @@ test("R8-3 Ctrl+Enter pressed twice very fast (key held down) makes only ONE ite
   const found = await call(t, "GET", `/shipments?q=${sender.slice(1)}`);
   expect(found.data.shipments).toHaveLength(1);
 });
+
+test("R13-1 every box field and the money check filters have a name (screen readers say what they are)", async ({ browser }) => {
+  const page = await loginAs(browser, "0911000011");
+  await page.goto("/shipments/new");
+  await expect(page.getByRole("combobox", { name: "Box 1: category" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Box 1: what is inside" })).toBeVisible();
+  const m = await loginAs(browser, "0911000010");
+  await m.goto("/money-check");
+  await expect(m.getByLabel("Day")).toBeVisible();
+});

@@ -53,7 +53,7 @@ function ImagePick({ label, value, onChange, hint }: { label: string; value: str
     <Field label={label} hint={hint}>
       <div className="flex items-center gap-3">
         <div className="grid h-16 w-16 place-items-center overflow-hidden rounded-lg border border-dashed border-slate-300 bg-slate-50 dark:border-slate-700 dark:bg-slate-800">
-          {value ? <img src={value} alt="" className="h-full w-full object-contain" /> : <span className="text-xs text-slate-400">None</span>}
+          {value ? <img src={value} alt="" className="h-full w-full object-contain" /> : <span className="text-xs text-slate-500">None</span>}
         </div>
         <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 text-sm hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
           <Upload className="h-4 w-4" /> {busy ? "Uploading..." : "Upload"}

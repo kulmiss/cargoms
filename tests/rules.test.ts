@@ -32,6 +32,9 @@ describe("phone numbers", () => {
   it("adds the country code", () => {
     expect(normalizePhone("0911 22 33 44", ET)).toBe("+251911223344");
     expect(normalizePhone("911223344", ET)).toBe("+251911223344");
+    // R13-2: the 0 typed after the country code (very common): +251 0911 223 344 and 00251 0911...
+    expect(normalizePhone("+251 0911223344", ET)).toBe("+251911223344");
+    expect(normalizePhone("002510911223344", ET)).toBe("+251911223344");
     expect(normalizePhone("+251-911-223344", ET)).toBe("+251911223344");
     expect(normalizePhone("00251911223344", ET)).toBe("+251911223344");
   });

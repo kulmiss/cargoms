@@ -69,7 +69,7 @@ export default async function PublicLayout({ children }: { children: React.React
             {list && <Link href="/branches" className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-white hover:underline"><MapPin className="h-4 w-4" />Find a branch</Link>}
           </div>
         </div>
-        <div className="border-t border-white/10 py-5 text-center text-xs text-slate-500">© {new Date().getFullYear()} {b.name}. All rights reserved.</div>
+        <div className="border-t border-white/10 py-5 text-center text-xs text-slate-400">© {new Date().getFullYear()} {b.name}. All rights reserved.</div>
       </footer>
     </div>
   );

@@ -48,7 +48,7 @@ export default function PickupPage() {
                 <span className="text-sm text-slate-500">{s.receiver.phone}</span>
                 <span className="text-xs text-slate-500">from {s.originBranch.city.name} · {s._count.boxes} box(es)</span>
                 <span className="ml-auto flex gap-1">{s.due > 0 && <Badge color="amber">To pay {formatMoney(s.due, s.currency)}</Badge>}<StatusBadge status={s.status} notPickedUp={!!s.notPickedUpAt} /></span>
-                {s.readyAt && <span className="w-full text-xs text-slate-400">Ready since {date(s.readyAt, true)}</span>}
+                {s.readyAt && <span className="w-full text-xs text-slate-500 dark:text-slate-400">Ready since {date(s.readyAt, true)}</span>}
               </button>
             ))}
           </div>

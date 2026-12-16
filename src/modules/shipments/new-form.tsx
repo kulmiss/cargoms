@@ -338,10 +338,10 @@ function BoxRow({ n, box, categories, line, currency, photos, onChange, onRemove
         {onRemove && <button onClick={onRemove} className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600" aria-label="Remove box"><Trash2 className="h-4 w-4" /></button>}
       </div>
       <div className="grid gap-2 sm:grid-cols-[180px_1fr]">
-        <Select value={box.categoryId} onChange={(e) => onChange({ ...box, categoryId: e.target.value })}>
+        <Select aria-label={`Box ${n}: category`} value={box.categoryId} onChange={(e) => onChange({ ...box, categoryId: e.target.value })}>
           {categories.map((c) => <option key={c.id} value={c.id}>{c.name}{c.mode === "KG" ? " (per kg)" : ""}</option>)}
         </Select>
-        <Input value={box.description} onChange={(e) => onChange({ ...box, description: e.target.value })} placeholder="What is inside? e.g. clothes, shoes" />
+        <Input aria-label={`Box ${n}: what is inside`} value={box.description} onChange={(e) => onChange({ ...box, description: e.target.value })} placeholder="What is inside? e.g. clothes, shoes" />
       </div>
       <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_auto]">
         <Input inputMode="decimal" value={box.weightKg} onChange={(e) => onChange({ ...box, weightKg: e.target.value })} placeholder={line.cat?.mode === "KG" ? "Weight kg (needed)" : "Weight kg (if big)"} />
