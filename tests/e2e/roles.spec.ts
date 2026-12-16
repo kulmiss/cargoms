@@ -38,11 +38,15 @@ for (const b of BLOCKED) {
 }
 
 test("wrong password shows a clear message (without saying if the phone has an account), 5 wrong passwords show the lock time", async ({ page }, info) => {
-  await page.goto("/login");
   // This test locks the account for 15 minutes, so each browser uses its own user
-  // (none of them is used by other tests).
+  // (none of them is used by other tests). It also comes from its own address, like
+  // Caddy would send: the app blocks an address after 10 wrong passwords, and all
+  // browsers here share one address, so they would block each other's logins.
   const phones: Record<string, string> = { firefox: "+251911000030", safari: "+251911000040", iphone: "+251911000050" };
   const phone = phones[info.project.name] ?? "+251911000015"; // Merkato manager
+  const n = Object.keys(phones).indexOf(info.project.name) + 2;
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": `10.99.0.${n}` });
+  await page.goto("/login");
   for (let i = 0; i < 5; i++) {
     await page.getByPlaceholder("0911 223 344").fill(phone);
     await page.locator("input[type=password]").fill("wrong-" + i);
