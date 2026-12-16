@@ -335,3 +335,17 @@ describe("R14-1 the date filter on Shipments uses the local day (Addis), not the
     expect(on19.data.shipments.map((x: { id: string }) => x.id)).not.toContain(s.id);
   });
 });
+
+// ---------------- Round 15 (background jobs) ----------------
+describe("R15-1 the 'not picked up' job running twice at the same moment", () => {
+  it("asks the owner only once about an item", async () => {
+    const { testDb } = await import("./db");
+    const { readyItem } = await import("./helpers");
+    process.env.DATABASE_URL ??= process.env.TEST_DATABASE_URL ?? "postgresql://postgres:postgres@localhost:5432/cargoms_test";
+    const { markNotPickedUp } = await import("../../src/modules/pickup-jobs");
+    const s = await readyItem();
+    await testDb.shipment.update({ where: { id: s.id }, data: { readyAt: new Date(Date.now() - 400 * 864e5) } });
+    await Promise.all([markNotPickedUp(), markNotPickedUp(), markNotPickedUp()]);
+    expect(await testDb.ownerRequest.count({ where: { shipmentId: s.id, type: "NOT_PICKED_UP" } })).toBe(1);
+  });
+});
