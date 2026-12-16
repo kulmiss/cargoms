@@ -152,17 +152,16 @@ export default function LoginForm({ next, idle, demo, empty }: { next?: string; 
         <Field label="Phone number">
           <input className="input h-11" type="tel" inputMode="tel" autoComplete="username" placeholder="0911 223 344" value={phone} onChange={(e) => setPhone(e.target.value)} autoFocus />
         </Field>
-        <div>
-          <div className="mb-1 flex items-baseline justify-between">
-            <label htmlFor="login-password" className="label mb-0">Password</label>
-            <Link href="/forgot" className="text-sm font-medium text-brand hover:underline">Forgot password?</Link>
-          </div>
-          <div className="relative">
+        {/* Grid: "Forgot password?" shows beside the label, but comes AFTER the password box for the Tab key. */}
+        <div className="grid grid-cols-[1fr_auto] items-baseline">
+          <label htmlFor="login-password" className="label col-start-1 row-start-1">Password</label>
+          <div className="relative col-span-2 row-start-2">
             <input id="login-password" className="input h-11 pr-11" type={showPassword ? "text" : "password"} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
             <button type="button" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? "Hide password" : "Show password"} className="absolute right-1 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
           </div>
+          <Link href="/forgot" className="col-start-2 row-start-1 mb-1 text-sm font-medium text-brand hover:underline">Forgot password?</Link>
         </div>
         {error && <Alert kind="danger">{error}</Alert>}
         <Button type="submit" size="lg" className="w-full" loading={busy}>Log in</Button>
