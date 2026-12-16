@@ -208,3 +208,44 @@ describe("R9-2 unlock and 'log out everywhere' follow the same wall as passwords
     expect((await call(o, "POST", `/users/${saUser.id}/logout-all`)).status).toBe(403);
   });
 });
+
+// ---------------- Round 10 ----------------
+describe("R10-1 money check confirmed by two clicks at the same moment", () => {
+  it("is confirmed once: one log and one difference alert", async () => {
+    const { testDb } = await import("./db");
+    const m = await login(PHONES.piassaManager);
+    await mustSave(await login(PHONES.piassaCounter));
+    const g = (await call(m, "GET", "/money-check")).data;
+    await testDb.moneyCheck.deleteMany({ where: { branchId: g.branch.id, dayKey: g.day } });
+    const logsBefore = await testDb.activityLog.count({ where: { action: "moneycheck.confirm", branchId: g.branch.id } }); // the log can never be deleted
+    const g2 = (await call(m, "GET", "/money-check")).data;
+    await call(m, "PUT", "/money-check", { day: g2.day, lines: g2.lines.map((l: { userId: string; paymentTypeId: string; currency: string; expected: number }) => ({ userId: l.userId, paymentTypeId: l.paymentTypeId, currency: l.currency, counted: l.expected + 5 })) });
+    const rs = await Promise.all([1, 2, 3].map(() => call(m, "POST", "/money-check/confirm", { day: g2.day })));
+    expect(rs.filter((r) => r.status === 200)).toHaveLength(1);
+    expect(await testDb.activityLog.count({ where: { action: "moneycheck.confirm", branchId: g.branch.id } })).toBe(logsBefore + 1);
+  });
+});
+
+describe("R10-2 the same new thing saved 3 times at the same moment (fast clicks)", () => {
+  it("is saved once; the other clicks get a clear answer, not a crash (500)", async () => {
+    const { branch, randomPhone } = await import("./helpers");
+    const o = await login(PHONES.owner);
+    const sa = await login(PHONES.superAdmin);
+    const bole = await branch("Bole");
+    const roles = (await call(sa, "GET", "/roles")).data.roles;
+    const counterRole = roles.find((r: { key: string }) => r.key === "counter_clerk") ?? roles.find((r: { name: string }) => /counter/i.test(r.name));
+    const t = Date.now();
+    const sets: [string, string, unknown][] = [
+      ["/users", o, { name: "Twin Worker", phone: randomPhone(), password: "demo12345", roleId: counterRole.id, branchId: bole.id }],
+      ["/categories", o, { name: `Twin cat ${t}`, mode: "ITEM" }],
+      ["/roles", sa, { name: `Twin role ${t}`, permissions: [] }],
+      ["/branches", o, { name: `Twin ${t}`, cityId: bole.cityId }],
+      ["/payment-types", o, { name: `Twin ${t}`, kind: "CASH" }],
+    ].map(([p, tok, b]) => [p as string, tok as string, b]);
+    for (const [p, tok, b] of sets) {
+      const rs = await Promise.all([1, 2, 3].map(() => call(tok, "POST", p, b)));
+      expect(rs.filter((r) => r.status === 200), p).toHaveLength(1);
+      for (const r of rs) expect(r.status, p).toBeLessThan(500);
+    }
+  });
+});

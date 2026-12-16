@@ -63,6 +63,11 @@ export function route(opts: Opts, h: (c: any) => Promise<unknown>) {
         status = 404;
         return json({ error: "Not found. It may have been removed. Please open the list again." }, 404);
       }
+      // Prisma "unique" (P2002): the same thing was saved twice at the same moment (two clicks).
+      if ((e as { code?: string })?.code === "P2002") {
+        status = 409;
+        return json({ error: "This already exists. It may have been saved by a second click. Please open the list again." }, 409);
+      }
       // Prisma "foreign key" (P2003): a picked thing (city, country, role...) does not exist.
       if ((e as { code?: string })?.code === "P2003") {
         status = 400;

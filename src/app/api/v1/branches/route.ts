@@ -24,8 +24,12 @@ const BranchSchema = z.object({
 export const POST = route({ perm: "branches.manage" }, async ({ req, user }) => {
   const data = await body(req, BranchSchema);
   // Two branches with the same name in one city would be mixed up everywhere (lists, receipts, messages).
-  if (await db.branch.findFirst({ where: { cityId: data.cityId, name: { equals: data.name, mode: "insensitive" } }, select: { id: true } })) fail(400, "This city already has a branch with this name.");
-  const b = await db.branch.create({ data });
+  // The lock makes two clicks at the same moment wait for each other, so the check below sees the first one.
+  const b = await db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"branch-name:" + data.cityId}))`;
+    if (await tx.branch.findFirst({ where: { cityId: data.cityId, name: { equals: data.name, mode: "insensitive" } }, select: { id: true } })) fail(400, "This city already has a branch with this name.");
+    return tx.branch.create({ data });
+  });
   await logActivity({ user, action: "branch.create", entity: "branch", entityId: b.id, summary: `Added branch ${b.name}`, after: b, branchId: b.id });
   return { branch: b };
 });

@@ -29,11 +29,10 @@ export const PUT = route({ perm: "moneycheck.do", feature: "money_check" }, asyn
   if (check?.status === "CONFIRMED") fail(400, "This day is confirmed and locked. It cannot be changed.");
   const counted = new Map(data.lines.map((l) => [`${l.userId}|${l.paymentTypeId}|${l.currency}`, l.counted]));
   const merged: Line[] = lines.map((l) => ({ ...l, counted: counted.has(`${l.userId}|${l.paymentTypeId}|${l.currency}`) ? counted.get(`${l.userId}|${l.paymentTypeId}|${l.currency}`)! : l.counted }));
-  await db.moneyCheck.upsert({
-    where: { branchId_dayKey: { branchId: b.id, dayKey: data.day } },
-    create: { branchId: b.id, dayKey: data.day, lines: merged as never, note: data.note },
-    update: { lines: merged as never, note: data.note },
-  });
+  // Never change a day that was confirmed a moment ago (by another click or another manager).
+  await db.moneyCheck.upsert({ where: { branchId_dayKey: { branchId: b.id, dayKey: data.day } }, create: { branchId: b.id, dayKey: data.day }, update: {} });
+  const saved = await db.moneyCheck.updateMany({ where: { branchId: b.id, dayKey: data.day, status: { not: "CONFIRMED" } }, data: { lines: merged as never, note: data.note } });
+  if (!saved.count) fail(400, "This day is confirmed and locked. It cannot be changed.");
   await logActivity({ user, action: "moneycheck.save", entity: "moneycheck", entityId: `${b.id}:${data.day}`, summary: `Saved counted money for ${b.name}, ${data.day}`, after: data.lines, branchId: b.id });
   return { ok: true };
 });

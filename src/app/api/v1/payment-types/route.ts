@@ -18,8 +18,12 @@ const Schema = z.object({
 export const POST = route({ perm: "settings.manage" }, async ({ req, user }) => {
   const data = await body(req, Schema);
   // Two payment types with the same name would be mixed up in the money check.
-  if (await db.paymentType.findFirst({ where: { name: { equals: data.name, mode: "insensitive" }, countryId: data.countryId || null }, select: { id: true } })) fail(400, "A payment type with this name already exists.");
-  const t = await db.paymentType.create({ data: { ...data, countryId: data.countryId || null } });
+  // The lock makes two clicks at the same moment wait for each other, so the check below sees the first one.
+  const t = await db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('payment-type-name'))`;
+    if (await tx.paymentType.findFirst({ where: { name: { equals: data.name, mode: "insensitive" }, countryId: data.countryId || null }, select: { id: true } })) fail(400, "A payment type with this name already exists.");
+    return tx.paymentType.create({ data: { ...data, countryId: data.countryId || null } });
+  });
   await logActivity({ user, action: "payment_type.create", entity: "payment_type", entityId: t.id, summary: `Added payment type ${t.name}`, after: t, branchId: null });
   return { type: t };
 });
