@@ -249,3 +249,35 @@ describe("R10-2 the same new thing saved 3 times at the same moment (fast clicks
     }
   });
 });
+
+// ---------------- Round 11 ----------------
+describe("R11-1 a city that is turned off", () => {
+  it("takes no new items (before, turning a city off changed nothing)", async () => {
+    const { branch, saveItem } = await import("./helpers");
+    const sa = await login(PHONES.superAdmin);
+    const bahir = await branch("Bahir Dar Center");
+    expect((await call(sa, "PATCH", `/cities/${bahir.cityId}`, { active: false })).status).toBe(200);
+    try {
+      const r = await saveItem(await login(PHONES.boleCounter), { to: "Bahir Dar Center" });
+      expect(r.status).toBe(400);
+    } finally {
+      await call(sa, "PATCH", `/cities/${bahir.cityId}`, { active: true });
+    }
+  });
+});
+
+describe("R11-2 changing my own password", () => {
+  it("logs out my other phones and computers, but not this one", async () => {
+    const { randomPhone, branch } = await import("./helpers");
+    const sa = await login(PHONES.superAdmin);
+    const roles = (await call(sa, "GET", "/roles")).data.roles;
+    const counterRole = roles.find((r: { key: string }) => r.key === "counter_clerk") ?? roles.find((r: { name: string }) => /counter/i.test(r.name));
+    const phone = randomPhone();
+    await call(sa, "POST", "/users", { name: "Pass Changer", phone, password: "demo12345", roleId: counterRole.id, branchId: (await branch("Bole")).id });
+    const a = (await call(null, "POST", "/auth/login", { phone, password: "demo12345" })).data.token;
+    const b = (await call(null, "POST", "/auth/login", { phone, password: "demo12345" })).data.token;
+    expect((await call(a, "POST", "/auth/password", { current: "demo12345", password: "newpass123" })).status).toBe(200);
+    expect((await call(a, "GET", "/auth/me")).status).toBe(200);
+    expect((await call(b, "GET", "/auth/me")).status).toBe(401);
+  });
+});
