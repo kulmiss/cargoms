@@ -127,8 +127,11 @@ export default function NewShipmentForm() {
     setTimeout(() => senderPhoneRef.current?.focus(), 50);
   };
 
+  // A ref changes at once (state waits for the next screen update). So two fast key presses save only once.
+  const saving = useRef(false);
   const save = useCallback(async () => {
-    if (busy) return;
+    if (busy || saving.current) return;
+    saving.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -152,6 +155,7 @@ export default function NewShipmentForm() {
     } catch (e: any) {
       setError(e.message);
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   }, [busy, user.allBranches, originId, destId, sender, receiver, boxes, payer, currency, disc, discountReason, note, paymentTypeId, proofUrl, toast]);
@@ -164,7 +168,7 @@ export default function NewShipmentForm() {
         if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); reset(); }
         return;
       }
-      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); save(); }
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); if (!e.repeat) save(); }
       if (e.altKey && e.key.toLowerCase() === "a") { e.preventDefault(); addBox(); }
     };
     window.addEventListener("keydown", h);

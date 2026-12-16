@@ -63,6 +63,11 @@ export function route(opts: Opts, h: (c: any) => Promise<unknown>) {
         status = 404;
         return json({ error: "Not found. It may have been removed. Please open the list again." }, 404);
       }
+      // Prisma "foreign key" (P2003): a picked thing (city, country, role...) does not exist.
+      if ((e as { code?: string })?.code === "P2003") {
+        status = 400;
+        return json({ error: "Something you picked does not exist any more. Please open the page again and pick again." }, 400);
+      }
       console.error(e);
       status = 500;
       return json({ error: "Something went wrong. Please try again." }, 500);

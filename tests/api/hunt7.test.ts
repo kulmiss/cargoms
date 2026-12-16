@@ -116,3 +116,23 @@ describe("R7-7 changing something that does not exist (or was just removed)", ()
     }
   });
 });
+
+// ---------------- Round 8 ----------------
+describe("R8-1 a flight batch must go to a real city", () => {
+  it("a city that does not exist is refused", async () => {
+    const m = await login(PHONES.boleManager);
+    const r = await call(m, "POST", "/batches", { toCityId: "doesnotexist123", flightNumber: "ET1" });
+    expect(r.status).toBe(400);
+  });
+});
+
+describe("R8-2 picking a thing that does not exist (city, country)", () => {
+  it("gives a clear 400, not a crash (500)", async () => {
+    const o = await login(PHONES.owner);
+    const sa = await login(PHONES.superAdmin);
+    const b = await call(o, "POST", "/branches", { name: "R8 Branch", cityId: "doesnotexist123", address: "Somewhere", phone: "0911000000" });
+    expect(b.status).toBe(400);
+    const c = await call(sa, "POST", "/cities", { name: "R8 City", code: "RQZ", countryId: "doesnotexist123" });
+    expect(c.status).toBe(400);
+  });
+});

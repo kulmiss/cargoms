@@ -45,6 +45,7 @@ export const POST = route({ perm: "batches.manage", feature: "batches" }, async 
   if (!branchId) fail(400, "Please pick the branch.");
   const branch = await db.branch.findUniqueOrThrow({ where: { id: branchId! }, include: { city: true } });
   if (d.toCityId === branch.cityId) fail(400, "The city must be different from your city.");
+  if (!(await db.city.findUnique({ where: { id: d.toCityId }, select: { id: true } }))) fail(400, "This city does not exist. Please pick the city again.");
   const ok = await db.shipment.findMany({ where: { id: { in: d.shipmentIds }, originBranchId: branch.id, toCityId: d.toCityId, status: "SAVED", batchId: null }, select: { id: true } });
   const drivers = await isOn("drivers");
   const driverOutId = drivers ? (d.driverOutId ? await checkDriver(d.driverOutId, branch.cityId) : await onlyDriver(branch.cityId)) : null;
