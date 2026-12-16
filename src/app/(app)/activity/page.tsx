@@ -1,12 +1,12 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import useSWRInfinite from "swr/infinite";
 import useSWR from "swr";
 import { fetcher } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { Badge, Button, Empty, Field, Input, PageHeader, Select, SidePanel } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
+import { useServerTable } from "@/lib/use-server-table";
 
 const ACTIONS = [
   ["", "All actions"], ["login", "Logins"], ["shipment", "Shipments"], ["payment", "Payments"], ["batch", "Flight batches"], ["scan", "Scans"], ["pickup", "Pick ups"],
@@ -15,8 +15,6 @@ const ACTIONS = [
 
 export default function ActivityPage() {
   const { user, date } = useApp();
-  const [q, setQ] = useState("");
-  const [deb, setDeb] = useState("");
   const sp = useSearchParams();
   const router = useRouter();
   const [action, setAction] = useState(sp.get("action") ?? "");
@@ -25,12 +23,9 @@ export default function ActivityPage() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [open, setOpen] = useState<any>(null);
-  useEffect(() => { const t = setTimeout(() => setDeb(q), 250); return () => clearTimeout(t); }, [q]);
   const { data: br } = useSWR(user.allBranches ? "/branches" : null, fetcher);
-  const params = new URLSearchParams({ q: deb, action, branchId, from, to, ...(only.userId ? { userId: only.userId } : {}), ...(only.entityId ? { entityId: only.entityId } : {}) });
-  const { data, size, setSize, isValidating } = useSWRInfinite((i, prev) => (i && !prev?.next ? null : `/activity?${params}${i ? `&cursor=${prev.next}` : ""}`), fetcher);
-  const items = data?.flatMap((d) => d.items) ?? [];
-  const more = data?.[data.length - 1]?.next;
+  // One page at a time from the server, with Next and Previous.
+  const list = useServerTable("activity", "/activity", { action, branchId, from, to, ...(only.userId ? { userId: only.userId } : {}), ...(only.entityId ? { entityId: only.entityId } : {}) });
 
   return (
     <div>
@@ -43,8 +38,10 @@ export default function ActivityPage() {
       )}
       <DataTable
         id="activity"
-        rows={data ? items : undefined}
-        search={{ value: q, onChange: setQ, placeholder: "Search text or name" }}
+        rows={list.data?.items}
+        state={list.state}
+        server={list.server}
+        search={{ ...list.search, placeholder: "Search text or name" }}
         filters={<>
           <Select value={action} onChange={(e) => setAction(e.target.value)} aria-label="Action">{ACTIONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
           {user.allBranches && (
@@ -61,13 +58,12 @@ export default function ActivityPage() {
         onRowClick={(a: any) => setOpen(a)}
         empty={<Empty title="Nothing found" />}
         columns={[
-          { key: "at", label: "When", sort: (a: any) => new Date(a.at).getTime(), render: (a: any) => <span className="whitespace-nowrap text-xs text-slate-500">{date(a.at, true)}</span> },
-          { key: "action", label: "Action", mobile: "sub", sort: (a: any) => a.action, render: (a: any) => <Badge color={a.action.includes("wrong") || a.action.includes("locked") || a.action.includes("cancel") ? "red" : "gray"}>{a.action}</Badge> },
-          { key: "who", label: "Who", mobile: "title", sort: (a: any) => a.userName, render: (a: any) => <span className="whitespace-nowrap font-medium">{a.userName}</span> },
+          { key: "at", label: "When", sort: true, render: (a: any) => <span className="whitespace-nowrap text-xs text-slate-500">{date(a.at, true)}</span> },
+          { key: "action", label: "Action", mobile: "sub", sort: true, render: (a: any) => <Badge color={a.action.includes("wrong") || a.action.includes("locked") || a.action.includes("cancel") ? "red" : "gray"}>{a.action}</Badge> },
+          { key: "who", label: "Who", mobile: "title", sort: true, render: (a: any) => <span className="whitespace-nowrap font-medium">{a.userName}</span> },
           { key: "what", label: "What", canHide: false, render: (a: any) => <span className="line-clamp-2 text-slate-600 dark:text-slate-300">{a.summary}</span> },
         ]}
       />
-      {more && <div className="mt-3 text-center"><Button variant="secondary" loading={isValidating} onClick={() => setSize(size + 1)}>Load older activity</Button></div>}
       <SidePanel open={!!open} onClose={() => setOpen(null)} title="Activity details">
         {open && (
           <div className="space-y-3 text-sm">

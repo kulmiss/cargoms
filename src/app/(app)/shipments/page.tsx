@@ -36,7 +36,7 @@ export default function ShipmentsPage() {
   const table = useTableState("shipments");
   const [openId, setOpenId] = useState<string | null>(sp.get("open"));
   useEffect(() => setOpenId(sp.get("open")), [sp]);
-  useEffect(() => { const t = setTimeout(() => { setDeb(q); setPage(1); }, 200); return () => clearTimeout(t); }, [q]);
+  useEffect(() => { if (q === deb) return; const t = setTimeout(() => { setDeb(q); setPage(1); }, 200); return () => clearTimeout(t); }, [q, deb]);
   const { data: br } = useSWR(user.allBranches ? "/branches" : null, fetcher);
   const filters = { q: deb, ...(dir !== "all" ? { dir } : {}), ...(branchId ? { branchId } : {}), ...(unpaid ? { unpaid: "1" } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}) };
   const params = new URLSearchParams({ ...filters, status, page: String(page), take: String(table.size), ...(sort ? { sort: sort.key, order: sort.dir } : {}) });

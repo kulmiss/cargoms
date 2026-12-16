@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { BatchStatus, type Prisma } from "@prisma/client";
 import { route, body, query, fail } from "@/lib/api";
+import { pageArgs } from "@/lib/paging";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
 import { toNum } from "@/lib/money";
@@ -18,15 +19,36 @@ export const GET = route({ perm: ["batches.view", "batches.manage"], feature: "b
   if (st === "OPEN") where.status = { not: "DONE" };
   else if (st && (Object.values(BatchStatus) as string[]).includes(st)) where.status = st as BatchStatus;
   else if (st) fail(400, "Unknown step.");
-  const rows = await db.batch.findMany({
-    where,
-    orderBy: { createdAt: "desc" },
-    take: 200,
-    include: { branch: { select: { name: true, city: { select: { code: true } } } } },
+  // Pages: the flight batches screen asks for one page at a time. Other screens get the 200 newest, as before.
+  const pg = pageArgs<Prisma.BatchOrderByWithRelationInput>(q, {
+    code: (d) => ({ code: d }), route: (d) => ({ branch: { name: d } }), flight: (d) => ({ flightNumber: d }),
+    items: (d) => ({ shipments: { _count: d } }), date: (d) => ({ createdAt: d }), status: (d) => ({ status: d }),
   });
+  const step = q.get("step");
+  if (step) {
+    if (!(Object.values(BatchStatus) as string[]).includes(step)) fail(400, "Unknown step.");
+    where.AND = [{ status: step as BatchStatus }];
+  }
+  const s = q.get("q")?.trim();
+  if (s) {
+    const cityIds = (await db.city.findMany({ where: { name: { contains: s, mode: "insensitive" } }, select: { id: true } })).map((c) => c.id);
+    where.OR = [
+      { code: { contains: s.toUpperCase() } }, { flightNumber: { contains: s, mode: "insensitive" } }, { awbNumber: { contains: s, mode: "insensitive" } },
+      { branch: { name: { contains: s, mode: "insensitive" } } }, ...(cityIds.length ? [{ toCityId: { in: cityIds } }] : []),
+    ];
+  }
+  const [rows, total] = await Promise.all([
+    db.batch.findMany({
+      where,
+      orderBy: pg.sort ? [pg.sort, { createdAt: "desc" }, { id: "asc" }] : [{ createdAt: "desc" }, { id: "asc" }],
+      skip: pg.paged ? pg.skip : 0, take: pg.paged ? pg.take : 200,
+      include: { branch: { select: { name: true, city: { select: { code: true } } } } },
+    }),
+    pg.paged ? db.batch.count({ where }) : Promise.resolve(0),
+  ]);
   const cities = Object.fromEntries((await db.city.findMany({ select: { id: true, name: true, code: true } })).map((c) => [c.id, c]));
   const [names, counts] = await Promise.all([driverNames(rows.flatMap((b) => [b.driverOutId, b.driverInId])), batchShipmentCounts(rows.map((b) => b.id))]);
-  return { batches: rows.map((b) => ({ ...b, _count: { shipments: counts[b.id] ?? 0 }, driverOutName: b.driverOutId ? names[b.driverOutId] ?? null : null, airlineCost: b.airlineCost == null ? null : toNum(b.airlineCost), toCity: cities[b.toCityId] })) };
+  return { batches: rows.map((b) => ({ ...b, _count: { shipments: counts[b.id] ?? 0 }, driverOutName: b.driverOutId ? names[b.driverOutId] ?? null : null, airlineCost: b.airlineCost == null ? null : toNum(b.airlineCost), toCity: cities[b.toCityId] })), ...(pg.paged ? { total, page: pg.page } : {}) };
 });
 
 const Schema = z.object({

@@ -116,8 +116,36 @@ test("@phone counter can log in and open New shipment on a phone screen", async 
   await expect(page.getByRole("button", { name: "Save shipment" })).toBeVisible();
 });
 
-test("customers page says the real number of customers when the list is cut", async ({ browser }) => {
+test("customers page has pages: Next shows the next customers", async ({ browser }) => {
   const page = await loginAs(browser, "0911000010"); // Bole manager
   await page.goto("/customers");
-  await expect(page.getByText(/You have \d+ customers\. This list shows the 100 newest\./)).toBeVisible();
+  const footer = page.getByText(/^Showing 1 to \d+ of \d+$/);
+  await expect(footer).toBeVisible();
+  const total = Number((await footer.textContent())!.split(" of ")[1]);
+  expect(total).toBeGreaterThan(100); // more than the old limit of 100
+  const firstName = await page.locator("tbody tr").first().textContent();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.getByText(new RegExp(`^Showing \\d+ to \\d+ of ${total}$`))).toBeVisible();
+  await expect(page.getByText(/^Showing 1 to/)).toHaveCount(0);
+  expect(await page.locator("tbody tr").first().textContent()).not.toBe(firstName);
+});
+
+test("long lists have pages: batches, alerts and activity log", async ({ browser }) => {
+  const page = await loginAs(browser, "0911000001"); // owner
+  for (const path of ["/batches", "/alerts", "/activity"]) {
+    await page.goto(path);
+    if (path === "/batches") {
+      const all = page.waitForResponse((r) => r.url().includes("/api/v1/batches?status=&"));
+      await page.getByRole("button", { name: "All", exact: true }).click();
+      const want = (await (await all).json()).total;
+      await expect(page.getByText(new RegExp(`^Showing 1 to \\d+ of ${want}$`))).toBeVisible();
+    }
+    const footer = page.getByText(/^Showing 1 to \d+ of \d+$/);
+    await expect(footer).toBeVisible();
+    const total = Number((await footer.textContent())!.split(" of ")[1]);
+    if (total > 25) {
+      await page.getByRole("button", { name: "Next", exact: true }).click();
+      await expect(page.getByText(new RegExp(`^Showing 26 to \\d+ of ${total}$`))).toBeVisible();
+    }
+  }
 });

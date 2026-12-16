@@ -40,6 +40,44 @@ describe("customer numbers per branch", () => {
   });
 });
 
+describe("customer pages (Next and Previous)", () => {
+  it("page 2 gives the next customers, and every customer can be reached", async () => {
+    const owner = await login(PHONES.owner);
+    const p1 = (await call(owner, "GET", "/customers?page=1&take=25")).data;
+    const p2 = (await call(owner, "GET", "/customers?page=2&take=25")).data;
+    expect(p1.customers).toHaveLength(25);
+    expect(p2.customers).toHaveLength(25);
+    expect(p2.total).toBe(p1.total);
+    const ids1 = new Set(p1.customers.map((c: any) => c.id));
+    expect(p2.customers.some((c: any) => ids1.has(c.id))).toBe(false);
+    // Walk all pages: we get exactly "total" different customers.
+    const all = new Set<string>();
+    for (let page = 1; page <= p1.pages; page++) {
+      for (const c of (await call(owner, "GET", `/customers?page=${page}&take=100`)).data.customers) all.add(c.id);
+    }
+    expect(all.size).toBe(p1.total);
+  });
+
+  it("sort by name works on the server, across pages", async () => {
+    const owner = await login(PHONES.owner);
+    const p1 = (await call(owner, "GET", "/customers?page=1&take=50&sort=name&order=asc")).data.customers.map((c: any) => c.name);
+    const p2 = (await call(owner, "GET", "/customers?page=2&take=50&sort=name&order=asc")).data.customers.map((c: any) => c.name);
+    expect(p1.at(-1).localeCompare(p2[0], "en", { sensitivity: "base" })).toBeLessThanOrEqual(0);
+    expect((await call(owner, "GET", "/customers?sort=password")).status).toBe(400);
+  });
+
+  it("a branch never gets another branch's customer, on any page", async () => {
+    const secret = `Piassa Only ${Date.now()}`;
+    await mustSave(await login(PHONES.piassaCounter), { to: "Mekelle Center", extra: { sender: { phone: randomPhone(), name: secret } } });
+    const bole = await login(PHONES.boleManager);
+    const first = (await call(bole, "GET", "/customers?take=100")).data;
+    for (let page = 1; page <= first.pages; page++) {
+      const names = (await call(bole, "GET", `/customers?page=${page}&take=100`)).data.customers.map((c: any) => c.name);
+      expect(names).not.toContain(secret);
+    }
+  });
+});
+
 describe("customer total", () => {
   it("the list gives the real total of customers, not only the 100 shown", async () => {
     const owner = await login(PHONES.owner);

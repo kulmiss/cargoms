@@ -1,5 +1,8 @@
 import { z } from "zod";
+import type { Prisma } from "@prisma/client";
 import { route, body, query, fail } from "@/lib/api";
+import { pageArgs } from "@/lib/paging";
+import { searchDigits } from "@/lib/phone";
 import { db } from "@/lib/db";
 import { itemNames } from "@/modules/shipments/service";
 import { can, canSeeBranch } from "@/lib/auth";
@@ -10,13 +13,32 @@ import { toNum, round2 } from "@/lib/money";
 // Refunds and returns: the branch asks, the owner says yes or no.
 export const GET = route({ perm: ["requests.decide", "requests.ask"], feature: "requests" }, async ({ req, user }) => {
   const q = query(req);
-  const where: any = {};
+  const where: Prisma.OwnerRequestWhereInput = {};
   if (!user.allBranches) where.branchId = user.branchId ?? "__none__";
   const st = q.get("status");
-  if (st) where.status = st;
-  const rows = await db.ownerRequest.findMany({ where, orderBy: { createdAt: "desc" }, take: 200, include: { shipment: { select: { id: true, code: true, currency: true, total: true, status: true, senderName: true, receiverName: true, sender: { select: { name: true, phone: true } }, receiver: { select: { name: true, phone: true } } } } } });
+  if (st) where.status = st as never;
+  // Pages: the refunds screen asks for one page at a time. Other screens get the 200 newest, as before.
+  const pg = pageArgs<Prisma.OwnerRequestOrderByWithRelationInput>(q, {
+    code: (d) => ({ shipment: { code: d } }), type: (d) => ({ type: d }), amount: (d) => ({ amount: d }), when: (d) => ({ createdAt: d }), answer: (d) => ({ status: d }),
+  });
+  const type = q.get("type");
+  if (type) where.type = type as never;
+  const s = q.get("q")?.trim();
+  if (s) {
+    const branchIds = (await db.branch.findMany({ where: { name: { contains: s, mode: "insensitive" } }, select: { id: true } })).map((b) => b.id);
+    const digits = searchDigits(s);
+    const person = (field: "sender" | "receiver"): Prisma.OwnerRequestWhereInput[] => [
+      { shipment: { [`${field}Name`]: { contains: s, mode: "insensitive" } } },
+      ...(digits.length >= 3 ? [{ shipment: { [field]: { phone: { contains: digits } } } }] : []),
+    ];
+    where.OR = [
+      { shipment: { code: { contains: s.toUpperCase() } } }, { reason: { contains: s, mode: "insensitive" } }, { askedByName: { contains: s, mode: "insensitive" } },
+      ...(branchIds.length ? [{ branchId: { in: branchIds } }] : []), ...person("sender"), ...person("receiver"),
+    ];
+  }
+  const [rows, total] = await Promise.all([db.ownerRequest.findMany({ where, orderBy: pg.sort ? [pg.sort, { createdAt: "desc" }, { id: "asc" }] : [{ createdAt: "desc" }, { id: "asc" }], skip: pg.paged ? pg.skip : 0, take: pg.paged ? pg.take : 200, include: { shipment: { select: { id: true, code: true, currency: true, total: true, status: true, senderName: true, receiverName: true, sender: { select: { name: true, phone: true } }, receiver: { select: { name: true, phone: true } } } } } }), pg.paged ? db.ownerRequest.count({ where }) : Promise.resolve(0)]);
   const branches = Object.fromEntries((await db.branch.findMany({ select: { id: true, name: true } })).map((b) => [b.id, b.name]));
-  return { requests: rows.map((r) => ({ ...r, amount: r.amount == null ? null : toNum(r.amount), branchName: branches[r.branchId], shipment: { ...itemNames(r.shipment), total: toNum(r.shipment.total) } })), canDecide: can(user, "requests.decide") };
+  return { requests: rows.map((r) => ({ ...r, amount: r.amount == null ? null : toNum(r.amount), branchName: branches[r.branchId], shipment: { ...itemNames(r.shipment), total: toNum(r.shipment.total) } })), canDecide: can(user, "requests.decide"), ...(pg.paged ? { total, page: pg.page } : {}) };
 });
 
 const Schema = z.object({ type: z.enum(["REFUND", "RETURN"]), shipmentId: z.string(), reason: z.string().trim().min(3, "Please write the reason.").max(500, "The reason is too long (500 letters max).") });
