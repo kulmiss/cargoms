@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { Phone, Lock, ShieldCheck } from "lucide-react";
+import { Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { api } from "@/lib/client";
 import { Alert, Button, Field } from "@/components/ui";
 
@@ -18,6 +18,7 @@ const DEMO_USERS = [
 export default function LoginForm({ next, idle, demo, empty }: { next?: string; idle?: boolean; demo: boolean; empty?: boolean }) {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // Owner and super admin: after the password comes a code from the authenticator app.
@@ -149,23 +150,26 @@ export default function LoginForm({ next, idle, demo, empty }: { next?: string; 
       {idle && <Alert className="mt-4">You were logged out because you did not use the system for a while.</Alert>}
       <form onSubmit={submit} className="mt-6 space-y-4">
         <Field label="Phone number">
-          <div className="relative">
-            <Phone className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input className="input h-11 pl-9" type="tel" inputMode="tel" autoComplete="username" placeholder="0911 223 344" value={phone} onChange={(e) => setPhone(e.target.value)} autoFocus />
-          </div>
+          <input className="input h-11" type="tel" inputMode="tel" autoComplete="username" placeholder="0911 223 344" value={phone} onChange={(e) => setPhone(e.target.value)} autoFocus />
         </Field>
-        <Field label="Password">
-          <div className="relative">
-            <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input className="input h-11 pl-9" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <div>
+          <div className="mb-1 flex items-baseline justify-between">
+            <label htmlFor="login-password" className="label mb-0">Password</label>
+            <Link href="/forgot" className="text-sm font-medium text-brand hover:underline">Forgot password?</Link>
           </div>
-        </Field>
+          <div className="relative">
+            <input id="login-password" className="input h-11 pr-11" type={showPassword ? "text" : "password"} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <button type="button" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? "Hide password" : "Show password"} className="absolute right-1 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
+        </div>
         {error && <Alert kind="danger">{error}</Alert>}
         <Button type="submit" size="lg" className="w-full" loading={busy}>Log in</Button>
-        <div className="text-center">
-          <Link href="/forgot" className="text-sm text-brand hover:underline">I forgot my password</Link>
-        </div>
       </form>
+      <p className="mt-6 text-center text-sm text-slate-500">
+        Customer? <Link href="/track" className="font-medium text-brand hover:underline">Track a shipment</Link>
+      </p>
       {demo && (
         <div className="mt-8 rounded-xl border border-dashed border-slate-300 p-3 dark:border-slate-700">
           <div className="mb-2 text-xs font-semibold text-slate-500">Demo accounts (password: demo1234)</div>
