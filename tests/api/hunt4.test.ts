@@ -103,3 +103,29 @@ describe("R4-5 finishing the arrival scan", () => {
     expect(r.status).toBe(400);
   });
 });
+
+describe("R4-6 searching a phone the way workers type it (0912...)", () => {
+  it("quick search, Shipments, Customers and Messages find the phone with the leading 0", async () => {
+    const c = await login(PHONES.boleCounter);
+    const phone = "0912" + String(Date.now()).slice(-6);
+    const s = await mustSave(c, { extra: { receiver: { phone, name: "Local Phone Receiver" } } });
+    expect((await call(c, "GET", `/search?q=${phone}`)).data.shipments.map((x: any) => x.code)).toContain(s.code);
+    expect((await call(c, "GET", `/shipments?q=${phone}`)).data.shipments.map((x: any) => x.code)).toContain(s.code);
+    expect((await call(c, "GET", `/customers?q=${phone}`)).data.customers.length).toBeGreaterThan(0);
+    const o = await login(PHONES.owner);
+    // The "saved" message to the receiver
+    await new Promise((r) => setTimeout(r, 500));
+    expect((await call(o, "GET", `/messages?q=${phone}`)).data.total).toBeGreaterThan(0);
+  });
+});
+
+describe("R4-7 searching workers by name", () => {
+  it("shows only the workers with that name, not every worker", async () => {
+    const o = await login(PHONES.owner);
+    const all = (await call(o, "GET", "/users")).data.users;
+    const one = all.find((u: any) => u.phone === PHONES.boleCounter);
+    const found = (await call(o, "GET", `/users?q=${encodeURIComponent(one.name)}`)).data.users;
+    expect(found.length).toBeLessThan(all.length);
+    expect(found.every((u: any) => u.name.toLowerCase().includes(one.name.toLowerCase()))).toBe(true);
+  });
+});
