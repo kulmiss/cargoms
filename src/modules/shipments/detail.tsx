@@ -67,7 +67,7 @@ export function ShipmentPanel({ id, onClose, onChanged, actions }: { id: string;
             <Field label="Sender"><div className="font-medium">{s.sender.name}</div><div className="text-slate-500">{s.sender.phone}</div></Field>
             <Field label="Receiver"><div className="font-medium">{s.receiver.name}</div><div className="text-slate-500">{s.receiver.phone}</div></Field>
             <Field label="Saved"><div>{date(s.createdAt, true)}</div><div className="text-slate-500">by {s.createdByName}</div></Field>
-            <Field label="Flight batch">{s.batch ? <div>{s.batch.code}{s.batch.flightNumber && ` · ${s.batch.flightNumber}`}</div> : <span className="text-slate-400">Not in a batch</span>}</Field>
+            <Field label="Flight batch">{s.batch ? <div>{s.batch.code}{s.batch.flightNumber && ` · ${s.batch.flightNumber}`}</div> : <span className="text-slate-500 dark:text-slate-400">Not in a batch</span>}</Field>
           </div>
           {s.note && <Field label="Note"><div className="whitespace-pre-wrap">{s.note}</div></Field>}
 

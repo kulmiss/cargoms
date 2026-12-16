@@ -191,7 +191,7 @@ export default async function Landing() {
                   </div>
                   <blockquote className="mt-3 flex-1 leading-relaxed text-slate-700">{r.text}</blockquote>
                   <figcaption className="mt-4 flex items-center gap-3">
-                    <span className="grid h-9 w-9 place-items-center rounded-full bg-brand-50 font-semibold text-brand">{(r.name || "?").slice(0, 1).toUpperCase()}</span>
+                    <span className="grid h-9 w-9 place-items-center rounded-full bg-brand-50 font-semibold text-brand dark:bg-slate-800">{(r.name || "?").slice(0, 1).toUpperCase()}</span>
                     <span>
                       <span className="block font-semibold">{r.name}</span>
                       {r.city && <span className="block text-sm text-slate-500">{r.city}</span>}

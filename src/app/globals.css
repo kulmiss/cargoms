@@ -57,6 +57,13 @@ html:has(#staff-look) {
   --color-slate-950: #111827;
   --topbar: #111827;
 }
+/* Dark mode: the gray used for small text must be lighter, or it is hard to read on dark panels. */
+/* Dark mode: brand-colored text (links, item codes, open tabs) is made lighter,
+   so it is easy to read on dark panels. Buttons with a brand background are not changed. */
+html.dark .text-brand { color: color-mix(in srgb, var(--brand) 55%, white); }
+html.dark:has(#staff-look) {
+  --color-slate-500: #9ca3af;
+}
 html:has(#staff-look) body { @apply bg-slate-100 dark:bg-slate-950; }
 
 /* Small helpers used across the app */

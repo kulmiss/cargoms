@@ -173,7 +173,7 @@ export default function LoginForm({ next, idle, demo, empty }: { next?: string; 
             {DEMO_USERS.map((u) => (
               <button key={u.phone} onClick={() => submit(undefined, u.phone, "demo1234")} className="flex items-center justify-between rounded-lg px-2 py-1.5 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-800">
                 <span>{u.label}</span>
-                <span className="text-xs text-slate-400">{u.phone}</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400">{u.phone}</span>
               </button>
             ))}
           </div>

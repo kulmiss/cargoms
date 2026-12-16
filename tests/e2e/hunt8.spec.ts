@@ -36,3 +36,31 @@ test("R13-1 every box field and the money check filters have a name (screen read
   await m.goto("/money-check");
   await expect(m.getByLabel("Day")).toBeVisible();
 });
+
+// Round 18: in dark mode, gray small text and blue item codes were too dark to read
+// (contrast 2.8 to 3.4; the rule is at least 4.5).
+test("R18-1 dark mode: gray text and blue item codes are easy to read", async ({ browser }) => {
+  const page = await loginAs(browser, "0911000001");
+  await page.evaluate(() => localStorage.setItem("theme", "dark"));
+  await page.goto("/shipments");
+  await expect(page.locator("tbody .text-brand").first()).toBeVisible();
+  const ratios = await page.evaluate(() => {
+    // The browser can give colors in many forms, so we paint one dot and read it back.
+    const ctx = document.createElement("canvas").getContext("2d")!;
+    const lum = (c: string) => {
+      ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3).map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const bgOf = (el: Element | null): string => {
+      for (; el; el = el.parentElement) { const b = getComputedStyle(el).backgroundColor; if (b && !b.endsWith(", 0)") && b !== "transparent") return b; }
+      return "rgb(0, 0, 0)";
+    };
+    const ratio = (el: Element) => { const a = lum(getComputedStyle(el).color), b = lum(bgOf(el)); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); };
+    const code = document.querySelector("tbody .text-brand")!;
+    const search = [...document.querySelectorAll("span")].find((s) => s.textContent === "Search...")!;
+    return { code: ratio(code), search: ratio(search) };
+  });
+  expect(ratios.code).toBeGreaterThanOrEqual(4.5);
+  expect(ratios.search).toBeGreaterThanOrEqual(4.5);
+});

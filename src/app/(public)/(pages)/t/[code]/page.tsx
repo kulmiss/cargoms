@@ -154,7 +154,7 @@ export default async function TrackCode({ params, searchParams }: { params: Prom
                   <div className="min-w-0 pt-0.5">
                     <div className={`flex flex-wrap items-center gap-2 ${isDone || isNow ? "font-semibold" : "text-slate-400"}`}>
                       {x.label}
-                      {isNow && <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand">Now</span>}
+                      {isNow && <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand dark:bg-slate-800">Now</span>}
                     </div>
                     {x.at && <div className="text-sm text-slate-500">{fmt(x.at)}</div>}
                   </div>

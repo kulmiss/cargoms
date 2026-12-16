@@ -28,7 +28,7 @@ export default async function PublicBranches() {
   return (
     <div>
       <div className="card px-6 py-8 text-center">
-        <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-brand-50 text-brand">
+        <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-brand-50 text-brand dark:bg-slate-800">
           <Store className="h-7 w-7" />
         </div>
         <h1 className="mt-4 text-2xl font-semibold">Our branches</h1>
