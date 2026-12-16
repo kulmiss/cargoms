@@ -349,3 +349,19 @@ describe("R15-1 the 'not picked up' job running twice at the same moment", () =>
     expect(await testDb.ownerRequest.count({ where: { shipmentId: s.id, type: "NOT_PICKED_UP" } })).toBe(1);
   });
 });
+
+describe("R19-1 report PDF with an Amharic branch name", () => {
+  it("the downloaded PDF has a font with Amharic letters", async () => {
+    const o = await login(PHONES.owner);
+    const list = (await call(o, "GET", "/branches")).data;
+    const any = (list.branches ?? list)[0];
+    const b = await call(o, "POST", "/branches", { name: `ቦሌ ቅርንጫፍ ${Date.now() % 100000}`, cityId: any.cityId, address: "ቦሌ", phone: "0911000000" });
+    expect(b.status).toBe(200);
+    const id = b.data.branch?.id ?? b.data.id;
+    const res = await fetch(`${BASE}/api/v1/reports/money?format=pdf&branchId=${id}`, { headers: { authorization: `Bearer ${o}` } });
+    expect(res.status).toBe(200);
+    const pdf = Buffer.from(await res.arrayBuffer()).toString("latin1");
+    expect(pdf.startsWith("%PDF")).toBe(true);
+    expect(/NotoSansEthiopic/.test(pdf)).toBe(true);
+  });
+});
