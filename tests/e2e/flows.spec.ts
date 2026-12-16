@@ -115,3 +115,9 @@ test("@phone counter can log in and open New shipment on a phone screen", async 
   await page.goto("/shipments/new");
   await expect(page.getByRole("button", { name: "Save shipment" })).toBeVisible();
 });
+
+test("customers page says the real number of customers when the list is cut", async ({ browser }) => {
+  const page = await loginAs(browser, "0911000010"); // Bole manager
+  await page.goto("/customers");
+  await expect(page.getByText(/You have \d+ customers\. This list shows the 100 newest\./)).toBeVisible();
+});

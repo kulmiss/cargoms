@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 
 // Fast counts for lists.
@@ -18,12 +19,12 @@ export async function batchShipmentCounts(batchIds: string[]): Promise<Record<st
   return Object.fromEntries(rows.map((r) => [r.batchId!, r._count._all]));
 }
 
-/** Number of items each customer sent and got. */
-export async function customerShipmentCounts(customerIds: string[]) {
+/** Number of items each customer sent and got. Give `scope` to count only the items this person may see (their branch). */
+export async function customerShipmentCounts(customerIds: string[], scope: Prisma.ShipmentWhereInput = {}) {
   if (!customerIds.length) return {} as Record<string, { sent: number; received: number }>;
   const [sent, received] = await Promise.all([
-    db.shipment.groupBy({ by: ["senderId"], where: { senderId: { in: customerIds } }, _count: { _all: true } }),
-    db.shipment.groupBy({ by: ["receiverId"], where: { receiverId: { in: customerIds } }, _count: { _all: true } }),
+    db.shipment.groupBy({ by: ["senderId"], where: { AND: [{ senderId: { in: customerIds } }, scope] }, _count: { _all: true } }),
+    db.shipment.groupBy({ by: ["receiverId"], where: { AND: [{ receiverId: { in: customerIds } }, scope] }, _count: { _all: true } }),
   ]);
   const out: Record<string, { sent: number; received: number }> = Object.fromEntries(customerIds.map((id) => [id, { sent: 0, received: 0 }]));
   for (const r of sent) out[r.senderId].sent = r._count._all;

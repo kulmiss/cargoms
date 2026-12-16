@@ -22,7 +22,7 @@ export default function CustomersPage() {
             id="customers"
             rows={data?.customers}
             search={{ value: q, onChange: setQ, placeholder: "Search by phone or name" }}
-            actions={data && data.customers.length >= 100 && <span className="text-xs text-slate-500">Showing the 100 newest. Search to find others.</span>}
+            actions={data && data.total > data.customers.length && <span className="text-xs text-slate-500">You have {data.total} customers. This list shows the {data.customers.length} newest. Search to find the others.</span>}
             empty={<Empty icon={<Users className="h-8 w-8" />} title="No customers found" />} columns={[
             { key: "name", label: "Name", mobile: "title", canHide: false, sort: (c: any) => c.name, render: (c: any) => <span className="font-medium">{c.name}</span> },
             { key: "phone", label: "Phone", sort: (c: any) => c.phone, render: (c: any) => c.phone },
