@@ -3,10 +3,12 @@ import { FEATURES, FEATURE_MAP, dependentsOf, neededBy } from "@/modules/registr
 
 // Feature switches are read often, so we keep a copy for a very short time.
 // Changes show at once on this server (we clear the copy on change).
-let cache: { at: number; map: Record<string, boolean> } | null = null;
+// One copy for the whole app (pages and API load their own copy of this file).
+const store = globalThis as unknown as { __cargomsFeatures?: { at: number; map: Record<string, boolean> } | null };
 const TTL = 3000;
 
 export async function getFeatures(): Promise<Record<string, boolean>> {
+  const cache = store.__cargomsFeatures;
   if (cache && Date.now() - cache.at < TTL) return cache.map;
   const rows = await db.featureSwitch.findMany();
   const saved = Object.fromEntries(rows.map((r) => [r.key, r.enabled]));
@@ -16,7 +18,7 @@ export async function getFeatures(): Promise<Record<string, boolean>> {
   }
   // A feature is off if something it needs is off.
   for (const f of FEATURES) if (map[f.key] && neededBy(f.key).some((n) => !map[n])) map[f.key] = false;
-  cache = { at: Date.now(), map };
+  store.__cargomsFeatures = { at: Date.now(), map };
   return map;
 }
 
@@ -25,7 +27,7 @@ export async function isOn(key: string) {
 }
 
 export function clearFeatureCache() {
-  cache = null;
+  store.__cargomsFeatures = null;
 }
 
 /** What else changes if we switch `key` to `enabled`. */
