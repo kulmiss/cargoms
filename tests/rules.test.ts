@@ -16,6 +16,8 @@ describe("scan reading", () => {
   });
   it("reads typed codes", () => {
     expect(parseScan("ADD-48213")).toEqual({ code: "ADD-48213", box: null });
+    // R9-1: a USB scanner with Caps Lock on sends the sticker link in capital letters.
+    expect(parseScan("HTTPS://CARGO.EXAMPLE.COM/T/ADD-48213?B=2")).toEqual({ code: "ADD-48213", box: 2 });
     expect(parseScan("add48213/3")).toEqual({ code: "ADD-48213", box: 3 });
     expect(parseScan(" dir-12345-1 ")).toEqual({ code: "DIR-12345", box: 1 });
   });

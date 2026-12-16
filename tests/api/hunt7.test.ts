@@ -187,3 +187,24 @@ describe("R8-7 a country time zone must be real", () => {
     expect(r.status).toBe(400);
   });
 });
+
+// ---------------- Round 9 ----------------
+describe("R9-2 unlock and 'log out everywhere' follow the same wall as passwords", () => {
+  it("a branch 'worker admin' with these rights cannot unlock or log out a stronger account", async () => {
+    const { branch, randomPhone } = await import("./helpers");
+    const sa = await login(PHONES.superAdmin);
+    const bole = await branch("Bole");
+    const roles = (await call(sa, "GET", "/roles")).data.roles;
+    const mgrRole = roles.find((r: { key: string }) => r.key === "branch_manager");
+    const adminRole = await call(sa, "POST", "/roles", { name: `Unlock admin ${Date.now()}`, description: "test", permissions: ["users.view", "users.unlock", "users.logoutAll"], allBranches: false });
+    const admin = await call(sa, "POST", "/users", { name: "Unlock Admin", phone: randomPhone(), password: "demo1234", roleId: adminRole.data.role.id, branchId: bole.id });
+    const mgr = await call(sa, "POST", "/users", { name: "Third Manager", phone: randomPhone(), password: "demo1234", roleId: mgrRole.id, branchId: bole.id });
+    const t = await login(admin.data.user.phone);
+    expect((await call(t, "POST", `/users/${mgr.data.user.id}/unlock`)).status).toBe(403);
+    expect((await call(t, "POST", `/users/${mgr.data.user.id}/logout-all`)).status).toBe(403);
+    // The owner cannot do it to the super admin either.
+    const o = await login(PHONES.owner);
+    const saUser = (await call(sa, "GET", "/auth/me")).data.user;
+    expect((await call(o, "POST", `/users/${saUser.id}/logout-all`)).status).toBe(403);
+  });
+});
