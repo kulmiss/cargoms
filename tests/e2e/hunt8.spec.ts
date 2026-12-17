@@ -64,3 +64,27 @@ test("R18-1 dark mode: gray text and blue item codes are easy to read", async ({
   expect(ratios.code).toBeGreaterThanOrEqual(4.5);
   expect(ratios.search).toBeGreaterThanOrEqual(4.5);
 });
+
+// Round 21: a very long word (no spaces) in a name or in "what is inside" went off the paper
+// on the receipt and on the batch item list.
+test("R21-1 long words stay on the paper (receipt and batch list)", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const c = await login(PHONES.boleCounter);
+  const { mustSave, call: api, branch } = await import("../api/helpers");
+  const s = await mustSave(c, { boxes: 2, extra: { receiver: { phone: uniquePhone("0917"), name: "M".repeat(60) } }, box: { description: "ልብስ " + "W".repeat(190) } });
+  const fits = async (p: import("@playwright/test").Page, sel: string) => p.evaluate((q) => {
+    const box = document.querySelector(q) as HTMLElement;
+    return { page: document.documentElement.scrollWidth <= innerWidth, box: box.scrollWidth <= box.clientWidth + 1 };
+  }, sel);
+  const page = await loginAs(browser, "0911000011");
+  await page.goto(`/print/${s.id}`);
+  await expect(page.getByText(s.code).first()).toBeVisible();
+  expect(await fits(page, ".sheet")).toEqual({ page: true, box: true });
+  const m = await login(PHONES.boleManager);
+  const dest = await branch("Dire Dawa Center");
+  const b = await api(m, "POST", "/batches", { toCityId: dest.cityId, flightNumber: "ET100", shipmentIds: [s.id] });
+  const pm = await loginAs(browser, "0911000010");
+  await pm.goto(`/print/batch/${b.data.batch.id}`);
+  await expect(pm.getByText(b.data.batch.code).first()).toBeVisible();
+  expect(await fits(pm, ".print-area")).toEqual({ page: true, box: true });
+});

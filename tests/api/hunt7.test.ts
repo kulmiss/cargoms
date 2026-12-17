@@ -365,3 +365,34 @@ describe("R19-1 report PDF with an Amharic branch name", () => {
     expect(/NotoSansEthiopic/.test(pdf)).toBe(true);
   });
 });
+
+describe("R20 settings and features: odd names and very long texts", () => {
+  it("R20-2 a feature name like 'constructor' is 'Unknown feature', not a crash", async () => {
+    const sa = await login(PHONES.superAdmin);
+    for (const key of ["constructor", "toString", "__proto__"]) {
+      const r = await call(sa, "POST", "/features", { key, enabled: false });
+      expect(r.status, key).toBe(404);
+    }
+  });
+  it("R20-3 a message text of 10,000 letters is refused (each SMS would cost many SMS)", async () => {
+    const o = await login(PHONES.owner);
+    const s = (await call(o, "GET", "/settings")).data;
+    const texts = s.settings?.messageTexts ?? s.messageTexts;
+    const r = await call(o, "PATCH", "/settings", { messageTexts: { ...texts, ready: "Your item {code} is ready. " + "x".repeat(10_000) } });
+    expect(r.status).toBe(400);
+    expect((await call(o, "PATCH", "/settings", { forbiddenItems: Array.from({ length: 500 }, (_, i) => `thing ${i}`) })).status).toBe(400);
+    expect((await call(o, "PATCH", "/settings", { forbiddenItems: ["y".repeat(500)] })).status).toBe(400);
+  });
+});
+
+describe("R22-1 upload with an odd folder name", () => {
+  it("folder 'constructor' or '__proto__' gets 'Bad folder', not a crash", async () => {
+    const c = await login(PHONES.boleCounter);
+    for (const f of ["constructor", "__proto__", "toString"]) {
+      const fd = new FormData();
+      fd.append("file", new Blob([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0])], { type: "image/jpeg" }), "a.jpg");
+      const r = await fetch(`${BASE}/api/v1/uploads?folder=${f}`, { method: "POST", headers: { authorization: `Bearer ${c}` }, body: fd });
+      expect(r.status, f).toBe(400);
+    }
+  });
+});

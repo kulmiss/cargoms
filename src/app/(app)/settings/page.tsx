@@ -133,11 +133,11 @@ function Texts({ s, defaults, onSaved }: { s: any; defaults: any; onSaved: () =>
     <div className="card max-w-3xl space-y-4 p-5">
       <Alert>You can use these words in the texts: <b>{"{company}"}</b>, <b>{"{code}"}</b>, <b>{"{branch}"}</b>, <b>{"{link}"}</b>, <b>{"{phone}"}</b> (branch phone). Keep each text short: one SMS is 160 letters.</Alert>
       {Object.keys(TEXT_LABELS).map((k) => {
-        const len = t[k].replace("{company}", "CargoMS").replace("{code}", "ADD-48213").replace("{branch}", "Bole Branch").replace("{link}", "https://cms.et/t/ADD-48213").replace("{phone}", "+251111234567").length;
+        const len = t[k].replaceAll("{company}", "CargoMS").replaceAll("{code}", "ADD-48213").replaceAll("{branch}", "Bole Branch").replaceAll("{link}", "https://cms.et/t/ADD-48213").replaceAll("{phone}", "+251111234567").length;
         return (
           <Field key={k} label={TEXT_LABELS[k]} hint={<span className={len > 160 ? "text-red-600" : ""}>About {len} letters {len > 160 ? "— too long for one SMS" : ""}</span>}>
             <div className="flex gap-2">
-              <Textarea rows={2} value={t[k]} onChange={(e) => setT({ ...t, [k]: e.target.value })} />
+              <Textarea rows={2} maxLength={500} value={t[k]} onChange={(e) => setT({ ...t, [k]: e.target.value })} />
               <Button variant="ghost" size="sm" onClick={() => setT({ ...t, [k]: defaults.messageTexts[k] })}>Reset</Button>
             </div>
           </Field>

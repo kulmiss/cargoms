@@ -12,9 +12,10 @@ const FOLDERS: Record<string, string[]> = {
 
 export const POST = route({}, async ({ req, user }) => {
   const folder = query(req).get("folder") ?? "";
-  const perms = FOLDERS[folder];
+  // Only our own folder names (not names like "constructor" that every object has).
+  const perms = Object.hasOwn(FOLDERS, folder) ? FOLDERS[folder] : undefined;
   if (!perms) fail(400, "Bad folder.");
-  if (!perms.some((p) => can(user, p))) fail(403, "You are not allowed to do this.");
+  if (!perms!.some((p) => can(user, p))) fail(403, "You are not allowed to do this.");
   if (Number(req.headers.get("content-length") ?? 0) > MAX_UPLOAD + 64 * 1024) fail(413, "The photo is too big (6 MB max).");
   let file: FormDataEntryValue | null = null;
   try {

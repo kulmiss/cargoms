@@ -2,12 +2,15 @@ import { describe, expect, it, beforeAll } from "vitest";
 import { createHmac } from "crypto";
 import { validTwilioSignature } from "@/modules/messages/twilio";
 
-const fill = (t: string, v: Record<string, string>) => t.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "").replace(/\s+/g, " ").trim();
+import { fillText as fill } from "@/modules/messages/service";
 
 describe("message texts", () => {
   it("fills in the words", () => {
     expect(fill("{company}: Your item {code} is ready at {branch}.", { company: "CargoMS", code: "ADD-12345", branch: "Bole" })).toBe("CargoMS: Your item ADD-12345 is ready at Bole.");
     expect(fill("Hi {unknown} there", {})).toBe("Hi there");
+  });
+  it("R20-1 a word like {constructor} or {toString} is not filled with program code", () => {
+    expect(fill("Hi {constructor} {toString} {__proto__} there", { code: "X" })).toBe("Hi there");
   });
 });
 

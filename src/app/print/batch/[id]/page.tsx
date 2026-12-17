@@ -51,10 +51,10 @@ export default async function ManifestPage({ params }: { params: Promise<{ id: s
             {items.flatMap((s, i) => s.boxes.map((b) => (
               <tr key={b.id} className="border-b border-gray-300">
                 <td className="py-1">{b.number === 1 ? i + 1 : ""}</td>
-                <td className="font-mono">{b.number === 1 ? s.code : ""}</td>
+                <td className="whitespace-nowrap font-mono">{b.number === 1 ? s.code : ""}</td>
                 <td>{b.number}/{s.boxes.length}</td>
-                <td className="font-mono">{s.code}-{b.number}</td>
-                <td>{b.description}</td>
+                <td className="whitespace-nowrap font-mono">{s.code}-{b.number}</td>
+                <td className="[overflow-wrap:anywhere]">{b.description}</td>
                 <td>{b.weightKg ? toNum(b.weightKg) : ""}</td>
                 <td>{b.number === 1 ? s.destBranch.name : ""}</td>
                 <td>☐</td>
