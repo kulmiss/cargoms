@@ -109,6 +109,23 @@ async function assignDemoDrivers() {
   }
 }
 
+/** A few branch supplies (bags, tape) with counts, so the Branch supplies page is not empty in the demo. */
+async function seedSupplies(branches: Record<string, string>) {
+  const list = [
+    { name: "Big bag", unit: "piece", lowAt: 20 },
+    { name: "Small bag", unit: "piece", lowAt: 30 },
+    { name: "Packing tape", unit: "roll", lowAt: 5 },
+  ];
+  const ids = Object.values(branches);
+  for (const [n, it] of list.entries()) {
+    const item = await db.supplyItem.upsert({ where: { name: it.name }, create: it, update: {} });
+    for (const [i, branchId] of ids.entries()) {
+      const count = (i + n) % 4 === 0 ? 3 : 40 + i * 5; // some branches are low
+      await db.supplyStock.upsert({ where: { itemId_branchId: { itemId: item.id, branchId } }, create: { itemId: item.id, branchId, count }, update: {} });
+    }
+  }
+}
+
 async function main() {
   process.env.SUPERADMIN_PHONE ||= "+251900000000";
   process.env.SUPERADMIN_PASSWORD ||= PASSWORD;
@@ -118,6 +135,7 @@ async function main() {
   await seedWorkers(branches);
   await seedDemoData(db, { branches, cities });
   await assignDemoDrivers();
+  await seedSupplies(branches);
   console.log("Demo data is ready. Password for all demo accounts: " + PASSWORD);
 }
 

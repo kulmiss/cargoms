@@ -131,7 +131,10 @@ function Sidebar({ collapsed, onToggle, onSearch, className, onClose }: { collap
   const path = usePathname();
   const { branding } = useApp();
   const [closed, flip] = useClosedGroups();
-  const active = (href: string) => (href === "/" ? path === "/" : path === href || (path.startsWith(href + "/") && !(href === "/shipments" && path === "/shipments/new")));
+  const hrefs = groups.flatMap((g) => g.items.map((i) => i.href));
+  const matches = (href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(href + "/"));
+  // Only the closest menu item is marked (on /workers/online: "Online now", not "Workers" too).
+  const active = (href: string) => matches(href) && !hrefs.some((h) => h.length > href.length && h.startsWith(href + "/") && matches(h));
   const cta = groups.flatMap((g) => g.items).find((i) => i.href === "/shipments/new");
   return (
     <aside className={clsx("fixed bottom-0 left-0 top-0 z-30 flex-col border-r border-slate-200 bg-white text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300", collapsed ? "w-[68px]" : "w-60", className)}>

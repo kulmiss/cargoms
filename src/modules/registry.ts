@@ -24,6 +24,7 @@ export const FEATURES: FeatureDef[] = [
   { key: "item_photos", name: "Item photos", description: "Take a photo of items when saving.", needs: ["shipments"] },
   { key: "printing", name: "Receipts and stickers", description: "Print receipts and QR stickers.", needs: ["shipments"] },
   { key: "shortcuts", name: "Keyboard shortcuts", description: "Fast keys for counter work.", needs: ["shipments"] },
+  { key: "supplies", name: "Branch supplies", description: "Count bags, tape and other things at each branch. Shipments use them. Alert when low.", needs: ["shipments"] },
   { key: "money_check", name: "Daily money check", description: "End of day: check each worker's money, then the branch total.", needs: ["shipments"] },
 
   { key: "scan", name: "QR scanning", description: "Scan stickers with a phone camera or USB scanner.", needs: ["shipments"] },

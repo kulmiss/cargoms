@@ -5,14 +5,16 @@ import { logActivity } from "@/lib/activity";
 import { cleanPhone } from "@/lib/phone";
 import { trySend } from "@/modules/messages/service";
 import { twilioReady } from "@/modules/messages/twilio";
+import { getSettings } from "@/lib/settings";
 
 // Send one test message to check that Twilio works.
 export const POST = route({ perm: "settings.manage", feature: "messages" }, async ({ req, user }) => {
   const { to } = await body(req, z.object({ to: z.string().min(8) }));
   const phone = cleanPhone(to);
   if (!/^\+\d{8,15}$/.test(phone)) fail(400, "Type the full phone with country code, like +251911223344.");
-  if (!twilioReady()) fail(400, "Twilio is not set up yet. Put the Twilio keys in the .env file and start again.");
-  const m = await db.messageLog.create({ data: { to: phone, body: "CargoMS test message. If you see this, messages work.", kind: "TEST" } });
+  if (!(await twilioReady())) fail(400, "Twilio is not set up yet, or messages are turned off. The super admin can fix this in Settings > Messages (Twilio).");
+  const company = (await getSettings()).branding.name;
+  const m = await db.messageLog.create({ data: { to: phone, body: `${company} test message. If you see this, messages work.`, kind: "TEST" } });
   const ok = await trySend(m.id);
   const after = await db.messageLog.findUniqueOrThrow({ where: { id: m.id } });
   await logActivity({ user, action: "message.test", entity: "message", entityId: m.id, summary: `Sent a test message to ${phone}: ${ok ? "OK" : "failed"}`, branchId: null });

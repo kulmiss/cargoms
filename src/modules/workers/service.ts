@@ -40,3 +40,13 @@ export function checkTarget(actor: { isSuperAdmin: boolean; allBranches?: boolea
   const mine = new Set([...(actor.permissions ?? []), "trips.drive"]);
   if (target.isSuperAdmin || (target.allBranches && !actor.allBranches) || target.permissions.some((p) => !mine.has(p))) fail(403, actor.allBranches ? "This worker's role can do more than your own role. Ask the super admin." : "This worker's role can do more than your own role. Ask the owner.");
 }
+
+/** Same rule as checkTarget, but answers yes or no (for buttons). */
+export function canActOn(actor: Parameters<typeof checkTarget>[0], target: Parameters<typeof checkTarget>[1]) {
+  try {
+    checkTarget(actor, target);
+    return true;
+  } catch {
+    return false;
+  }
+}

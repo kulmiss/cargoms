@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { route, body, fail, query } from "@/lib/api";
 import { db } from "@/lib/db";
-import { hashPassword, branchScope, canSeeBranch } from "@/lib/auth";
+import { hashPassword, branchScope, canSeeBranch, can } from "@/lib/auth";
+import { ONLINE_MINUTES } from "@/lib/device";
 import { logActivity } from "@/lib/activity";
 import { searchDigits } from "@/lib/phone";
 import { checkWorker } from "@/modules/workers/service";
@@ -32,8 +33,18 @@ export const GET = route({ perm: "users.view" }, async ({ req, user }) => {
     take: 500,
   });
   // A lock that is over (after the lock time in Settings) is not shown as locked.
-  const { lockMinutes } = (await getSettings()).loginLimits;
-  return { users: users.map((u) => ({ ...u, lockedAt: lockMinutesLeft(u.lockedAt, lockMinutes) ? u.lockedAt : null })) };
+  const { loginLimits: { lockMinutes } } = await getSettings();
+  // Green dot "Online now": only for people who may see who is logged in.
+  const online = new Set<string>();
+  if (can(user, "users.online") && users.length) {
+    const recent = await db.session.findMany({
+      where: { userId: { in: users.map((u) => u.id) }, lastSeenAt: { gte: new Date(Date.now() - ONLINE_MINUTES * 60_000) } },
+      select: { userId: true },
+      distinct: ["userId"],
+    });
+    for (const r of recent) online.add(r.userId);
+  }
+  return { users: users.map((u) => ({ ...u, lockedAt: lockMinutesLeft(u.lockedAt, lockMinutes) ? u.lockedAt : null, ...(online.has(u.id) ? { online: true } : {}) })) };
 });
 
 const Schema = z.object({

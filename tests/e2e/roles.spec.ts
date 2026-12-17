@@ -23,7 +23,7 @@ for (const r of ROLES) {
 const BLOCKED = [
   { who: "driver", phone: "0911000060", pages: ["/prices", "/workers", "/shipments", "/money-check", "/customers", "/settings"] },
   { who: "counter worker", phone: "0911000011", pages: ["/prices", "/workers", "/money-check", "/reports", "/features", "/roles"] },
-  { who: "branch manager", phone: "0911000010", pages: ["/prices", "/settings", "/features", "/watchdog"] },
+  { who: "branch manager", phone: "0911000010", pages: ["/prices", "/settings", "/features", "/watchdog", "/workers/online"] },
 ];
 
 for (const b of BLOCKED) {
@@ -94,4 +94,22 @@ test("login page: Tab from phone goes to password", async ({ page }) => {
   await expect(page.locator("#login-password")).toBeFocused();
   // "Forgot password?" can still be reached with the keyboard.
   await expect(page.getByRole("link", { name: "Forgot password?" })).toBeVisible();
+});
+
+test("Settings > Messages (Twilio): the super admin sees it, the owner does not", async ({ browser }) => {
+  const sa = await loginAs(browser, "+251900000000");
+  await sa.goto("/settings");
+  await sa.getByRole("button", { name: "Messages (Twilio)" }).click();
+  await expect(sa.getByText("Account SID", { exact: true })).toBeVisible();
+  await expect(sa.getByRole("button", { name: "Save Twilio keys" })).toBeVisible();
+  // The token is hidden until the eye button is pressed.
+  const token = sa.locator("input[autocomplete=new-password]");
+  await expect(token).toHaveAttribute("type", "password");
+  await sa.getByRole("button", { name: "Show the token" }).click();
+  await expect(token).toHaveAttribute("type", "text");
+  await expect(token).toHaveValue("test-token");
+  const owner = await loginAs(browser, "0911000001");
+  await owner.goto("/settings");
+  await expect(owner.getByRole("button", { name: "Login safety" })).toBeVisible();
+  await expect(owner.getByRole("button", { name: "Messages (Twilio)" })).toHaveCount(0);
 });

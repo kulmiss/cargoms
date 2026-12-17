@@ -21,6 +21,7 @@ services:
       TWILIO_SMS_FROM: "+15005550006"
       TWILIO_API_URL: http://host.docker.internal:4010
       CRON_SECRET: test-cron
+      SETTINGS_KEY: test-settings-key-for-tests-only-0123456789
       TELEGRAM_BOT_TOKEN: test-bot
       TELEGRAM_CHAT_ID: "111,222"
       TELEGRAM_API_URL: http://host.docker.internal:4010

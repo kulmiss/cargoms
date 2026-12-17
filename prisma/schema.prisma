@@ -1,4 +1,4 @@
-// CargoMS database plan.
+// The app's database plan.
 // Each "model" below is one table in the database.
 
 generator client {
@@ -516,4 +516,91 @@ model RequestStat {
   status Int
 
   @@index([at])
+}
+
+// ---------- Branch supplies (bags, tape, sticker paper...) ----------
+// Only counts, no prices. The owner gives supplies to branches; the branch says "we got them".
+// Shipments use supplies (stock goes down by itself). Every change is a SupplyMove (history).
+
+model SupplyItem {
+  id        String        @id @default(cuid())
+  name      String        @unique
+  unit      String        @default("piece") // piece, roll, pack...
+  lowAt     Int           @default(10) // alert when a branch has fewer than this
+  active    Boolean       @default(true)
+  createdAt DateTime      @default(now())
+  stocks    SupplyStock[]
+  moves     SupplyMove[]
+}
+
+// How many of one item one branch has now.
+model SupplyStock {
+  itemId    String
+  item      SupplyItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  branchId  String
+  count     Int        @default(0)
+  updatedAt DateTime   @updatedAt
+
+  @@id([itemId, branchId])
+  @@index([branchId])
+}
+
+// One change of a count. kind: GOT (from owner), USED (by a shipment), TAKEN_OUT (lost, broken...), COUNTED (count fixed)
+model SupplyMove {
+  id         String     @id @default(cuid())
+  itemId     String
+  item       SupplyItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  branchId   String
+  kind       String
+  qty        Int // + in, - out
+  countAfter Int
+  reason     String     @default("")
+  shipmentId String?
+  sendId     String?
+  userId     String?
+  userName   String     @default("")
+  at         DateTime   @default(now())
+
+  @@index([branchId, at])
+  @@index([itemId, at])
+  @@index([shipmentId])
+}
+
+// The owner gives supplies to a branch. The count goes up only when the branch says "we got them".
+model SupplySend {
+  id         String    @id @default(cuid())
+  branchId   String
+  status     String    @default("ON_THE_WAY") // ON_THE_WAY, GOT, CANCELLED
+  lines      Json      @default("[]") // [{ itemId, qty, got? }]
+  note       String    @default("")
+  askId      String?
+  sentById   String
+  sentByName String
+  sentAt     DateTime  @default(now())
+  gotById    String?
+  gotByName  String?
+  gotAt      DateTime?
+  gotNote    String    @default("")
+
+  @@index([branchId, status])
+  @@index([status, sentAt])
+}
+
+// A branch asks the owner for supplies. Branches never ask each other.
+model SupplyAsk {
+  id          String    @id @default(cuid())
+  branchId    String
+  status      String    @default("WAITING") // WAITING, SENT, NO
+  lines       Json      @default("[]") // [{ itemId, qty }]
+  note        String    @default("")
+  askedById   String
+  askedByName String
+  answeredBy  String?
+  answerNote  String    @default("")
+  sendId      String?
+  createdAt   DateTime  @default(now())
+  answeredAt  DateTime?
+
+  @@index([branchId, status])
+  @@index([status, createdAt])
 }

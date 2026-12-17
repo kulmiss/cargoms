@@ -1,22 +1,24 @@
 "use client";
 import { useEffect, useState } from "react";
 import useSWR from "swr";
-import { Plus, Upload, X } from "lucide-react";
+import { Eye, EyeOff, Plus, Upload, X } from "lucide-react";
 import { api, fetcher, upload } from "@/lib/client";
 import { Alert, Badge, Button, Field, Input, Modal, PageHeader, Select, Skeleton, Tabs, Textarea, Toggle, useToast, Checkbox } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
 import { useApp } from "@/components/app-context";
 import { LOGIN_LIMITS_RANGE as R } from "@/lib/login-guard";
+import { companyName, FALLBACK_COMPANY_NAME } from "@/lib/company";
 
-type Tab = "branding" | "rules" | "messages" | "payments" | "login";
+type Tab = "branding" | "rules" | "messages" | "payments" | "login" | "twilio";
 
 export default function SettingsPage() {
   const { data, mutate } = useSWR("/settings", fetcher);
   const [tab, setTab] = useState<Tab>("branding");
+  const { user } = useApp();
   return (
     <div>
       <PageHeader title="Settings" sub="Company look, rules and message texts." />
-      <Tabs tabs={[{ key: "branding", label: "Branding" }, { key: "rules", label: "Rules" }, { key: "messages", label: "Message texts" }, { key: "payments", label: "Payment types" }, { key: "login", label: "Login safety" }]} value={tab} onChange={setTab} />
+      <Tabs tabs={[{ key: "branding", label: "Branding" }, { key: "rules", label: "Rules" }, { key: "messages", label: "Message texts" }, { key: "payments", label: "Payment types" }, { key: "login", label: "Login safety" }, ...(user.isSuperAdmin ? [{ key: "twilio" as Tab, label: "Messages (Twilio)" }] : [])]} value={tab} onChange={setTab} />
       {!data ? <Skeleton /> : (
         <>
           {tab === "branding" && <Branding s={data.settings} onSaved={mutate} />}
@@ -24,6 +26,7 @@ export default function SettingsPage() {
           {tab === "messages" && <Texts s={data.settings} defaults={data.defaults} onSaved={mutate} />}
           {tab === "payments" && <PaymentTypes />}
           {tab === "login" && <LoginSafety s={data.settings} onSaved={mutate} />}
+          {tab === "twilio" && user.isSuperAdmin && <TwilioKeys />}
         </>
       )}
     </div>
@@ -78,7 +81,7 @@ function Branding({ s, onSaved }: { s: any; onSaved: () => void }) {
   const { busy, save } = useSave(onSaved);
   return (
     <div className="card max-w-2xl space-y-4 p-5">
-      <Field label="Company name"><Input value={b.name} onChange={(e) => setB({ ...b, name: e.target.value })} maxLength={40} /></Field>
+      <Field label="Company name"><Input value={b.name} onChange={(e) => setB({ ...b, name: e.target.value })} maxLength={40} placeholder={FALLBACK_COMPANY_NAME} required /></Field>
       <Field label="Slogan"><Input value={b.slogan} onChange={(e) => setB({ ...b, slogan: e.target.value })} maxLength={80} /></Field>
       <Field label="Brand color" hint="Used for buttons and the menu.">
         <div className="flex items-center gap-2">
@@ -136,7 +139,7 @@ function Texts({ s, defaults, onSaved }: { s: any; defaults: any; onSaved: () =>
     <div className="card max-w-3xl space-y-4 p-5">
       <Alert>You can use these words in the texts: <b>{"{company}"}</b>, <b>{"{code}"}</b>, <b>{"{branch}"}</b>, <b>{"{link}"}</b>, <b>{"{phone}"}</b> (branch phone). Keep each text short: one SMS is 160 letters.</Alert>
       {Object.keys(TEXT_LABELS).map((k) => {
-        const len = t[k].replaceAll("{company}", "CargoMS").replaceAll("{code}", "ADD-48213").replaceAll("{branch}", "Bole Branch").replaceAll("{link}", "https://cms.et/t/ADD-48213").replaceAll("{phone}", "+251111234567").length;
+        const len = t[k].replaceAll("{company}", companyName(s.branding?.name)).replaceAll("{code}", "ADD-48213").replaceAll("{branch}", "Bole Branch").replaceAll("{link}", "https://cms.et/t/ADD-48213").replaceAll("{phone}", "+251111234567").length;
         return (
           <Field key={k} label={TEXT_LABELS[k]} hint={<span className={len > 160 ? "text-red-600" : ""}>About {len} letters {len > 160 ? "— too long for one SMS" : ""}</span>}>
             <div className="flex gap-2">
@@ -217,6 +220,103 @@ function LoginSafety({ s, onSaved }: { s: any; onSaved: () => void }) {
           <Button loading={busy} onClick={() => save({ loginLimits: { wrongPasswords: Number(f.wrongPasswords), lockMinutes: Number(f.lockMinutes) } })}>Save login safety</Button>
         </div>
       )}
+    </div>
+  );
+}
+
+// Messages (Twilio): the keys that send WhatsApp and SMS. Only the super admin sees this part.
+const TEMPLATE_LABELS: Record<string, string> = { SAVED_SENDER: "Item saved (to the sender)", SAVED_RECEIVER: "Item saved (to the receiver)", READY: "Item is ready", PICKED_UP: "Item picked up" };
+
+function TwilioKeys() {
+  const { data, mutate } = useSWR("/settings/twilio", fetcher);
+  if (!data) return <Skeleton />;
+  return <TwilioForm d={data} onSaved={mutate} />;
+}
+
+function TwilioForm({ d, onSaved }: { d: any; onSaved: () => void }) {
+  const toast = useToast();
+  const [f, setF] = useState({ on: d.on, accountSid: d.accountSid, authToken: d.authToken, smsFrom: d.smsFrom, whatsappFrom: d.whatsappFrom, templates: { ...d.templates } });
+  const [show, setShow] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [to, setTo] = useState("");
+  const [testing, setTesting] = useState(false);
+  const [res, setRes] = useState<any>(null);
+  const save = async () => {
+    setBusy(true);
+    try {
+      await api("/settings/twilio", { method: "PUT", body: f });
+      toast.ok("Saved.");
+      onSaved();
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const test = async () => {
+    setTesting(true);
+    setRes(null);
+    try { setRes(await api("/messages/test", { body: { to } })); } catch (e: any) { setRes({ ok: false, error: e.message }); } finally { setTesting(false); }
+  };
+  return (
+    <div className="max-w-2xl space-y-4">
+      <div className="card space-y-4 p-5">
+        <p className="text-sm text-slate-500">Twilio is the service that sends WhatsApp and SMS to customers. Copy these keys from your Twilio account (twilio.com, Console). Only the super admin can see this page.</p>
+        {!d.canSave && <Alert kind="warn">You cannot save keys yet. The server needs a secret called SETTINGS_KEY in the .env file (32 letters or more). It locks the token, so nobody can read it from the database. Add it and start the system again.</Alert>}
+        {d.tokenUnreadable && <Alert kind="danger">The saved token cannot be opened. SETTINGS_KEY in the .env file was changed or removed. Please type the Auth Token again and save.</Alert>}
+        {d.source === "env" && <Alert>Now the keys come from the .env file. When you save keys here, these are used instead.</Alert>}
+        {d.source === "none" && <Alert kind="warn">No Twilio keys yet. No messages are sent. The system still works.</Alert>}
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+          <div>
+            <div className="font-medium">Send messages</div>
+            <div className="text-sm text-slate-500">Turn off to stop all WhatsApp and SMS. The keys stay saved.</div>
+          </div>
+          <Toggle checked={f.on} onChange={(v) => setF({ ...f, on: v })} label="Send messages" />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Account SID" hint="Starts with AC.">
+            <Input value={f.accountSid} onChange={(e) => setF({ ...f, accountSid: e.target.value })} placeholder="AC..." autoComplete="off" spellCheck={false} />
+          </Field>
+          <Field label="Auth Token" hint="Secret. It is locked (encrypted) when saved.">
+            <div className="flex gap-2">
+              <Input type={show ? "text" : "password"} value={f.authToken} onChange={(e) => setF({ ...f, authToken: e.target.value })} autoComplete="new-password" spellCheck={false} />
+              <Button variant="secondary" type="button" aria-label={show ? "Hide the token" : "Show the token"} icon={show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />} onClick={() => setShow(!show)} />
+            </div>
+          </Field>
+          <Field label="SMS from" hint="Your Twilio phone, like +15005550006. Or a Messaging Service SID (starts with MG).">
+            <Input value={f.smsFrom} onChange={(e) => setF({ ...f, smsFrom: e.target.value })} placeholder="+1..." />
+          </Field>
+          <Field label="WhatsApp from" hint="Your WhatsApp number in Twilio, like +14155238886.">
+            <Input value={f.whatsappFrom} onChange={(e) => setF({ ...f, whatsappFrom: e.target.value })} placeholder="+1..." />
+          </Field>
+        </div>
+        <div>
+          <div className="font-medium">WhatsApp templates (you can leave these empty)</div>
+          <p className="text-sm text-slate-500">WhatsApp needs an approved template to start a chat. Make them in Twilio (Content Template Builder) and copy the ID (starts with HX). Empty = we send plain text.</p>
+          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+            {Object.keys(TEMPLATE_LABELS).map((k) => (
+              <Field key={k} label={TEMPLATE_LABELS[k]}>
+                <Input value={f.templates[k] ?? ""} onChange={(e) => setF({ ...f, templates: { ...f.templates, [k]: e.target.value } })} placeholder="HX..." />
+              </Field>
+            ))}
+          </div>
+        </div>
+        <p className="text-sm text-slate-500">To use the .env file again, empty the Account SID and save.</p>
+        <div className="flex justify-end">
+          <Button loading={busy} onClick={save}>Save Twilio keys</Button>
+        </div>
+      </div>
+      <div className="card space-y-3 p-5">
+        <div className="font-medium">Send a test message</div>
+        <p className="text-sm text-slate-500">Save first. Then type your phone and press Send. WhatsApp is tried first, then SMS.</p>
+        <div className="flex flex-wrap items-end gap-2">
+          <Field label="Phone with country code" className="min-w-[14rem] flex-1">
+            <Input value={to} onChange={(e) => setTo(e.target.value)} placeholder="+251911223344" inputMode="tel" />
+          </Field>
+          <Button variant="secondary" loading={testing} disabled={to.trim().length < 8} onClick={test}>Send test</Button>
+        </div>
+        {res && (res.ok ? <Alert kind="ok">Sent by {res.channel === "WHATSAPP" ? "WhatsApp" : "SMS"}. Check the phone.</Alert> : <Alert kind="danger">Not sent: {res.error || "unknown problem"}</Alert>)}
+      </div>
     </div>
   );
 }

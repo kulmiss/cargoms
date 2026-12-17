@@ -3,7 +3,7 @@ import { ThemeSwitch } from "@/components/shell";
 
 export const dynamic = "force-dynamic";
 
-// The CargoMS mark: a simple box. Used when no logo picture is set.
+// The default mark: a simple box. Used when no logo picture is set.
 function BoxMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinejoin="round" strokeLinecap="round" className={className} aria-hidden="true">

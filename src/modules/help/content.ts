@@ -2,6 +2,8 @@
 // Each topic says who sees it. "General" topics are for everyone.
 // The other topics show only if the worker's role has the permission (and the feature is ON).
 
+import { companyName } from "@/lib/company";
+
 export type HelpBlock =
   | { p: string } // a short paragraph
   | { steps: string[] } // numbered steps
@@ -35,10 +37,10 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: "what",
     part: "general",
-    title: "What is CargoMS?",
+    title: "What is {{company}}?",
     sub: "The idea in one minute, and the words we use.",
     blocks: [
-      { p: "CargoMS helps us send boxes from one city to another city by plane." },
+      { p: "{{company}} helps us send boxes from one city to another city by plane." },
       { p: "A customer brings boxes to a branch. We save them in the system. We put them on a flight. At the other city, the receiver picks them up." },
       { p: "Here are the words you will see:" },
       {
@@ -63,7 +65,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     sub: "Phone number, password, and what to do if you are locked.",
     blocks: [
       { steps: [
-        "Open the CargoMS website.",
+        "Open the {{company}} website.",
         "Type your phone number and your password.",
         "Press \"Log in\".",
       ] },
@@ -539,6 +541,47 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: "supplies-branch",
+    part: "role",
+    perm: ["supplies.receive", "supplies.ask", "supplies.change"],
+    feature: "supplies",
+    title: "Branch supplies (bags, tape...)",
+    sub: "See how many bags you have, say when new ones come, ask the owner for more.",
+    page: { href: "/supplies", label: "Open Branch supplies" },
+    blocks: [
+      { p: "Branch supplies are things your branch needs to work, like bags and tape. The system counts them for you." },
+      { list: [
+        "When you save a shipment, pick the bags you used under \"Bags and supplies used\". The count goes down by itself. Next time the same bags are filled in for you.",
+        "When the owner sends supplies, open \"Sent by the owner\". When they come, count them and press \"We got them\". Only then the count goes up.",
+        "If a number is different from what was sent, change it and write why. The owner gets an alert.",
+        "Need more? Press \"Ask the owner for supplies\". Branches do not ask each other.",
+        "\"Count again\": type the real number after you count. \"Take out\": for broken or lost ones.",
+      ] },
+      { tip: "When a supply is low (under the alert number), the branch manager and the owner get an alert." },
+      { words: [["Low", "Fewer than the alert number. Ask the owner for more."], ["Wrong count", "The system count is below 0. Please count again."]] },
+    ],
+  },
+  {
+    id: "supplies-owner",
+    part: "role",
+    perm: ["supplies.send", "supplies.items"],
+    feature: "supplies",
+    title: "Give supplies to branches",
+    sub: "Make the supply list, send supplies, answer asks.",
+    page: { href: "/supplies", label: "Open Branch supplies" },
+    blocks: [
+      { steps: [
+        "Open \"Branch supplies\", then the \"Supply list\" tab. Add each thing: name, unit (piece, roll...) and the alert number.",
+        "Press \"Give supplies to a branch\". Pick the branch, the supplies and how many. Press Send.",
+        "The branch presses \"We got them\" when they come. Then their count goes up.",
+        "Asks from branches are in the \"Asks\" tab. Press \"Give these\" or \"Say no\".",
+      ] },
+      { p: "\"How many we have\" with \"All branches\" shows every branch in one table. Orange is low, red is a wrong count." },
+      { tip: "Who gets low alerts: anyone whose role has \"Get an alert when supplies are low\". Change it on the Roles page." },
+      { p: "To turn this whole part off, the super admin uses Feature Switches (\"Branch supplies\")." },
+    ],
+  },
+  {
     id: "money-check-view",
     part: "role",
     perm: ["moneycheck.view"],
@@ -739,6 +782,28 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: "online-now",
+    part: "role",
+    perm: ["users.online"],
+    title: "See who is online now",
+    sub: "Which workers are logged in at this moment.",
+    page: { href: "/workers/online", label: "Open Online now" },
+    blocks: [
+      { steps: [
+        "Open \"Online now\" in the menu (under Setup), or press \"Online now\" on the Workers page.",
+        "You see one line for each phone or computer where a worker is logged in.",
+      ] },
+      { list: [
+        "Green \"Online now\": they used the system in the last 5 minutes.",
+        "Gray \"Logged in\": they are still logged in, but did nothing for a while. \"Last seen\" shows when.",
+        "The list updates by itself every 30 seconds.",
+        "On the Workers page, a green dot next to a name means the worker is online now.",
+      ] },
+      { p: "Press \"Log out\" on a line to close that one device (for example a phone that was left open). The worker can log in again with their password. To stop a worker for good, turn off their account." },
+      { warn: "You cannot log out a worker whose role can do more than your own role." },
+    ],
+  },
+  {
     id: "places",
     part: "role",
     perm: ["branches.manage", "countries.manage"],
@@ -837,10 +902,31 @@ export const HELP_TOPICS: HelpTopic[] = [
   },
 ];
 
-export type HelpViewer = { can: (perm: string) => boolean; on: (feature: string) => boolean; isOwner: boolean };
+export type HelpViewer = { can: (perm: string) => boolean; on: (feature: string) => boolean; isOwner: boolean; company?: string };
+
+/** In the help texts, {{company}} is the company name from Settings > Branding. */
+export const COMPANY_WORD = "{{company}}";
+
+/** Puts the company name in place of {{company}} in every text of a topic. */
+export function fillCompany(t: HelpTopic, company: string): HelpTopic {
+  const f = (x: string) => x.replaceAll(COMPANY_WORD, company);
+  const blocks = t.blocks.map((b): HelpBlock => {
+    if ("p" in b) return { p: f(b.p) };
+    if ("steps" in b) return { steps: b.steps.map(f) };
+    if ("list" in b) return { list: b.list.map(f) };
+    if ("words" in b) return { words: b.words.map(([w, m]) => [f(w), f(m)] as [string, string]) };
+    if ("tip" in b) return { tip: f(b.tip) };
+    return { warn: f(b.warn) };
+  });
+  return { ...t, title: f(t.title), sub: f(t.sub), blocks };
+}
 
 /** The topics this worker may see: all general topics, plus the topics for their role. */
 export function topicsFor(v: HelpViewer, topics: HelpTopic[] = HELP_TOPICS): HelpTopic[] {
+  return filterTopics(v, topics).map((t) => fillCompany(t, companyName(v.company)));
+}
+
+function filterTopics(v: HelpViewer, topics: HelpTopic[]): HelpTopic[] {
   return topics.filter((t) => {
     if (t.feature && !v.on(t.feature)) return false;
     if (t.ownerOnly && !v.isOwner) return false;

@@ -29,7 +29,7 @@ Background work (message retries, late alerts, Watchdog) runs by itself. Photos 
    cp .env.example .env
    nano .env
    ```
-   Fill in: `SUPERADMIN_PHONE`, `SUPERADMIN_PASSWORD`, `DOMAIN`, `DEMO_DOMAIN`, `CRON_SECRET` (any long random text), and Twilio if you have it.
+   Fill in: `SUPERADMIN_PHONE`, `SUPERADMIN_PASSWORD`, `DOMAIN`, `DEMO_DOMAIN`, `CRON_SECRET` (any long random text), `SETTINGS_KEY` (any long random text, 32 letters or more; never change it), and Twilio if you have it (or type the Twilio keys later in Settings > Messages (Twilio)).
 5. Start:
    ```
    docker compose -f docker-compose.yml -f docker-compose.server.yml up -d --build

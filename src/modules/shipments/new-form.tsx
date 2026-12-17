@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import useSWR from "swr";
-import { Plus, Trash2, Camera, Printer, PackagePlus, AlertTriangle, CheckCircle2, User, MapPin, Wallet, Package } from "lucide-react";
+import { Plus, Trash2, Camera, Printer, PackagePlus, AlertTriangle, CheckCircle2, User, MapPin, Wallet, Package, ShoppingBag } from "lucide-react";
 import { api, fetcher, upload } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { boxPrice, formatMoney, round2 } from "@/lib/money";
@@ -32,6 +32,8 @@ export default function NewShipmentForm() {
   const [discount, setDiscount] = useState("");
   const [discountReason, setDiscountReason] = useState("");
   const [note, setNote] = useState("");
+  // Branch supplies used to pack (bags, tape...). The last ones used are filled in, and kept for the next shipment.
+  const [packs, setPacks] = useState<{ key: number; itemId: string; qty: string }[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<null | { id: string; code: string; warnings: string[] }>(null);
@@ -55,6 +57,10 @@ export default function NewShipmentForm() {
     if (!cityId && fd.prefs.lastDestCityId && fd.branches.some((b: any) => b.cityId === fd.prefs.lastDestCityId)) {
       setCityId(fd.prefs.lastDestCityId);
       if (fd.branches.some((b: any) => b.id === fd.prefs.lastDestBranchId)) setDestId(fd.prefs.lastDestBranchId);
+    }
+    if (fd.supplies && packs === null) {
+      const ok = (fd.lastSupplies ?? []).filter((l: any) => fd.supplies.some((s: any) => s.id === l.itemId));
+      setPacks(ok.map((l: any) => ({ key: keyRef.current++, itemId: l.itemId, qty: String(l.qty) })));
     }
     if (fd.categories.length) setBoxes((bx) => bx.map((b) => (b.categoryId ? b : { ...b, categoryId: fd.categories[0].id })));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -149,6 +155,7 @@ export default function NewShipmentForm() {
           discount: disc,
           discountReason: disc ? discountReason : undefined,
           note,
+          supplies: (packs ?? []).filter((p) => p.itemId && Number(p.qty) > 0).map((p) => ({ itemId: p.itemId, qty: Number(p.qty) })),
           payment: payer === "SENDER" ? { paymentTypeId, proofUrl } : undefined,
         },
       });
@@ -160,7 +167,7 @@ export default function NewShipmentForm() {
       saving.current = false;
       setBusy(false);
     }
-  }, [busy, user.allBranches, originId, destId, sender, receiver, boxes, payer, currency, disc, discountReason, note, paymentTypeId, proofUrl, toast]);
+  }, [busy, user.allBranches, originId, destId, sender, receiver, boxes, payer, currency, disc, discountReason, note, packs, paymentTypeId, proofUrl, toast]);
 
   // Keyboard shortcuts: Ctrl+Enter = save, Alt+A = add box
   useEffect(() => {
@@ -263,6 +270,22 @@ export default function NewShipmentForm() {
                   onChange={(nb) => setBoxes((all) => all.map((x) => (x.key === b.key ? nb : x)))}
                   onRemove={boxes.length > 1 ? () => setBoxes((all) => all.filter((x) => x.key !== b.key)) : undefined} />
               ))}
+            </div>
+          ) })}
+
+          {fd.supplies && fd.supplies.length > 0 && Section({ icon: <ShoppingBag className="h-4 w-4" />, title: "Bags and supplies used", right: <Button size="sm" variant="secondary" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => setPacks((p) => [...(p ?? []), { key: keyRef.current++, itemId: fd.supplies[0].id, qty: "1" }])}>Add</Button>, children: (
+            <div className="space-y-2">
+              {(packs ?? []).length === 0 && <p className="text-sm text-slate-500">No bags or supplies used. Press Add if you used some.</p>}
+              {(packs ?? []).map((p) => (
+                <div key={p.key} className="grid grid-cols-[1fr_90px_auto] items-end gap-2">
+                  <Field label="What"><Select value={p.itemId} onChange={(e) => setPacks((all) => all!.map((x) => (x.key === p.key ? { ...x, itemId: e.target.value } : x)))}>
+                    {fd.supplies.map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  </Select></Field>
+                  <Field label="How many"><Input inputMode="numeric" value={p.qty} onChange={(e) => setPacks((all) => all!.map((x) => (x.key === p.key ? { ...x, qty: e.target.value.replace(/\D/g, "") } : x)))} /></Field>
+                  <Button variant="ghost" aria-label="Remove" icon={<Trash2 className="h-4 w-4" />} onClick={() => setPacks((all) => all!.filter((x) => x.key !== p.key))} />
+                </div>
+              ))}
+              {(packs ?? []).length > 0 && <p className="text-xs text-slate-500">These come off your branch count when you save. Next time they are filled in for you.</p>}
             </div>
           ) })}
 

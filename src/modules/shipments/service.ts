@@ -13,6 +13,7 @@ import { checkPaymentType, recordPayment } from "../payments/service";
 import type { ShipmentInput } from "./schema";
 import { forbiddenHits } from "@/lib/rules";
 import { MAX_MONEY } from "@/lib/limits";
+import { takeForShipment } from "../supplies/service";
 
 export const shipmentInclude = {
   originBranch: { include: { city: { include: { country: true } } } },
@@ -107,6 +108,8 @@ export async function createShipment(user: CurrentUser, input: ShipmentInput) {
     await checkPaymentType(input.payment!.paymentTypeId, o.city.countryId, input.payment!.proofUrl);
   }
 
+  const useSupplies = input.supplies?.length > 0 && (await isOn("supplies"));
+  let supplyChanges: Awaited<ReturnType<typeof takeForShipment>> = [];
   const shipment = await db.$transaction(async (tx) => {
     const [sender, receiver] = await Promise.all([
       tx.customer.upsert({ where: { phone: senderPhone! }, create: { phone: senderPhone!, name: input.sender.name }, update: { name: input.sender.name } }),
@@ -142,9 +145,10 @@ export async function createShipment(user: CurrentUser, input: ShipmentInput) {
     if (input.payer === "SENDER" && total > 0) {
       await recordPayment(tx, { shipmentId: s.id, branchId: o.id, timeZone: o.city.country.timeZone, user, amount: total, currency: input.currency, paymentTypeId: input.payment!.paymentTypeId, proofUrl: input.payment!.proofUrl });
     }
+    if (useSupplies) supplyChanges = await takeForShipment(tx, user, o.id, s.id, code, input.supplies);
     return s;
   });
-  return { shipment, origin: o, dest: d, warnings, discount };
+  return { shipment, origin: o, dest: d, warnings, discount, supplyChanges };
 }
 
 /** Can this shipment still be changed? Only before it leaves for the airport. */
