@@ -107,11 +107,11 @@ if [ -z "${SKIP_SUITES:-}" ]; then
   export TEST_BASE_URL="$BASE" TEST_DATABASE_URL="postgresql://postgres:postgres@localhost:5433/cargoms_test"
   export DATABASE_URL="$TEST_DATABASE_URL" FAKE_TWILIO_HOST=0.0.0.0 TEST_IGNORE_HTTPS_ERRORS=1
   say ""; say "-- 2. All API tests through HTTPS --"
-  npx vitest run --config vitest.api.config.mts 2>&1 | tee /tmp/staging-api.log | tail -5
+  npx vitest run --config vitest.api.config.mts 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | tee /tmp/staging-api.log | tail -5 # sed: no colors (GitHub adds them)
   if grep -Eq "Tests +[0-9]+ passed" /tmp/staging-api.log && ! grep -Eq "Tests .*failed" /tmp/staging-api.log; then PASS=$((PASS + 1)); say "OK    API tests: $(grep -E '^ +Tests' /tmp/staging-api.log | tr -s ' ')"
   else FAIL=$((FAIL + 1)); say "FAIL  API tests: $(grep -E '^ +Tests' /tmp/staging-api.log | tr -s ' ')"; grep -E "FAIL|✗|×" /tmp/staging-api.log | head -20 | tee -a "$RESULTS"; fi
   say ""; say "-- 3. All browser tests through HTTPS (computer, phone, small phone, tablet) --"
-  npx playwright test --trace off --reporter=line 2>&1 | tee /tmp/staging-e2e.log | tail -5
+  npx playwright test --trace off --reporter=line 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | tee /tmp/staging-e2e.log | tail -5
   if grep -Eq "[0-9]+ passed" /tmp/staging-e2e.log && ! grep -Eq "[0-9]+ failed" /tmp/staging-e2e.log; then PASS=$((PASS + 1)); say "OK    Browser tests: $(grep -E '[0-9]+ passed' /tmp/staging-e2e.log | tail -1 | tr -s ' ')"
   else FAIL=$((FAIL + 1)); say "FAIL  Browser tests"; grep -E "failed|✘|\) \[" /tmp/staging-e2e.log | head -20 | tee -a "$RESULTS"; fi
 fi
