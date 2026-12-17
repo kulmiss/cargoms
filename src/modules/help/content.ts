@@ -739,6 +739,28 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: "online-now",
+    part: "role",
+    perm: ["users.online"],
+    title: "See who is online now",
+    sub: "Which workers are logged in at this moment.",
+    page: { href: "/workers/online", label: "Open Online now" },
+    blocks: [
+      { steps: [
+        "Open \"Online now\" in the menu (under Setup), or press \"Online now\" on the Workers page.",
+        "You see one line for each phone or computer where a worker is logged in.",
+      ] },
+      { list: [
+        "Green \"Online now\": they used the system in the last 5 minutes.",
+        "Gray \"Logged in\": they are still logged in, but did nothing for a while. \"Last seen\" shows when.",
+        "The list updates by itself every 30 seconds.",
+        "On the Workers page, a green dot next to a name means the worker is online now.",
+      ] },
+      { p: "Press \"Log out\" on a line to close that one device (for example a phone that was left open). The worker can log in again with their password. To stop a worker for good, turn off their account." },
+      { warn: "You cannot log out a worker whose role can do more than your own role." },
+    ],
+  },
+  {
     id: "places",
     part: "role",
     perm: ["branches.manage", "countries.manage"],

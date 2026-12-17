@@ -23,7 +23,7 @@ for (const r of ROLES) {
 const BLOCKED = [
   { who: "driver", phone: "0911000060", pages: ["/prices", "/workers", "/shipments", "/money-check", "/customers", "/settings"] },
   { who: "counter worker", phone: "0911000011", pages: ["/prices", "/workers", "/money-check", "/reports", "/features", "/roles"] },
-  { who: "branch manager", phone: "0911000010", pages: ["/prices", "/settings", "/features", "/watchdog"] },
+  { who: "branch manager", phone: "0911000010", pages: ["/prices", "/settings", "/features", "/watchdog", "/workers/online"] },
 ];
 
 for (const b of BLOCKED) {
