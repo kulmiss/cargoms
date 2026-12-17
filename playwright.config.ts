@@ -14,6 +14,8 @@ export default defineConfig({
     baseURL: process.env.TEST_BASE_URL ?? "http://localhost:3100",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
+    // The staging copy (scripts/staging/run.sh) uses Caddy's own test certificate.
+    ignoreHTTPSErrors: !!process.env.TEST_IGNORE_HTTPS_ERRORS,
   },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"], ...chrome } },

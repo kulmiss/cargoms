@@ -127,7 +127,8 @@ test("customers page has pages: Next shows the next customers", async ({ browser
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await expect(page.getByText(new RegExp(`^Showing \\d+ to \\d+ of ${total}$`))).toBeVisible();
   await expect(page.getByText(/^Showing 1 to/)).toHaveCount(0);
-  expect(await page.locator("tbody tr").first().textContent()).not.toBe(firstName);
+  // Wait for the new rows: the footer can change a moment before the rows (slower over HTTPS).
+  await expect(page.locator("tbody tr").first()).not.toHaveText(firstName!);
 });
 
 test("long lists have pages: batches, alerts and activity log", async ({ browser }) => {

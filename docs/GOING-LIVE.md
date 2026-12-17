@@ -96,9 +96,25 @@ The owner and the super admin log in with **password + a 6-digit code** from an 
 - [ ] Print a test receipt and stickers on the real printer.
 - [ ] Scan a test sticker with the real scanner or phone.
 - [ ] Do one full test item from saving to pick up. Then cancel it.
-- [ ] Add `https://your-domain/api/health` to a free uptime monitor, like UptimeRobot (it sends you an SMS or email when the system goes down). Set it to also look for the word `"ok":true`.
+- [ ] Phone alerts: set up Telegram and the outside checker, then press **Send a test alert** on the Watchdog page. See [ALERTS.md](ALERTS.md).
 - [ ] Check that the daily backup files (database and photos) appear in `backups`, and that `last-backup.json` says `"ok":true`.
 - [ ] Practice one restore (see "Put a backup back").
+
+## Full test on a safe copy first (staging)
+
+Before you go live, and before each big update, test everything on a **copy** of the server setup.
+The copy has its own name and its own data. It never touches your real data.
+On a Linux computer or server with Docker (or Windows with WSL), in the cargoms folder:
+
+```
+bash scripts/staging/run.sh        # about 10 minutes: builds, starts the copy, runs every test
+bash scripts/staging/load.sh       # optional, about 6 minutes: 50, 100 and 200 workers at once
+```
+
+It prints OK or FAIL for each check and saves the result in `staging-backups/results.txt`.
+The copy keeps running, so you can try it: open https://cargoms.localhost (all passwords: demo1234).
+Messages and Telegram alerts go to a fake server, so nobody gets a real SMS.
+GitHub also runs this full test by itself for every change ("Full test" in the Actions tab).
 
 ## Test that everything works
 
