@@ -7,6 +7,7 @@ import { Alert, Badge, Button, Field, Input, Modal, PageHeader, Select, Skeleton
 import { DataTable } from "@/components/data-table";
 import { useApp } from "@/components/app-context";
 import { LOGIN_LIMITS_RANGE as R } from "@/lib/login-guard";
+import { companyName, FALLBACK_COMPANY_NAME } from "@/lib/company";
 
 type Tab = "branding" | "rules" | "messages" | "payments" | "login";
 
@@ -78,7 +79,7 @@ function Branding({ s, onSaved }: { s: any; onSaved: () => void }) {
   const { busy, save } = useSave(onSaved);
   return (
     <div className="card max-w-2xl space-y-4 p-5">
-      <Field label="Company name"><Input value={b.name} onChange={(e) => setB({ ...b, name: e.target.value })} maxLength={40} /></Field>
+      <Field label="Company name"><Input value={b.name} onChange={(e) => setB({ ...b, name: e.target.value })} maxLength={40} placeholder={FALLBACK_COMPANY_NAME} required /></Field>
       <Field label="Slogan"><Input value={b.slogan} onChange={(e) => setB({ ...b, slogan: e.target.value })} maxLength={80} /></Field>
       <Field label="Brand color" hint="Used for buttons and the menu.">
         <div className="flex items-center gap-2">
@@ -136,7 +137,7 @@ function Texts({ s, defaults, onSaved }: { s: any; defaults: any; onSaved: () =>
     <div className="card max-w-3xl space-y-4 p-5">
       <Alert>You can use these words in the texts: <b>{"{company}"}</b>, <b>{"{code}"}</b>, <b>{"{branch}"}</b>, <b>{"{link}"}</b>, <b>{"{phone}"}</b> (branch phone). Keep each text short: one SMS is 160 letters.</Alert>
       {Object.keys(TEXT_LABELS).map((k) => {
-        const len = t[k].replaceAll("{company}", "CargoMS").replaceAll("{code}", "ADD-48213").replaceAll("{branch}", "Bole Branch").replaceAll("{link}", "https://cms.et/t/ADD-48213").replaceAll("{phone}", "+251111234567").length;
+        const len = t[k].replaceAll("{company}", companyName(s.branding?.name)).replaceAll("{code}", "ADD-48213").replaceAll("{branch}", "Bole Branch").replaceAll("{link}", "https://cms.et/t/ADD-48213").replaceAll("{phone}", "+251111234567").length;
         return (
           <Field key={k} label={TEXT_LABELS[k]} hint={<span className={len > 160 ? "text-red-600" : ""}>About {len} letters {len > 160 ? "— too long for one SMS" : ""}</span>}>
             <div className="flex gap-2">

@@ -1,9 +1,12 @@
 import { db } from "./db";
+import { FALLBACK_COMPANY_NAME, companyName } from "./company";
+
+export { FALLBACK_COMPANY_NAME, companyName };
 
 // All settings with their starting values.
 export const DEFAULT_SETTINGS = {
   branding: {
-    name: "CargoMS",
+    name: FALLBACK_COMPANY_NAME,
     slogan: "Fast and safe cargo between branches",
     logoUrl: "" as string,
     loginImageUrl: "" as string,
@@ -48,6 +51,8 @@ export async function getSettings(): Promise<Settings> {
         def && typeof def === "object" && !Array.isArray(def) ? { ...(def as object), ...(r.value as object) } : r.value;
     }
   }
+  // Never show an empty company name.
+  value.branding = { ...value.branding, name: companyName(value.branding.name) };
   store.__cargomsSettings = { at: Date.now(), value };
   return value;
 }

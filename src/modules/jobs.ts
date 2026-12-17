@@ -42,5 +42,5 @@ export function startJobs() {
   g.__cmsJobs = true;
   setTimeout(() => void runDue(), 20_000);
   setInterval(() => void runDue(), 60_000);
-  console.log("CargoMS background jobs started.");
+  console.log("Background jobs started.");
 }

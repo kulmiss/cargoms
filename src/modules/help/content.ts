@@ -2,6 +2,8 @@
 // Each topic says who sees it. "General" topics are for everyone.
 // The other topics show only if the worker's role has the permission (and the feature is ON).
 
+import { companyName } from "@/lib/company";
+
 export type HelpBlock =
   | { p: string } // a short paragraph
   | { steps: string[] } // numbered steps
@@ -35,10 +37,10 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: "what",
     part: "general",
-    title: "What is CargoMS?",
+    title: "What is {{company}}?",
     sub: "The idea in one minute, and the words we use.",
     blocks: [
-      { p: "CargoMS helps us send boxes from one city to another city by plane." },
+      { p: "{{company}} helps us send boxes from one city to another city by plane." },
       { p: "A customer brings boxes to a branch. We save them in the system. We put them on a flight. At the other city, the receiver picks them up." },
       { p: "Here are the words you will see:" },
       {
@@ -63,7 +65,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     sub: "Phone number, password, and what to do if you are locked.",
     blocks: [
       { steps: [
-        "Open the CargoMS website.",
+        "Open the {{company}} website.",
         "Type your phone number and your password.",
         "Press \"Log in\".",
       ] },
@@ -837,10 +839,31 @@ export const HELP_TOPICS: HelpTopic[] = [
   },
 ];
 
-export type HelpViewer = { can: (perm: string) => boolean; on: (feature: string) => boolean; isOwner: boolean };
+export type HelpViewer = { can: (perm: string) => boolean; on: (feature: string) => boolean; isOwner: boolean; company?: string };
+
+/** In the help texts, {{company}} is the company name from Settings > Branding. */
+export const COMPANY_WORD = "{{company}}";
+
+/** Puts the company name in place of {{company}} in every text of a topic. */
+export function fillCompany(t: HelpTopic, company: string): HelpTopic {
+  const f = (x: string) => x.replaceAll(COMPANY_WORD, company);
+  const blocks = t.blocks.map((b): HelpBlock => {
+    if ("p" in b) return { p: f(b.p) };
+    if ("steps" in b) return { steps: b.steps.map(f) };
+    if ("list" in b) return { list: b.list.map(f) };
+    if ("words" in b) return { words: b.words.map(([w, m]) => [f(w), f(m)] as [string, string]) };
+    if ("tip" in b) return { tip: f(b.tip) };
+    return { warn: f(b.warn) };
+  });
+  return { ...t, title: f(t.title), sub: f(t.sub), blocks };
+}
 
 /** The topics this worker may see: all general topics, plus the topics for their role. */
 export function topicsFor(v: HelpViewer, topics: HelpTopic[] = HELP_TOPICS): HelpTopic[] {
+  return filterTopics(v, topics).map((t) => fillCompany(t, companyName(v.company)));
+}
+
+function filterTopics(v: HelpViewer, topics: HelpTopic[]): HelpTopic[] {
   return topics.filter((t) => {
     if (t.feature && !v.on(t.feature)) return false;
     if (t.ownerOnly && !v.isOwner) return false;
