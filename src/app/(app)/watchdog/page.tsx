@@ -63,7 +63,7 @@ export default function WatchdogPage() {
                     </div>
                     {a.body && <p className="mt-0.5 text-sm text-slate-500">{a.body}</p>}
                   </div>
-                  <span className="shrink-0 text-xs text-slate-400">{date(a.createdAt, true)}</span>
+                  <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">{date(a.createdAt, true)}</span>
                 </div>
               );
               return a.link ? <Link key={a.id} href={a.link} className="block hover:bg-slate-50 dark:hover:bg-slate-800/50">{inner}</Link> : <div key={a.id}>{inner}</div>;

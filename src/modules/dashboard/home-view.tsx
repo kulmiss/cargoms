@@ -60,7 +60,7 @@ export default function HomeView() {
               <Wallet className="h-4 w-4 text-emerald-500" />
               {data.role === "worker" ? "Money I took today" : data.role === "manager" ? "Today's branch income" : "Money today (all branches)"}
             </div>
-            {data.moneyToday.length === 0 ? <div className="px-4 py-5 text-2xl font-bold text-slate-400">0</div> : (
+            {data.moneyToday.length === 0 ? <div className="px-4 py-5 text-2xl font-bold text-slate-500 dark:text-slate-400">0</div> : (
               <div className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
                 {data.moneyToday.map((m: any) => (
                   <div key={m.currency} className="tint-green rounded-lg border px-4 py-3">

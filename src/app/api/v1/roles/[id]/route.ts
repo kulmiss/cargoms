@@ -6,8 +6,8 @@ import { forgetSessions } from "@/lib/auth";
 import { ALL_PERMISSIONS } from "@/lib/permissions";
 
 const Schema = z.object({
-  name: z.string().min(2).optional(),
-  description: z.string().optional(),
+  name: z.string().trim().min(2).max(60, "The name is too long (60 letters max).").optional(),
+  description: z.string().max(300, "The text is too long (300 letters max).").optional(),
   permissions: z.array(z.string()).optional(),
   allBranches: z.boolean().optional(),
 });

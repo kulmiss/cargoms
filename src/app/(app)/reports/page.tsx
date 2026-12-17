@@ -134,7 +134,7 @@ function Smart({ qs }: { qs: string }) {
             {data.slow.map((s: any, i: number) => (
               <tr key={s.branch}>
                 <td className="py-1.5">{s.branch}</td>
-                <td className={clsx("py-1.5 text-right tabular-nums", i === 0 && "font-semibold text-amber-600")}>{s.hours < 48 ? `${Math.round(s.hours)} hours` : `${Math.round(s.hours / 24)} days`}</td>
+                <td className={clsx("py-1.5 text-right tabular-nums", i === 0 && "font-semibold text-amber-700 dark:text-amber-500")}>{s.hours < 48 ? `${Math.round(s.hours)} hours` : `${Math.round(s.hours / 24)} days`}</td>
                 <td className="py-1.5 text-right text-xs text-slate-500">{s.count} items</td>
               </tr>
             ))}

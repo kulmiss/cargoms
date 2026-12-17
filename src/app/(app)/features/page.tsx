@@ -53,7 +53,7 @@ export default function FeaturesPage() {
                   {f.core && <Badge color="blue"><Lock className="h-3 w-3" /> Always ON</Badge>}
                 </div>
                 <div className="text-sm text-slate-500">{f.description}</div>
-                {f.needs?.length > 0 && <div className="mt-1 text-xs text-slate-400">Needs: {f.needs.map((n: string) => data.features.find((x: any) => x.key === n)?.name).join(", ")}</div>}
+                {f.needs?.length > 0 && <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">Needs: {f.needs.map((n: string) => data.features.find((x: any) => x.key === n)?.name).join(", ")}</div>}
               </div>
               <Toggle checked={f.enabled} disabled={f.core || busy} onChange={(v) => ask(f, v)} label={f.name} />
             </div>
@@ -84,7 +84,7 @@ function HistoryModal({ onClose, date, names }: { onClose: () => void; date: (d:
               <Badge color={h.enabled ? "green" : "red"}>{h.enabled ? "ON" : "OFF"}</Badge>
               <span className="font-medium">{names[h.key] ?? h.key}</span>
               <span className="text-slate-500">by {h.userName}</span>
-              {h.note && <span className="truncate text-xs text-slate-400">{h.note}</span>}
+              {h.note && <span className="truncate text-xs text-slate-500 dark:text-slate-400">{h.note}</span>}
               <span className="ml-auto whitespace-nowrap text-xs text-slate-500">{date(h.at, true)}</span>
             </div>
           ))}

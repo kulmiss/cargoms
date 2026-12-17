@@ -14,8 +14,8 @@ export const GET = route({ perm: ["roles.manage", "users.view"] }, async ({ user
 });
 
 const Schema = z.object({
-  name: z.string().min(2, "Please type the role name."),
-  description: z.string().default(""),
+  name: z.string().trim().min(2, "Please type the role name.").max(60, "The name is too long (60 letters max)."),
+  description: z.string().max(300, "The text is too long (300 letters max).").default(""),
   permissions: z.array(z.string()).default([]),
   allBranches: z.boolean().default(false),
 });

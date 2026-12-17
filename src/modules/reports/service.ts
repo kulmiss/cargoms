@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { fail } from "@/lib/api";
 import type { CurrentUser } from "@/lib/auth";
 import { dayKey, tzOffsetMinutes } from "@/lib/dates";
 import { round2, toNum } from "@/lib/money";
@@ -28,7 +29,13 @@ export type ReportInput = { type: string; from?: string | null; to?: string | nu
 export async function resolveRange(user: CurrentUser, input: ReportInput) {
   const tz = user.timeZone;
   const today = dayKey(new Date(), tz);
-  const isKey = (s?: string | null) => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
+  // A day must be real (2026-02-30 or 2026-13-45 are not). A wrong day gives a clear message, not a crash.
+  const isKey = (s?: string | null) => {
+    if (!s) return false;
+    const d = new Date(s + "T00:00:00Z");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== s || s < "2000-01-01") fail(400, "Bad date. Please use a real day, like 2026-12-15.");
+    return true;
+  };
   const to = isKey(input.to) ? input.to! : today;
   const from = isKey(input.from) ? input.from! : dayKey(new Date(Date.now() - 29 * 864e5), tz);
   const [a, b] = from <= to ? [from, to] : [to, from];

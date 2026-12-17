@@ -16,7 +16,10 @@ export const POST = route({ perm: "requests.decide", feature: "requests" }, asyn
   if (r!.status !== "WAITING") fail(400, "This was already answered.");
   const rq = r!;
   if (rq.type === "NOT_PICKED_UP" && !d.decision) fail(400, "Please choose: return the item or keep it.");
-  const branch = await db.branch.findUniqueOrThrow({ where: { id: rq.branchId }, include: { city: { include: { country: true } } } });
+  // Rule (16 Dec 2026): the money goes back from the branch that TOOK it, in the same money type,
+  // not from the branch that asked. So no branch must give back money it never had.
+  const took = rq.shipment.payments.find((p) => toNum(p.amount) > 0);
+  const branch = await db.branch.findUniqueOrThrow({ where: { id: took?.branchId ?? rq.branchId }, include: { city: { include: { country: true } } } });
   await db.$transaction(async (tx) => {
     // Only one answer counts, even if "Yes" is clicked twice (no double refund).
     const won = await tx.ownerRequest.updateMany({ where: { id: rq.id, status: "WAITING" }, data: { status: rq.type === "NOT_PICKED_UP" ? "YES" : d.answer, decision: d.decision ?? null, answerNote: d.note, answeredBy: user.name, answeredAt: new Date() } });
@@ -30,9 +33,9 @@ export const POST = route({ perm: "requests.decide", feature: "requests" }, asyn
       if (left <= 0) fail(400, "This money was already given back.");
       const amount = Math.min(toNum(rq.amount), left);
       // The money goes back to the customer from this branch. It shows in the money check as minus.
-      const last = rq.shipment.payments[0];
+      const last = took ?? rq.shipment.payments[0];
       const cash = await tx.paymentType.findFirst({ where: { kind: "CASH", active: true } });
-      await tx.payment.create({ data: { shipmentId: rq.shipmentId, branchId: rq.branchId, userId: rq.askedById, userName: rq.askedByName, amount: -amount, currency: rq.shipment.currency, paymentTypeId: last?.paymentTypeId ?? cash!.id, dayKey: dayKey(new Date(), branch.city.country.timeZone) } });
+      await tx.payment.create({ data: { shipmentId: rq.shipmentId, branchId: branch.id, userId: rq.askedById, userName: rq.askedByName, amount: -amount, currency: rq.shipment.currency, paymentTypeId: last?.paymentTypeId ?? cash!.id, dayKey: dayKey(new Date(), branch.city.country.timeZone) } });
       await tx.shipment.update({ where: { id: rq.shipmentId }, data: { paid: false } });
     }
     if ((rq.type === "RETURN" && d.answer === "YES") || d.decision === "RETURN") {

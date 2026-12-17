@@ -21,7 +21,10 @@ export function normalizePhone(input: string, rule: PhoneRule): string | null {
   else if (p.startsWith("0")) p = code + p.slice(1);
   else if (!p.startsWith(code) || p.length === rule.phoneLength) p = code + p;
   if (!p.startsWith(code)) return null;
-  const national = p.slice(code.length);
+  let national = p.slice(code.length);
+  // People often type the 0 after the country code too: +251 0911 223 344. Take that 0 away.
+  if (national.length === rule.phoneLength + 1 && national.startsWith("0")) national = national.slice(1);
+  p = code + national;
   if (national.length !== rule.phoneLength || !/^\d+$/.test(national)) return null;
   return "+" + p;
 }

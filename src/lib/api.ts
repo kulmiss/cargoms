@@ -4,6 +4,7 @@ import { ZodError, type ZodType } from "zod";
 import { getCurrentUser, can, type CurrentUser } from "./auth";
 import { isOn } from "./features";
 import { recordRequest } from "./health";
+import { tzOffsetMinutes } from "./dates";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -57,6 +58,21 @@ export function route(opts: Opts, h: (c: any) => Promise<unknown>) {
         status = 400;
         const i = e.issues[0];
         return json({ error: i?.message && !i.message.startsWith("Invalid") ? i.message : `Please check "${i?.path.join(".")}".` }, 400);
+      }
+      // Prisma "record not found" (P2025): the thing does not exist, or someone just removed it.
+      if ((e as { code?: string })?.code === "P2025" || (e as Error)?.name === "NotFoundError") {
+        status = 404;
+        return json({ error: "Not found. It may have been removed. Please open the list again." }, 404);
+      }
+      // Prisma "unique" (P2002): the same thing was saved twice at the same moment (two clicks).
+      if ((e as { code?: string })?.code === "P2002") {
+        status = 409;
+        return json({ error: "This already exists. It may have been saved by a second click. Please open the list again." }, 409);
+      }
+      // Prisma "foreign key" (P2003): a picked thing (city, country, role...) does not exist.
+      if ((e as { code?: string })?.code === "P2003") {
+        status = 400;
+        return json({ error: "Something you picked does not exist any more. Please open the page again and pick again." }, 400);
       }
       console.error(e);
       status = 500;
@@ -130,11 +146,14 @@ export function query(req: Request) {
 }
 
 /** A "YYYY-MM-DD" day from the address, as a Date. A wrong day gives a clear 400 (not a crash). */
-export function dayParam(value: string | null, endOfDay = false): Date | undefined {
+/** The day is a LOCAL day in the person's time zone (Addis: 00:00 to 24:00 Addis time, not UTC). */
+export function dayParam(value: string | null, endOfDay = false, timeZone = "Africa/Addis_Ababa"): Date | undefined {
   if (!value) return undefined;
   const ok = /^\d{4}-\d{2}-\d{2}$/.test(value) && !isNaN(new Date(value).getTime()) && new Date(value).toISOString().slice(0, 10) === value;
   if (!ok) fail(400, "Bad date. Please use a real day, like 2026-12-15.");
-  return new Date(endOfDay ? value + "T23:59:59Z" : value);
+  const guess = new Date(value + "T00:00:00Z");
+  const start = new Date(guess.getTime() - tzOffsetMinutes(timeZone, guess) * 60000);
+  return endOfDay ? new Date(start.getTime() + 864e5 - 1) : start;
 }
 
 /** The visitor's address, or "" when it can't be known safely (see src/lib/https.ts). */

@@ -10,7 +10,7 @@ export const GET = route({}, async () => {
 
 const Schema = z.object({
   code: z.string().regex(/^[A-Za-z]{3}$/, "City code has 3 letters, like ADD.").transform((s) => s.toUpperCase()),
-  name: z.string().min(2, "Please type the city name."),
+  name: z.string().trim().min(2, "Please type the city name.").max(60, "The name is too long (60 letters max)."),
   countryId: z.string().min(1, "Please pick a country."),
 });
 

@@ -117,5 +117,6 @@ export async function retryDue() {
 
 /** Fill in a message text, e.g. "Your item {code}" -> "Your item ADD-48213" */
 export function fillText(t: string, v: Record<string, string>) {
-  return t.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "").replace(/\s+/g, " ").trim();
+  // Only the words we give are filled in. Other words (also {constructor}) become empty.
+  return t.replace(/\{(\w+)\}/g, (_, k) => (Object.hasOwn(v, k) ? String(v[k] ?? "") : "")).replace(/\s+/g, " ").trim();
 }

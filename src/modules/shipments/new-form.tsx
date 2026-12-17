@@ -83,7 +83,7 @@ export default function NewShipmentForm() {
   const lines = boxes.map((b) => {
     const cat = cats[b.categoryId];
     const amount = rp?.prices?.[b.categoryId]?.[currency] ?? null;
-    const w = b.weightKg ? Number(b.weightKg) : null;
+    const w = b.weightKg ? round2(Number(b.weightKg)) : null; // same 2 decimals as the server
     const price = cat ? boxPrice({ categoryId: b.categoryId, mode: cat.mode, amount, weightKg: w }) : null;
     let problem: string | null = null;
     if (cat && amount == null && rp) problem = `No price for "${cat.name}" on this route in ${currency}.`;
@@ -127,8 +127,11 @@ export default function NewShipmentForm() {
     setTimeout(() => senderPhoneRef.current?.focus(), 50);
   };
 
+  // A ref changes at once (state waits for the next screen update). So two fast key presses save only once.
+  const saving = useRef(false);
   const save = useCallback(async () => {
-    if (busy) return;
+    if (busy || saving.current) return;
+    saving.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -152,6 +155,7 @@ export default function NewShipmentForm() {
     } catch (e: any) {
       setError(e.message);
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   }, [busy, user.allBranches, originId, destId, sender, receiver, boxes, payer, currency, disc, discountReason, note, paymentTypeId, proofUrl, toast]);
@@ -164,7 +168,7 @@ export default function NewShipmentForm() {
         if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); reset(); }
         return;
       }
-      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); save(); }
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); if (!e.repeat) save(); }
       if (e.altKey && e.key.toLowerCase() === "a") { e.preventDefault(); addBox(); }
     };
     window.addEventListener("keydown", h);
@@ -334,10 +338,10 @@ function BoxRow({ n, box, categories, line, currency, photos, onChange, onRemove
         {onRemove && <button onClick={onRemove} className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600" aria-label="Remove box"><Trash2 className="h-4 w-4" /></button>}
       </div>
       <div className="grid gap-2 sm:grid-cols-[180px_1fr]">
-        <Select value={box.categoryId} onChange={(e) => onChange({ ...box, categoryId: e.target.value })}>
+        <Select aria-label={`Box ${n}: category`} value={box.categoryId} onChange={(e) => onChange({ ...box, categoryId: e.target.value })}>
           {categories.map((c) => <option key={c.id} value={c.id}>{c.name}{c.mode === "KG" ? " (per kg)" : ""}</option>)}
         </Select>
-        <Input value={box.description} onChange={(e) => onChange({ ...box, description: e.target.value })} placeholder="What is inside? e.g. clothes, shoes" />
+        <Input aria-label={`Box ${n}: what is inside`} value={box.description} onChange={(e) => onChange({ ...box, description: e.target.value })} placeholder="What is inside? e.g. clothes, shoes" />
       </div>
       <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_auto]">
         <Input inputMode="decimal" value={box.weightKg} onChange={(e) => onChange({ ...box, weightKg: e.target.value })} placeholder={line.cat?.mode === "KG" ? "Weight kg (needed)" : "Weight kg (if big)"} />

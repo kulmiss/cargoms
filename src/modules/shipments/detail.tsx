@@ -32,6 +32,10 @@ export function ShipmentPanel({ id, onClose, onChanged, actions }: { id: string;
   const reload = () => { mutate(); onChanged?.(); };
   const editable = s && (s.status === "SAVED" || s.status === "IN_BATCH");
   const due = s ? Math.max(0, s.total - s.paidAmount) : 0;
+  const { user } = useApp();
+  // Same rule as the server: a branch takes money only in its own country's money type.
+  const payBranch = s && (user.branchId === s.destBranchId ? s.destBranch : user.branchId === s.originBranchId ? s.originBranch : s.payer === "RECEIVER" ? s.destBranch : s.originBranch);
+  const payHere = !!payBranch?.city?.country?.currencies?.includes(s?.currency);
 
   const resend = async (m: any) => {
     try { await api(`/messages/${m.id}/resend`, { method: "POST" }); toast.ok("Message sent again."); mutate(); } catch (e: any) { toast.error(e.message); }
@@ -45,7 +49,7 @@ export function ShipmentPanel({ id, onClose, onChanged, actions }: { id: string;
           {on("printing") && <a href={`/print/${s.id}?doc=receipt`} target="_blank" rel="noreferrer"><Button variant="secondary" size="sm" icon={<Printer className="h-4 w-4" />}>Receipt</Button></a>}
           {on("printing") && <a href={`/print/${s.id}?doc=stickers`} target="_blank" rel="noreferrer"><Button variant="secondary" size="sm" icon={<Printer className="h-4 w-4" />}>Stickers</Button></a>}
           {editable && can("shipments.edit") && <Button variant="secondary" size="sm" icon={<Pencil className="h-4 w-4" />} onClick={() => setEdit(true)}>Change</Button>}
-          {due > 0 && can("payments.take") && !["CANCELLED", "RETURNED"].includes(s.status) && <Button size="sm" icon={<Wallet className="h-4 w-4" />} onClick={() => setPay(true)}>Take payment</Button>}
+          {due > 0 && can("payments.take") && payHere && !["CANCELLED", "RETURNED"].includes(s.status) && <Button size="sm" icon={<Wallet className="h-4 w-4" />} onClick={() => setPay(true)}>Take payment</Button>}
           {editable && can("shipments.cancel") && <Button variant="danger" size="sm" icon={<XCircle className="h-4 w-4" />} onClick={() => setCancel(true)}>Cancel</Button>}
           {on("requests") && can("requests.ask") && !["CANCELLED", "RETURNED", "PICKED_UP"].includes(s.status) && <Button variant="secondary" size="sm" onClick={() => setAsk(true)}>Ask owner</Button>}
         </>
@@ -63,7 +67,7 @@ export function ShipmentPanel({ id, onClose, onChanged, actions }: { id: string;
             <Field label="Sender"><div className="font-medium">{s.sender.name}</div><div className="text-slate-500">{s.sender.phone}</div></Field>
             <Field label="Receiver"><div className="font-medium">{s.receiver.name}</div><div className="text-slate-500">{s.receiver.phone}</div></Field>
             <Field label="Saved"><div>{date(s.createdAt, true)}</div><div className="text-slate-500">by {s.createdByName}</div></Field>
-            <Field label="Flight batch">{s.batch ? <div>{s.batch.code}{s.batch.flightNumber && ` · ${s.batch.flightNumber}`}</div> : <span className="text-slate-400">Not in a batch</span>}</Field>
+            <Field label="Flight batch">{s.batch ? <div>{s.batch.code}{s.batch.flightNumber && ` · ${s.batch.flightNumber}`}</div> : <span className="text-slate-500 dark:text-slate-400">Not in a batch</span>}</Field>
           </div>
           {s.note && <Field label="Note"><div className="whitespace-pre-wrap">{s.note}</div></Field>}
 
@@ -89,7 +93,7 @@ export function ShipmentPanel({ id, onClose, onChanged, actions }: { id: string;
             <div className="flex justify-between"><span className="text-slate-500">Price</span><span>{formatMoney(s.subtotal, s.currency)}</span></div>
             {s.discount > 0 && <div className="flex justify-between text-emerald-600"><span>Discount ({s.discountReason})</span><span>− {formatMoney(s.discount, s.currency)}</span></div>}
             <div className="mt-1 flex justify-between font-semibold"><span>Total</span><span>{formatMoney(s.total, s.currency)}</span></div>
-            <div className="mt-1 flex justify-between"><span className="text-slate-500">{s.payer === "SENDER" ? "Sender pays" : "Receiver pays"}</span>{due > 0 ? <Badge color="amber">Still to pay: {formatMoney(due, s.currency)}</Badge> : <Badge color="green">Paid</Badge>}</div>
+            <div className="mt-1 flex justify-between"><span className="text-slate-500">{s.payer === "SENDER" ? "Sender pays" : "Receiver pays"}</span>{due > 0 ? <Badge color="amber">Still to pay: {formatMoney(due, s.currency)}{!payHere && can("payments.take") ? ` (at ${s.destBranch.name})` : ""}</Badge> : <Badge color="green">Paid</Badge>}</div>
             {s.payments.map((p: any) => (
               <div key={p.id} className="mt-1 flex items-center gap-2 text-xs text-slate-500">
                 <span>{date(p.at, true)} · {p.paymentType.name} · {p.userName}</span>
@@ -151,8 +155,9 @@ function EditShipment({ s, onClose, onSaved }: { s: any; onClose: () => void; on
   const save = async () => {
     setBusy(true);
     try {
-      await api(`/shipments/${s.id}`, { method: "PATCH", body: { receiver, destBranchId, note, boxes: boxes.map((b: any) => ({ id: b.id, description: b.description, declaredValue: Number(b.declaredValue) || 0, photoUrl: b.photoUrl })) } });
-      toast.ok("Changes saved.");
+      const r: any = await api(`/shipments/${s.id}`, { method: "PATCH", body: { receiver, destBranchId, note, boxes: boxes.map((b: any) => ({ id: b.id, description: b.description, declaredValue: Number(b.declaredValue) || 0, photoUrl: b.photoUrl })) } });
+      if (r?.warnings?.length) toast.error(`Saved. Please check: ${r.warnings.join(" ")}`);
+      else toast.ok("Changes saved.");
       onSaved();
     } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
   };
