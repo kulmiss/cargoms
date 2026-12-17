@@ -8,11 +8,11 @@ import { Empty, PageHeader, SearchBox } from "@/components/ui";
 import { topicsFor, topicText, type HelpBlock, type HelpTopic } from "@/modules/help/content";
 
 export default function HelpPage() {
-  const { user, can, on } = useApp();
+  const { user, can, on, branding } = useApp();
   const [q, setQ] = useState("");
   // Strong accounts (they log in with a second code) see the owner help too.
   const isOwner = needsTwoStepRole(user);
-  const topics = useMemo(() => topicsFor({ can, on, isOwner }), [can, on, isOwner]);
+  const topics = useMemo(() => topicsFor({ can, on, isOwner, company: branding.name }), [can, on, isOwner, branding.name]);
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const shown = words.length ? topics.filter((t) => { const text = topicText(t); return words.every((w) => text.includes(w)); }) : topics;
   const general = shown.filter((t) => t.part === "general");

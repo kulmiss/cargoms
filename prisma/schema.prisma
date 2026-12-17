@@ -1,4 +1,4 @@
-// CargoMS database plan.
+// The app's database plan.
 // Each "model" below is one table in the database.
 
 generator client {

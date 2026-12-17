@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import useSWR from "swr";
+import Link from "next/link";
 import { Plus, Lock, Unlock, LogOut, KeyRound, UserX, UserCheck, ShieldOff } from "lucide-react";
 import { api, fetcher } from "@/lib/client";
 import { useApp } from "@/components/app-context";
@@ -25,7 +26,10 @@ export default function WorkersPage() {
 
   return (
     <div>
-      <PageHeader title="Workers" sub="People who use the system. Each worker belongs to one branch." actions={can("users.manage") && <Button icon={<Plus className="h-4 w-4" />} onClick={() => setAdding(true)}>Add worker</Button>} />
+      <PageHeader title="Workers" sub="People who use the system. Each worker belongs to one branch." actions={<>
+        {can("users.online") && <Link href="/workers/online" className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-medium hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-900"><span className="h-2 w-2 rounded-full bg-green-500" />Online now</Link>}
+        {can("users.manage") && <Button icon={<Plus className="h-4 w-4" />} onClick={() => setAdding(true)}>Add worker</Button>}
+      </>} />
       <DataTable
         id="workers"
         rows={rows}
@@ -40,7 +44,7 @@ export default function WorkersPage() {
         selectedId={openId}
         empty={<Empty title="No workers found" />}
         columns={[
-          { key: "name", label: "Name", mobile: "title", canHide: false, sort: (u: any) => u.name, render: (u: any) => <span className="font-medium">{u.name}</span> },
+          { key: "name", label: "Name", mobile: "title", canHide: false, sort: (u: any) => u.name, render: (u: any) => <span className="inline-flex items-center gap-1.5 font-medium">{u.name}{u.online && <span className="h-2 w-2 shrink-0 rounded-full bg-green-500" title="Online now" aria-label="Online now" role="img" />}</span> },
           { key: "phone", label: "Phone", sort: (u: any) => u.phone, render: (u: any) => u.phone },
           { key: "role", label: "Role", sort: (u: any) => u.role.name, render: (u: any) => u.role.name },
           { key: "branch", label: "Branch", sort: (u: any) => (u.branch ? `${u.branch.name}, ${u.branch.city.name}` : ""), render: (u: any) => (u.branch ? `${u.branch.name}, ${u.branch.city.name}` : "All branches") },

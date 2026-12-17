@@ -79,6 +79,7 @@ export const PERMISSION_GROUPS: PermGroup[] = [
       { key: "users.manage", label: "Add and change workers" },
       { key: "users.unlock", label: "Unlock locked accounts" },
       { key: "users.logoutAll", label: "Log a worker out of all devices" },
+      { key: "users.online", label: "See who is logged in now" },
       { key: "roles.manage", label: "Make roles and change permissions" },
       { key: "settings.manage", label: "Change settings and branding" },
       { key: "features.manage", label: "Turn features on and off" },
@@ -135,6 +136,7 @@ export const NEEDS: Record<string, string[]> = {
   "supplies.alerts": ["supplies.view"],
   "supplies.send": ["supplies.view"],
   "supplies.items": ["supplies.view"],
+  "users.online": ["users.view"],
 };
 
 /** The permissions, plus everything they need (also what the needed ones need). */

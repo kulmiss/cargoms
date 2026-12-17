@@ -3,7 +3,7 @@ import { z } from "zod";
 import QRCode from "qrcode";
 import { route, body, fail } from "@/lib/api";
 import { db } from "@/lib/db";
-import { getSettings } from "@/lib/settings";
+import { getSettings, companyName } from "@/lib/settings";
 import { newTotpSecret, otpauthUrl } from "@/lib/totp";
 import { readTicket } from "@/modules/auth/two-step";
 
@@ -14,6 +14,6 @@ export const POST = route({ public: true }, async ({ req }) => {
   const secret = newTotpSecret();
   await db.user.update({ where: { id: t.user.id }, data: { totpSecret: secret } });
   const s = await getSettings();
-  const qr = await QRCode.toDataURL(otpauthUrl(secret, t.user.phone, s.branding.name || "CargoMS"), { margin: 1, width: 220 });
+  const qr = await QRCode.toDataURL(otpauthUrl(secret, t.user.phone, companyName(s.branding.name)), { margin: 1, width: 220 });
   return { secret, qr };
 });
