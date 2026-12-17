@@ -32,7 +32,7 @@ export default function MessagesPage() {
   return (
     <div>
       <PageHeader title="Messages" sub="WhatsApp first. If WhatsApp fails, SMS is sent. Failed messages are tried again 3 times." actions={can("settings.manage") && <Button variant="secondary" icon={<Send className="h-4 w-4" />} onClick={() => setTest(true)}>Send a test</Button>} />
-      {stats && !stats.ready.WHATSAPP && !stats.ready.SMS && <Alert kind="warn" className="mb-4">Twilio is not set up yet, so no messages are sent. The system still works. To send messages, put the Twilio keys in the .env file (see docs/MESSAGES.md).</Alert>}
+      {stats && !stats.ready.WHATSAPP && !stats.ready.SMS && <Alert kind="warn" className="mb-4">Twilio is not set up yet, so no messages are sent. The system still works. The super admin can add the Twilio keys in Settings, under "Messages (Twilio)".</Alert>}
       {stats && (
         <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
           <Stat label="This month: WhatsApp" value={now?.whatsapp ?? 0} />

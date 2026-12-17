@@ -22,5 +22,6 @@ export TWILIO_ACCOUNT_SID="ACtest" TWILIO_AUTH_TOKEN="test-token" TWILIO_WHATSAP
 export TWILIO_API_URL="http://127.0.0.1:4010"
 # Telegram phone alerts are FAKE too (the same fake server plays Telegram).
 export CRON_SECRET="test-cron"   # lets the tests run the background jobs at once
+export SETTINGS_KEY="test-settings-key-for-tests-only-0123456789"   # locks secrets typed in Settings (Twilio token)
 export TELEGRAM_BOT_TOKEN="test-bot" TELEGRAM_CHAT_ID="111,222" TELEGRAM_API_URL="http://127.0.0.1:4010"
 exec npx next start -p "$PORT"

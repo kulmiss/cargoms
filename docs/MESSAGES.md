@@ -21,17 +21,23 @@ The system works without messages. If Twilio is not set up, or the "WhatsApp and
 
 1. Make a **Twilio** account (https://www.twilio.com). The company pays Twilio for each message.
 2. Buy a phone number (for SMS) or a Messaging Service, and connect a **WhatsApp sender** (your business WhatsApp number).
-3. Put these in the `.env` file:
+3. Log in as the **super admin**. Open **Settings → Messages (Twilio)**. Type the Account SID, the Auth Token and your SMS and/or WhatsApp number. Press **Save Twilio keys**.
+4. On the same page, type your phone and press **Send test**.
+
+Only the super admin can see this page. The owner cannot.
+
+The Auth Token is locked (encrypted) before it is saved in the database. For this the server needs a secret in the `.env` file:
 
 ```
-TWILIO_ACCOUNT_SID="AC..."
-TWILIO_AUTH_TOKEN="..."
-TWILIO_WHATSAPP_FROM="whatsapp:+2519..."
-TWILIO_SMS_FROM="+1..."      (or a Messaging Service ID that starts with MG)
+SETTINGS_KEY="any long random text, 32 letters or more"
 APP_URL="https://your-domain"   (needed for links and delivery reports)
 ```
 
-4. Start CargoMS again. Go to **Messages → Send a test**.
+Keep `SETTINGS_KEY` safe and never change it. If it changes, the saved token cannot be opened: type the token again in Settings.
+
+The **Send messages** switch on the same page stops all WhatsApp and SMS, and keeps the keys.
+
+**Old way (still works):** you can put the keys in the `.env` file instead (`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WHATSAPP_FROM`, `TWILIO_SMS_FROM`). The keys in Settings win. If Settings has no Account SID, the `.env` keys are used.
 
 ## Important: WhatsApp templates
 
@@ -44,7 +50,7 @@ So, for real use:
 2. Use these places in the text: `{{1}}` = code, `{{2}}` = pickup branch, `{{3}}` = tracking link, `{{4}}` = company name.
    Example: `{{4}}: Your item {{1}} is ready. Come to {{2}} with this code and your ID.`
 3. Send them for WhatsApp approval (usually a few hours to a few days).
-4. Put the template IDs (they start with `HX`) in `.env`:
+4. Put the template IDs (they start with `HX`) in **Settings → Messages (Twilio)**. (Or, the old way, in `.env`:)
 
 ```
 TWILIO_CONTENT_SAVED_SENDER="HX..."

@@ -31,7 +31,7 @@ async function collectFacts(): Promise<Facts> {
   f.backup = bk.state;
   f.backupHoursAgo = bk.hoursAgo;
   if (!dbOk) return f;
-  if ((await isOn("messages")) && twilioReady()) {
+  if ((await isOn("messages")) && (await twilioReady())) {
     const since = new Date(Date.now() - 30 * 60_000);
     const [sent, failed, stuck] = await Promise.all([
       db.messageLog.count({ where: { status: "SENT", sentAt: { gte: since } } }),

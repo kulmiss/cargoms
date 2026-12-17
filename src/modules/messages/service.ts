@@ -32,7 +32,7 @@ export async function queueMessage(m: { to: string; body: string; kind: Kind; sh
 
 /** Send now and wait (used for password codes). SMS only when smsOnly. */
 export async function sendNow(m: { to: string; body: string; kind: Kind; smsOnly?: boolean; branchId?: string | null }) {
-  if (!(await isOn("messages")) || !twilioReady()) return false;
+  if (!(await isOn("messages")) || !(await twilioReady())) return false;
   const row = await db.messageLog.create({ data: { to: m.to, body: m.body, kind: m.kind, branchId: m.branchId ?? null } });
   return trySend(row.id, m.smsOnly);
 }
@@ -42,11 +42,11 @@ export async function trySend(id: string, smsOnly = false): Promise<boolean> {
   const took = await db.messageLog.updateMany({ where: { id, status: { in: ["WAITING", "FAILED"] } }, data: { status: "SENDING", tries: { increment: 1 } } });
   if (!took.count) return false;
   const m = await db.messageLog.findUniqueOrThrow({ where: { id } });
-  if (!twilioReady()) {
+  if (!(await twilioReady())) {
     await db.messageLog.update({ where: { id }, data: { status: "OFF", error: "Twilio is not set up yet." } });
     return false;
   }
-  const ready = channelsReady();
+  const ready = await channelsReady();
   const order: ("WHATSAPP" | "SMS")[] = smsOnly ? ["SMS"] : (["WHATSAPP", "SMS"] as const).filter((c) => ready[c]);
   const errors: string[] = [];
   for (const ch of order) {
@@ -95,7 +95,7 @@ export async function onStatus(providerId: string, status: string, errorCode?: s
   if (!m) return;
   if ((status === "failed" || status === "undelivered") && m.status === "SENT") {
     const err = `${m.channel}: ${status}${errorCode ? ` (error ${errorCode})` : ""}`;
-    if (m.channel === "WHATSAPP" && channelsReady().SMS) {
+    if (m.channel === "WHATSAPP" && (await channelsReady()).SMS) {
       await db.messageLog.update({ where: { id: m.id }, data: { status: "FAILED", error: err, tries: Math.max(0, m.tries - 1) } });
       await trySend(m.id, true);
     } else {
@@ -106,7 +106,7 @@ export async function onStatus(providerId: string, status: string, errorCode?: s
 
 /** Called every minute: try again the messages that failed. */
 export async function retryDue() {
-  if (!(await isOn("messages")) || !twilioReady()) return 0;
+  if (!(await isOn("messages")) || !(await twilioReady())) return 0;
   const due = await db.messageLog.findMany({ where: { status: "FAILED", tries: { lt: MAX_TRIES }, nextTryAt: { lte: new Date() } }, take: 50, select: { id: true } });
   // Messages stuck in WAITING (for example after a restart)
   const stuck = await db.messageLog.findMany({ where: { status: { in: ["WAITING", "SENDING"] }, createdAt: { lt: new Date(Date.now() - 2 * 60_000) } }, take: 50, select: { id: true } });

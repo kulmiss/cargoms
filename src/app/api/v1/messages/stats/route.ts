@@ -21,5 +21,5 @@ export const GET = route({ perm: "messages.view", feature: "messages" }, async (
     m.cost += r.cost ?? 0;
     months.set(r.month, m);
   }
-  return { months: [...months.values()].map((m) => ({ ...m, cost: Math.round(m.cost * 100) / 100 })), ready: channelsReady() };
+  return { months: [...months.values()].map((m) => ({ ...m, cost: Math.round(m.cost * 100) / 100 })), ready: await channelsReady() };
 });
