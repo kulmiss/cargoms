@@ -91,13 +91,13 @@ describe("two-step login: the code step", () => {
     await testDb.loginTicket.updateMany({ where: { user: { phone: PHONES.owner } }, data: { expiresAt: new Date(Date.now() - 1000) } });
     expect((await codeStep(t, totpCode(TEST_TOTP_SECRET))).status).toBe(401);
   });
-  it("5 wrong codes lock the account for 15 minutes (codes can't be guessed)", async () => {
+  it("5 wrong codes lock the account for 1 hour (codes can't be guessed)", async () => {
     const o = await newOwner();
     const { secret } = await setUp(o);
     for (let i = 0; i < 5; i++) await codeStep((await passwordStep(o.phone, o.password)).data.ticket, "000000");
     const r = await passwordStep(o.phone, o.password);
     expect(r.status).toBe(423);
-    expect(r.data.error).toMatch(/15 minutes/);
+    expect(r.data.error).toMatch(/1 hour/);
     void secret;
   });
   it("a backup code works once", async () => {

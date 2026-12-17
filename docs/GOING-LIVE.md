@@ -80,7 +80,7 @@ The owner, the super admin and every worker whose role **sees all branches** log
 - **First login:** the system shows a picture (QR code). Scan it with the app, type the code, and **save the 10 backup codes** on paper.
 - **Lost phone (owner):** the super admin opens Workers, the owner, then **Reset authenticator app**. The owner sets it up again at the next login.
 - **Lost phone (super admin):** use a backup code. If none are left, run on the server: `docker compose exec app npm run reset-2fa -- +2519xxxxxxxx`
-- 5 wrong codes lock the account for 15 minutes, the same as wrong passwords.
+- 5 wrong codes lock the account for 1 hour, the same as wrong passwords. The super admin can change both numbers in Settings > Login safety.
 - The demo website does not ask for the code.
 
 ## Before you open it to all branches (checklist)

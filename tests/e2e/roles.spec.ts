@@ -38,7 +38,7 @@ for (const b of BLOCKED) {
 }
 
 test("wrong password shows a clear message (without saying if the phone has an account), 5 wrong passwords show the lock time", async ({ page }, info) => {
-  // This test locks the account for 15 minutes, so each browser uses its own user
+  // This test locks the account for 1 hour, so each browser uses its own user
   // (none of them is used by other tests). It also comes from its own address, like
   // Caddy would send: the app blocks an address after 10 wrong passwords, and all
   // browsers here share one address, so they would block each other's logins.
@@ -51,7 +51,7 @@ test("wrong password shows a clear message (without saying if the phone has an a
     await page.getByPlaceholder("0911 223 344").fill(phone);
     await page.locator("input[type=password]").fill("wrong-" + i);
     await page.getByRole("button", { name: "Log in" }).click();
-    await expect(page.getByText(i < 4 ? /Wrong phone number or password/ : /locked for 15 minutes/)).toBeVisible();
+    await expect(page.getByText(i < 4 ? /Wrong phone number or password/ : /locked for 1 hour/)).toBeVisible();
   }
 });
 

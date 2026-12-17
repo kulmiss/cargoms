@@ -5,8 +5,10 @@ import { Plus, Upload, X } from "lucide-react";
 import { api, fetcher, upload } from "@/lib/client";
 import { Alert, Badge, Button, Field, Input, Modal, PageHeader, Select, Skeleton, Tabs, Textarea, Toggle, useToast, Checkbox } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
+import { useApp } from "@/components/app-context";
+import { LOGIN_LIMITS_RANGE as R } from "@/lib/login-guard";
 
-type Tab = "branding" | "rules" | "messages" | "payments";
+type Tab = "branding" | "rules" | "messages" | "payments" | "login";
 
 export default function SettingsPage() {
   const { data, mutate } = useSWR("/settings", fetcher);
@@ -14,13 +16,14 @@ export default function SettingsPage() {
   return (
     <div>
       <PageHeader title="Settings" sub="Company look, rules and message texts." />
-      <Tabs tabs={[{ key: "branding", label: "Branding" }, { key: "rules", label: "Rules" }, { key: "messages", label: "Message texts" }, { key: "payments", label: "Payment types" }]} value={tab} onChange={setTab} />
+      <Tabs tabs={[{ key: "branding", label: "Branding" }, { key: "rules", label: "Rules" }, { key: "messages", label: "Message texts" }, { key: "payments", label: "Payment types" }, { key: "login", label: "Login safety" }]} value={tab} onChange={setTab} />
       {!data ? <Skeleton /> : (
         <>
           {tab === "branding" && <Branding s={data.settings} onSaved={mutate} />}
           {tab === "rules" && <Rules s={data.settings} onSaved={mutate} />}
           {tab === "messages" && <Texts s={data.settings} defaults={data.defaults} onSaved={mutate} />}
           {tab === "payments" && <PaymentTypes />}
+          {tab === "login" && <LoginSafety s={data.settings} onSaved={mutate} />}
         </>
       )}
     </div>
@@ -188,5 +191,32 @@ function PaymentTypes() {
         </div>
       </Modal>
     </>
+  );
+}
+
+// Login safety: how many wrong passwords lock an account, and for how long. Only the super admin can change it.
+function LoginSafety({ s, onSaved }: { s: any; onSaved: () => void }) {
+  const { user } = useApp();
+  const [f, setF] = useState({ wrongPasswords: String(s.loginLimits.wrongPasswords), lockMinutes: String(s.loginLimits.lockMinutes) });
+  const { busy, save } = useSave(onSaved);
+  const can = user.isSuperAdmin;
+  return (
+    <div className="card max-w-2xl space-y-4 p-5">
+      {!can && <Alert>Only the super admin can change these numbers.</Alert>}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Wrong passwords before the account is locked" hint={`From ${R.wrongPasswords.min} to ${R.wrongPasswords.max}. Wrong codes from the authenticator app count too.`}>
+          <Input type="number" min={R.wrongPasswords.min} max={R.wrongPasswords.max} disabled={!can} value={f.wrongPasswords} onChange={(e) => setF({ ...f, wrongPasswords: e.target.value })} />
+        </Field>
+        <Field label="Wait time when locked (minutes)" hint={`From ${R.lockMinutes.min} to ${R.lockMinutes.max} (1 day). 60 = 1 hour. Then the account opens by itself. A manager can unlock it at once.`}>
+          <Input type="number" min={R.lockMinutes.min} max={R.lockMinutes.max} disabled={!can} value={f.lockMinutes} onChange={(e) => setF({ ...f, lockMinutes: e.target.value })} />
+        </Field>
+      </div>
+      <p className="text-sm text-slate-500">A whole branch is never locked. Only the worker who typed the wrong password waits.</p>
+      {can && (
+        <div className="flex justify-end">
+          <Button loading={busy} onClick={() => save({ loginLimits: { wrongPasswords: Number(f.wrongPasswords), lockMinutes: Number(f.lockMinutes) } })}>Save login safety</Button>
+        </div>
+      )}
+    </div>
   );
 }

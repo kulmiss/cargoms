@@ -20,6 +20,8 @@ export const DEFAULT_SETTINGS = {
   maxWeightKg: 50,
   notPickedUpDays: 14,
   idleLogoutMinutes: 30,
+  // Login safety. Only the super admin can change it (Settings > Login safety).
+  loginLimits: { wrongPasswords: 5, lockMinutes: 60 },
   calendar: "gregorian" as "gregorian" | "ethiopian",
   lateFactor: 1.5, // an item is late when it takes 1.5 times the normal time
   messageCost: { WHATSAPP: 0.01, SMS: 0.05 } as Record<string, number>, // US dollars, used only if Twilio gives no price

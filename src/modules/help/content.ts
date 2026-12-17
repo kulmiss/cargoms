@@ -70,7 +70,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { p: "To see the password you typed, press the eye button in the password box." },
       { p: "To log out: press your name at the top right. Then press \"Log out\"." },
       { p: "If you do not use the system for a while, it logs you out by itself. This keeps your account safe. Just log in again." },
-      { warn: "If you type a wrong password 5 times, your account is locked for 15 minutes. Then it opens by itself. Your manager can also unlock it." },
+      { warn: "If you type a wrong password too many times (normally 5), your account is locked for a while (normally 1 hour). Then it opens by itself. Your manager can also unlock it." },
       { p: "Forgot your password?" },
       { steps: [
         "On the login page, press \"Forgot password?\".",
@@ -560,7 +560,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     page: { href: "/workers", label: "Open Workers" },
     blocks: [
       { p: "The Workers page shows the people of your branch, their role, and their last login." },
-      { p: "A worker typed the wrong password 5 times? Their account is locked for 15 minutes. To open it now:" },
+      { p: "A worker typed the wrong password too many times (normally 5)? Their account is locked for a while (normally 1 hour). To open it now:" },
       { steps: [
         "Open \"Workers\".",
         "Find the worker. Their status says \"Locked\".",

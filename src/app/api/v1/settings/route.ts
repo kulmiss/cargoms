@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { route, body } from "@/lib/api";
+import { route, body, fail } from "@/lib/api";
+import { LOGIN_LIMITS_RANGE as R } from "@/lib/login-guard";
 import { getSettings, saveSetting, DEFAULT_SETTINGS, type SettingKey } from "@/lib/settings";
 import { logActivity } from "@/lib/activity";
 
@@ -19,11 +20,19 @@ const Schema = z.object({
   calendar: z.enum(["gregorian", "ethiopian"]).optional(),
   lateFactor: z.number().min(1).max(10).optional(),
   messageCost: z.record(z.string(), z.number().min(0)).optional(),
+  loginLimits: z.object({
+    wrongPasswords: z.number().int("Please type a whole number.").min(R.wrongPasswords.min, `Wrong passwords: ${R.wrongPasswords.min} or more.`).max(R.wrongPasswords.max, `Wrong passwords: ${R.wrongPasswords.max} or less.`),
+    lockMinutes: z.number().int("Please type a whole number.").min(R.lockMinutes.min, `Wait time: ${R.lockMinutes.min} minutes or more.`).max(R.lockMinutes.max, `Wait time: ${R.lockMinutes.max} minutes (1 day) or less.`),
+  }).optional(),
 });
+
+// Settings only the super admin can change (login safety).
+const SUPER_ADMIN_ONLY: SettingKey[] = ["loginLimits"];
 
 export const PATCH = route({ perm: "settings.manage" }, async ({ req, user }) => {
   const data = await body(req, Schema);
   const before = await getSettings();
+  for (const k of SUPER_ADMIN_ONLY) if (data[k as keyof typeof data] !== undefined && JSON.stringify(data[k as keyof typeof data]) !== JSON.stringify(before[k]) && !user.isSuperAdmin) fail(403, "Only the super admin can change the login safety numbers.");
   for (const [k, v] of Object.entries(data)) {
     if (v === undefined) continue;
     const key = k as SettingKey;

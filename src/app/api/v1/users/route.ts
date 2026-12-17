@@ -6,6 +6,7 @@ import { logActivity } from "@/lib/activity";
 import { searchDigits } from "@/lib/phone";
 import { checkWorker } from "@/modules/workers/service";
 import { lockMinutesLeft } from "@/lib/login-guard";
+import { getSettings } from "@/lib/settings";
 
 const userSelect = {
   id: true, name: true, phone: true, active: true, lockedAt: true, failedLogins: true, lastLoginAt: true, createdAt: true,
@@ -30,8 +31,9 @@ export const GET = route({ perm: "users.view" }, async ({ req, user }) => {
     orderBy: [{ active: "desc" }, { name: "asc" }],
     take: 500,
   });
-  // A lock that is over (after 15 minutes) is not shown as locked.
-  return { users: users.map((u) => ({ ...u, lockedAt: lockMinutesLeft(u.lockedAt) ? u.lockedAt : null })) };
+  // A lock that is over (after the lock time in Settings) is not shown as locked.
+  const { lockMinutes } = (await getSettings()).loginLimits;
+  return { users: users.map((u) => ({ ...u, lockedAt: lockMinutesLeft(u.lockedAt, lockMinutes) ? u.lockedAt : null })) };
 });
 
 const Schema = z.object({

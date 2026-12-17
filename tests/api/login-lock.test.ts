@@ -1,6 +1,6 @@
 // Part A.7: the lock after 5 wrong passwords.
 // Rules we want:
-//  - 5 wrong passwords lock the account for 15 minutes only. Then it opens by itself.
+//  - 5 wrong passwords lock the account for 1 hour only. Then it opens by itself.
 //  - A manager or the owner can unlock it at once. A password reset also unlocks it.
 //  - A whole branch is never blocked. One place (internet address) that types wrong passwords for
 //    MORE than 10 different phone numbers in 15 minutes is guessing: then NEW people there wait 15 minutes.
@@ -35,21 +35,21 @@ describe("login lock", () => {
     for (let i = 0; i < 5; i++) await tryLogin(w.phone, "wrong");
     const r = await tryLogin(w.phone, "right-pass");
     expect(r.status).toBe(423);
-    expect(r.data.error).toMatch(/15 minutes/);
+    expect(r.data.error).toMatch(/1 hour/);
   });
 
-  it("the lock ends by itself after 15 minutes", async () => {
+  it("the lock ends by itself after 1 hour", async () => {
     const w = await newWorker();
     for (let i = 0; i < 5; i++) await tryLogin(w.phone, "wrong");
-    await testDb.user.update({ where: { id: w.id }, data: { lockedAt: new Date(Date.now() - 16 * 60_000) } });
+    await testDb.user.update({ where: { id: w.id }, data: { lockedAt: new Date(Date.now() - 61 * 60_000) } });
     const r = await tryLogin(w.phone, "right-pass");
     expect(r.status).toBe(200);
   });
 
-  it("still locked after 10 minutes", async () => {
+  it("still locked after 50 minutes (owner's wish: the lock is 1 hour, not 15 minutes)", async () => {
     const w = await newWorker();
     for (let i = 0; i < 5; i++) await tryLogin(w.phone, "wrong");
-    await testDb.user.update({ where: { id: w.id }, data: { lockedAt: new Date(Date.now() - 10 * 60_000) } });
+    await testDb.user.update({ where: { id: w.id }, data: { lockedAt: new Date(Date.now() - 50 * 60_000) } });
     expect((await tryLogin(w.phone, "right-pass")).status).toBe(423);
   });
 
@@ -104,6 +104,43 @@ describe("login lock", () => {
     for (let i = 0; i < 4; i++) await tryLogin(w.phone, "wrong", from);
     expect((await tryLogin(w.phone, "right-pass", from)).status).toBe(200);
     for (let i = 0; i < 4; i++) await tryLogin(w.phone, "wrong", ip());
+    expect((await tryLogin(w.phone, "right-pass")).status).toBe(200);
+  });
+});
+
+describe("R26 the super admin sets the login safety numbers (Settings > Login safety)", () => {
+  const defaults = { wrongPasswords: 5, lockMinutes: 60 };
+  afterAll(async () => {
+    await call(await login(PHONES.superAdmin), "PATCH", "/settings", { loginLimits: defaults });
+  });
+
+  it("starts at 5 wrong passwords and 1 hour", async () => {
+    expect((await call(await login(PHONES.superAdmin), "GET", "/settings")).data.settings.loginLimits).toEqual(defaults);
+  });
+  it("the owner cannot change them (only the super admin)", async () => {
+    const r = await call(await login(PHONES.owner), "PATCH", "/settings", { loginLimits: { wrongPasswords: 20, lockMinutes: 5 } });
+    expect(r.status).toBe(403);
+    // Saving other settings with the same numbers still works for the owner.
+    const s = (await call(await login(PHONES.owner), "GET", "/settings")).data.settings;
+    expect((await call(await login(PHONES.owner), "PATCH", "/settings", { loginLimits: s.loginLimits, maxWeightKg: s.maxWeightKg })).status).toBe(200);
+  });
+  it("numbers out of range are refused with a clear message", async () => {
+    const sa = await login(PHONES.superAdmin);
+    for (const bad of [{ wrongPasswords: 2, lockMinutes: 60 }, { wrongPasswords: 21, lockMinutes: 60 }, { wrongPasswords: 5, lockMinutes: 4 }, { wrongPasswords: 5, lockMinutes: 1441 }, { wrongPasswords: 4.5, lockMinutes: 60 }]) {
+      const r = await call(sa, "PATCH", "/settings", { loginLimits: bad });
+      expect(r.status, JSON.stringify(bad)).toBe(400);
+    }
+  });
+  it("3 wrong passwords and 10 minutes: the lock follows the new numbers", async () => {
+    const sa = await login(PHONES.superAdmin);
+    expect((await call(sa, "PATCH", "/settings", { loginLimits: { wrongPasswords: 3, lockMinutes: 10 } })).status).toBe(200);
+    const w = await newWorker();
+    for (let i = 0; i < 3; i++) await tryLogin(w.phone, "wrong");
+    const r = await tryLogin(w.phone, "right-pass");
+    expect(r.status).toBe(423);
+    expect(r.data.error).toMatch(/3 wrong passwords/);
+    expect(r.data.error).toMatch(/10 minutes/);
+    await testDb.user.update({ where: { id: w.id }, data: { lockedAt: new Date(Date.now() - 11 * 60_000) } });
     expect((await tryLogin(w.phone, "right-pass")).status).toBe(200);
   });
 });

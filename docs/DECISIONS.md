@@ -90,7 +90,7 @@
 - Q53: Sender gets a message when the item is picked up (3rd message).
 - Q54: Owner sees all branches; branch staff see only their own branch.
 - Q55: Receiving branch sees a list of items on the way to them.
-- Q56: Account locks after 5 wrong passwords; manager unlocks.
+- Q56: Account locks after 5 wrong passwords; manager unlocks. (17 Dec 2026: the lock lasts 1 hour, then opens by itself. The super admin can change both numbers in Settings > Login safety: 3 to 20 wrong passwords, 5 minutes to 1 day.)
 - Rule (17 Dec 2026): never block a whole branch at login. One internet address that types wrong passwords for more than 10 different phone numbers in 15 minutes waits 15 minutes, but only for new people: workers who logged in from that address in the last 30 days still get in.
 - Q57: Workers reset their own password with an SMS code.
 - Q58: Owner can switch in settings between normal and Ethiopian calendar dates.
