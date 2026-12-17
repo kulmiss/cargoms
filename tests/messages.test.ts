@@ -1,6 +1,6 @@
-import { describe, expect, it, beforeAll } from "vitest";
+import { describe, expect, it } from "vitest";
 import { createHmac } from "crypto";
-import { validTwilioSignature } from "@/modules/messages/twilio";
+import { signatureMatches } from "@/modules/messages/twilio";
 
 import { fillText as fill } from "@/modules/messages/service";
 
@@ -15,14 +15,13 @@ describe("message texts", () => {
 });
 
 describe("Twilio delivery reports", () => {
-  beforeAll(() => { process.env.TWILIO_AUTH_TOKEN = "test-token"; });
   it("accepts a real signature and refuses a fake one", () => {
     const url = "https://cargo.example.com/api/v1/messages/status";
     const params = { MessageSid: "SM123", MessageStatus: "delivered" };
     const data = url + Object.keys(params).sort().map((k) => k + (params as any)[k]).join("");
     const sig = createHmac("sha1", "test-token").update(data).digest("base64");
-    expect(validTwilioSignature(url, params, sig)).toBe(true);
-    expect(validTwilioSignature(url, { ...params, MessageStatus: "failed" }, sig)).toBe(false);
-    expect(validTwilioSignature(url, params, null)).toBe(false);
+    expect(signatureMatches("test-token", url, params, sig)).toBe(true);
+    expect(signatureMatches("test-token", url, { ...params, MessageStatus: "failed" }, sig)).toBe(false);
+    expect(signatureMatches("test-token", url, params, null)).toBe(false);
   });
 });

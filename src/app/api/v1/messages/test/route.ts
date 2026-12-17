@@ -11,7 +11,7 @@ export const POST = route({ perm: "settings.manage", feature: "messages" }, asyn
   const { to } = await body(req, z.object({ to: z.string().min(8) }));
   const phone = cleanPhone(to);
   if (!/^\+\d{8,15}$/.test(phone)) fail(400, "Type the full phone with country code, like +251911223344.");
-  if (!twilioReady()) fail(400, "Twilio is not set up yet. Put the Twilio keys in the .env file and start again.");
+  if (!(await twilioReady())) fail(400, "Twilio is not set up yet, or messages are turned off. The super admin can fix this in Settings > Messages (Twilio).");
   const m = await db.messageLog.create({ data: { to: phone, body: "CargoMS test message. If you see this, messages work.", kind: "TEST" } });
   const ok = await trySend(m.id);
   const after = await db.messageLog.findUniqueOrThrow({ where: { id: m.id } });

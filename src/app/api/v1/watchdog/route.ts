@@ -35,7 +35,7 @@ export const GET = route({ perm: "watchdog.view", feature: "watchdog" }, async (
       avgMs: live.length ? Math.round(live.reduce((a, s) => a + s.ms, 0) / live.length) : 0,
       errors: live.filter((s) => s.status >= 500).length,
       failedMessages: failedMsgs,
-      messages: (await isOn("messages")) ? channelsReady() : null,
+      messages: (await isOn("messages")) ? await channelsReady() : null,
       checks: checks.map((c) => ({ at: c.at, dbMs: c.dbMs, slow: c.slowCount, errors: c.errors })),
       slow: slow.map((s) => ({ id: String(s.id), at: s.at, path: s.path, ms: s.ms, status: s.status })),
       phoneAlerts: { telegram: telegramReady(), heartbeat: !!process.env.HEARTBEAT_URL },
