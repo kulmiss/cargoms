@@ -6,7 +6,7 @@ import { getFeatures } from "@/lib/features";
 // Everything the counter form needs, in one call (fast).
 export const GET = route({ perm: "shipments.create" }, async ({ user }) => {
   const [branches, categories, paymentTypes, s, features] = await Promise.all([
-    db.branch.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true, cityId: true, address: true, city: { select: { id: true, name: true, code: true, country: { select: { id: true, name: true, currencies: true, phoneCode: true, phoneLength: true } } } } } }),
+    db.branch.findMany({ where: { active: true, city: { active: true, country: { active: true } } }, orderBy: { name: "asc" }, select: { id: true, name: true, cityId: true, address: true, city: { select: { id: true, name: true, code: true, country: { select: { id: true, name: true, currencies: true, phoneCode: true, phoneLength: true } } } } } }),
     db.category.findMany({ where: { active: true }, orderBy: [{ sort: "asc" }, { name: "asc" }] }),
     db.paymentType.findMany({ where: { active: true }, orderBy: [{ kind: "asc" }, { name: "asc" }] }),
     getSettings(),

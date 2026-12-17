@@ -1,0 +1,27 @@
+# STAGING ONLY (scripts/staging/run.sh). Same as Caddyfile, with two test changes:
+#  - "tls internal": Caddy makes its own test certificate (no real domain needed).
+#  - trusted_proxies: the test computer may send X-Forwarded-For, so each test "worker" looks like
+#    its own phone. NEVER use this file on the real server: there, visitors could fake their address.
+{
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+{$DOMAIN} {
+	tls internal
+	encode zstd gzip
+	request_body {
+		max_size 8MB
+	}
+	reverse_proxy app:3000
+}
+
+{$DEMO_DOMAIN} {
+	tls internal
+	encode zstd gzip
+	request_body {
+		max_size 8MB
+	}
+	reverse_proxy demo:3000
+}

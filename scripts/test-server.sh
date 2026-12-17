@@ -20,4 +20,7 @@ PORT="${TEST_PORT:-3100}"
 export APP_URL="http://localhost:$PORT" TRUST_PROXY="true" DEMO_MODE="false" STORAGE="local" UPLOAD_DIR="${TMPDIR:-/tmp}/cargoms-test-uploads"
 export TWILIO_ACCOUNT_SID="ACtest" TWILIO_AUTH_TOKEN="test-token" TWILIO_WHATSAPP_FROM="+14155238886" TWILIO_SMS_FROM="+15005550006"
 export TWILIO_API_URL="http://127.0.0.1:4010"
+# Telegram phone alerts are FAKE too (the same fake server plays Telegram).
+export CRON_SECRET="test-cron"   # lets the tests run the background jobs at once
+export TELEGRAM_BOT_TOKEN="test-bot" TELEGRAM_CHAT_ID="111,222" TELEGRAM_API_URL="http://127.0.0.1:4010"
 exec npx next start -p "$PORT"

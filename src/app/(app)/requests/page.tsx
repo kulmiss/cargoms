@@ -1,45 +1,48 @@
 "use client";
 import { useState } from "react";
-import useSWR from "swr";
 import { Inbox } from "lucide-react";
-import { api, fetcher } from "@/lib/client";
+import { api } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { formatMoney } from "@/lib/money";
 import { Badge, Button, Empty, Field, Modal, PageHeader, Select, Tabs, Textarea, useToast } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
+import { useServerTable } from "@/lib/use-server-table";
 import { ShipmentPanel, StatusBadge } from "@/modules/shipments/detail";
 
 const TYPE: Record<string, { label: string; color: any }> = { REFUND: { label: "Refund", color: "amber" }, RETURN: { label: "Return", color: "purple" }, NOT_PICKED_UP: { label: "Not picked up", color: "red" } };
 
 export default function RequestsPage() {
   const [tab, setTab] = useState<"WAITING" | "">("WAITING");
-  const { data, mutate } = useSWR(`/requests?status=${tab}`, fetcher);
+  const [type, setType] = useState("");
+  const list = useServerTable("requests", "/requests", { status: tab, type });
+  const { data, mutate } = list;
   const { date } = useApp();
   const [answer, setAnswer] = useState<any>(null);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [type, setType] = useState("");
   return (
     <div>
       <PageHeader title="Refunds and returns" sub="The branch asks. The owner says yes or no, one case at a time. Items not picked up also come here." />
       <Tabs tabs={[{ key: "WAITING" as const, label: "Waiting for the owner" }, { key: "" as const, label: "All" }]} value={tab} onChange={setTab} />
       <DataTable
         id="requests"
-        rows={data?.requests.filter((r: any) => !type || r.type === type)}
-        search={{ placeholder: "Code, name, phone or branch" }}
+        rows={data?.requests}
+        state={list.state}
+        server={list.server}
+        search={{ ...list.search, placeholder: "Code, name, phone or branch" }}
         filters={<Select value={type} onChange={(e) => setType(e.target.value)} aria-label="Kind"><option value="">All kinds</option>{Object.entries(TYPE).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</Select>}
         activeFilters={type ? 1 : 0}
         onClearFilters={() => setType("")}
         empty={<Empty icon={<Inbox className="h-8 w-8" />} title="Nothing waiting" />}
         columns={[
-          { key: "code", label: "Code", mobile: "title", canHide: false, sort: (r: any) => r.shipment.code, text: (r: any) => `${r.shipment.code} ${r.reason} ${r.branchName} ${r.askedByName} ${r.shipment.sender.name} ${r.shipment.sender.phone} ${r.shipment.receiver.name} ${r.shipment.receiver.phone}`, render: (r: any) => <button onClick={() => setOpenId(r.shipment.id)} className="whitespace-nowrap font-mono font-semibold text-brand hover:underline">{r.shipment.code}</button> },
-          { key: "type", label: "Kind", mobile: "sub", sort: (r: any) => r.type, render: (r: any) => <Badge color={TYPE[r.type].color}>{TYPE[r.type].label}</Badge> },
+          { key: "code", label: "Code", mobile: "title", canHide: false, sort: true, text: (r: any) => `${r.shipment.code} ${r.reason} ${r.branchName} ${r.askedByName} ${r.shipment.sender.name} ${r.shipment.sender.phone} ${r.shipment.receiver.name} ${r.shipment.receiver.phone}`, render: (r: any) => <button onClick={() => setOpenId(r.shipment.id)} className="whitespace-nowrap font-mono font-semibold text-brand hover:underline">{r.shipment.code}</button> },
+          { key: "type", label: "Kind", mobile: "sub", sort: true, render: (r: any) => <Badge color={TYPE[r.type].color}>{TYPE[r.type].label}</Badge> },
           { key: "step", label: "Item step", render: (r: any) => <StatusBadge status={r.shipment.status} /> },
-          { key: "amount", label: "Money", sort: (r: any) => r.amount, render: (r: any) => (r.amount != null ? <span className="whitespace-nowrap font-semibold">{formatMoney(r.amount, r.shipment.currency)}</span> : "—") },
+          { key: "amount", label: "Money", sort: true, render: (r: any) => (r.amount != null ? <span className="whitespace-nowrap font-semibold">{formatMoney(r.amount, r.shipment.currency)}</span> : "—") },
           { key: "reason", label: "Reason", render: (r: any) => <span className="block min-w-48 whitespace-normal">{r.reason}</span> },
-          { key: "who", label: "Asked by", sort: (r: any) => r.branchName, render: (r: any) => <span className="text-xs"><span className="block">{r.branchName}</span><span className="text-slate-500">{r.askedByName}</span></span> },
+          { key: "who", label: "Asked by", render: (r: any) => <span className="text-xs"><span className="block">{r.branchName}</span><span className="text-slate-500">{r.askedByName}</span></span> },
           { key: "people", label: "Sender and receiver", hidden: true, render: (r: any) => <span className="text-xs">{r.shipment.sender.name} {r.shipment.sender.phone}<br />{r.shipment.receiver.name} {r.shipment.receiver.phone}</span> },
-          { key: "when", label: "Asked", sort: (r: any) => new Date(r.createdAt).getTime(), render: (r: any) => <span className="whitespace-nowrap">{date(r.createdAt, true)}</span> },
-          { key: "answer", label: "Answer", sort: (r: any) => r.status, render: (r: any) => r.status === "WAITING" ? (data.canDecide ? <Button size="sm" onClick={() => setAnswer(r)}>Answer</Button> : <Badge dot>Waiting</Badge>) : (
+          { key: "when", label: "Asked", sort: true, render: (r: any) => <span className="whitespace-nowrap">{date(r.createdAt, true)}</span> },
+          { key: "answer", label: "Answer", sort: true, render: (r: any) => r.status === "WAITING" ? (data.canDecide ? <Button size="sm" onClick={() => setAnswer(r)}>Answer</Button> : <Badge dot>Waiting</Badge>) : (
             <span className="text-xs"><Badge color={r.status === "YES" ? "green" : "red"}>{r.type === "NOT_PICKED_UP" ? (r.decision === "RETURN" ? "Return it" : "Keep it") : r.status === "YES" ? "Yes" : "No"}</Badge> <span className="text-slate-500">by {r.answeredBy}{r.answerNote && ` — ${r.answerNote}`}</span></span>
           ) },
         ]}

@@ -49,13 +49,20 @@ html:has(#staff-look) {
   --color-slate-200: #e5e7eb;
   --color-slate-300: #d1d5db;
   --color-slate-400: #9ca3af;
-  --color-slate-500: #6b7280;
+  --color-slate-500: #636975; /* a little darker than before, so small gray text is easy to read (contrast 5:1) */
   --color-slate-600: #4b5563;
   --color-slate-700: #374151;
   --color-slate-800: #2b3647;
   --color-slate-900: #1f2937;
   --color-slate-950: #111827;
   --topbar: #111827;
+}
+/* Dark mode: the gray used for small text must be lighter, or it is hard to read on dark panels. */
+/* Dark mode: brand-colored text (links, item codes, open tabs) is made lighter,
+   so it is easy to read on dark panels. Buttons with a brand background are not changed. */
+html.dark .text-brand { color: color-mix(in srgb, var(--brand) 55%, white); }
+html.dark:has(#staff-look) {
+  --color-slate-500: #9ca3af;
 }
 html:has(#staff-look) body { @apply bg-slate-100 dark:bg-slate-950; }
 

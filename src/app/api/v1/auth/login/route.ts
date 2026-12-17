@@ -3,9 +3,10 @@ import { route, body, fail, clientIp } from "@/lib/api";
 import { db } from "@/lib/db";
 import { randomBytes } from "crypto";
 import { checkPassword, hashPassword } from "@/lib/auth";
-import { MAX_WRONG_PASSWORDS, LOCK_MINUTES, lockMinutesLeft, ipBlocked, addIpWrong } from "@/lib/login-guard";
+import { PLACE_MINUTES, lockMinutesLeft, ipBlocked, addIpWrong, timeText } from "@/lib/login-guard";
+import { getSettings } from "@/lib/settings";
 import { findUserByPhone } from "@/modules/auth/service";
-import { countWrong, finishLogin, needsTwoStep, startTicket, WRONG_LOGIN } from "@/modules/auth/two-step";
+import { countWrong, finishLogin, knownPlace, needsTwoStep, startTicket, WRONG_LOGIN } from "@/modules/auth/two-step";
 
 // A real password hash of a random password nobody knows (made once). Checking against it
 // takes the same time as checking a real password.
@@ -17,19 +18,21 @@ const Schema = z.object({ phone: z.string().min(4, "Please type your phone numbe
 export const POST = route({ public: true }, async ({ req }) => {
   const { phone, password } = await body(req, Schema);
   const ip = clientIp(req);
-  if (ipBlocked(ip)) fail(429, `Too many wrong passwords from this place. Please wait ${LOCK_MINUTES} minutes and try again.`);
   const user = await findUserByPhone(phone);
+  // A place that is guessing many phone numbers: new people there wait. Workers who logged in here before still get in.
+  if (ipBlocked(ip) && !(user && (await knownPlace(user.id, ip)))) fail(429, `Too many wrong passwords from this place. Please wait ${PLACE_MINUTES} minutes and try again.`);
   // Unknown phone or turned-off account: same answer and same time as a wrong password,
   // so nobody can find out which phone numbers have an account.
   if (!user || !user.active) {
     const right = await checkPassword(password, user?.passwordHash ?? (await getDummyHash()));
     if (user && right) fail(403, "This account is turned off. Please talk to the owner.");
-    addIpWrong(ip);
+    addIpWrong(ip, phone);
     fail(401, WRONG_LOGIN);
   }
   const u = user!;
-  const left = lockMinutesLeft(u.lockedAt);
-  if (left > 0) fail(423, `This account is locked after ${MAX_WRONG_PASSWORDS} wrong passwords. Try again in ${left} minute${left === 1 ? "" : "s"}, or ask your branch manager to unlock it.`);
+  const limits = (await getSettings()).loginLimits;
+  const left = lockMinutesLeft(u.lockedAt, limits.lockMinutes);
+  if (left > 0) fail(423, `This account is locked after ${limits.wrongPasswords} wrong passwords. Try again in ${timeText(left)}, or ask your branch manager to unlock it.`);
   // An old lock is over: start counting again.
   if (u.lockedAt) await db.user.update({ where: { id: u.id }, data: { lockedAt: null, failedLogins: 0 } });
   const ok = await checkPassword(password, u.passwordHash);

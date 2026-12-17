@@ -38,7 +38,7 @@ for (const b of BLOCKED) {
 }
 
 test("wrong password shows a clear message (without saying if the phone has an account), 5 wrong passwords show the lock time", async ({ page }, info) => {
-  // This test locks the account for 15 minutes, so each browser uses its own user
+  // This test locks the account for 1 hour, so each browser uses its own user
   // (none of them is used by other tests). It also comes from its own address, like
   // Caddy would send: the app blocks an address after 10 wrong passwords, and all
   // browsers here share one address, so they would block each other's logins.
@@ -51,7 +51,7 @@ test("wrong password shows a clear message (without saying if the phone has an a
     await page.getByPlaceholder("0911 223 344").fill(phone);
     await page.locator("input[type=password]").fill("wrong-" + i);
     await page.getByRole("button", { name: "Log in" }).click();
-    await expect(page.getByText(i < 4 ? /Wrong phone number or password/ : /locked for 15 minutes/)).toBeVisible();
+    await expect(page.getByText(i < 4 ? /Wrong phone number or password/ : /locked for 1 hour/)).toBeVisible();
   }
 });
 
@@ -84,4 +84,14 @@ test("new owner: sets up the authenticator app, sees backup codes, then logs in"
   await page.screenshot({ path: "test-results/two-step-backup-codes.png" });
   await page.getByRole("button", { name: "I saved them. Continue" }).click();
   await expect(page.getByRole("navigation")).toBeVisible();
+});
+
+// Round 7: with the keyboard, Tab goes from the phone straight to the password (not to "Forgot password?").
+test("login page: Tab from phone goes to password", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("Phone number").click();
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#login-password")).toBeFocused();
+  // "Forgot password?" can still be reached with the keyboard.
+  await expect(page.getByRole("link", { name: "Forgot password?" })).toBeVisible();
 });

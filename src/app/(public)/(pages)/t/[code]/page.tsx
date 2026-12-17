@@ -5,7 +5,7 @@ import { isOn } from "@/lib/features";
 import { getSettings } from "@/lib/settings";
 import { formatDate } from "@/lib/dates";
 import { publicTrack } from "@/modules/tracking/service";
-import { needsCaptcha, addWrong, clearWrong, newCaptcha, checkCaptcha } from "@/modules/tracking/guard";
+import { needsCaptcha, addWrong, clearWrong, newCaptcha, checkCaptcha, tooManyWrongAnswers } from "@/modules/tracking/guard";
 import { TrackSearch, TrackingOff } from "../../track/search-bar";
 import { mapLink } from "../../../map-link";
 
@@ -37,12 +37,28 @@ export default async function TrackCode({ params, searchParams }: { params: Prom
   if (!(await isOn("tracking"))) return <TrackingOff />;
   const { code: raw } = await params;
   const sp = await searchParams;
-  const code = decodeURIComponent(raw).toUpperCase();
+  // A broken address (like %E0%A4) must not crash the page: then use the text as it is.
+  let code = raw;
+  try { code = decodeURIComponent(raw); } catch {}
+  code = code.toUpperCase().slice(0, 40);
   const h = await headers();
   const ip = ipFrom((n) => h.get(n)) || "local";
 
+  if (tooManyWrongAnswers(ip)) {
+    return (
+      <div>
+        <TrackSearch code={code} />
+        <div className="card mx-auto mt-3 max-w-sm p-6 text-center">
+          <ShieldQuestion className="mx-auto h-10 w-10 text-brand" />
+          <h1 className="mt-3 text-lg font-semibold">Please wait 15 minutes</h1>
+          <p className="mt-1 text-sm text-slate-500">Too many wrong answers. This keeps our customers safe. Please try again later.</p>
+        </div>
+      </div>
+    );
+  }
+
   if (needsCaptcha(ip)) {
-    if (checkCaptcha(sp.ct, sp.ca)) clearWrong(ip);
+    if (checkCaptcha(sp.ct, sp.ca, ip)) clearWrong(ip);
     else {
       const c = newCaptcha();
       return (
@@ -138,7 +154,7 @@ export default async function TrackCode({ params, searchParams }: { params: Prom
                   <div className="min-w-0 pt-0.5">
                     <div className={`flex flex-wrap items-center gap-2 ${isDone || isNow ? "font-semibold" : "text-slate-400"}`}>
                       {x.label}
-                      {isNow && <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand">Now</span>}
+                      {isNow && <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand dark:bg-slate-800">Now</span>}
                     </div>
                     {x.at && <div className="text-sm text-slate-500">{fmt(x.at)}</div>}
                   </div>

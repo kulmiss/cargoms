@@ -1,0 +1,864 @@
+// The Help guide. Very easy English: short sentences, common words.
+// Each topic says who sees it. "General" topics are for everyone.
+// The other topics show only if the worker's role has the permission (and the feature is ON).
+
+export type HelpBlock =
+  | { p: string } // a short paragraph
+  | { steps: string[] } // numbered steps
+  | { list: string[] } // a list with dots
+  | { words: [string, string][] } // word and what it means
+  | { tip: string } // green box: a good idea
+  | { warn: string }; // yellow box: be careful
+
+export type HelpWho = {
+  /** Show if the worker has ANY of these permissions. Empty = everyone. */
+  perm?: string[];
+  /** Show only if this feature is ON. */
+  feature?: string;
+  /** Show only to the owner and the super admin. */
+  ownerOnly?: boolean;
+};
+
+export type HelpTopic = HelpWho & {
+  id: string;
+  title: string;
+  /** Short line under the title. */
+  sub: string;
+  part: "general" | "role";
+  /** A page to open, shown as a button. */
+  page?: { href: string; label: string };
+  blocks: HelpBlock[];
+};
+
+export const HELP_TOPICS: HelpTopic[] = [
+  // ------------------------------------------------------------------ GENERAL
+  {
+    id: "what",
+    part: "general",
+    title: "What is CargoMS?",
+    sub: "The idea in one minute, and the words we use.",
+    blocks: [
+      { p: "CargoMS helps us send boxes from one city to another city by plane." },
+      { p: "A customer brings boxes to a branch. We save them in the system. We put them on a flight. At the other city, the receiver picks them up." },
+      { p: "Here are the words you will see:" },
+      {
+        words: [
+          ["Shipment (item)", "All the boxes one sender sends to one receiver at one time."],
+          ["Code", "The number of a shipment, like ADD-48213. The first letters are the city."],
+          ["Box code", "The number of one box, like ADD-48213-1 (box 1 of that shipment)."],
+          ["Sticker", "A paper with a QR code. We put one on each box. A QR code is a square picture that a phone or scanner can read."],
+          ["Scan", "Read the sticker with the phone camera or a scanner. A scanner is a small machine that reads codes."],
+          ["Flight batch", "A group of shipments that go on one flight to one city."],
+          ["Air waybill", "The paper the airline gives for a batch. It has a number, like 071-12345675."],
+          ["Sending branch", "The branch where the sender brings the boxes."],
+          ["Pickup branch", "The branch where the receiver takes the boxes."],
+        ],
+      },
+    ],
+  },
+  {
+    id: "login",
+    part: "general",
+    title: "Log in and log out",
+    sub: "Phone number, password, and what to do if you are locked.",
+    blocks: [
+      { steps: [
+        "Open the CargoMS website.",
+        "Type your phone number and your password.",
+        "Press \"Log in\".",
+      ] },
+      { p: "To see the password you typed, press the eye button in the password box." },
+      { p: "To log out: press your name at the top right. Then press \"Log out\"." },
+      { p: "If you do not use the system for a while, it logs you out by itself. This keeps your account safe. Just log in again." },
+      { warn: "If you type a wrong password too many times (normally 5), your account is locked for a while (normally 1 hour). Then it opens by itself. Your manager can also unlock it." },
+      { p: "Forgot your password?" },
+      { steps: [
+        "On the login page, press \"Forgot password?\".",
+        "Type your phone number. Press \"Send me a code\".",
+        "You get a code by SMS. It works for 15 minutes.",
+        "Type the code and your new password. Press \"Save new password\".",
+      ] },
+      { p: "\"Customer? Track a shipment\" on the login page is for customers. They can see where their boxes are." },
+      { warn: "Never tell your password to anyone. Not even to your manager. Every action is saved with your name." },
+    ],
+  },
+  {
+    id: "password",
+    part: "general",
+    title: "Change my password",
+    sub: "Make a new password yourself.",
+    blocks: [
+      { steps: [
+        "Press your name at the top right.",
+        "Press \"Change my password\".",
+        "Type your password now, then your new password (at least 6 letters or numbers).",
+        "Press \"Save\".",
+      ] },
+      { p: "After this, your other phones and computers are logged out. The one you use now stays logged in." },
+    ],
+  },
+  {
+    id: "find-way",
+    part: "general",
+    title: "Find your way",
+    sub: "The menu, search, alerts, and light or dark.",
+    blocks: [
+      { list: [
+        "Menu: on the left side. On a phone, press the menu button at the top left. You only see the pages your role may use.",
+        "Small menu: press the \"Make the menu small or big\" button to show icons only. Press it again to show the full menu.",
+        "Search: press the search box at the top, or press Ctrl and K together. Type a page name, a code (ADD-48213), a phone or a name.",
+        "Bell: shows your alerts. An alert is a short warning or news, like \"an item is late\". Red means danger, yellow means warning, blue means news.",
+        "Sun or moon button: change the screen to light or dark.",
+        "Home: the first page. It shows the most important numbers for your work today.",
+      ] },
+      { tip: "On a computer you can use keys. Hold Alt and press: N new shipment, S shipments, P pick up, C scan, B flight batches, I coming to my branch, H home. (Only if shortcuts are turned on.)" },
+    ],
+  },
+  {
+    id: "lists",
+    part: "general",
+    title: "Lists and tables",
+    sub: "Search, filters, pages and columns.",
+    blocks: [
+      { p: "Many pages show a list (a table). All lists work the same way:" },
+      { list: [
+        "Search box: type a code, phone or name. The list changes as you type. It looks in all pages of the list, not only the page you see.",
+        "Filter: press \"Filter\" to show only some rows, for example only one branch or some dates. Press \"Clear all filters\" to see all again.",
+        "Sort: press the name at the top of a column to sort by it. Press again to turn the order around.",
+        "Pages: long lists come one page at a time. At the bottom you see, for example, \"Showing 1 to 25 of 754\". Press the Next arrow or a page number to see more.",
+        "Rows: choose how many rows you see on one page.",
+        "Columns: press \"Columns\" to hide or show columns.",
+        "Click a row to open it and see all the details.",
+      ] },
+      { p: "On a phone, the rows show as cards, one under the other." },
+    ],
+  },
+  {
+    id: "steps",
+    part: "general",
+    title: "The steps of a shipment",
+    sub: "What each status means.",
+    blocks: [
+      { p: "Every shipment moves through these steps. The step is called the status." },
+      {
+        words: [
+          ["Saved", "Saved at the sending branch. Not in a flight batch yet."],
+          ["In batch", "Put in a flight batch. Still at the branch."],
+          ["At airport", "Given to the airline at the airport."],
+          ["Arrived", "Arrived at the other airport. On the way to the pickup branch."],
+          ["Ready", "At the pickup branch. The receiver can pick it up."],
+          ["Picked up", "Given to the receiver. Finished."],
+          ["Cancelled", "Stopped by the branch. It does not travel."],
+          ["Returned", "Sent back or given back to the sender."],
+        ],
+      },
+      { p: "Two red warnings can show too:" },
+      { list: [
+        "\"Late\": the item is slower than normal on its route.",
+        "\"Not picked up\": the item has waited at the pickup branch too many days.",
+      ] },
+    ],
+  },
+  {
+    id: "customer-messages",
+    part: "general",
+    feature: "messages",
+    title: "Messages the customers get",
+    sub: "SMS and WhatsApp that the system sends by itself.",
+    blocks: [
+      { p: "The system sends short messages to customers by itself. You do not need to call them." },
+      { list: [
+        "When the shipment is saved: the sender and the receiver get the code.",
+        "When all boxes are at the pickup branch: the receiver gets \"ready to pick up\".",
+        "When the receiver picks it up: the sender is told.",
+      ] },
+      { p: "WhatsApp is tried first. If it does not work, an SMS is sent." },
+      { p: "Customers can type the code on the tracking page of our website to see where their boxes are." },
+    ],
+  },
+  {
+    id: "problems",
+    part: "general",
+    title: "When something goes wrong",
+    sub: "Messages you may see, and who to ask.",
+    blocks: [
+      { list: [
+        "\"You are not allowed to open this page\": your role cannot use this page. If you need it, ask your manager or the owner.",
+        "\"This part of the system is turned off\": the super admin turned this part off. Ask them to turn it on.",
+        "A red message after you press a button: read it. It tells you what to fix. Nothing was saved.",
+        "The page does not load: check your internet. Then press the reload button of your browser.",
+      ] },
+      { tip: "Still stuck? Ask your branch manager. Tell them the page, the code, and the words of the message." },
+    ],
+  },
+
+  // ------------------------------------------------------------------ TWO-STEP LOGIN
+  {
+    id: "two-step",
+    part: "role",
+    ownerOnly: true,
+    title: "Two-step login",
+    sub: "The owner, the super admin and every role that sees all branches need a second code to log in.",
+    blocks: [
+      { p: "Your account can do a lot, so it needs a second check. After your password, you type a 6-digit code from an app on your phone." },
+      { p: "The first time:" },
+      { steps: [
+        "On your phone, get a free authenticator app (for example Google Authenticator or Microsoft Authenticator).",
+        "Log in with your phone number and password.",
+        "In the app, add a new account and scan the picture on the screen.",
+        "Type the 6-digit code that the app shows. Press \"Continue\".",
+        "You see 10 backup codes. Write them on paper and keep them safe. Each one works only once. Press \"I saved them. Continue\".",
+      ] },
+      { p: "Every next time: type your password, then the 6-digit code from the app." },
+      { warn: "Lost your phone? Log in with one of your backup codes. Then ask the super admin to reset your authenticator app on the Workers page." },
+    ],
+  },
+
+  // ------------------------------------------------------------------ COUNTER WORK
+  {
+    id: "new-shipment",
+    part: "role",
+    perm: ["shipments.create"],
+    title: "Save a new shipment",
+    sub: "When a sender brings boxes to the counter.",
+    page: { href: "/shipments/new", label: "Open New shipment" },
+    blocks: [
+      { steps: [
+        "Press the blue \"New shipment\" button at the top of the menu.",
+        "Where to: pick the pickup city, then the pickup branch.",
+        "Sender: type the phone number. If we know this customer, the name fills in by itself. Check the name.",
+        "Receiver: type the phone number and the full name. The name must match the receiver's ID card.",
+        "Boxes: for each box, pick the type (category) and write what is inside, like \"clothes, shoes\". Type the weight if the price is per kg. Type the value (what it is worth).",
+        "More boxes? Press \"Add box\". To remove a box, press the bin button.",
+        "Payment: pick \"Sender pays now\" or \"Receiver pays at pickup\".",
+        "Check the price on the right side.",
+        "Press \"Save shipment\".",
+      ] },
+      { p: "After saving, you see the code in big letters. Then:" },
+      { steps: [
+        "Press \"Print receipt\" and give it to the sender.",
+        "Press \"Print stickers\". Put one sticker on each box. Each box has its own sticker.",
+        "Press \"New shipment\" for the next customer.",
+      ] },
+      { warn: "A yellow warning can show, like \"may be a forbidden item\" or \"over the max weight\". Read it and check the box. You can still save, but the warning is kept with the shipment." },
+      { tip: "On a computer: Alt + A adds a box. Ctrl + Enter saves." },
+    ],
+  },
+  {
+    id: "money-at-counter",
+    part: "role",
+    perm: ["shipments.create", "payments.take"],
+    title: "Money at the counter",
+    sub: "Who pays, which money, and payment photos.",
+    blocks: [
+      { list: [
+        "Sender pays now: take the money now. The money type is the money of the sending country.",
+        "Receiver pays at pickup: take no money now. The pickup branch takes it. The money type is the money of the pickup country.",
+        "How does the customer pay? Pick Cash, Mobile money or Bank transfer.",
+        "Mobile money and bank transfer need a photo of the payment proof. Press \"Take photo\" and take a picture of the customer's message or paper.",
+      ] },
+      { p: "A branch can only take money in the money of its own country. If the shipment is in another money, you do not see \"Take payment\". The other branch takes it." },
+      { p: "If the sender did not pay yet, open the shipment and press \"Take payment\"." },
+      { warn: "Count the money in front of the customer. At the end of the day, the manager checks that your money matches the system." },
+    ],
+  },
+  {
+    id: "discount",
+    part: "role",
+    perm: ["shipments.discount"],
+    title: "Give a discount",
+    sub: "Make the price lower for a customer.",
+    blocks: [
+      { steps: [
+        "In New shipment, find \"Discount\" under Payment.",
+        "Type the amount to take off the price.",
+        "Write the reason, like \"good customer\".",
+      ] },
+      { p: "The owner can see every discount and its reason." },
+    ],
+  },
+  {
+    id: "find-shipment",
+    part: "role",
+    perm: ["shipments.view"],
+    title: "Find a shipment",
+    sub: "Search, see the details, print again.",
+    page: { href: "/shipments", label: "Open Shipments" },
+    blocks: [
+      { steps: [
+        "Open \"Shipments\" in the menu.",
+        "Pick a tab: \"Sent from my branch\" or \"Coming to my branch\".",
+        "Type a code, phone or name in the search box.",
+        "Click the row to open it.",
+      ] },
+      { p: "In the details you see: sender and receiver, every box, the price, the payments, the history (every scan), and the messages sent." },
+      { list: [
+        "\"Receipt\" and \"Stickers\": print them again.",
+        "\"Not paid only\" in the filter: see items that still need money.",
+        "\"Board\" button at the top: see the items as cards in columns, one column for each step. It shows what needs work now.",
+      ] },
+    ],
+  },
+  {
+    id: "change-shipment",
+    part: "role",
+    perm: ["shipments.edit"],
+    title: "Change a shipment",
+    sub: "Fix a mistake before the boxes leave.",
+    blocks: [
+      { steps: [
+        "Open the shipment.",
+        "Press \"Change\".",
+        "You can change the receiver phone and name, the pickup branch (in the same city), what is inside each box, the value, and the note.",
+        "Press \"Save changes\".",
+      ] },
+      { p: "You can change a shipment only while it is \"Saved\" or \"In batch\" (still at the branch)." },
+      { warn: "To change the city, the box type or the weight (things that change the price), the manager must cancel the shipment. Then save a new one." },
+    ],
+  },
+  {
+    id: "cancel",
+    part: "role",
+    perm: ["shipments.cancel"],
+    title: "Cancel a shipment",
+    sub: "Stop a shipment that should not travel.",
+    blocks: [
+      { steps: [
+        "Open the shipment.",
+        "Press \"Cancel\" (red).",
+        "Write why you cancel.",
+        "Press \"Yes, cancel\".",
+      ] },
+      { p: "You can cancel only while it is \"Saved\" or \"In batch\"." },
+      { warn: "If the sender already paid, do not give the money back yet. The owner gets a question and says yes or no to the refund (giving money back)." },
+    ],
+  },
+  {
+    id: "ask-owner",
+    part: "role",
+    perm: ["requests.ask"],
+    feature: "requests",
+    title: "Ask the owner for a refund or return",
+    sub: "Refund = give money back. Return = send the boxes back.",
+    blocks: [
+      { steps: [
+        "Open the shipment.",
+        "Press \"Ask owner\".",
+        "Pick \"Give money back (refund)\" or \"Send the item back (return)\".",
+        "Write why.",
+        "Press \"Send to owner\".",
+      ] },
+      { p: "You see the answer on the \"Refunds and returns\" page. You also get an alert." },
+      { p: "If the owner says yes to a refund: give the money back from your branch, in the same money type. It shows as minus in your money check." },
+    ],
+  },
+  {
+    id: "pickup",
+    part: "role",
+    perm: ["pickup.do"],
+    feature: "pickup",
+    title: "Give the boxes to the receiver",
+    sub: "When a receiver comes to pick up.",
+    page: { href: "/pickup", label: "Open Pick up" },
+    blocks: [
+      { steps: [
+        "Open \"Pick up\" in the menu.",
+        "Type the code, scan the sticker, or type the receiver's phone. You can also click an item in the list.",
+        "Step 1: look at the ID card. The name and photo must match the person. Tick the box.",
+        "Step 2: who picks up? The receiver, or someone else.",
+        "Step 3 (only if money is still to pay): take the money. Take a photo of the proof if needed.",
+        "Press \"Done, give the item\". Give all the boxes.",
+      ] },
+      { p: "Someone else picks up? Only if the receiver agrees. Type the person's name from their ID. Pick how the receiver agreed: by SMS, or you called them." },
+      { warn: "If you see a red message, do not give the boxes. For example: not all boxes are scanned in yet, or the owner decided to return the item." },
+      { p: "Nothing about the ID card is saved. When you finish, the sender gets a message." },
+    ],
+  },
+  {
+    id: "scan",
+    part: "role",
+    perm: ["scan.do"],
+    feature: "scan",
+    title: "Scan boxes at the branch",
+    sub: "When boxes come in from the airport.",
+    page: { href: "/scan", label: "Open Scan" },
+    blocks: [
+      { steps: [
+        "Open \"Scan\" in the menu.",
+        "Pick \"In at branch\".",
+        "Scan the sticker on each box. Use the phone camera (press \"Camera\") or a USB scanner. You can also type the box code, like ADD-48213-1, and press \"OK\".",
+        "When you scanned all the boxes, press \"I scanned all I have. Show me the missing boxes\".",
+      ] },
+      { p: "When all boxes of a shipment are in, it becomes \"Ready\" and the receiver gets a message." },
+      { list: [
+        "Green: good, saved.",
+        "Yellow: you scanned this box before. Nothing changed.",
+        "Red: a problem. Read the message.",
+      ] },
+      { warn: "\"STOP: this item is cancelled\" means: do not send it. Put it to the side and tell your manager." },
+      { p: "\"Just check\" only shows where a box is now. Nothing is saved." },
+      { tip: "The camera is blocked? Allow the camera for this website in your browser, then try again." },
+    ],
+  },
+  {
+    id: "incoming",
+    part: "role",
+    perm: ["batches.view"],
+    feature: "incoming",
+    title: "Items coming to my branch",
+    sub: "See what is on the way to you.",
+    page: { href: "/incoming", label: "Open Coming to my branch" },
+    blocks: [
+      { p: "This page shows items on the way to your branch. It checks for new items every 20 seconds, with a sound." },
+      { list: [
+        "\"Boxes in\" shows how many boxes are already scanned in, like 2/3.",
+        "Press \"Scan in\" to go to the Scan page.",
+        "You can turn the sound on or off.",
+      ] },
+    ],
+  },
+  {
+    id: "customers",
+    part: "role",
+    perm: ["customers.view"],
+    feature: "customers",
+    title: "Customers",
+    sub: "Senders and receivers we know.",
+    page: { href: "/customers", label: "Open Customers" },
+    blocks: [
+      { p: "Every sender and receiver is saved here. When you type a phone at the counter, the name fills in from this list." },
+      { p: "\"Sent\" and \"Received\" count the shipments of your own branch only. The owner sees all branches." },
+      { p: "Search by phone or name. Click a customer to see their shipments." },
+    ],
+  },
+  {
+    id: "customers-edit",
+    part: "role",
+    perm: ["customers.edit"],
+    feature: "customers",
+    title: "Fix a customer name",
+    sub: "When a name is spelled wrong.",
+    blocks: [
+      { steps: [
+        "Open \"Customers\" and find the customer.",
+        "Change the name.",
+        "Press \"Save\".",
+      ] },
+    ],
+  },
+  {
+    id: "resend",
+    part: "role",
+    perm: ["messages.resend"],
+    feature: "messages",
+    title: "Send a message again",
+    sub: "When a customer did not get the SMS.",
+    blocks: [
+      { steps: [
+        "Open the shipment.",
+        "Go down to \"Messages\".",
+        "Press \"Resend\" next to the message.",
+      ] },
+      { p: "\"Failed\" means the message did not go out. Check the phone number. If it is wrong, change it, then resend." },
+    ],
+  },
+
+  // ------------------------------------------------------------------ BRANCH MANAGER
+  {
+    id: "batches",
+    part: "role",
+    perm: ["batches.manage"],
+    feature: "batches",
+    title: "Make a flight batch",
+    sub: "Group shipments for one flight to one city.",
+    page: { href: "/batches", label: "Open Flight batches" },
+    blocks: [
+      { steps: [
+        "Open \"Flight batches\" in the menu. Press \"New batch\".",
+        "Pick the city. One batch goes to one city only.",
+        "Type the flight number, like ET 108. You can add it later, but it is needed before the airport.",
+        "Type the air waybill number if you have it. The driver can also type it at the airport.",
+        "Pick the driver to the airport. You can pick later.",
+        "Press \"Make batch\".",
+        "In the batch, press \"Add items\" and tick the shipments. Only \"Saved\" shipments from your branch, going to that city, can be added.",
+        "Press \"Print item list\" and give it to the driver.",
+      ] },
+      { tip: "You can also add items from the Shipments page: tick the rows, then press \"Add to a batch\"." },
+      { p: "To take a shipment out of a batch, press \"Take out\" on its row. This works only while the batch is at the branch." },
+      { p: "The batch moves through 4 steps: At branch, At airport, Arrived, At pickup branch." },
+      { list: [
+        "At airport: when the driver scans all boxes at the airport, or when you press \"Given to airline\".",
+        "Arrived: when the driver collects the boxes at the other airport.",
+        "At pickup branch: when all boxes are scanned in at the branches.",
+      ] },
+      { p: "Press \"change\" next to \"Airline cost\" to type what the airline charged. The owner uses it to see the profit of each route." },
+    ],
+  },
+  {
+    id: "drivers",
+    part: "role",
+    perm: ["batches.manage"],
+    feature: "drivers",
+    title: "Give a batch to a driver",
+    sub: "Who takes it to the airport, and who brings it back.",
+    blocks: [
+      { list: [
+        "Driver to the airport: takes the batch from your branch to the airport and scans each box there.",
+        "Driver from the airport: in the other city, collects the batch at the airport, scans each box, and brings it to the branches.",
+      ] },
+      { steps: [
+        "Open the batch.",
+        "Press \"change\" next to the driver.",
+        "Pick the driver. Press \"Save\".",
+      ] },
+      { p: "The driver sees the batch on their \"My trips\" page." },
+      { p: "No driver in the list? Ask the owner to add a worker with the role \"Driver\" in your city." },
+    ],
+  },
+  {
+    id: "money-check",
+    part: "role",
+    perm: ["moneycheck.do"],
+    feature: "money_check",
+    title: "Daily money check",
+    sub: "At the end of the day, check that the money is right.",
+    page: { href: "/money-check", label: "Open Money check" },
+    blocks: [
+      { steps: [
+        "Open \"Money check\" in the menu.",
+        "For each worker and each payment type, you see \"Should be\" (what the system says).",
+        "Count the cash. Type the counted amount. For mobile money and bank, check the payment photos and type the checked amount.",
+        "The difference shows. \"OK\" in green means it matches.",
+        "If there is a difference, write a note for the owner.",
+        "Press \"Save (not confirmed)\" if you want to finish later.",
+        "When every worker is checked, press \"Confirm branch total\", then \"Yes, confirm\".",
+      ] },
+      { warn: "A confirmed day is locked. Nobody can change it. If there is a difference, the owner gets an alert." },
+      { p: "Money given back (refunds) shows as minus on the day you gave it." },
+      { p: "\"Past checks\" shows the days before." },
+    ],
+  },
+  {
+    id: "money-check-view",
+    part: "role",
+    perm: ["moneycheck.view"],
+    feature: "money_check",
+    title: "See money checks",
+    sub: "See the daily money of each branch.",
+    page: { href: "/money-check", label: "Open Money check" },
+    blocks: [
+      { p: "Open \"Money check\". Pick a branch and a day. You see what each worker took, what was counted, and the difference." },
+      { p: "\"Past checks\" shows all days. A red difference needs your attention. Read the note of the manager." },
+    ],
+  },
+  {
+    id: "unlock",
+    part: "role",
+    perm: ["users.unlock", "users.view"],
+    title: "Workers: see and unlock",
+    sub: "Help a worker who cannot log in.",
+    page: { href: "/workers", label: "Open Workers" },
+    blocks: [
+      { p: "The Workers page shows the people of your branch, their role, and their last login." },
+      { p: "A worker typed the wrong password too many times (normally 5)? Their account is locked for a while (normally 1 hour). To open it now:" },
+      { steps: [
+        "Open \"Workers\".",
+        "Find the worker. Their status says \"Locked\".",
+        "Press \"Unlock\".",
+      ] },
+      { p: "You cannot change an account that is stronger than yours (for example the owner)." },
+    ],
+  },
+  {
+    id: "activity",
+    part: "role",
+    perm: ["activity.view"],
+    feature: "activity",
+    title: "Activity Log",
+    sub: "See who did what, and when.",
+    page: { href: "/activity", label: "Open Activity Log" },
+    blocks: [
+      { p: "Every important action is saved here: saving, changing, cancelling, scanning, payments, money checks, logins and more." },
+      { p: "Search by text or name. Use the filter for dates, branch or kind of action. Click a row to see the old and new values." },
+    ],
+  },
+  {
+    id: "reports",
+    part: "role",
+    perm: ["reports.view"],
+    feature: "reports",
+    title: "Reports",
+    sub: "Numbers about items, money and speed.",
+    page: { href: "/reports", label: "Open Reports" },
+    blocks: [
+      { steps: [
+        "Open \"Reports\".",
+        "Pick the dates: last 7 days, last 30 days, last 3 months, last year, or your own dates.",
+        "Pick a branch, or all branches.",
+      ] },
+      { p: "You see: items by day and by hour, the busiest routes, the slowest branches, and the average time from saving to \"ready to pick up\"." },
+    ],
+  },
+  {
+    id: "reports-export",
+    part: "role",
+    perm: ["reports.export"],
+    feature: "reports",
+    title: "Download a report",
+    sub: "Get a report as Excel or PDF.",
+    blocks: [
+      { p: "On the Reports page, press \"Excel\" or \"PDF\". The file downloads to your computer. Excel is good for more math. PDF is good for printing." },
+    ],
+  },
+
+  // ------------------------------------------------------------------ DRIVER
+  {
+    id: "trips",
+    part: "role",
+    perm: ["trips.drive"],
+    feature: "drivers",
+    title: "My trips",
+    sub: "Your batches to and from the airport.",
+    page: { href: "/trips", label: "Open My trips" },
+    blocks: [
+      { p: "When a branch manager gives you a batch, it shows on \"My trips\". You see where to pick up the boxes, the branch phone, and where to bring them." },
+      { p: "Take to the airport:" },
+      { steps: [
+        "Pick up the boxes at the branch. Check them with the item list.",
+        "At the airport, press \"Scan boxes at the airport\".",
+        "Scan the sticker of every box when you give it to the airline.",
+        "Type the air waybill number from the airline paper. Take a photo of the paper. Press \"Save\".",
+      ] },
+      { p: "Bring from the airport:" },
+      { steps: [
+        "At the airport, show the air waybill at the cargo office.",
+        "Press \"Scan boxes I collect\".",
+        "Scan the sticker of every box when you take it from the airline.",
+        "Bring the boxes to the branches shown under \"Bring the boxes to\".",
+      ] },
+      { p: "You can only scan at the airport. The branch scans the boxes when they come in." },
+      { warn: "Count the boxes. If a box is missing, call the branch at once." },
+    ],
+  },
+  {
+    id: "driver-scan",
+    part: "role",
+    perm: ["trips.drive"],
+    feature: "scan",
+    title: "Scanning at the airport",
+    sub: "Use the phone camera to read stickers.",
+    blocks: [
+      { list: [
+        "Press \"Camera\" and hold the sticker inside the white square.",
+        "Green: saved. You also see how many boxes of the batch are done, like \"12 of 24\".",
+        "Yellow: you scanned this box before. Nothing changed.",
+        "Red: a problem. Read the message.",
+      ] },
+      { warn: "\"STOP: this item is cancelled\" means: do not give it to the airline. Put it to the side and call the branch." },
+      { tip: "The camera does not open? Allow the camera for this website. Or type the box code, like ADD-48213-1, and press \"OK\"." },
+    ],
+  },
+
+  // ------------------------------------------------------------------ OWNER
+  {
+    id: "requests",
+    part: "role",
+    perm: ["requests.decide"],
+    feature: "requests",
+    title: "Answer refunds and returns",
+    sub: "The branch asks. You say yes or no.",
+    page: { href: "/requests", label: "Open Refunds and returns" },
+    blocks: [
+      { p: "Branches ask for a refund (give money back) or a return (send the boxes back). Items not picked up for too long also come here." },
+      { steps: [
+        "Open \"Refunds and returns\". The tab \"Waiting for the owner\" shows open cases.",
+        "Press \"Answer\" on a case.",
+        "Read the reason. Say yes or no. For items not picked up: \"Keep it at the branch\" or \"Return it\".",
+        "Write a note to the branch if you want. Save.",
+      ] },
+      { p: "The branch is told at once. A refund is given back by the branch that took the money, in the same money type. It shows as minus in that branch's money check." },
+    ],
+  },
+  {
+    id: "watchdog",
+    part: "role",
+    perm: ["watchdog.view"],
+    feature: "watchdog",
+    title: "Watchdog",
+    sub: "The system watches for problems for you.",
+    page: { href: "/watchdog", label: "Open Watchdog" },
+    blocks: [
+      { p: "Watchdog looks for strange activity, money differences, late items, and system health. System health means: is the system fast and working well?" },
+      { list: [
+        "\"All good\" means nothing strange was found.",
+        "\"Background work\" shows jobs the system runs by itself, like finding late items and sending messages again.",
+        "\"WhatsApp / SMS\" shows if messages can be sent.",
+      ] },
+    ],
+  },
+  {
+    id: "messages-page",
+    part: "role",
+    perm: ["messages.view"],
+    feature: "messages",
+    title: "Messages and their cost",
+    sub: "All SMS and WhatsApp messages.",
+    page: { href: "/messages", label: "Open Messages" },
+    blocks: [
+      { p: "See every message sent to customers, its status, and the cost this month (in US dollars)." },
+      { list: [
+        "\"Failed\": the message did not go out. Failed messages are tried again 3 times by themselves.",
+        "\"Not sent (off)\": messages are turned off.",
+        "\"Send a test\": send a test message to a phone to check that sending works.",
+      ] },
+    ],
+  },
+  {
+    id: "workers-manage",
+    part: "role",
+    perm: ["users.manage"],
+    title: "Add and change workers",
+    sub: "Give a new worker an account.",
+    page: { href: "/workers", label: "Open Workers" },
+    blocks: [
+      { steps: [
+        "Open \"Workers\". Press \"Add worker\".",
+        "Type the full name and phone number. The worker logs in with this phone.",
+        "Pick the role and the branch. Each worker belongs to one branch.",
+        "Type a first password (at least 6 letters or numbers). Tell it to the worker.",
+        "Press \"Save\".",
+      ] },
+      { p: "Click a worker to change them. You can:" },
+      { list: [
+        "\"Set new password\": when they forgot it. They must log in again.",
+        "\"Turn off (left company)\": they cannot log in any more. All their history stays saved. You can turn it on again later.",
+        "\"Log out of all devices\": for example when a phone is lost.",
+        "\"Reset authenticator app\": only for two-step login, when the phone is lost or changed.",
+      ] },
+      { warn: "Never share one account between two workers. Each worker needs their own account." },
+    ],
+  },
+  {
+    id: "places",
+    part: "role",
+    perm: ["branches.manage", "countries.manage"],
+    title: "Branches and cities",
+    sub: "Add or change places.",
+    page: { href: "/places", label: "Open Branches" },
+    blocks: [
+      { p: "The order is: country, then city, then branch." },
+      { steps: [
+        "Open \"Branches\" in the menu.",
+        "To add a branch: press \"Add branch\". Pick the city. Type the name, address and phone. The address and phone are shown to customers on the tracking page.",
+        "Press \"Save\".",
+      ] },
+      { p: "Turn off a branch (for example during building repair): it cannot save new items, and nobody can pick it as a pickup branch. Items already on the way still arrive." },
+      { p: "A city or country that is turned off takes no new items. It is hidden in the New shipment form." },
+      { p: "Only the super admin can add countries. The city code (3 letters, like ADD) is used at the start of each code. It cannot be changed later." },
+    ],
+  },
+  {
+    id: "prices",
+    part: "role",
+    perm: ["prices.manage"],
+    title: "Prices",
+    sub: "Set the price for each route and box type.",
+    page: { href: "/prices", label: "Open Prices" },
+    blocks: [
+      { p: "A route is from one city to another city. Each route can have its own prices." },
+      { p: "First, make the categories (box types). Press \"Categories\". There are 3 kinds:" },
+      { words: [
+        ["Per box", "One price for each box."],
+        ["Per kg", "Price × weight. For big or heavy items."],
+        ["Fixed price", "One price for special items, like a passport or a laptop."],
+      ] },
+      { steps: [
+        "Pick the \"From city\" and the \"To city\". They must be different.",
+        "Type the price for each category, in each money type.",
+        "Press \"Save prices\".",
+      ] },
+      { tip: "\"Copy from route\" takes all prices from another route. Then change only what is different." },
+      { p: "New prices are used for new shipments only. Old shipments keep their price." },
+    ],
+  },
+  {
+    id: "roles",
+    part: "role",
+    perm: ["roles.manage"],
+    title: "Roles",
+    sub: "Choose what each kind of worker may do.",
+    page: { href: "/roles", label: "Open Roles" },
+    blocks: [
+      { p: "A role is a list of things a worker may do. There are ready-made roles: Owner, Branch manager, Counter worker, Driver." },
+      { steps: [
+        "Open \"Roles\". Press \"Make a role\".",
+        "Type the role name and what it is for.",
+        "Tick what this role may do.",
+        "Tick \"Sees all branches\" only if this role works for all branches. If not ticked, the worker sees only their own branch.",
+        "Press \"Save\".",
+      ] },
+      { warn: "Give each role only what it needs. For example, a counter worker does not need to change prices." },
+    ],
+  },
+  {
+    id: "settings",
+    part: "role",
+    perm: ["settings.manage"],
+    title: "Settings",
+    sub: "Company look, rules, message texts and payment types.",
+    page: { href: "/settings", label: "Open Settings" },
+    blocks: [
+      { words: [
+        ["Branding", "Company name, slogan, logo, brand color, and the picture on the login page."],
+        ["Rules", "Max weight per box, forbidden items, days before \"not picked up\", late item alert, auto logout time, and the calendar for dates (normal or Ethiopian)."],
+        ["Message texts", "The words of the SMS and WhatsApp messages."],
+        ["Payment types", "Ways customers can pay, like Cash or Mobile money. Tick \"Needs photo\" if workers must take a photo of the proof."],
+      ] },
+      { list: [
+        "Forbidden items: one per line, at most 100 items. Workers see a warning. They are not blocked.",
+        "Message texts: at most 500 letters each. Keep them short: one SMS is 160 letters.",
+        "In message texts you can use these words: {code}, {branch}, {phone}, {company}, {link}. The system fills them in for each customer.",
+        "Two payment types cannot have the same name.",
+      ] },
+    ],
+  },
+  {
+    id: "features",
+    part: "role",
+    perm: ["features.manage"],
+    title: "Feature Switches",
+    sub: "Turn parts of the system on or off.",
+    page: { href: "/features", label: "Open Feature Switches" },
+    blocks: [
+      { p: "Turn a part of the system ON or OFF for the whole company. The change works at once." },
+      { p: "When a part is OFF, its page and buttons are hidden, and its help is hidden here too." },
+      { p: "\"Change history\" shows who changed what, and when." },
+    ],
+  },
+];
+
+export type HelpViewer = { can: (perm: string) => boolean; on: (feature: string) => boolean; isOwner: boolean };
+
+/** The topics this worker may see: all general topics, plus the topics for their role. */
+export function topicsFor(v: HelpViewer, topics: HelpTopic[] = HELP_TOPICS): HelpTopic[] {
+  return topics.filter((t) => {
+    if (t.feature && !v.on(t.feature)) return false;
+    if (t.ownerOnly && !v.isOwner) return false;
+    if (t.perm && !t.perm.some(v.can)) return false;
+    return true;
+  });
+}
+
+/** All the words of a topic, for the search box. */
+export function topicText(t: HelpTopic): string {
+  const parts: string[] = [t.title, t.sub];
+  for (const b of t.blocks) {
+    if ("p" in b) parts.push(b.p);
+    else if ("steps" in b) parts.push(...b.steps);
+    else if ("list" in b) parts.push(...b.list);
+    else if ("words" in b) parts.push(...b.words.flat());
+    else if ("tip" in b) parts.push(b.tip);
+    else parts.push(b.warn);
+  }
+  return parts.join(" ").toLowerCase();
+}

@@ -79,6 +79,9 @@ export async function createShipment(user: CurrentUser, input: ShipmentInput) {
   const o = origin!, d = dest!;
   if (!o.active) fail(400, `${o.name} is turned off. It cannot save new items now.`);
   if (!d.active) fail(400, `${d.name} is turned off. Please pick another pickup branch.`);
+  // A city or country that is turned off takes no new items either (sending or pickup).
+  if (!o.city.active || !o.city.country.active) fail(400, `${o.city.name} is turned off. It cannot save new items now.`);
+  if (!d.city.active || !d.city.country.active) fail(400, `${d.city.name} is turned off. Please pick another pickup city.`);
   if (o.cityId === d.cityId) fail(400, "The pickup branch is in the same city. We only send between cities.");
 
   const senderPhone = normalizePhone(input.sender.phone, o.city.country);
@@ -98,6 +101,8 @@ export async function createShipment(user: CurrentUser, input: ShipmentInput) {
   const total = round2(subtotal - discount);
 
   if (input.payer === "SENDER") {
+    // "Sender pays" takes money now, so it needs the "Take payments" permission.
+    if (!can(user, "payments.take")) fail(403, "You are not allowed to take money. Pick \"Receiver pays\", or ask a coworker who can take money.");
     if (!input.payment) fail(400, "Please pick how the sender pays.");
     await checkPaymentType(input.payment!.paymentTypeId, o.city.countryId, input.payment!.proofUrl);
   }

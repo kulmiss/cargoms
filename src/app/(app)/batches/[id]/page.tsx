@@ -25,7 +25,7 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
   const [editCost, setEditCost] = useState(false);
   const [pick, setPick] = useState<null | "OUT" | "IN">(null);
   if (!data) return <Skeleton rows={8} />;
-  const { batch: b, shipments, canManage } = data;
+  const { batch: b, shipments, canManage, canSeeCost } = data;
   const stepIdx = STEPS.indexOf(b.status);
   const boxes = shipments.flatMap((s: any) => s.boxes);
   const outN = boxes.filter((x: any) => x.airportOutAt).length;
@@ -68,7 +68,7 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
         <div className="mt-4 grid gap-3 text-sm sm:grid-cols-4">
           <div><div className="text-xs text-slate-500">Flight</div><div className="font-medium">{b.flightNumber || "—"}</div></div>
           <div><div className="text-xs text-slate-500">Air waybill</div><div className="font-medium">{b.awbNumber || "—"}</div></div>
-          <div><div className="text-xs text-slate-500">Airline cost</div><div className="font-medium">{b.airlineCost != null ? `${b.airlineCost} ${b.costCurrency ?? ""}` : "—"} {canManage && <button onClick={() => setEditCost(true)} className="ml-1 text-xs text-brand hover:underline">change</button>}</div></div>
+          {canSeeCost && <div><div className="text-xs text-slate-500">Airline cost</div><div className="font-medium">{b.airlineCost != null ? `${b.airlineCost} ${b.costCurrency ?? ""}` : "—"} {canManage && <button onClick={() => setEditCost(true)} className="ml-1 text-xs text-brand hover:underline">change</button>}</div></div>}
           <div><div className="text-xs text-slate-500">Boxes</div><div className="font-medium">{boxes.length} · out {outN} · in {inN}</div></div>
         </div>
         {on("drivers") && (

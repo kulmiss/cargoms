@@ -74,13 +74,13 @@ On a real web address, the system only works with **https** (the lock in the bro
 - Phones and computers are told to always use https (this is called HSTS).
 - On your own laptop or office network (`localhost`, `192.168...`, `10....`) http still works.
 
-## Two-step login (owner and super admin)
+## Two-step login (owner, super admin, and every role that sees all branches)
 
-The owner and the super admin log in with **password + a 6-digit code** from an authenticator app on their phone (Google Authenticator, Microsoft Authenticator, Authy...). Other workers use only the password.
+The owner, the super admin and every worker whose role **sees all branches** log in with **password + a 6-digit code** from an authenticator app on their phone (Google Authenticator, Microsoft Authenticator, Authy...). Other workers use only the password.
 - **First login:** the system shows a picture (QR code). Scan it with the app, type the code, and **save the 10 backup codes** on paper.
 - **Lost phone (owner):** the super admin opens Workers, the owner, then **Reset authenticator app**. The owner sets it up again at the next login.
 - **Lost phone (super admin):** use a backup code. If none are left, run on the server: `docker compose exec app npm run reset-2fa -- +2519xxxxxxxx`
-- 5 wrong codes lock the account for 15 minutes, the same as wrong passwords.
+- 5 wrong codes lock the account for 1 hour, the same as wrong passwords. The super admin can change both numbers in Settings > Login safety.
 - The demo website does not ask for the code.
 
 ## Before you open it to all branches (checklist)
@@ -96,9 +96,25 @@ The owner and the super admin log in with **password + a 6-digit code** from an 
 - [ ] Print a test receipt and stickers on the real printer.
 - [ ] Scan a test sticker with the real scanner or phone.
 - [ ] Do one full test item from saving to pick up. Then cancel it.
-- [ ] Add `https://your-domain/api/health` to a free uptime monitor, like UptimeRobot (it sends you an SMS or email when the system goes down). Set it to also look for the word `"ok":true`.
+- [ ] Phone alerts: set up Telegram and the outside checker, then press **Send a test alert** on the Watchdog page. See [ALERTS.md](ALERTS.md).
 - [ ] Check that the daily backup files (database and photos) appear in `backups`, and that `last-backup.json` says `"ok":true`.
 - [ ] Practice one restore (see "Put a backup back").
+
+## Full test on a safe copy first (staging)
+
+Before you go live, and before each big update, test everything on a **copy** of the server setup.
+The copy has its own name and its own data. It never touches your real data.
+On a Linux computer or server with Docker (or Windows with WSL), in the cargoms folder:
+
+```
+bash scripts/staging/run.sh        # about 10 minutes: builds, starts the copy, runs every test
+bash scripts/staging/load.sh       # optional, about 6 minutes: 50, 100 and 200 workers at once
+```
+
+It prints OK or FAIL for each check and saves the result in `staging-backups/results.txt`.
+The copy keeps running, so you can try it: open https://cargoms.localhost (all passwords: demo1234).
+Messages and Telegram alerts go to a fake server, so nobody gets a real SMS.
+GitHub also runs this full test by itself for every change ("Full test" in the Actions tab).
 
 ## Test that everything works
 

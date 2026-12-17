@@ -2,6 +2,7 @@ import { z } from "zod";
 import { route, body, fail } from "@/lib/api";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
+import { canSeeBranch } from "@/lib/auth";
 import { addAlert } from "@/lib/alerts";
 import { dayKey } from "@/lib/dates";
 import { toNum, round2 } from "@/lib/money";
@@ -12,11 +13,15 @@ const Schema = z.object({ answer: z.enum(["YES", "NO"]), decision: z.enum(["RETU
 export const POST = route({ perm: "requests.decide", feature: "requests" }, async ({ req, user, params }) => {
   const d = await body(req, Schema);
   const r = await db.ownerRequest.findUnique({ where: { id: params.id }, include: { shipment: { include: { payments: { orderBy: { at: "desc" } } } } } });
-  if (!r) fail(404, "Not found.");
+  // Only requests this person can see (the list shows only them too).
+  if (!r || !canSeeBranch(user, r.branchId)) fail(404, "Not found.");
   if (r!.status !== "WAITING") fail(400, "This was already answered.");
   const rq = r!;
   if (rq.type === "NOT_PICKED_UP" && !d.decision) fail(400, "Please choose: return the item or keep it.");
-  const branch = await db.branch.findUniqueOrThrow({ where: { id: rq.branchId }, include: { city: { include: { country: true } } } });
+  // Rule (16 Dec 2026): the money goes back from the branch that TOOK it, in the same money type,
+  // not from the branch that asked. So no branch must give back money it never had.
+  const took = rq.shipment.payments.find((p) => toNum(p.amount) > 0);
+  const branch = await db.branch.findUniqueOrThrow({ where: { id: took?.branchId ?? rq.branchId }, include: { city: { include: { country: true } } } });
   await db.$transaction(async (tx) => {
     // Only one answer counts, even if "Yes" is clicked twice (no double refund).
     const won = await tx.ownerRequest.updateMany({ where: { id: rq.id, status: "WAITING" }, data: { status: rq.type === "NOT_PICKED_UP" ? "YES" : d.answer, decision: d.decision ?? null, answerNote: d.note, answeredBy: user.name, answeredAt: new Date() } });
@@ -30,9 +35,9 @@ export const POST = route({ perm: "requests.decide", feature: "requests" }, asyn
       if (left <= 0) fail(400, "This money was already given back.");
       const amount = Math.min(toNum(rq.amount), left);
       // The money goes back to the customer from this branch. It shows in the money check as minus.
-      const last = rq.shipment.payments[0];
+      const last = took ?? rq.shipment.payments[0];
       const cash = await tx.paymentType.findFirst({ where: { kind: "CASH", active: true } });
-      await tx.payment.create({ data: { shipmentId: rq.shipmentId, branchId: rq.branchId, userId: rq.askedById, userName: rq.askedByName, amount: -amount, currency: rq.shipment.currency, paymentTypeId: last?.paymentTypeId ?? cash!.id, dayKey: dayKey(new Date(), branch.city.country.timeZone) } });
+      await tx.payment.create({ data: { shipmentId: rq.shipmentId, branchId: branch.id, userId: rq.askedById, userName: rq.askedByName, amount: -amount, currency: rq.shipment.currency, paymentTypeId: last?.paymentTypeId ?? cash!.id, dayKey: dayKey(new Date(), branch.city.country.timeZone) } });
       await tx.shipment.update({ where: { id: rq.shipmentId }, data: { paid: false } });
     }
     if ((rq.type === "RETURN" && d.answer === "YES") || d.decision === "RETURN") {
@@ -44,6 +49,6 @@ export const POST = route({ perm: "requests.decide", feature: "requests" }, asyn
   });
   const what = rq.type === "NOT_PICKED_UP" ? (d.decision === "RETURN" ? "Return it" : "Keep it") : d.answer === "YES" ? "Yes" : "No";
   await logActivity({ user, action: "request.answer", entity: "shipment", entityId: rq.shipmentId, summary: `Owner answered ${rq.type.toLowerCase().replace(/_/g, " ")} for ${rq.shipment.code}: ${what}${d.note ? ` (${d.note})` : ""}`, after: d, branchId: rq.branchId });
-  await addAlert({ type: "request_answer", level: "info", title: `Owner answered: ${rq.shipment.code} — ${what}`, body: d.note || (rq.type === "REFUND" && d.answer === "YES" ? "Give the money back to the customer." : ""), link: `/shipments?open=${rq.shipmentId}`, branchId: rq.branchId });
+  await addAlert({ type: "request_answer", level: "info", title: `Owner answered: ${rq.shipment.code} — ${what}`, body: d.note || (rq.type === "REFUND" && d.answer === "YES" ? "Give the money back to the customer." : ""), link: `/shipments?open=${rq.shipmentId}`, branchId: rq.branchId, permission: "requests.ask" });
   return { ok: true };
 });

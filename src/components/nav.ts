@@ -1,4 +1,4 @@
-import { Home, PackagePlus, Package, HandHelping, ScanLine, PlaneLanding, Plane, Wallet, Users, MessageSquare, BarChart3, ShieldAlert, ScrollText, Building2, Tags, UserCog, KeyRound, Settings, ToggleRight, Inbox, Bell, Truck } from "lucide-react";
+import { Home, PackagePlus, Package, HandHelping, ScanLine, PlaneLanding, Plane, Wallet, Users, MessageSquare, BarChart3, ShieldAlert, ScrollText, Building2, Tags, UserCog, KeyRound, Settings, ToggleRight, Inbox, Bell, Truck, BookOpen } from "lucide-react";
 
 export type NavItem = { href: string; label: string; icon: typeof Home; perm?: string | string[]; feature?: string; key?: string };
 export type NavGroup = { label: string; items: NavItem[] };
@@ -50,6 +50,13 @@ export const NAV: NavGroup[] = [
       { href: "/roles", label: "Roles", icon: KeyRound, perm: "roles.manage" },
       { href: "/settings", label: "Settings", icon: Settings, perm: "settings.manage" },
       { href: "/features", label: "Feature Switches", icon: ToggleRight, perm: "features.manage" },
+    ],
+  },
+  {
+    label: "Help",
+    items: [
+      // Everyone can open Help. It shows only the help for the worker's own role.
+      { href: "/help", label: "Help", icon: BookOpen },
     ],
   },
 ];

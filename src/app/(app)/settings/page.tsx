@@ -5,8 +5,10 @@ import { Plus, Upload, X } from "lucide-react";
 import { api, fetcher, upload } from "@/lib/client";
 import { Alert, Badge, Button, Field, Input, Modal, PageHeader, Select, Skeleton, Tabs, Textarea, Toggle, useToast, Checkbox } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
+import { useApp } from "@/components/app-context";
+import { LOGIN_LIMITS_RANGE as R } from "@/lib/login-guard";
 
-type Tab = "branding" | "rules" | "messages" | "payments";
+type Tab = "branding" | "rules" | "messages" | "payments" | "login";
 
 export default function SettingsPage() {
   const { data, mutate } = useSWR("/settings", fetcher);
@@ -14,13 +16,14 @@ export default function SettingsPage() {
   return (
     <div>
       <PageHeader title="Settings" sub="Company look, rules and message texts." />
-      <Tabs tabs={[{ key: "branding", label: "Branding" }, { key: "rules", label: "Rules" }, { key: "messages", label: "Message texts" }, { key: "payments", label: "Payment types" }]} value={tab} onChange={setTab} />
+      <Tabs tabs={[{ key: "branding", label: "Branding" }, { key: "rules", label: "Rules" }, { key: "messages", label: "Message texts" }, { key: "payments", label: "Payment types" }, { key: "login", label: "Login safety" }]} value={tab} onChange={setTab} />
       {!data ? <Skeleton /> : (
         <>
           {tab === "branding" && <Branding s={data.settings} onSaved={mutate} />}
           {tab === "rules" && <Rules s={data.settings} onSaved={mutate} />}
           {tab === "messages" && <Texts s={data.settings} defaults={data.defaults} onSaved={mutate} />}
           {tab === "payments" && <PaymentTypes />}
+          {tab === "login" && <LoginSafety s={data.settings} onSaved={mutate} />}
         </>
       )}
     </div>
@@ -53,7 +56,7 @@ function ImagePick({ label, value, onChange, hint }: { label: string; value: str
     <Field label={label} hint={hint}>
       <div className="flex items-center gap-3">
         <div className="grid h-16 w-16 place-items-center overflow-hidden rounded-lg border border-dashed border-slate-300 bg-slate-50 dark:border-slate-700 dark:bg-slate-800">
-          {value ? <img src={value} alt="" className="h-full w-full object-contain" /> : <span className="text-xs text-slate-400">None</span>}
+          {value ? <img src={value} alt="" className="h-full w-full object-contain" /> : <span className="text-xs text-slate-500">None</span>}
         </div>
         <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 text-sm hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
           <Upload className="h-4 w-4" /> {busy ? "Uploading..." : "Upload"}
@@ -133,11 +136,11 @@ function Texts({ s, defaults, onSaved }: { s: any; defaults: any; onSaved: () =>
     <div className="card max-w-3xl space-y-4 p-5">
       <Alert>You can use these words in the texts: <b>{"{company}"}</b>, <b>{"{code}"}</b>, <b>{"{branch}"}</b>, <b>{"{link}"}</b>, <b>{"{phone}"}</b> (branch phone). Keep each text short: one SMS is 160 letters.</Alert>
       {Object.keys(TEXT_LABELS).map((k) => {
-        const len = t[k].replace("{company}", "CargoMS").replace("{code}", "ADD-48213").replace("{branch}", "Bole Branch").replace("{link}", "https://cms.et/t/ADD-48213").replace("{phone}", "+251111234567").length;
+        const len = t[k].replaceAll("{company}", "CargoMS").replaceAll("{code}", "ADD-48213").replaceAll("{branch}", "Bole Branch").replaceAll("{link}", "https://cms.et/t/ADD-48213").replaceAll("{phone}", "+251111234567").length;
         return (
           <Field key={k} label={TEXT_LABELS[k]} hint={<span className={len > 160 ? "text-red-600" : ""}>About {len} letters {len > 160 ? "— too long for one SMS" : ""}</span>}>
             <div className="flex gap-2">
-              <Textarea rows={2} value={t[k]} onChange={(e) => setT({ ...t, [k]: e.target.value })} />
+              <Textarea rows={2} maxLength={500} value={t[k]} onChange={(e) => setT({ ...t, [k]: e.target.value })} />
               <Button variant="ghost" size="sm" onClick={() => setT({ ...t, [k]: defaults.messageTexts[k] })}>Reset</Button>
             </div>
           </Field>
@@ -188,5 +191,32 @@ function PaymentTypes() {
         </div>
       </Modal>
     </>
+  );
+}
+
+// Login safety: how many wrong passwords lock an account, and for how long. Only the super admin can change it.
+function LoginSafety({ s, onSaved }: { s: any; onSaved: () => void }) {
+  const { user } = useApp();
+  const [f, setF] = useState({ wrongPasswords: String(s.loginLimits.wrongPasswords), lockMinutes: String(s.loginLimits.lockMinutes) });
+  const { busy, save } = useSave(onSaved);
+  const can = user.isSuperAdmin;
+  return (
+    <div className="card max-w-2xl space-y-4 p-5">
+      {!can && <Alert>Only the super admin can change these numbers.</Alert>}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Wrong passwords before the account is locked" hint={`From ${R.wrongPasswords.min} to ${R.wrongPasswords.max}. Wrong codes from the authenticator app count too.`}>
+          <Input type="number" min={R.wrongPasswords.min} max={R.wrongPasswords.max} disabled={!can} value={f.wrongPasswords} onChange={(e) => setF({ ...f, wrongPasswords: e.target.value })} />
+        </Field>
+        <Field label="Wait time when locked (minutes)" hint={`From ${R.lockMinutes.min} to ${R.lockMinutes.max} (1 day). 60 = 1 hour. Then the account opens by itself. A manager can unlock it at once.`}>
+          <Input type="number" min={R.lockMinutes.min} max={R.lockMinutes.max} disabled={!can} value={f.lockMinutes} onChange={(e) => setF({ ...f, lockMinutes: e.target.value })} />
+        </Field>
+      </div>
+      <p className="text-sm text-slate-500">A whole branch is never locked. Only the worker who typed the wrong password waits.</p>
+      {can && (
+        <div className="flex justify-end">
+          <Button loading={busy} onClick={() => save({ loginLimits: { wrongPasswords: Number(f.wrongPasswords), lockMinutes: Number(f.lockMinutes) } })}>Save login safety</Button>
+        </div>
+      )}
+    </div>
   );
 }

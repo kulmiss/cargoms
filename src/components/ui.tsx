@@ -261,7 +261,7 @@ export function DataList<T extends { id: string }>({ rows, columns, onRowClick, 
               <div className="mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs text-slate-500">
                 {rest.map((c) => (
                   <div key={c.key} className="truncate">
-                    {c.label ? <span className="text-slate-400">{c.label}: </span> : null}
+                    {c.label ? <span className="text-slate-500 dark:text-slate-400">{c.label}: </span> : null}
                     <span className="text-slate-700 dark:text-slate-300">{c.render(r)}</span>
                   </div>
                 ))}

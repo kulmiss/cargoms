@@ -20,7 +20,7 @@ export const GET = route({ perm: "messages.view", feature: "messages" }, async (
     where.OR = [...(digits.length >= 3 ? [{ to: { contains: digits } }] : []), { shipmentId: { in: codes.map((c) => c.id) } }];
   }
   where.AND = and;
-  const page = Math.max(1, Math.floor(Number(q.get("page"))) || 1);
+  const page = Math.min(1_000_000, Math.max(1, Math.floor(Number(q.get("page"))) || 1)); // a giant page number must not crash
   const take = Math.min(100, Math.max(1, Math.floor(Number(q.get("take"))) || 50));
   const [rows, total] = await Promise.all([
     db.messageLog.findMany({ where, orderBy: { createdAt: "desc" }, skip: (page - 1) * take, take, include: { shipment: { select: { id: true, code: true } } } }),

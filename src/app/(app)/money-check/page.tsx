@@ -84,11 +84,11 @@ export default function MoneyCheckPage() {
       <PageHeader title="Daily money check" sub="First check each worker's money. Then confirm the branch total. A confirmed day is locked." actions={<Button variant="secondary" icon={<History className="h-4 w-4" />} onClick={() => setHist(true)}>Past checks</Button>} />
       <div className="mb-4 flex flex-wrap gap-2">
         {user.allBranches && (
-          <Select className="w-64" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+          <Select aria-label="Branch" className="w-64" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
             {br?.branches?.map((b: any) => <option key={b.id} value={b.id}>{b.name}, {b.city.name}</option>)}
           </Select>
         )}
-        <Input type="date" className="w-48" value={day || data?.day || ""} max={data?.today} onChange={(e) => setDay(e.target.value)} />
+        <Input aria-label="Day" type="date" className="w-48" value={day || data?.day || ""} max={data?.today} onChange={(e) => setDay(e.target.value)} />
         {data && <div className="flex items-center">{locked ? <Badge color="green"><Lock className="h-3 w-3" /> Confirmed by {data.check.confirmedBy}</Badge> : <Badge color="amber">Not confirmed</Badge>}</div>}
       </div>
       {!data ? <Skeleton rows={6} /> : data.lines.length === 0 ? <div className="card"><Empty title="No money taken on this day" text="There is nothing to check." /></div> : (

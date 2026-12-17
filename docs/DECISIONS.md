@@ -90,7 +90,8 @@
 - Q53: Sender gets a message when the item is picked up (3rd message).
 - Q54: Owner sees all branches; branch staff see only their own branch.
 - Q55: Receiving branch sees a list of items on the way to them.
-- Q56: Account locks after 5 wrong passwords; manager unlocks.
+- Q56: Account locks after 5 wrong passwords; manager unlocks. (17 Dec 2026: the lock lasts 1 hour, then opens by itself. The super admin can change both numbers in Settings > Login safety: 3 to 20 wrong passwords, 5 minutes to 1 day.)
+- Rule (17 Dec 2026): never block a whole branch at login. One internet address that types wrong passwords for more than 10 different phone numbers in 15 minutes waits 15 minutes, but only for new people: workers who logged in from that address in the last 30 days still get in.
 - Q57: Workers reset their own password with an SMS code.
 - Q58: Owner can switch in settings between normal and Ethiopian calendar dates.
 - Q59: Each country uses its own time zone.
@@ -212,3 +213,10 @@
 - Before, typing a known phone with a new name changed the name on all older items of that person. At pickup the worker checks the ID against the receiver name, so an old item could show the wrong name.
 - Changing the receiver on one item changes only that item. Changing a customer's name on the Customers page changes only the customer record, not old items.
 - Search by name looks at the names on the items. Search by phone looks at the customer phone.
+
+## Money rules: refunds and money type (16 Dec 2026)
+
+The owner said: "Do what you recommend."
+
+- **Refunds come out of the branch that took the money.** Any branch (sending or pickup) can ask the owner for a refund. When the owner says yes, the money goes back from the branch that took it, in the same money type. Why: before, the money came out of the branch that asked. A pickup branch in another country could have to give back money it never took, in another country's money. Then its daily money check was wrong.
+- **A branch takes money only in its own country's money.** A "receiver pays" item is priced in the pickup country's money (Q19). If that is another country's money, the sending branch cannot take the payment. The receiver pays at the pickup branch. If the sender wants to pay, cancel the item and save it again with "Sender pays". Why: a branch should never hold money of another country. Its money check would show money it cannot use. Inside one country (same money) the sending branch can still take the payment.

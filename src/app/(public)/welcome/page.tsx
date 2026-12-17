@@ -153,7 +153,7 @@ export default async function Landing() {
             <div className="space-y-5">
               {countries.map((c) => (
                 <div key={c}>
-                  <div className="text-xs font-semibold uppercase tracking-wide text-slate-400">{c}</div>
+                  <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">{c}</div>
                   <ul className="mt-2 divide-y divide-slate-100 rounded-2xl ring-1 ring-slate-200">
                     {[...byCountry.get(c)!.entries()].sort((a, z) => a[0].localeCompare(z[0])).map(([city, list]) => (
                       <li key={city} className="flex items-start gap-3 px-4 py-3">
@@ -187,11 +187,11 @@ export default async function Landing() {
                 <figure key={i} className="flex flex-col rounded-2xl bg-white p-6 ring-1 ring-slate-200">
                   <div className="flex items-center justify-between">
                     <Quote className="h-6 w-6 text-brand/40" />
-                    {isExample && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">Example</span>}
+                    {isExample && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">Example</span>}
                   </div>
                   <blockquote className="mt-3 flex-1 leading-relaxed text-slate-700">{r.text}</blockquote>
                   <figcaption className="mt-4 flex items-center gap-3">
-                    <span className="grid h-9 w-9 place-items-center rounded-full bg-brand-50 font-semibold text-brand">{(r.name || "?").slice(0, 1).toUpperCase()}</span>
+                    <span className="grid h-9 w-9 place-items-center rounded-full bg-brand-50 font-semibold text-brand dark:bg-slate-800">{(r.name || "?").slice(0, 1).toUpperCase()}</span>
                     <span>
                       <span className="block font-semibold">{r.name}</span>
                       {r.city && <span className="block text-sm text-slate-500">{r.city}</span>}

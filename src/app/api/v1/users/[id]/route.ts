@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { canSeeBranch, forgetSessions } from "@/lib/auth";
 import { logActivity, diff } from "@/lib/activity";
 import { checkWorker, checkTarget } from "@/modules/workers/service";
+import { needsTwoStepRole } from "@/lib/permissions";
 
 const Schema = z.object({
   name: z.string().trim().min(2).max(100, "The name is too long (100 letters max).").optional(),
@@ -18,7 +19,8 @@ export const GET = route({ perm: "users.view" }, async ({ user, params }) => {
     where: { id: params.id },
     select: { id: true, name: true, phone: true, active: true, lockedAt: true, lastLoginAt: true, totpOnAt: true, roleId: true, branchId: true, role: true, branch: true, sessions: { select: { id: true, createdAt: true, lastSeenAt: true, userAgent: true, ip: true } } },
   });
-  if (!u || !canSeeBranch(user, u.branchId)) fail(404, "Worker not found.");
+  // The super admin is hidden from everyone else (like in the list).
+  if (!u || !canSeeBranch(user, u.branchId) || (u.role.isSuperAdmin && !user.isSuperAdmin)) fail(404, "Worker not found.");
   return { user: u };
 });
 
@@ -39,6 +41,9 @@ export const PATCH = route({ perm: "users.manage" }, async ({ req, user, params 
   });
   // A worker who leaves is logged out everywhere. Their history stays.
   if (data.active === false) await db.session.deleteMany({ where: { userId: u.id } });
+  // A new strong role (owner, or any role that sees all branches) needs the second login code: log in again with it.
+  const newRole = data.roleId && data.roleId !== before.roleId ? await db.role.findUnique({ where: { id: data.roleId } }) : null;
+  if (newRole && needsTwoStepRole(newRole) && !needsTwoStepRole(before.role)) await db.session.deleteMany({ where: { userId: u.id } });
   forgetSessions(u.id);
   const d = diff(before as never, u as never);
   delete d.before.passwordHash;

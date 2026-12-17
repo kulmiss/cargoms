@@ -16,7 +16,7 @@ const Schema = z.object({ key: z.string(), enabled: z.boolean(), confirm: z.bool
 export const POST = route({ perm: "features.manage" }, async ({ req, user }) => {
   if (!user.isSuperAdmin) fail(403, "Only the super admin can turn features on or off.");
   const { key, enabled, confirm, note } = await body(req, Schema);
-  if (!FEATURE_MAP[key]) fail(404, "Unknown feature.");
+  if (!Object.hasOwn(FEATURE_MAP, key)) fail(404, "Unknown feature.");
   const plan = await planSwitch(key, enabled);
   if (plan.blocked) fail(400, "This is a main feature. It is always ON.");
   if (!confirm) return { plan: { also: plan.also.map((k) => ({ key: k, name: FEATURE_MAP[k].name })) } };

@@ -1,5 +1,5 @@
 import { redirect, notFound } from "next/navigation";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, can } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
 import { formatDate } from "@/lib/dates";
@@ -15,10 +15,12 @@ export const metadata = { title: "Item list" };
 export default async function ManifestPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
+  // The item list is for people who may see flight batches.
+  if (!can(user, "batches.view") && !can(user, "batches.manage")) notFound();
   const { id } = await params;
-  const { batch, toCity } = await loadBatch(id, user).catch(() => notFound());
+  const { batch, toCity, isOrigin } = await loadBatch(id, user).catch(() => notFound());
   const st = await getSettings();
-  const items = await db.shipment.findMany({ where: { batchId: batch.id, status: { not: "CANCELLED" } }, orderBy: { code: "asc" }, include: { boxes: { orderBy: { number: "asc" } }, destBranch: true } });
+  const items = await db.shipment.findMany({ where: { batchId: batch.id, status: { not: "CANCELLED" }, ...(isOrigin || user.allBranches ? {} : { destBranchId: user.branchId ?? "__none__" }) }, orderBy: { code: "asc" }, include: { boxes: { orderBy: { number: "asc" } }, destBranch: true } });
   const tz = batch.branch.city.country.timeZone;
   const drivers = await driverNames([batch.driverOutId, batch.driverInId]);
   const totalBoxes = items.reduce((t, s) => t + s.boxes.length, 0);
@@ -49,10 +51,10 @@ export default async function ManifestPage({ params }: { params: Promise<{ id: s
             {items.flatMap((s, i) => s.boxes.map((b) => (
               <tr key={b.id} className="border-b border-gray-300">
                 <td className="py-1">{b.number === 1 ? i + 1 : ""}</td>
-                <td className="font-mono">{b.number === 1 ? s.code : ""}</td>
+                <td className="whitespace-nowrap font-mono">{b.number === 1 ? s.code : ""}</td>
                 <td>{b.number}/{s.boxes.length}</td>
-                <td className="font-mono">{s.code}-{b.number}</td>
-                <td>{b.description}</td>
+                <td className="whitespace-nowrap font-mono">{s.code}-{b.number}</td>
+                <td className="[overflow-wrap:anywhere]">{b.description}</td>
                 <td>{b.weightKg ? toNum(b.weightKg) : ""}</td>
                 <td>{b.number === 1 ? s.destBranch.name : ""}</td>
                 <td>☐</td>

@@ -5,7 +5,8 @@ import { call, login, loginWithCode, freshCode, PHONES, PASSWORD, TEST_TOTP_SECR
 import { totpCode } from "../../src/lib/totp";
 import { testDb } from "./db";
 
-let ipN = 0;
+// Start at a random address: the app remembers wrong tries per address for 15 minutes, also between test runs.
+let ipN = Math.floor(Math.random() * 50_000);
 const ip = () => ({ "x-forwarded-for": `10.77.${Math.floor(++ipN / 250)}.${ipN % 250}` });
 const passwordStep = (phone: string, password = PASSWORD) => call(null, "POST", "/auth/login", { phone, password }, ip());
 const codeStep = (ticket: string, code: string) => call(null, "POST", "/auth/login/code", { ticket, code }, ip());
@@ -90,13 +91,13 @@ describe("two-step login: the code step", () => {
     await testDb.loginTicket.updateMany({ where: { user: { phone: PHONES.owner } }, data: { expiresAt: new Date(Date.now() - 1000) } });
     expect((await codeStep(t, totpCode(TEST_TOTP_SECRET))).status).toBe(401);
   });
-  it("5 wrong codes lock the account for 15 minutes (codes can't be guessed)", async () => {
+  it("5 wrong codes lock the account for 1 hour (codes can't be guessed)", async () => {
     const o = await newOwner();
     const { secret } = await setUp(o);
     for (let i = 0; i < 5; i++) await codeStep((await passwordStep(o.phone, o.password)).data.ticket, "000000");
     const r = await passwordStep(o.phone, o.password);
     expect(r.status).toBe(423);
-    expect(r.data.error).toMatch(/15 minutes/);
+    expect(r.data.error).toMatch(/1 hour/);
     void secret;
   });
   it("a backup code works once", async () => {

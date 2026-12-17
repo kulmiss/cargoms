@@ -13,7 +13,9 @@ type Box = { key: number; categoryId: string; description: string; declaredValue
 const emptyBox = (k: number, categoryId = ""): Box => ({ key: k, categoryId, description: "", declaredValue: "", weightKg: "", photoUrl: null });
 
 export default function NewShipmentForm() {
-  const { user, on } = useApp();
+  const { user, on, can } = useApp();
+  // A role without "Take payments" can only save "Receiver pays" items.
+  const takesMoney = can("payments.take");
   const { data: fd } = useSWR("/shipments/form-data", fetcher, { revalidateOnFocus: false });
   const toast = useToast();
 
@@ -23,7 +25,7 @@ export default function NewShipmentForm() {
   const [sender, setSender] = useState({ phone: "", name: "" });
   const [receiver, setReceiver] = useState({ phone: "", name: "" });
   const [boxes, setBoxes] = useState<Box[]>([emptyBox(1)]);
-  const [payer, setPayer] = useState<"SENDER" | "RECEIVER">("SENDER");
+  const [payer, setPayer] = useState<"SENDER" | "RECEIVER">(takesMoney ? "SENDER" : "RECEIVER");
   const [currency, setCurrency] = useState("");
   const [paymentTypeId, setPaymentTypeId] = useState("");
   const [proofUrl, setProofUrl] = useState<string | null>(null);
@@ -83,7 +85,7 @@ export default function NewShipmentForm() {
   const lines = boxes.map((b) => {
     const cat = cats[b.categoryId];
     const amount = rp?.prices?.[b.categoryId]?.[currency] ?? null;
-    const w = b.weightKg ? Number(b.weightKg) : null;
+    const w = b.weightKg ? round2(Number(b.weightKg)) : null; // same 2 decimals as the server
     const price = cat ? boxPrice({ categoryId: b.categoryId, mode: cat.mode, amount, weightKg: w }) : null;
     let problem: string | null = null;
     if (cat && amount == null && rp) problem = `No price for "${cat.name}" on this route in ${currency}.`;
@@ -117,7 +119,7 @@ export default function NewShipmentForm() {
     setSender({ phone: "", name: "" });
     setReceiver({ phone: "", name: "" });
     setBoxes([emptyBox(keyRef.current++, fd?.categories?.[0]?.id ?? "")]);
-    setPayer("SENDER");
+    setPayer(takesMoney ? "SENDER" : "RECEIVER");
     setProofUrl(null);
     setDiscount("");
     setDiscountReason("");
@@ -127,8 +129,11 @@ export default function NewShipmentForm() {
     setTimeout(() => senderPhoneRef.current?.focus(), 50);
   };
 
+  // A ref changes at once (state waits for the next screen update). So two fast key presses save only once.
+  const saving = useRef(false);
   const save = useCallback(async () => {
-    if (busy) return;
+    if (busy || saving.current) return;
+    saving.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -152,6 +157,7 @@ export default function NewShipmentForm() {
     } catch (e: any) {
       setError(e.message);
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   }, [busy, user.allBranches, originId, destId, sender, receiver, boxes, payer, currency, disc, discountReason, note, paymentTypeId, proofUrl, toast]);
@@ -164,7 +170,7 @@ export default function NewShipmentForm() {
         if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); reset(); }
         return;
       }
-      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); save(); }
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); if (!e.repeat) save(); }
       if (e.altKey && e.key.toLowerCase() === "a") { e.preventDefault(); addBox(); }
     };
     window.addEventListener("keydown", h);
@@ -264,9 +270,9 @@ export default function NewShipmentForm() {
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-2">
                 {(["SENDER", "RECEIVER"] as const).map((p) => (
-                  <button key={p} onClick={() => setPayer(p)} className={clsx("rounded-lg border-2 p-3 text-left text-sm transition", payer === p ? "border-brand bg-brand-50 dark:bg-slate-800" : "border-slate-200 dark:border-slate-700")}>
+                  <button key={p} disabled={p === "SENDER" && !takesMoney} onClick={() => setPayer(p)} className={clsx("rounded-lg border-2 p-3 text-left text-sm transition disabled:cursor-not-allowed disabled:opacity-50", payer === p ? "border-brand bg-brand-50 dark:bg-slate-800" : "border-slate-200 dark:border-slate-700")}>
                     <div className="font-semibold">{p === "SENDER" ? "Sender pays now" : "Receiver pays at pickup"}</div>
-                    <div className="text-xs text-slate-500">{p === "SENDER" ? "Take the money now." : "Money is taken at the pickup branch."}</div>
+                    <div className="text-xs text-slate-500">{p === "SENDER" ? (takesMoney ? "Take the money now." : "You cannot take money.") : "Money is taken at the pickup branch."}</div>
                   </button>
                 ))}
               </div>
@@ -334,10 +340,10 @@ function BoxRow({ n, box, categories, line, currency, photos, onChange, onRemove
         {onRemove && <button onClick={onRemove} className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600" aria-label="Remove box"><Trash2 className="h-4 w-4" /></button>}
       </div>
       <div className="grid gap-2 sm:grid-cols-[180px_1fr]">
-        <Select value={box.categoryId} onChange={(e) => onChange({ ...box, categoryId: e.target.value })}>
+        <Select aria-label={`Box ${n}: category`} value={box.categoryId} onChange={(e) => onChange({ ...box, categoryId: e.target.value })}>
           {categories.map((c) => <option key={c.id} value={c.id}>{c.name}{c.mode === "KG" ? " (per kg)" : ""}</option>)}
         </Select>
-        <Input value={box.description} onChange={(e) => onChange({ ...box, description: e.target.value })} placeholder="What is inside? e.g. clothes, shoes" />
+        <Input aria-label={`Box ${n}: what is inside`} value={box.description} onChange={(e) => onChange({ ...box, description: e.target.value })} placeholder="What is inside? e.g. clothes, shoes" />
       </div>
       <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_auto]">
         <Input inputMode="decimal" value={box.weightKg} onChange={(e) => onChange({ ...box, weightKg: e.target.value })} placeholder={line.cat?.mode === "KG" ? "Weight kg (needed)" : "Weight kg (if big)"} />

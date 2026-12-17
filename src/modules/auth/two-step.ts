@@ -5,9 +5,11 @@ import { cookies } from "next/headers";
 import { db } from "@/lib/db";
 import { fail } from "@/lib/api";
 import { createSession, hashToken, newToken, SESSION_COOKIE } from "@/lib/auth";
-import { MAX_WRONG_PASSWORDS, LOCK_MINUTES, lockMinutesLeft, addIpWrong } from "@/lib/login-guard";
+import { lockMinutesLeft, addIpWrong, KNOWN_PLACE_DAYS, timeText } from "@/lib/login-guard";
+import { getSettings } from "@/lib/settings";
 import { logActivity } from "@/lib/activity";
 import { totpStepFor } from "@/lib/totp";
+import { needsTwoStepRole } from "@/lib/permissions";
 import type { Role, User } from "@prisma/client";
 
 export type LoginUser = User & { role: Role };
@@ -16,10 +18,11 @@ const TICKET_MINUTES = 5;
 export const WRONG_LOGIN = "Wrong phone number or password.";
 export const BACKUP_CODE_COUNT = 10;
 
-/** Owner and super admin need the code. Not on the demo website (everyone shares the demo accounts). */
+/** Strong accounts need the code: super admin, owner and every role that sees all branches.
+ *  Not on the demo website (everyone shares the demo accounts). */
 export function needsTwoStep(u: LoginUser) {
   if (process.env.DEMO_MODE === "true") return false;
-  return u.role.isSuperAdmin || u.role.key === "owner";
+  return needsTwoStepRole(u.role);
 }
 
 /** The password was right: give a short ticket (5 minutes) for the code step. It is NOT a login. */
@@ -33,21 +36,29 @@ export async function startTicket(userId: string) {
 export async function readTicket(ticket: unknown) {
   const t = typeof ticket === "string" && ticket ? await db.loginTicket.findUnique({ where: { tokenHash: hashToken("ticket:" + ticket) }, include: { user: { include: { role: true } } } }) : null;
   if (!t || t.expiresAt < new Date() || !t.user.active) fail(401, "This login took too long. Please type your password again.");
-  const left = lockMinutesLeft(t!.user.lockedAt);
-  if (left > 0) fail(423, `This account is locked. Try again in ${left} minute${left === 1 ? "" : "s"}.`);
+  const left = lockMinutesLeft(t!.user.lockedAt, (await getSettings()).loginLimits.lockMinutes);
+  if (left > 0) fail(423, `This account is locked. Try again in ${timeText(left)}.`);
   return t!;
 }
 
-/** Wrong password or wrong code: count it. 5 in a row lock the account for 15 minutes. */
+/** Wrong password or wrong code: count it. 5 in a row lock the account for 1 hour (the super admin can change both numbers in Settings). */
 export async function countWrong(u: LoginUser, ip: string, what: "password" | "code") {
-  addIpWrong(ip);
+  addIpWrong(ip, u.phone);
   const { failedLogins: tries } = await db.user.update({ where: { id: u.id }, data: { failedLogins: { increment: 1 } }, select: { failedLogins: true } });
-  const lock = tries >= MAX_WRONG_PASSWORDS;
+  const { wrongPasswords: max, lockMinutes } = (await getSettings()).loginLimits;
+  const lock = tries >= max;
   if (lock) await db.user.updateMany({ where: { id: u.id, lockedAt: null }, data: { lockedAt: new Date() } });
-  await logActivity({ user: u, action: lock ? "login.locked" : `login.wrong_${what}`, entity: "user", entityId: u.id, summary: lock ? `Account locked for ${LOCK_MINUTES} minutes after ${MAX_WRONG_PASSWORDS} wrong tries` : `Wrong ${what} (${tries} of ${MAX_WRONG_PASSWORDS})`, ip });
-  if (lock) fail(423, `Too many wrong ${what === "code" ? "codes" : "passwords"}. Your account is locked for ${LOCK_MINUTES} minutes. Or ask your branch manager to unlock it.`);
-  if (what === "code") fail(401, `Wrong code. ${MAX_WRONG_PASSWORDS - tries} tries left.`);
+  await logActivity({ user: u, action: lock ? "login.locked" : `login.wrong_${what}`, entity: "user", entityId: u.id, summary: lock ? `Account locked for ${timeText(lockMinutes)} after ${max} wrong tries` : `Wrong ${what} (${tries} of ${max})`, ip });
+  if (lock) fail(423, `Too many wrong ${what === "code" ? "codes" : "passwords"}. Your account is locked for ${timeText(lockMinutes)}. Or ask your branch manager to unlock it.`);
+  if (what === "code") fail(401, `Wrong code. ${max - tries} tries left.`);
   fail(401, WRONG_LOGIN);
+}
+
+/** Did this worker log in from this internet address in the last 30 days? Then a place limit never stops them. */
+export async function knownPlace(userId: string, ip: string) {
+  if (!ip) return false;
+  const since = new Date(Date.now() - KNOWN_PLACE_DAYS * 864e5);
+  return !!(await db.activityLog.findFirst({ where: { action: "login", userId, ip, at: { gte: since } }, select: { id: true } }));
 }
 
 /** All checks passed: make the session and the login cookie. */

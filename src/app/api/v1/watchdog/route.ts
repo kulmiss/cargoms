@@ -5,6 +5,7 @@ import { peekStats } from "@/lib/health";
 import { jobResults } from "@/modules/jobs";
 import { channelsReady } from "@/modules/messages/twilio";
 import { isOn } from "@/lib/features";
+import { telegramReady } from "@/modules/outside-alerts/telegram";
 
 // Watchdog page: strange activity + system health.
 export const GET = route({ perm: "watchdog.view", feature: "watchdog" }, async ({ user }) => {
@@ -37,6 +38,7 @@ export const GET = route({ perm: "watchdog.view", feature: "watchdog" }, async (
       messages: (await isOn("messages")) ? channelsReady() : null,
       checks: checks.map((c) => ({ at: c.at, dbMs: c.dbMs, slow: c.slowCount, errors: c.errors })),
       slow: slow.map((s) => ({ id: String(s.id), at: s.at, path: s.path, ms: s.ms, status: s.status })),
+      phoneAlerts: { telegram: telegramReady(), heartbeat: !!process.env.HEARTBEAT_URL },
       jobs: Object.entries(jobs).map(([name, r]) => ({ name, at: new Date(r.at), out: r.out })),
     },
   };
