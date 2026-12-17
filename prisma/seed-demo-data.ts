@@ -1,6 +1,7 @@
 // Demo shipments, flight batches, payments, money checks, messages and alerts.
 // All names and phones here are made up.
 import type { PrismaClient } from "@prisma/client";
+import { companyName } from "../src/lib/company";
 
 const FIRST = ["Abebe", "Almaz", "Bekele", "Chaltu", "Dawit", "Eden", "Fikru", "Genet", "Hirut", "Israel", "Kebede", "Lemlem", "Mekdes", "Nahom", "Rahel", "Selam", "Tsion", "Yared", "Zewdu", "Hamza", "Hodan", "Faisal", "Asha", "Mohamed", "Halima", "Kamau", "Wanjiku", "Otieno", "Amina", "Yusuf", "Liya", "Robel", "Saba", "Tewodros", "Meseret", "Biruk"];
 const LAST = ["Tadesse", "Haile", "Girma", "Alemu", "Bekele", "Tesfaye", "Mekonnen", "Wolde", "Abdi", "Hassan", "Farah", "Ali", "Omondi", "Mwangi", "Desta", "Assefa", "Negash", "Kassa"];
@@ -24,6 +25,9 @@ const CATEGORIES = [
 const RATE: Record<string, number> = { ETB: 1, USD: 1 / 120, SOS: 1 / 120 * 570, KES: 1.1 };
 
 export async function seedDemoData(db: PrismaClient, ctx: { branches: Record<string, string>; cities: Record<string, string> }) {
+  // The company name from Settings > Branding (or the fallback), so demo texts never say a fixed name.
+  const brandRow = await db.setting.findUnique({ where: { key: "branding" } });
+  const company = companyName((brandRow?.value as { name?: string } | null)?.name);
   if ((await db.shipment.count()) > 0) {
     console.log("Demo shipments already exist. Skipping.");
     return;
@@ -176,7 +180,7 @@ export async function seedDemoData(db: PrismaClient, ctx: { branches: Record<str
           data: msgs.map((m) => {
             const failed = rnd() < 0.03;
             const sms = !failed && rnd() < 0.15;
-            return { shipmentId: s.id, branchId: o.id, kind: m.kind, to: m.to, body: `CargoMS: item ${code}`, channel: failed ? null : sms ? "SMS" : "WHATSAPP", status: failed ? "FAILED" : "SENT", tries: failed ? 3 : 1, cost: failed ? null : sms ? 0.05 : 0.01, costCurrency: "USD", createdAt: m.at, sentAt: failed ? null : m.at, error: failed ? "WHATSAPP: not on WhatsApp | SMS: unreachable" : sms ? "WHATSAPP: not on WhatsApp" : null };
+            return { shipmentId: s.id, branchId: o.id, kind: m.kind, to: m.to, body: `${company}: item ${code}`, channel: failed ? null : sms ? "SMS" : "WHATSAPP", status: failed ? "FAILED" : "SENT", tries: failed ? 3 : 1, cost: failed ? null : sms ? 0.05 : 0.01, costCurrency: "USD", createdAt: m.at, sentAt: failed ? null : m.at, error: failed ? "WHATSAPP: not on WhatsApp | SMS: unreachable" : sms ? "WHATSAPP: not on WhatsApp" : null };
           }),
         });
         if (notPicked) {
@@ -226,7 +230,7 @@ export async function seedDemoData(db: PrismaClient, ctx: { branches: Record<str
   }
   await db.alert.createMany({
     data: [
-      { type: "info", level: "info", title: "Welcome to the CargoMS demo", body: "Everything here is dummy data. Try saving a shipment, making a flight batch, scanning and picking up.", createdAt: new Date() },
+      { type: "info", level: "info", title: `Welcome to the ${company} demo`, body: "Everything here is dummy data. Try saving a shipment, making a flight batch, scanning and picking up.", createdAt: new Date() },
     ],
   });
   if (owner) await db.activityLog.create({ data: { userId: owner.id, userName: owner.name, action: "settings.update", entity: "setting", entityId: "maxWeightKg", summary: "Changed setting: maxWeightKg", before: 40, after: 50 } });

@@ -8,7 +8,7 @@ import { db } from "@/lib/db";
 import { isOn } from "@/lib/features";
 import { addAlert } from "@/lib/alerts";
 import { backupStatus } from "@/lib/backup";
-import { getSettings } from "@/lib/settings";
+import { getSettings, companyName } from "@/lib/settings";
 import { twilioReady } from "@/modules/messages/twilio";
 import { sendTelegram, telegramReady } from "./telegram";
 import { findProblems, type Facts, type Problem } from "./problems";
@@ -50,9 +50,9 @@ const REPEAT_HOURS = 6; // a problem that stays is sent again every 6 hours
 
 async function siteName() {
   try {
-    return (await getSettings()).branding.name || "CargoMS";
+    return companyName((await getSettings()).branding.name);
   } catch {
-    return "CargoMS";
+    return companyName();
   }
 }
 

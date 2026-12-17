@@ -1,10 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { getSettings } from "@/lib/settings";
+import { getSettings, companyName } from "@/lib/settings";
 
 export async function generateMetadata(): Promise<Metadata> {
   const s = await getSettings().catch(() => null);
-  const name = s?.branding.name ?? "CargoMS";
+  const name = companyName(s?.branding.name);
   return { title: { default: name, template: `%s · ${name}` }, description: s?.branding.slogan, icons: s?.branding.logoUrl ? [{ url: s.branding.logoUrl }] : undefined };
 }
 

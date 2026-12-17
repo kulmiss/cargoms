@@ -4,7 +4,7 @@ export async function register() {
   const { appUrlProblem } = await import("./lib/https");
   const problem = appUrlProblem();
   if (problem) {
-    console.error(`CargoMS will not start: ${problem}`);
+    console.error(`The app will not start: ${problem}`);
     process.exit(1);
   }
   if (process.env.DISABLE_JOBS === "true") return;
