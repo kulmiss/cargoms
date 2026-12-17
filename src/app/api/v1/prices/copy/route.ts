@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { route, body } from "@/lib/api";
+import { route, body, fail } from "@/lib/api";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
 
@@ -8,6 +8,8 @@ const Schema = z.object({ fromCityId: z.string(), toCityId: z.string(), sourceFr
 // Copy all prices from one route to another (and maybe the way back too).
 export const POST = route({ perm: "prices.manage" }, async ({ req, user }) => {
   const d = await body(req, Schema);
+  // Same rule as when prices are typed: we only send between two different cities.
+  if (d.fromCityId === d.toCityId) fail(400, "From and to city must be different.");
   const src = await db.routePrice.findMany({ where: { fromCityId: d.sourceFrom, toCityId: d.sourceTo } });
   const targets = [[d.fromCityId, d.toCityId], ...(d.alsoBack ? [[d.toCityId, d.fromCityId]] : [])];
   await db.$transaction(async (tx) => {

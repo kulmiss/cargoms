@@ -8,9 +8,10 @@ export function parseScan(raw: string): { code: string; box: number | null } | n
   let box: number | null = null;
   try {
     const u = new URL(t);
-    const m = u.pathname.match(/\/t\/([A-Za-z]{3}-?\d{5,6})/);
+    // Case does not matter: a USB scanner with Caps Lock on sends "HTTPS://SITE/T/ADD-48213?B=2".
+    const m = u.pathname.match(/\/t\/([A-Za-z]{3}-?\d{5,6})/i);
     if (m) code = m[1];
-    const b = u.searchParams.get("b");
+    const b = u.searchParams.get("b") ?? u.searchParams.get("B");
     if (b && /^\d+$/.test(b)) box = Number(b);
   } catch {
     const m = t.match(/^([A-Za-z]{3})[\s-]?(\d{5,6})(?:[\s\-/.](\d{1,2}))?$/);

@@ -291,7 +291,7 @@ function AlertsPopover({ onClose }: { onClose: () => void }) {
               <span className="truncate">{a.title}</span>
             </div>
             {a.body && <div className="mt-0.5 line-clamp-2 pl-4 text-xs text-slate-500">{a.body}</div>}
-            <div className="mt-0.5 pl-4 text-[11px] text-slate-400">{date(a.createdAt, true)}</div>
+            <div className="mt-0.5 pl-4 text-[11px] text-slate-500 dark:text-slate-400">{date(a.createdAt, true)}</div>
           </button>
         ))}
       </div>

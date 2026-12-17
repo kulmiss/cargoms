@@ -4,11 +4,12 @@ import { db } from "@/lib/db";
 import { logActivity, diff } from "@/lib/activity";
 
 const Schema = z.object({
-  name: z.string().min(2).optional(),
+  name: z.string().trim().min(2).max(60, "The name is too long (60 letters max).").optional(),
   phoneCode: z.string().regex(/^\+\d{1,4}$/).optional(),
   phoneLength: z.number().int().min(5).max(12).optional(),
   currencies: z.array(z.string().length(3).transform((s) => s.toUpperCase())).min(1).optional(),
-  timeZone: z.string().optional(),
+  // A wrong time zone would break every date of this country (and the saving of items). Only real ones.
+  timeZone: z.string().refine((tz) => { try { new Intl.DateTimeFormat("en", { timeZone: tz }); return true; } catch { return false; } }, "Unknown time zone. Use one like Africa/Addis_Ababa.").optional(),
   active: z.boolean().optional(),
 });
 

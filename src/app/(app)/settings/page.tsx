@@ -53,7 +53,7 @@ function ImagePick({ label, value, onChange, hint }: { label: string; value: str
     <Field label={label} hint={hint}>
       <div className="flex items-center gap-3">
         <div className="grid h-16 w-16 place-items-center overflow-hidden rounded-lg border border-dashed border-slate-300 bg-slate-50 dark:border-slate-700 dark:bg-slate-800">
-          {value ? <img src={value} alt="" className="h-full w-full object-contain" /> : <span className="text-xs text-slate-400">None</span>}
+          {value ? <img src={value} alt="" className="h-full w-full object-contain" /> : <span className="text-xs text-slate-500">None</span>}
         </div>
         <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 text-sm hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
           <Upload className="h-4 w-4" /> {busy ? "Uploading..." : "Upload"}
@@ -133,11 +133,11 @@ function Texts({ s, defaults, onSaved }: { s: any; defaults: any; onSaved: () =>
     <div className="card max-w-3xl space-y-4 p-5">
       <Alert>You can use these words in the texts: <b>{"{company}"}</b>, <b>{"{code}"}</b>, <b>{"{branch}"}</b>, <b>{"{link}"}</b>, <b>{"{phone}"}</b> (branch phone). Keep each text short: one SMS is 160 letters.</Alert>
       {Object.keys(TEXT_LABELS).map((k) => {
-        const len = t[k].replace("{company}", "CargoMS").replace("{code}", "ADD-48213").replace("{branch}", "Bole Branch").replace("{link}", "https://cms.et/t/ADD-48213").replace("{phone}", "+251111234567").length;
+        const len = t[k].replaceAll("{company}", "CargoMS").replaceAll("{code}", "ADD-48213").replaceAll("{branch}", "Bole Branch").replaceAll("{link}", "https://cms.et/t/ADD-48213").replaceAll("{phone}", "+251111234567").length;
         return (
           <Field key={k} label={TEXT_LABELS[k]} hint={<span className={len > 160 ? "text-red-600" : ""}>About {len} letters {len > 160 ? "— too long for one SMS" : ""}</span>}>
             <div className="flex gap-2">
-              <Textarea rows={2} value={t[k]} onChange={(e) => setT({ ...t, [k]: e.target.value })} />
+              <Textarea rows={2} maxLength={500} value={t[k]} onChange={(e) => setT({ ...t, [k]: e.target.value })} />
               <Button variant="ghost" size="sm" onClick={() => setT({ ...t, [k]: defaults.messageTexts[k] })}>Reset</Button>
             </div>
           </Field>

@@ -1,11 +1,13 @@
 import { z } from "zod";
 import { money, personName, photoUrl, MAX_TEXT } from "@/lib/limits";
+import { round2 } from "@/lib/money";
 
 export const BoxSchema = z.object({
   categoryId: z.string().min(1, "Please pick a category for each box."),
   description: z.string().trim().min(2, "Please write what is inside each box.").max(MAX_TEXT, `What is inside: ${MAX_TEXT} letters max.`),
   declaredValue: money("The value").default(0),
-  weightKg: z.coerce.number().positive("Weight must be more than 0.").max(100000).nullable().optional(),
+  // The database keeps 2 decimals, so the price is made with that same weight (2.555 kg -> 2.56 kg).
+  weightKg: z.coerce.number().positive("Weight must be more than 0.").max(100000).transform(round2).refine((n) => n >= 0.01, "Weight must be at least 0.01 kg.").nullable().optional(),
   photoUrl: photoUrl(),
 });
 

@@ -6,10 +6,13 @@ import { logActivity } from "@/lib/activity";
 export const GET = route({ perm: "settings.manage" }, async () => ({ settings: await getSettings(), defaults: DEFAULT_SETTINGS }));
 
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Color must look like #2563eb.");
+// A message is sent as SMS. A long text costs many SMS, so we keep it short.
+const msgText = z.string().trim().min(5, "A message must have at least 5 letters.").max(500, "A message can have 500 letters at most.");
+
 const Schema = z.object({
   branding: z.object({ name: z.string().min(1, "Please type the company name.").max(40), slogan: z.string().max(80), logoUrl: z.string(), loginImageUrl: z.string(), brandColor: color }).optional(),
-  messageTexts: z.object({ savedSender: z.string().min(5), savedReceiver: z.string().min(5), ready: z.string().min(5), pickedUp: z.string().min(5), resetCode: z.string().includes("{code}", { message: "The reset message must have {code} in it." }) }).optional(),
-  forbiddenItems: z.array(z.string().min(1)).optional(),
+  messageTexts: z.object({ savedSender: msgText, savedReceiver: msgText, ready: msgText, pickedUp: msgText, resetCode: msgText.includes("{code}", { message: "The reset message must have {code} in it." }) }).optional(),
+  forbiddenItems: z.array(z.string().trim().min(1).max(60, "Each item that is not allowed: 60 letters max.")).max(100, "You can have 100 items that are not allowed, not more.").optional(),
   maxWeightKg: z.number().positive().max(10000).optional(),
   notPickedUpDays: z.number().int().min(1).max(365).optional(),
   idleLogoutMinutes: z.number().int().min(0).max(24 * 60).optional(),

@@ -1,6 +1,6 @@
 import { redirect, notFound } from "next/navigation";
 import QRCode from "qrcode";
-import { getCurrentUser, canSeeBranch } from "@/lib/auth";
+import { getCurrentUser, canSeeBranch, can } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { db } from "@/lib/db";
 import { isOn } from "@/lib/features";
@@ -18,6 +18,8 @@ export const metadata = { title: "Print" };
 export default async function PrintPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ doc?: string; size?: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
+  // The receipt shows names, phones and money: only people who may see shipments (not drivers).
+  if (!can(user, "shipments.view")) notFound();
   if (!(await isOn("printing"))) return <p className="p-6">Printing is turned off.</p>;
   const { id } = await params;
   const sp = await searchParams;
@@ -63,8 +65,8 @@ export default async function PrintPage({ params, searchParams }: { params: Prom
             </div>
             <table className="mt-2 w-full">
               <tbody>
-                <tr><td className="pr-2 align-top text-[10px]">Sender</td><td><b>{s.sender.name}</b> · {s.sender.phone}</td></tr>
-                <tr><td className="pr-2 align-top text-[10px]">Receiver</td><td><b>{s.receiver.name}</b> · {s.receiver.phone}</td></tr>
+                <tr><td className="pr-2 align-top text-[10px]">Sender</td><td className="[overflow-wrap:anywhere]"><b>{s.sender.name}</b> · <span className="whitespace-nowrap">{s.sender.phone}</span></td></tr>
+                <tr><td className="pr-2 align-top text-[10px]">Receiver</td><td className="[overflow-wrap:anywhere]"><b>{s.receiver.name}</b> · <span className="whitespace-nowrap">{s.receiver.phone}</span></td></tr>
               </tbody>
             </table>
             <table className="mt-2 w-full border-t border-black">
@@ -72,7 +74,7 @@ export default async function PrintPage({ params, searchParams }: { params: Prom
               <tbody>
                 {s.boxes.map((bx) => (
                   <tr key={bx.id} className="border-t border-dotted border-gray-400">
-                    <td>{bx.number}</td><td>{bx.description}</td><td>{bx.weightKg ? toNum(bx.weightKg) : ""}</td><td className="text-right">{formatMoney(bx.price, s.currency)}</td>
+                    <td>{bx.number}</td><td className="[overflow-wrap:anywhere]">{bx.description}</td><td>{bx.weightKg ? toNum(bx.weightKg) : ""}</td><td className="whitespace-nowrap text-right">{formatMoney(bx.price, s.currency)}</td>
                   </tr>
                 ))}
               </tbody>

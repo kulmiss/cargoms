@@ -212,3 +212,10 @@
 - Before, typing a known phone with a new name changed the name on all older items of that person. At pickup the worker checks the ID against the receiver name, so an old item could show the wrong name.
 - Changing the receiver on one item changes only that item. Changing a customer's name on the Customers page changes only the customer record, not old items.
 - Search by name looks at the names on the items. Search by phone looks at the customer phone.
+
+## Money rules: refunds and money type (16 Dec 2026)
+
+The owner said: "Do what you recommend."
+
+- **Refunds come out of the branch that took the money.** Any branch (sending or pickup) can ask the owner for a refund. When the owner says yes, the money goes back from the branch that took it, in the same money type. Why: before, the money came out of the branch that asked. A pickup branch in another country could have to give back money it never took, in another country's money. Then its daily money check was wrong.
+- **A branch takes money only in its own country's money.** A "receiver pays" item is priced in the pickup country's money (Q19). If that is another country's money, the sending branch cannot take the payment. The receiver pays at the pickup branch. If the sender wants to pay, cancel the item and save it again with "Sender pays". Why: a branch should never hold money of another country. Its money check would show money it cannot use. Inside one country (same money) the sending branch can still take the payment.

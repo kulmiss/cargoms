@@ -6,8 +6,9 @@ export function toNum(v: unknown): number {
   return Number(String(v));
 }
 
+/** Round to 2 decimals, half up. The tiny extra fixes float errors (83.325 is really 83.32499999...). */
 export function round2(n: number) {
-  return Math.round(n * 100) / 100;
+  return Math.round((n + Math.sign(n) * 1e-9) * 100) / 100;
 }
 
 export function formatMoney(amount: unknown, currency: string) {

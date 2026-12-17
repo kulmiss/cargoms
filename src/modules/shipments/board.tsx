@@ -104,8 +104,8 @@ function BoardCard({ s, onOpen }: { s: any; onOpen: (id: string) => void }) {
         <div className="mt-0.5 flex justify-between gap-2 text-[11px] text-slate-500"><span className="truncate">{s.originBranch.name}</span><span className="truncate text-right">{s.destBranch.name}</span></div>
       </div>
       <div className="grid grid-cols-2 gap-2 border-t border-slate-100 px-3 py-2 text-xs dark:border-slate-800">
-        <div className="min-w-0"><div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Sender</div><div className="truncate">{s.sender.name}</div></div>
-        <div className="min-w-0"><div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Receiver</div><div className="truncate">{s.receiver.name}</div></div>
+        <div className="min-w-0"><div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Sender</div><div className="truncate">{s.sender.name}</div></div>
+        <div className="min-w-0"><div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Receiver</div><div className="truncate">{s.receiver.name}</div></div>
       </div>
       <div className="flex items-center justify-between gap-2 border-t border-slate-100 px-3 py-2 text-xs dark:border-slate-800">
         <span className="truncate text-slate-500" title={date(s.createdAt, true)}>{s._count.boxes} box(es)</span>

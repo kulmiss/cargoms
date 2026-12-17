@@ -3,7 +3,7 @@ import { route, body } from "@/lib/api";
 import { db } from "@/lib/db";
 import { logActivity, diff } from "@/lib/activity";
 
-const Schema = z.object({ name: z.string().trim().min(2).optional(), mode: z.enum(["ITEM", "KG", "FIXED"]).optional(), active: z.boolean().optional(), sort: z.number().int().optional() });
+const Schema = z.object({ name: z.string().trim().min(2).max(60, "The name is too long (60 letters max).").optional(), mode: z.enum(["ITEM", "KG", "FIXED"]).optional(), active: z.boolean().optional(), sort: z.number().int().optional() });
 
 export const PATCH = route({ perm: "prices.manage" }, async ({ req, user, params }) => {
   const data = await body(req, Schema);
