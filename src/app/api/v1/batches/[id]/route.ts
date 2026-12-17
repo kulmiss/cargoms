@@ -21,12 +21,15 @@ export const GET = route({ perm: ["batches.view", "batches.manage"], feature: "b
     : [];
   const by = await db.user.findUnique({ where: { id: batch.createdById }, select: { name: true } });
   const names = await driverNames([batch.driverOutId, batch.driverInId]);
+  // The airline cost is money for managers of the sending branch and the owner (reports), not for counter workers.
+  const canSeeCost = (isOrigin && can(user, "batches.manage")) || can(user, "reports.view");
   return {
-    batch: { ...batch, airlineCost: batch.airlineCost == null ? null : toNum(batch.airlineCost), toCity, createdByName: by?.name, driverOutName: batch.driverOutId ? names[batch.driverOutId] ?? null : null, driverInName: batch.driverInId ? names[batch.driverInId] ?? null : null },
+    batch: { ...batch, airlineCost: batch.airlineCost == null || !canSeeCost ? null : toNum(batch.airlineCost), costCurrency: canSeeCost ? batch.costCurrency : null, toCity, createdByName: by?.name, driverOutName: batch.driverOutId ? names[batch.driverOutId] ?? null : null, driverInName: batch.driverInId ? names[batch.driverInId] ?? null : null },
     shipments: shipments.map((s) => ({ ...itemNames(s), boxes: s.boxes.map((b) => ({ ...b, weightKg: b.weightKg == null ? null : toNum(b.weightKg) })) })),
     available,
     isOrigin,
     canManage: isOrigin && can(user, "batches.manage"),
+    canSeeCost,
     canPickInDriver: can(user, "batches.manage") && (user.allBranches || user.cityId === batch.toCityId),
   };
 });

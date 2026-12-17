@@ -6,12 +6,17 @@ import { dayKey, startOfLocalDay } from "@/lib/dates";
 import { toNum, round2 } from "@/lib/money";
 
 // Home page numbers. Different for each role.
-export const GET = route({}, async ({ user }) => {
+export const GET = route({ perm: "shipments.view" }, async ({ user }) => {
   const tz = user.timeZone;
   const today = dayKey(new Date(), tz);
   const all = user.allBranches;
   const b = user.branchId ?? "__none__";
   const isWorker = !all && !can(user, "moneycheck.do") && !can(user, "batches.manage");
+  // Money: the branch money only for people who check money or see reports. Others see only the money they took
+  // themselves, and only if they may take money. A role that only makes batches sees no money.
+  const branchMoney = all || ["moneycheck.do", "moneycheck.view", "reports.view"].some((p) => can(user, p));
+  const moneyView = branchMoney ? "branch" : can(user, "payments.take") ? "mine" : "none";
+  const moneyWhere = moneyView === "none" ? { id: "__none__" } : { ...(all ? {} : { branchId: b }), ...(moneyView === "mine" ? { userId: user.id } : {}) };
   const since = new Date(Date.now() - 13 * 864e5);
   const days: string[] = [];
   for (let i = 13; i >= 0; i--) days.push(dayKey(new Date(Date.now() - i * 864e5), tz));
@@ -25,12 +30,12 @@ export const GET = route({}, async ({ user }) => {
     db.shipment.count({ where: { ...destWhere, status: "READY", notPickedUpAt: { not: null } } }),
     db.shipment.count({ where: { ...(all ? {} : { OR: [{ originBranchId: b }, { destBranchId: b }] }), lateAlertAt: { not: null }, status: { in: ["SAVED", "IN_BATCH", "AT_AIRPORT", "FLYING", "ARRIVED"] } } }),
     db.shipment.count({ where: { ...originWhere, status: "SAVED" } }),
-    db.payment.groupBy({ by: ["currency"], where: { ...(all ? {} : { branchId: b }), ...(isWorker ? { userId: user.id } : {}), dayKey: today }, _sum: { amount: true }, _count: true }),
+    db.payment.groupBy({ by: ["currency"], where: { ...moneyWhere, dayKey: today }, _sum: { amount: true }, _count: true }),
     db.$queryRaw<{ day: string; n: bigint }[]>`
       SELECT to_char(("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${tz}, 'YYYY-MM-DD') AS day, count(*) AS n FROM "Shipment"
       WHERE "createdAt" >= ${since} AND status <> 'CANCELLED' AND (${all} OR "originBranchId" = ${b}) AND (${!isWorker} OR "createdById" = ${user.id})
       GROUP BY 1`,
-    db.payment.groupBy({ by: ["dayKey", "currency"], where: { ...(all ? {} : { branchId: b }), ...(isWorker ? { userId: user.id } : {}), dayKey: { in: days } }, _sum: { amount: true } }),
+    db.payment.groupBy({ by: ["dayKey", "currency"], where: { ...moneyWhere, dayKey: { in: days } }, _sum: { amount: true } }),
   ]);
   const itemsMap = Object.fromEntries(perDayItems.map((r) => [r.day, Number(r.n)]));
   const currencies = [...new Set(perDayMoney.map((r) => r.currency))];
@@ -59,6 +64,7 @@ export const GET = route({}, async ({ user }) => {
 
   return {
     role: all ? "owner" : isWorker ? "worker" : "manager",
+    money: moneyView,
     today,
     cards: { savedToday, onTheWay, ready, notPicked, late, waitingBatch, mine },
     moneyToday: payToday.map((p) => ({ currency: p.currency, amount: round2(toNum(p._sum.amount)), count: p._count })),

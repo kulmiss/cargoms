@@ -100,3 +100,33 @@ export const READY_ROLES = [
   { key: "counter_worker", name: "Counter worker", description: "Works at the counter of one branch.", permissions: COUNTER, isSuperAdmin: false, allBranches: false },
   { key: "driver", name: "Driver", description: "Takes flight batches to the airport and brings them back. Works for all branches in his city.", permissions: DRIVER, isSuperAdmin: false, allBranches: false },
 ];
+
+// Some permissions cannot be used without another one (the page or list is hidden without it).
+// When a role gets the first, it also gets the second.
+export const NEEDS: Record<string, string[]> = {
+  "shipments.create": ["shipments.view"],
+  "shipments.edit": ["shipments.view"],
+  "shipments.cancel": ["shipments.view"],
+  "shipments.discount": ["shipments.create"],
+  "payments.take": ["shipments.view"],
+  "customers.edit": ["customers.view"],
+  "requests.ask": ["shipments.view"],
+  "messages.resend": ["shipments.view"],
+  "reports.export": ["reports.view"],
+  "users.manage": ["users.view"],
+  "users.unlock": ["users.view"],
+  "users.logoutAll": ["users.view"],
+};
+
+/** The permissions, plus everything they need (also what the needed ones need). */
+export function withNeeds(perms: string[]): string[] {
+  const out = new Set(perms);
+  const todo = [...perms];
+  while (todo.length) {
+    for (const n of NEEDS[todo.pop()!] ?? []) if (!out.has(n)) { out.add(n); todo.push(n); }
+  }
+  return [...out];
+}
+
+/** Permissions that are not in "mine". */
+export const missingFrom = (perms: string[], mine: string[]) => perms.filter((p) => !mine.includes(p));

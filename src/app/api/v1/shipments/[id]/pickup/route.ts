@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { route, body, fail } from "@/lib/api";
 import { db } from "@/lib/db";
-import { canSeeBranch } from "@/lib/auth";
+import { canSeeBranch, can } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
 import { toNum, round2 } from "@/lib/money";
 import { loadShipment } from "@/modules/shipments/service";
@@ -33,6 +33,7 @@ export const POST = route({ perm: "pickup.do", feature: "pickup" }, async ({ req
   const paid = round2(sh.payments.reduce((t, p) => t + toNum(p.amount), 0));
   const due = round2(toNum(sh.total) - paid);
   if (due > 0) {
+    if (!can(user, "payments.take")) fail(403, `This item is not paid yet (${due} ${sh.currency}). You are not allowed to take money. Ask a coworker who can take money.`);
     if (!d.payment) fail(400, `Please take the payment first: ${due} ${sh.currency}.`);
     await checkPaymentType(d.payment!.paymentTypeId, sh.destBranch.city.countryId, d.payment!.proofUrl);
   }

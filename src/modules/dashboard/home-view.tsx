@@ -54,11 +54,11 @@ export default function HomeView() {
             <Tile tone="red" icon={AlertTriangle} value={c.notPicked} label="Not picked up (too long)" href="/shipments?status=NOT_PICKED_UP" />
             <Tile tone="red" icon={Timer} value={c.late} label="Late items" href="/shipments?status=LATE" />
           </div>
-          {/* Money today: one card for each money type */}
-          <div className="card overflow-hidden">
+          {/* Money today: one card for each money type. Hidden for roles that may not see money. */}
+          {data.money !== "none" && <div className="card overflow-hidden">
             <div className="flex items-center gap-2 border-b border-slate-200 px-4 py-3 text-sm font-semibold dark:border-slate-800">
               <Wallet className="h-4 w-4 text-emerald-500" />
-              {data.role === "worker" ? "Money I took today" : data.role === "manager" ? "Today's branch income" : "Money today (all branches)"}
+              {data.money === "mine" ? "Money I took today" : !user.allBranches ? "Today's branch income" : "Money today (all branches)"}
             </div>
             {data.moneyToday.length === 0 ? <div className="px-4 py-5 text-2xl font-bold text-slate-500 dark:text-slate-400">0</div> : (
               <div className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -71,7 +71,7 @@ export default function HomeView() {
                 ))}
               </div>
             )}
-          </div>
+          </div>}
           {data.map && (
             <div className="card overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 text-sm font-semibold dark:border-slate-800">

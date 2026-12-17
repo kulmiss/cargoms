@@ -4,6 +4,7 @@ import { route, body, query, fail } from "@/lib/api";
 import { pageArgs } from "@/lib/paging";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
+import { can, canSeeBranch } from "@/lib/auth";
 import { toNum } from "@/lib/money";
 import { newBatchCode } from "@/modules/batches/service";
 import { checkDriver, onlyDriver, driverNames } from "@/modules/drivers/service";
@@ -48,7 +49,9 @@ export const GET = route({ perm: ["batches.view", "batches.manage"], feature: "b
   ]);
   const cities = Object.fromEntries((await db.city.findMany({ select: { id: true, name: true, code: true } })).map((c) => [c.id, c]));
   const [names, counts] = await Promise.all([driverNames(rows.flatMap((b) => [b.driverOutId, b.driverInId])), batchShipmentCounts(rows.map((b) => b.id))]);
-  return { batches: rows.map((b) => ({ ...b, _count: { shipments: counts[b.id] ?? 0 }, driverOutName: b.driverOutId ? names[b.driverOutId] ?? null : null, airlineCost: b.airlineCost == null ? null : toNum(b.airlineCost), toCity: cities[b.toCityId] })), ...(pg.paged ? { total, page: pg.page } : {}) };
+  // The airline cost only for managers of the sending branch and the owner (reports).
+  const seeCost = (branchId: string) => (canSeeBranch(user, branchId) && can(user, "batches.manage")) || can(user, "reports.view");
+  return { batches: rows.map((b) => ({ ...b, _count: { shipments: counts[b.id] ?? 0 }, driverOutName: b.driverOutId ? names[b.driverOutId] ?? null : null, airlineCost: b.airlineCost == null || !seeCost(b.branchId) ? null : toNum(b.airlineCost), costCurrency: seeCost(b.branchId) ? b.costCurrency : null, toCity: cities[b.toCityId] })), ...(pg.paged ? { total, page: pg.page } : {}) };
 });
 
 const Schema = z.object({

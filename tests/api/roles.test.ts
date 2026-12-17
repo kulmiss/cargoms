@@ -30,7 +30,8 @@ const MATRIX: [string, string, Who[]][] = [
   ["GET", "/pickup", ["superAdmin", "owner", "manager", "counter"]],
   ["GET", "/trips", ["superAdmin", "driver"]],
   ["GET", "/shipments/form-data", ["superAdmin", "owner", "manager", "counter"]],
-  ["GET", "/dashboard", ["superAdmin", "owner", "manager", "counter", "driver"]],
+  // The driver has no home page numbers (no shipments, no money). R23-5.
+  ["GET", "/dashboard", ["superAdmin", "owner", "manager", "counter"]],
 ];
 
 const tokens: Record<string, string | null> = { nobody: null };

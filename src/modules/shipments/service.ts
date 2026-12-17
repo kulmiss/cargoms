@@ -101,6 +101,8 @@ export async function createShipment(user: CurrentUser, input: ShipmentInput) {
   const total = round2(subtotal - discount);
 
   if (input.payer === "SENDER") {
+    // "Sender pays" takes money now, so it needs the "Take payments" permission.
+    if (!can(user, "payments.take")) fail(403, "You are not allowed to take money. Pick \"Receiver pays\", or ask a coworker who can take money.");
     if (!input.payment) fail(400, "Please pick how the sender pays.");
     await checkPaymentType(input.payment!.paymentTypeId, o.city.countryId, input.payment!.proofUrl);
   }

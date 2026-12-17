@@ -13,7 +13,9 @@ type Box = { key: number; categoryId: string; description: string; declaredValue
 const emptyBox = (k: number, categoryId = ""): Box => ({ key: k, categoryId, description: "", declaredValue: "", weightKg: "", photoUrl: null });
 
 export default function NewShipmentForm() {
-  const { user, on } = useApp();
+  const { user, on, can } = useApp();
+  // A role without "Take payments" can only save "Receiver pays" items.
+  const takesMoney = can("payments.take");
   const { data: fd } = useSWR("/shipments/form-data", fetcher, { revalidateOnFocus: false });
   const toast = useToast();
 
@@ -23,7 +25,7 @@ export default function NewShipmentForm() {
   const [sender, setSender] = useState({ phone: "", name: "" });
   const [receiver, setReceiver] = useState({ phone: "", name: "" });
   const [boxes, setBoxes] = useState<Box[]>([emptyBox(1)]);
-  const [payer, setPayer] = useState<"SENDER" | "RECEIVER">("SENDER");
+  const [payer, setPayer] = useState<"SENDER" | "RECEIVER">(takesMoney ? "SENDER" : "RECEIVER");
   const [currency, setCurrency] = useState("");
   const [paymentTypeId, setPaymentTypeId] = useState("");
   const [proofUrl, setProofUrl] = useState<string | null>(null);
@@ -117,7 +119,7 @@ export default function NewShipmentForm() {
     setSender({ phone: "", name: "" });
     setReceiver({ phone: "", name: "" });
     setBoxes([emptyBox(keyRef.current++, fd?.categories?.[0]?.id ?? "")]);
-    setPayer("SENDER");
+    setPayer(takesMoney ? "SENDER" : "RECEIVER");
     setProofUrl(null);
     setDiscount("");
     setDiscountReason("");
@@ -268,9 +270,9 @@ export default function NewShipmentForm() {
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-2">
                 {(["SENDER", "RECEIVER"] as const).map((p) => (
-                  <button key={p} onClick={() => setPayer(p)} className={clsx("rounded-lg border-2 p-3 text-left text-sm transition", payer === p ? "border-brand bg-brand-50 dark:bg-slate-800" : "border-slate-200 dark:border-slate-700")}>
+                  <button key={p} disabled={p === "SENDER" && !takesMoney} onClick={() => setPayer(p)} className={clsx("rounded-lg border-2 p-3 text-left text-sm transition disabled:cursor-not-allowed disabled:opacity-50", payer === p ? "border-brand bg-brand-50 dark:bg-slate-800" : "border-slate-200 dark:border-slate-700")}>
                     <div className="font-semibold">{p === "SENDER" ? "Sender pays now" : "Receiver pays at pickup"}</div>
-                    <div className="text-xs text-slate-500">{p === "SENDER" ? "Take the money now." : "Money is taken at the pickup branch."}</div>
+                    <div className="text-xs text-slate-500">{p === "SENDER" ? (takesMoney ? "Take the money now." : "You cannot take money.") : "Money is taken at the pickup branch."}</div>
                   </button>
                 ))}
               </div>
