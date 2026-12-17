@@ -42,6 +42,18 @@ export const PERMISSION_GROUPS: PermGroup[] = [
     ],
   },
   {
+    group: "Branch supplies",
+    perms: [
+      { key: "supplies.view", label: "See branch supplies (bags, tape...)" },
+      { key: "supplies.receive", label: "Say \"we got them\" when supplies come to the branch" },
+      { key: "supplies.ask", label: "Ask the owner for supplies" },
+      { key: "supplies.change", label: "Count supplies again, take out broken or lost ones" },
+      { key: "supplies.alerts", label: "Get an alert when supplies are low" },
+      { key: "supplies.send", label: "Give supplies to branches and answer asks" },
+      { key: "supplies.items", label: "Make the supply list and alert numbers" },
+    ],
+  },
+  {
     group: "Messages",
     perms: [
       { key: "messages.resend", label: "Send messages again" },
@@ -86,6 +98,7 @@ const MANAGER = [
   "shipments.cancel", "shipments.discount", "batches.manage", "moneycheck.do",
   "moneycheck.view", "requests.ask", "users.view", "users.unlock", "activity.view",
   "reports.view", "customers.edit",
+  "supplies.view", "supplies.receive", "supplies.ask", "supplies.change", "supplies.alerts",
 ];
 
 const OWNER = ALL_PERMISSIONS.filter((p) => p !== "features.manage" && p !== "countries.manage" && p !== "trips.drive");
@@ -116,6 +129,12 @@ export const NEEDS: Record<string, string[]> = {
   "users.manage": ["users.view"],
   "users.unlock": ["users.view"],
   "users.logoutAll": ["users.view"],
+  "supplies.receive": ["supplies.view"],
+  "supplies.ask": ["supplies.view"],
+  "supplies.change": ["supplies.view"],
+  "supplies.alerts": ["supplies.view"],
+  "supplies.send": ["supplies.view"],
+  "supplies.items": ["supplies.view"],
 };
 
 /** The permissions, plus everything they need (also what the needed ones need). */
@@ -133,7 +152,7 @@ export const missingFrom = (perms: string[], mine: string[]) => perms.filter((p)
 
 // Company-wide rights: they change things for every branch (branches, prices, settings, roles, feature switches)
 // or decide money of every branch (refunds). Only a role that sees all branches can have them.
-export const COMPANY_PERMS = ["branches.manage", "countries.manage", "prices.manage", "settings.manage", "roles.manage", "features.manage", "requests.decide"];
+export const COMPANY_PERMS = ["branches.manage", "countries.manage", "prices.manage", "settings.manage", "roles.manage", "features.manage", "requests.decide", "supplies.send", "supplies.items"];
 
 /** The rights a role really has. A one-branch role never gets company-wide rights (also old roles saved before this rule). */
 export function usablePermissions(role: { permissions: string[]; allBranches: boolean; isSuperAdmin: boolean }) {

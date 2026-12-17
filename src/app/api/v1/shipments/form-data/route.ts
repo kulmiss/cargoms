@@ -5,12 +5,13 @@ import { getFeatures } from "@/lib/features";
 
 // Everything the counter form needs, in one call (fast).
 export const GET = route({ perm: "shipments.create" }, async ({ user }) => {
-  const [branches, categories, paymentTypes, s, features] = await Promise.all([
+  const [branches, categories, paymentTypes, s, features, supplies] = await Promise.all([
     db.branch.findMany({ where: { active: true, city: { active: true, country: { active: true } } }, orderBy: { name: "asc" }, select: { id: true, name: true, cityId: true, address: true, city: { select: { id: true, name: true, code: true, country: { select: { id: true, name: true, currencies: true, phoneCode: true, phoneLength: true } } } } } }),
     db.category.findMany({ where: { active: true }, orderBy: [{ sort: "asc" }, { name: "asc" }] }),
     db.paymentType.findMany({ where: { active: true }, orderBy: [{ kind: "asc" }, { name: "asc" }] }),
     getSettings(),
     getFeatures(),
+    db.supplyItem.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true, unit: true } }),
   ]);
   return {
     branches,
@@ -22,5 +23,8 @@ export const GET = route({ perm: "shipments.create" }, async ({ user }) => {
     myBranchId: user.branchId,
     discounts: features.discounts && (user.isSuperAdmin || user.permissions.includes("shipments.discount")),
     photos: features.item_photos,
+    // Branch supplies used to pack (null = feature off). The last ones used are filled in.
+    supplies: features.supplies ? supplies : null,
+    lastSupplies: Array.isArray(user.prefs.lastSupplies) ? user.prefs.lastSupplies : [],
   };
 });

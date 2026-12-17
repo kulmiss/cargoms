@@ -22,6 +22,8 @@ export const ShipmentSchema = z.object({
   discount: money("The discount").default(0),
   discountReason: z.string().trim().max(MAX_TEXT).optional(),
   note: z.string().max(500, "The note is too long (500 letters max).").default(""),
+  // Branch supplies used to pack this shipment (bags, tape...). The branch count goes down.
+  supplies: z.array(z.object({ itemId: z.string().min(1), qty: z.coerce.number().int("Please type whole numbers for supplies.").min(1).max(1000, "Too many supplies for one shipment.") })).max(20).default([]),
   payment: z.object({ paymentTypeId: z.string().min(1, "Please pick how the sender pays."), proofUrl: photoUrl() }).optional(),
 });
 

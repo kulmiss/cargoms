@@ -9,6 +9,7 @@ import { createShipment, shipmentScope, itemNames } from "@/modules/shipments/se
 import { notifySaved } from "@/modules/messages/notify";
 import { boxCounts } from "@/modules/shipments/counts";
 import { forgetSessions } from "@/lib/auth";
+import { alertLow } from "@/modules/supplies/service";
 
 const SHIPMENT_STATUSES: string[] = Object.values(ShipmentStatus);
 
@@ -86,7 +87,7 @@ export const GET = route({ perm: "shipments.view" }, async ({ req, user }) => {
 
 export const POST = route({ perm: "shipments.create" }, async ({ req, user }) => {
   const input = await body(req, ShipmentSchema);
-  const { shipment, origin, dest, warnings, discount } = await createShipment(user, input);
+  const { shipment, origin, dest, warnings, discount, supplyChanges } = await createShipment(user, input);
   await logActivity({
     user,
     action: "shipment.create",
@@ -97,8 +98,10 @@ export const POST = route({ perm: "shipments.create" }, async ({ req, user }) =>
     branchId: origin.id,
   });
   if (discount > 0) await logActivity({ user, action: "shipment.discount", entity: "shipment", entityId: shipment.id, summary: `Discount ${discount} ${shipment.currency} on ${shipment.code}: ${input.discountReason}`, after: { discount, subtotal: toNum(shipment.subtotal) }, branchId: origin.id });
-  // Remember the last city and branch this worker picked.
-  await db.user.update({ where: { id: user.id }, data: { prefs: { ...user.prefs, lastDestCityId: dest.cityId, lastDestBranchId: dest.id } as never } });
+  await alertLow(supplyChanges);
+  // Remember the last city and branch this worker picked, and the supplies used (the form fills them in next time).
+  const lastSupplies = supplyChanges.length ? input.supplies : user.prefs.lastSupplies;
+  await db.user.update({ where: { id: user.id }, data: { prefs: { ...user.prefs, lastDestCityId: dest.cityId, lastDestBranchId: dest.id, ...(lastSupplies ? { lastSupplies } : {}) } as never } });
   forgetSessions(user.id);
   void notifySaved(shipment.id).catch((e) => console.error("notify", e));
   return { shipment: { id: shipment.id, code: shipment.code }, warnings };
