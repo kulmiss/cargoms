@@ -2,6 +2,7 @@ import { z } from "zod";
 import { route, body, fail } from "@/lib/api";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
+import { canSeeBranch } from "@/lib/auth";
 import { addAlert } from "@/lib/alerts";
 import { dayKey } from "@/lib/dates";
 import { toNum, round2 } from "@/lib/money";
@@ -12,7 +13,8 @@ const Schema = z.object({ answer: z.enum(["YES", "NO"]), decision: z.enum(["RETU
 export const POST = route({ perm: "requests.decide", feature: "requests" }, async ({ req, user, params }) => {
   const d = await body(req, Schema);
   const r = await db.ownerRequest.findUnique({ where: { id: params.id }, include: { shipment: { include: { payments: { orderBy: { at: "desc" } } } } } });
-  if (!r) fail(404, "Not found.");
+  // Only requests this person can see (the list shows only them too).
+  if (!r || !canSeeBranch(user, r.branchId)) fail(404, "Not found.");
   if (r!.status !== "WAITING") fail(400, "This was already answered.");
   const rq = r!;
   if (rq.type === "NOT_PICKED_UP" && !d.decision) fail(400, "Please choose: return the item or keep it.");

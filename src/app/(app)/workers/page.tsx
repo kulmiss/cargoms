@@ -7,6 +7,7 @@ import { api, fetcher } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { Badge, Button, Empty, Field, Input, Modal, PageHeader, Select, SidePanel, Skeleton, useToast, Confirm } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
+import { needsTwoStepRole } from "@/lib/permissions";
 
 export default function WorkersPage() {
   const { can, date } = useApp();
@@ -141,12 +142,12 @@ function WorkerPanel({ id, onClose, onChanged }: { id: string; onClose: () => vo
           <dl className="grid grid-cols-2 gap-3 text-sm">
             <div><dt className="text-xs text-slate-500">Phone</dt><dd>{u.phone}</dd></div>
             <div><dt className="text-xs text-slate-500">Last login</dt><dd>{u.lastLoginAt ? date(u.lastLoginAt, true) : "Never"}</dd></div>
-            {(u.role.isSuperAdmin || u.role.key === "owner") && <div><dt className="text-xs text-slate-500">Authenticator app</dt><dd>{u.totpOnAt ? `On since ${date(u.totpOnAt)}` : "Not set up yet"}</dd></div>}
+            {needsTwoStepRole(u.role) && <div><dt className="text-xs text-slate-500">Authenticator app</dt><dd>{u.totpOnAt ? `On since ${date(u.totpOnAt)}` : "Not set up yet"}</dd></div>}
           </dl>
           <div className="flex flex-wrap gap-2">
             {can("users.manage") && <Button variant="secondary" size="sm" onClick={() => setEdit(true)}>Change details</Button>}
             {u.lockedAt && can("users.unlock") && <Button size="sm" icon={<Unlock className="h-3.5 w-3.5" />} loading={busy} onClick={() => act(() => api(`/users/${id}/unlock`, { method: "POST" }), "Account unlocked.")}>Unlock</Button>}
-            {can("users.manage") && <Button variant="secondary" size="sm" icon={<KeyRound className="h-3.5 w-3.5" />} onClick={() => setPw(true)}>Set new password</Button>}
+            {can("users.manage") && u.id !== me.id && <Button variant="secondary" size="sm" icon={<KeyRound className="h-3.5 w-3.5" />} onClick={() => setPw(true)}>Set new password</Button>}
             {me.isSuperAdmin && u.id !== me.id && u.totpOnAt && <Button variant="secondary" size="sm" icon={<ShieldOff className="h-3.5 w-3.5" />} onClick={() => setConfirm("app")}>Reset authenticator app</Button>}
             {can("users.logoutAll") && <Button variant="secondary" size="sm" icon={<LogOut className="h-3.5 w-3.5" />} onClick={() => setConfirm("logout")}>Log out of all devices</Button>}
             {can("users.manage") && u.id !== me.id && (u.active ? <Button variant="danger" size="sm" icon={<UserX className="h-3.5 w-3.5" />} onClick={() => setConfirm("off")}>Turn off (left company)</Button> : <Button size="sm" icon={<UserCheck className="h-3.5 w-3.5" />} onClick={() => act(() => api(`/users/${id}`, { method: "PATCH", body: { active: true } }), "Account turned on.")}>Turn on again</Button>)}

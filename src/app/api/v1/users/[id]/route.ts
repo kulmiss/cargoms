@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { canSeeBranch, forgetSessions } from "@/lib/auth";
 import { logActivity, diff } from "@/lib/activity";
 import { checkWorker, checkTarget } from "@/modules/workers/service";
+import { needsTwoStepRole } from "@/lib/permissions";
 
 const Schema = z.object({
   name: z.string().trim().min(2).max(100, "The name is too long (100 letters max).").optional(),
@@ -40,6 +41,9 @@ export const PATCH = route({ perm: "users.manage" }, async ({ req, user, params 
   });
   // A worker who leaves is logged out everywhere. Their history stays.
   if (data.active === false) await db.session.deleteMany({ where: { userId: u.id } });
+  // A new strong role (owner, or any role that sees all branches) needs the second login code: log in again with it.
+  const newRole = data.roleId && data.roleId !== before.roleId ? await db.role.findUnique({ where: { id: data.roleId } }) : null;
+  if (newRole && needsTwoStepRole(newRole) && !needsTwoStepRole(before.role)) await db.session.deleteMany({ where: { userId: u.id } });
   forgetSessions(u.id);
   const d = diff(before as never, u as never);
   delete d.before.passwordHash;

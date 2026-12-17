@@ -74,9 +74,9 @@ On a real web address, the system only works with **https** (the lock in the bro
 - Phones and computers are told to always use https (this is called HSTS).
 - On your own laptop or office network (`localhost`, `192.168...`, `10....`) http still works.
 
-## Two-step login (owner and super admin)
+## Two-step login (owner, super admin, and every role that sees all branches)
 
-The owner and the super admin log in with **password + a 6-digit code** from an authenticator app on their phone (Google Authenticator, Microsoft Authenticator, Authy...). Other workers use only the password.
+The owner, the super admin and every worker whose role **sees all branches** log in with **password + a 6-digit code** from an authenticator app on their phone (Google Authenticator, Microsoft Authenticator, Authy...). Other workers use only the password.
 - **First login:** the system shows a picture (QR code). Scan it with the app, type the code, and **save the 10 backup codes** on paper.
 - **Lost phone (owner):** the super admin opens Workers, the owner, then **Reset authenticator app**. The owner sets it up again at the next login.
 - **Lost phone (super admin):** use a backup code. If none are left, run on the server: `docker compose exec app npm run reset-2fa -- +2519xxxxxxxx`

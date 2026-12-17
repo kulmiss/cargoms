@@ -2,7 +2,7 @@ import { z } from "zod";
 import { route, body, fail } from "@/lib/api";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
-import { ALL_PERMISSIONS, PERMISSION_GROUPS, withNeeds } from "@/lib/permissions";
+import { ALL_PERMISSIONS, PERMISSION_GROUPS, withNeeds, canGiveAll, companyPermsInBranchRole, permLabel } from "@/lib/permissions";
 
 export const GET = route({ perm: ["roles.manage", "users.view"] }, async ({ user }) => {
   const roles = await db.role.findMany({
@@ -24,8 +24,10 @@ export const POST = route({ perm: "roles.manage" }, async ({ req, user }) => {
   const data = await body(req, Schema);
   // A permission also brings what it needs (for example "Add and change workers" needs "See workers").
   const perms = withNeeds(data.permissions.filter((p) => ALL_PERMISSIONS.includes(p)));
-  if (!user.isSuperAdmin && perms.some((p) => !user.permissions.includes(p))) fail(403, "You cannot give a permission that you do not have.");
+  if (!canGiveAll(user, perms)) fail(403, "You cannot give a permission that you do not have.");
   if (data.allBranches && !user.allBranches) fail(403, "Only people who see all branches can make a role that sees all branches.");
+  const company = companyPermsInBranchRole(perms, data.allBranches);
+  if (company.length) fail(400, `"${permLabel(company[0])}" is for the whole company. Tick "Sees all branches" too, or take it away.`);
   if (await db.role.findUnique({ where: { name: data.name } })) fail(400, "A role with this name already exists.");
   const r = await db.role.create({ data: { ...data, permissions: perms } });
   await logActivity({ user, action: "role.create", entity: "role", entityId: r.id, summary: `Made role ${r.name}`, after: r, branchId: null });

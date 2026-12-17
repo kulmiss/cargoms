@@ -1,6 +1,7 @@
 // Round 23: the system tested as each role (role inspector). Each test failed BEFORE its fix (see bug-hunt/evidence/R23-*).
 import { describe, it, expect, beforeAll } from "vitest";
 import { call, login, PHONES, branch, saveItem, mustSave, sendToAirport, readyItem, payType } from "./helpers";
+import { testDb } from "./db";
 
 const newPhone = () => "+251911" + String(Math.floor(Math.random() * 1e6)).padStart(6, "0");
 
@@ -19,16 +20,23 @@ beforeAll(async () => {
   superAdmin = await login(PHONES.superAdmin);
 });
 
+/** Since R24-1 a one-branch role cannot get "roles.manage" any more. These tests play an OLD role that has it. */
+async function oldRoleEditor() {
+  const w = await makeWorker(owner, ["shipments.view"]);
+  await testDb.role.update({ where: { id: w.roleId }, data: { permissions: ["roles.manage", "shipments.view"] } });
+  return w;
+}
+
 describe("R23-1 a one-branch worker who may edit roles cannot reach all branches", () => {
   it("cannot tick 'Sees all branches' on their own role, or on a new role", async () => {
-    const w = await makeWorker(owner, ["roles.manage", "shipments.view"]);
+    const w = await oldRoleEditor();
     const t = await w.token();
     expect((await call(t, "PATCH", `/roles/${w.roleId}`, { allBranches: true })).status).toBe(403);
     expect((await call(t, "GET", "/auth/me")).data.user.allBranches).toBe(false);
     expect((await call(t, "POST", "/roles", { name: `R23 all ${Math.random()}`, permissions: [], allBranches: true })).status).toBe(403);
   });
   it("cannot change a role that can do more than their own (it is used in every branch)", async () => {
-    const w = await makeWorker(owner, ["roles.manage", "shipments.view"]);
+    const w = await oldRoleEditor();
     const t = await w.token();
     const bm = (await call(owner, "GET", "/roles")).data.roles.find((r: any) => r.key === "branch_manager");
     const r = await call(t, "PATCH", `/roles/${bm.id}`, { permissions: bm.permissions.filter((p: string) => p !== "pickup.do") });

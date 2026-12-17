@@ -130,3 +130,32 @@ export function withNeeds(perms: string[]): string[] {
 
 /** Permissions that are not in "mine". */
 export const missingFrom = (perms: string[], mine: string[]) => perms.filter((p) => !mine.includes(p));
+
+// Company-wide rights: they change things for every branch (branches, prices, settings, roles, feature switches)
+// or decide money of every branch (refunds). Only a role that sees all branches can have them.
+export const COMPANY_PERMS = ["branches.manage", "countries.manage", "prices.manage", "settings.manage", "roles.manage", "features.manage", "requests.decide"];
+
+/** The rights a role really has. A one-branch role never gets company-wide rights (also old roles saved before this rule). */
+export function usablePermissions(role: { permissions: string[]; allBranches: boolean; isSuperAdmin: boolean }) {
+  if (role.isSuperAdmin || role.allBranches) return role.permissions;
+  return role.permissions.filter((p) => !COMPANY_PERMS.includes(p));
+}
+
+/** Strong accounts need the second login code (authenticator app): the super admin, and every role that sees all branches. */
+export function needsTwoStepRole(role: { allBranches: boolean; isSuperAdmin: boolean }) {
+  return role.isSuperAdmin || role.allBranches;
+}
+
+/** Rights anyone who may make roles can give, even without having them: the driver right (the owner gives the Driver role too). */
+export const ALWAYS_GIVABLE = ["trips.drive"];
+
+/** Can this person give (or change a role with) these rights? Only rights they have themselves, plus the driver right. */
+export function canGiveAll(actor: { isSuperAdmin: boolean; permissions: string[] }, perms: string[]) {
+  return actor.isSuperAdmin || perms.every((p) => actor.permissions.includes(p) || ALWAYS_GIVABLE.includes(p));
+}
+
+/** Company-wide rights in a role that does not see all branches (not allowed). */
+export const companyPermsInBranchRole = (perms: string[], allBranches: boolean) => (allBranches ? [] : perms.filter((p) => COMPANY_PERMS.includes(p)));
+
+/** The easy name of a permission, like "Add and change branches". */
+export const permLabel = (key: string) => PERMISSION_GROUPS.flatMap((g) => g.perms).find((p) => p.key === key)?.label ?? key;

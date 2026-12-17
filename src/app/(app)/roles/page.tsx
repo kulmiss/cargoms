@@ -4,7 +4,7 @@ import useSWR from "swr";
 import { Plus, Lock, Trash2 } from "lucide-react";
 import { api, fetcher } from "@/lib/client";
 import { useApp } from "@/components/app-context";
-import { NEEDS, withNeeds } from "@/lib/permissions";
+import { NEEDS, withNeeds, ALWAYS_GIVABLE, COMPANY_PERMS } from "@/lib/permissions";
 import { Badge, Button, Checkbox, Field, Input, PageHeader, Skeleton, SidePanel, Textarea, useToast, Confirm, Alert } from "@/components/ui";
 
 export default function RolesPage() {
@@ -43,7 +43,7 @@ function RoleEditor({ role, groups, onClose, onSaved }: { role: any; groups: any
   const [busy, setBusy] = useState(false);
   const [del, setDel] = useState(false);
   const toast = useToast();
-  const mine = (p: string) => user.isSuperAdmin || user.permissions.includes(p);
+  const mine = (p: string) => user.isSuperAdmin || user.permissions.includes(p) || ALWAYS_GIVABLE.includes(p);
   // A role that can do more than my own role is only for the super admin to change.
   const stronger = !user.isSuperAdmin && !!role.id && ((role.permissions ?? []).some((p: string) => !mine(p)) || (role.allBranches && !user.allBranches));
   const locked = role.isSuperAdmin || (role.key === "owner" && !user.isSuperAdmin) || stronger;
@@ -94,7 +94,8 @@ function RoleEditor({ role, groups, onClose, onSaved }: { role: any; groups: any
       <div className="space-y-3">
         <Field label="Role name"><Input value={f.name} disabled={locked || role.builtIn} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
         <Field label="What is this role for?"><Textarea value={f.description} disabled={locked} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
-        <Checkbox label={<><b>Sees all branches</b><span className="block text-xs text-slate-500">If not ticked, the worker sees only their own branch.</span></>} checked={f.allBranches} disabled={locked || (!user.allBranches && !f.allBranches)} onChange={(v) => setF({ ...f, allBranches: v })} />
+        <Checkbox label={<><b>Sees all branches</b><span className="block text-xs text-slate-500">If not ticked, the worker sees only their own branch.</span></>} checked={f.allBranches} disabled={locked || (!user.allBranches && !f.allBranches)} onChange={(v) => setF({ ...f, allBranches: v, permissions: v ? f.permissions : new Set([...f.permissions].filter((p) => !COMPANY_PERMS.includes(p))) })} />
+        {f.allBranches && <p className="text-xs text-amber-700 dark:text-amber-300">Workers with this role must use an authenticator app to log in (a second code after the password).</p>}
       </div>
       <div className="mt-6 space-y-5">
         {groups.map((g) => (
@@ -102,7 +103,7 @@ function RoleEditor({ role, groups, onClose, onSaved }: { role: any; groups: any
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{g.group}</h3>
             <div className="grid gap-2">
               {g.perms.map((p: any) => (
-                <Checkbox key={p.key} label={p.label} checked={role.isSuperAdmin || f.permissions.has(p.key)} disabled={locked || (!mine(p.key) && !f.permissions.has(p.key))} onChange={(v) => flip(p.key, v)} />
+                <Checkbox key={p.key} label={<>{p.label}{COMPANY_PERMS.includes(p.key) && !f.allBranches && <span className="block text-xs text-slate-500">Whole company: tick "Sees all branches" first.</span>}</>} checked={role.isSuperAdmin || f.permissions.has(p.key)} disabled={locked || (!mine(p.key) && !f.permissions.has(p.key)) || (COMPANY_PERMS.includes(p.key) && !f.allBranches && !f.permissions.has(p.key))} onChange={(v) => flip(p.key, v)} />
               ))}
             </div>
           </div>

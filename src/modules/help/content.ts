@@ -198,7 +198,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     part: "role",
     ownerOnly: true,
     title: "Two-step login",
-    sub: "Owner and super admin need a second code to log in.",
+    sub: "The owner, the super admin and every role that sees all branches need a second code to log in.",
     blocks: [
       { p: "Your account can do a lot, so it needs a second check. After your password, you type a 6-digit code from an app on your phone." },
       { p: "The first time:" },

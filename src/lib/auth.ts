@@ -1,3 +1,4 @@
+import { usablePermissions } from "./permissions";
 import { cookies, headers } from "next/headers";
 import { createHash, randomBytes } from "crypto";
 import bcrypt from "bcryptjs";
@@ -99,7 +100,7 @@ export async function getUserByToken(token: string): Promise<CurrentUser | null>
     roleKey: u.role.key,
     isSuperAdmin: u.role.isSuperAdmin,
     allBranches: u.role.allBranches || u.role.isSuperAdmin,
-    permissions: u.role.permissions,
+    permissions: usablePermissions(u.role),
     branchId: u.branchId,
     branchName: u.branch?.name ?? null,
     cityId: u.branch?.cityId ?? null,

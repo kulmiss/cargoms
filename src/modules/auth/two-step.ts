@@ -8,6 +8,7 @@ import { createSession, hashToken, newToken, SESSION_COOKIE } from "@/lib/auth";
 import { MAX_WRONG_PASSWORDS, LOCK_MINUTES, lockMinutesLeft, addIpWrong } from "@/lib/login-guard";
 import { logActivity } from "@/lib/activity";
 import { totpStepFor } from "@/lib/totp";
+import { needsTwoStepRole } from "@/lib/permissions";
 import type { Role, User } from "@prisma/client";
 
 export type LoginUser = User & { role: Role };
@@ -16,10 +17,11 @@ const TICKET_MINUTES = 5;
 export const WRONG_LOGIN = "Wrong phone number or password.";
 export const BACKUP_CODE_COUNT = 10;
 
-/** Owner and super admin need the code. Not on the demo website (everyone shares the demo accounts). */
+/** Strong accounts need the code: super admin, owner and every role that sees all branches.
+ *  Not on the demo website (everyone shares the demo accounts). */
 export function needsTwoStep(u: LoginUser) {
   if (process.env.DEMO_MODE === "true") return false;
-  return u.role.isSuperAdmin || u.role.key === "owner";
+  return needsTwoStepRole(u.role);
 }
 
 /** The password was right: give a short ticket (5 minutes) for the code step. It is NOT a login. */

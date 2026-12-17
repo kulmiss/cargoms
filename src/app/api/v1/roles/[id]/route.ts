@@ -3,7 +3,7 @@ import { route, body, fail } from "@/lib/api";
 import { db } from "@/lib/db";
 import { logActivity, diff } from "@/lib/activity";
 import { forgetSessions } from "@/lib/auth";
-import { ALL_PERMISSIONS, withNeeds } from "@/lib/permissions";
+import { ALL_PERMISSIONS, withNeeds, canGiveAll, companyPermsInBranchRole, permLabel, needsTwoStepRole } from "@/lib/permissions";
 
 const Schema = z.object({
   name: z.string().trim().min(2).max(60, "The name is too long (60 letters max).").optional(),
@@ -19,16 +19,20 @@ export const PATCH = route({ perm: "roles.manage" }, async ({ req, user, params 
   // Nobody (but the super admin) can change a role that can do more than their own role.
   // A one-branch worker can't change a role that sees all branches, or make a role see all branches.
   if (!user.isSuperAdmin) {
-    if (before.permissions.some((p) => !user.permissions.includes(p)) || (before.allBranches && !user.allBranches)) fail(403, "This role can do more than your own role. Ask the super admin.");
+    if (!canGiveAll(user, before.permissions) || (before.allBranches && !user.allBranches)) fail(403, "This role can do more than your own role. Ask the super admin.");
     if (data.allBranches && !user.allBranches) fail(403, "Only people who see all branches can make a role that sees all branches.");
   }
   if (data.permissions) {
     data.permissions = withNeeds(data.permissions.filter((p) => ALL_PERMISSIONS.includes(p)));
     const added = data.permissions.filter((p) => !before.permissions.includes(p));
-    if (!user.isSuperAdmin && added.some((p) => !user.permissions.includes(p))) fail(403, "You cannot give a permission that you do not have.");
+    if (!canGiveAll(user, added)) fail(403, "You cannot give a permission that you do not have.");
   }
+  const company = companyPermsInBranchRole(data.permissions ?? before.permissions, data.allBranches ?? before.allBranches);
+  if (company.length) fail(400, `"${permLabel(company[0])}" is for the whole company. Tick "Sees all branches" too, or take it away.`);
   if (before.key === "owner" && !user.isSuperAdmin) fail(403, "Only the super admin can change the owner role.");
   const r = await db.role.update({ where: { id: params.id }, data });
+  // The role became strong (it now needs the second login code): its workers log in again, with the code.
+  if (!needsTwoStepRole(before) && needsTwoStepRole(r)) await db.session.deleteMany({ where: { user: { roleId: r.id } } });
   forgetSessions();
   const d = diff(before as never, r as never);
   if (d.changed) await logActivity({ user, action: "role.update", entity: "role", entityId: r.id, summary: `Changed role ${r.name}`, before: d.before, after: d.after, branchId: null });
@@ -38,7 +42,7 @@ export const PATCH = route({ perm: "roles.manage" }, async ({ req, user, params 
 export const DELETE = route({ perm: "roles.manage" }, async ({ user, params }) => {
   const r = await db.role.findUniqueOrThrow({ where: { id: params.id }, include: { _count: { select: { users: true } } } });
   if (r.builtIn) fail(400, "Ready-made roles cannot be removed.");
-  if (!user.isSuperAdmin && (r.isSuperAdmin || r.permissions.some((p) => !user.permissions.includes(p)) || (r.allBranches && !user.allBranches))) fail(403, "This role can do more than your own role. Ask the super admin.");
+  if (!user.isSuperAdmin && (r.isSuperAdmin || !canGiveAll(user, r.permissions) || (r.allBranches && !user.allBranches))) fail(403, "This role can do more than your own role. Ask the super admin.");
   if (r._count.users > 0) fail(400, "Some workers have this role. Give them another role first.");
   await db.role.delete({ where: { id: r.id } });
   await logActivity({ user, action: "role.delete", entity: "role", entityId: r.id, summary: `Removed role ${r.name}`, before: r, branchId: null });
