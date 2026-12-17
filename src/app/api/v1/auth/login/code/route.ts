@@ -3,16 +3,16 @@ import { z } from "zod";
 import { route, body, fail, clientIp } from "@/lib/api";
 import { db } from "@/lib/db";
 import { LOCK_MINUTES, ipBlocked } from "@/lib/login-guard";
-import { countWrong, finishLogin, readTicket, useAppCode, useBackupCode } from "@/modules/auth/two-step";
+import { countWrong, finishLogin, knownPlace, readTicket, useAppCode, useBackupCode } from "@/modules/auth/two-step";
 
 const Schema = z.object({ ticket: z.string().min(1).max(200), code: z.string().min(1, "Please type the code.").max(30) });
 
 export const POST = route({ public: true }, async ({ req }) => {
   const { ticket, code } = await body(req, Schema);
   const ip = clientIp(req);
-  if (ipBlocked(ip)) fail(429, `Too many wrong tries from this place. Please wait ${LOCK_MINUTES} minutes and try again.`);
   const t = await readTicket(ticket);
   const u = t.user;
+  if (ipBlocked(ip) && !(await knownPlace(u.id, ip))) fail(429, `Too many wrong tries from this place. Please wait ${LOCK_MINUTES} minutes and try again.`);
   if (!u.totpOnAt) fail(409, "Please set up the authenticator app first.");
   const byApp = await useAppCode(u, code);
   const byBackup = !byApp && (await useBackupCode(u, code));

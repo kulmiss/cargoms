@@ -5,7 +5,7 @@ import { randomBytes } from "crypto";
 import { checkPassword, hashPassword } from "@/lib/auth";
 import { MAX_WRONG_PASSWORDS, LOCK_MINUTES, lockMinutesLeft, ipBlocked, addIpWrong } from "@/lib/login-guard";
 import { findUserByPhone } from "@/modules/auth/service";
-import { countWrong, finishLogin, needsTwoStep, startTicket, WRONG_LOGIN } from "@/modules/auth/two-step";
+import { countWrong, finishLogin, knownPlace, needsTwoStep, startTicket, WRONG_LOGIN } from "@/modules/auth/two-step";
 
 // A real password hash of a random password nobody knows (made once). Checking against it
 // takes the same time as checking a real password.
@@ -17,14 +17,15 @@ const Schema = z.object({ phone: z.string().min(4, "Please type your phone numbe
 export const POST = route({ public: true }, async ({ req }) => {
   const { phone, password } = await body(req, Schema);
   const ip = clientIp(req);
-  if (ipBlocked(ip)) fail(429, `Too many wrong passwords from this place. Please wait ${LOCK_MINUTES} minutes and try again.`);
   const user = await findUserByPhone(phone);
+  // A place that is guessing many phone numbers: new people there wait. Workers who logged in here before still get in.
+  if (ipBlocked(ip) && !(user && (await knownPlace(user.id, ip)))) fail(429, `Too many wrong passwords from this place. Please wait ${LOCK_MINUTES} minutes and try again.`);
   // Unknown phone or turned-off account: same answer and same time as a wrong password,
   // so nobody can find out which phone numbers have an account.
   if (!user || !user.active) {
     const right = await checkPassword(password, user?.passwordHash ?? (await getDummyHash()));
     if (user && right) fail(403, "This account is turned off. Please talk to the owner.");
-    addIpWrong(ip);
+    addIpWrong(ip, phone);
     fail(401, WRONG_LOGIN);
   }
   const u = user!;

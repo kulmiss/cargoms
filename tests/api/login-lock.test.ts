@@ -2,8 +2,9 @@
 // Rules we want:
 //  - 5 wrong passwords lock the account for 15 minutes only. Then it opens by itself.
 //  - A manager or the owner can unlock it at once. A password reset also unlocks it.
-//  - One attacker (one internet address) cannot lock many accounts: after 10 wrong tries
-//    that address must wait 15 minutes.
+//  - A whole branch is never blocked. One place (internet address) that types wrong passwords for
+//    MORE than 10 different phone numbers in 15 minutes is guessing: then NEW people there wait 15 minutes.
+//    Workers who logged in from that place in the last 30 days still get in.
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { call, login, PHONES, branch, randomPhone } from "./helpers";
 import { testDb } from "./db";
@@ -17,7 +18,8 @@ async function newWorker() {
   if (u.status !== 200) throw new Error(JSON.stringify(u.data));
   return { id: u.data.user.id as string, phone };
 }
-let ipN = 0;
+// Start at a random address: the app remembers wrong tries per address for 15 minutes, also between test runs.
+let ipN = Math.floor(Math.random() * 50_000);
 const ip = () => ({ "x-forwarded-for": `10.9.${Math.floor(++ipN / 250)}.${ipN % 250}` }); // a new "internet address"
 const tryLogin = (phone: string, password: string, from = ip()) => call(null, "POST", "/auth/login", { phone, password }, from);
 
@@ -66,22 +68,34 @@ describe("login lock", () => {
     expect((await call(other, "POST", `/users/${w.id}/unlock`)).status).toBe(404);
   });
 
-  it("one attacker address cannot lock many accounts: blocked after 10 wrong tries", async () => {
-    const attacker = ip();
-    const victims = [];
-    for (let i = 0; i < 4; i++) victims.push(await newWorker());
-    let blocked = 0;
-    for (const v of victims) for (let i = 0; i < 5; i++) if ((await tryLogin(v.phone, "wrong", attacker)).status === 429) blocked++;
-    expect(blocked).toBeGreaterThanOrEqual(10);
-    // at least the last 2 workers were never locked and can log in from their own place
-    for (const v of victims.slice(2)) expect((await tryLogin(v.phone, "right-pass")).status).toBe(200);
+  // R25 (owner's wish): never block a whole branch. The place limit counts DIFFERENT phone numbers,
+  // and workers who logged in from that place before can always still log in.
+  it("R25-1 many wrong passwords from one branch do NOT block the other workers there", async () => {
+    const branchPlace = ip();
+    const a = await newWorker(), b = await newWorker(), c = await newWorker();
+    for (const w of [a, b]) for (let i = 0; i < 5; i++) await tryLogin(w.phone, "wrong", branchPlace); // 10 wrong, 2 workers
+    expect((await tryLogin(c.phone, "right-pass", branchPlace)).status).toBe(200); // a new worker at the same place
+    expect((await tryLogin(PHONES.boleCounter, "demo1234", branchPlace)).status).toBe(200);
+    // Only the 2 workers who typed wrong 5 times wait (account lock).
+    expect((await tryLogin(a.phone, "right-pass", branchPlace)).status).toBe(423);
   });
 
-  it("a wrong phone also counts for the attacker address", async () => {
+  it("R25-2 one place trying MORE than 10 different phones must wait (guessing), but only new people", async () => {
     const attacker = ip();
-    for (let i = 0; i < 10; i++) await tryLogin(randomPhone(), "x", attacker);
-    expect((await tryLogin(PHONES.boleCounter, "demo1234", attacker)).status).toBe(429);
-    expect((await tryLogin(PHONES.boleCounter, "demo1234")).status).toBe(200); // other places still fine
+    const known = await newWorker();
+    expect((await tryLogin(known.phone, "right-pass", attacker)).status).toBe(200); // logged in here before
+    const victim = await newWorker();
+    for (let i = 0; i < 11; i++) await tryLogin(randomPhone(), "x", attacker); // 11 different phones
+    expect((await tryLogin(victim.phone, "right-pass", attacker)).status).toBe(429);
+    expect((await tryLogin(known.phone, "right-pass", attacker)).status).toBe(200); // known here: still gets in
+    expect((await tryLogin(victim.phone, "right-pass")).status).toBe(200); // other places are fine
+  });
+
+  it("R25-3 the 10th different phone is still fine (the limit is MORE than 10)", async () => {
+    const place = ip();
+    for (let i = 0; i < 10; i++) await tryLogin(randomPhone(), "x", place);
+    const w = await newWorker();
+    expect((await tryLogin(w.phone, "right-pass", place)).status).toBe(200);
   });
 
   it("right password resets the wrong-password count", async () => {

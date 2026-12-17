@@ -4,7 +4,8 @@ import { call, login, PHONES, branch, mustSave, sendToAirport, loginWithCode, BA
 import { testDb } from "./db";
 
 const newPhone = () => "+251911" + String(Math.floor(Math.random() * 1e6)).padStart(6, "0");
-let ipN = 0;
+// Start at a random address: the app remembers wrong tries per address for 15 minutes, also between test runs.
+let ipN = Math.floor(Math.random() * 50_000);
 const ip = () => ({ "x-forwarded-for": `10.24.${Math.floor(++ipN / 250)}.${ipN % 250}` });
 
 async function role(maker: string, permissions: string[], allBranches = false) {

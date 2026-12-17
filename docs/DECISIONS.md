@@ -91,6 +91,7 @@
 - Q54: Owner sees all branches; branch staff see only their own branch.
 - Q55: Receiving branch sees a list of items on the way to them.
 - Q56: Account locks after 5 wrong passwords; manager unlocks.
+- Rule (17 Dec 2026): never block a whole branch at login. One internet address that types wrong passwords for more than 10 different phone numbers in 15 minutes waits 15 minutes, but only for new people: workers who logged in from that address in the last 30 days still get in.
 - Q57: Workers reset their own password with an SMS code.
 - Q58: Owner can switch in settings between normal and Ethiopian calendar dates.
 - Q59: Each country uses its own time zone.

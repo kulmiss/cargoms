@@ -3,7 +3,8 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { call, login, PHONES, branch } from "./helpers";
 
-let ipN = 0;
+// Start at a random address: the app remembers wrong tries per address for 15 minutes, also between test runs.
+let ipN = Math.floor(Math.random() * 50_000);
 const ip = () => ({ "x-forwarded-for": `10.66.${Math.floor(++ipN / 250)}.${ipN % 250}` }); // new "internet address" each time
 const unknownPhone = () => "+2519" + String(Math.floor(Math.random() * 1e8)).padStart(8, "0");
 

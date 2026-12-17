@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { db } from "@/lib/db";
 import { fail } from "@/lib/api";
 import { createSession, hashToken, newToken, SESSION_COOKIE } from "@/lib/auth";
-import { MAX_WRONG_PASSWORDS, LOCK_MINUTES, lockMinutesLeft, addIpWrong } from "@/lib/login-guard";
+import { MAX_WRONG_PASSWORDS, LOCK_MINUTES, lockMinutesLeft, addIpWrong, KNOWN_PLACE_DAYS } from "@/lib/login-guard";
 import { logActivity } from "@/lib/activity";
 import { totpStepFor } from "@/lib/totp";
 import { needsTwoStepRole } from "@/lib/permissions";
@@ -42,7 +42,7 @@ export async function readTicket(ticket: unknown) {
 
 /** Wrong password or wrong code: count it. 5 in a row lock the account for 15 minutes. */
 export async function countWrong(u: LoginUser, ip: string, what: "password" | "code") {
-  addIpWrong(ip);
+  addIpWrong(ip, u.phone);
   const { failedLogins: tries } = await db.user.update({ where: { id: u.id }, data: { failedLogins: { increment: 1 } }, select: { failedLogins: true } });
   const lock = tries >= MAX_WRONG_PASSWORDS;
   if (lock) await db.user.updateMany({ where: { id: u.id, lockedAt: null }, data: { lockedAt: new Date() } });
@@ -50,6 +50,13 @@ export async function countWrong(u: LoginUser, ip: string, what: "password" | "c
   if (lock) fail(423, `Too many wrong ${what === "code" ? "codes" : "passwords"}. Your account is locked for ${LOCK_MINUTES} minutes. Or ask your branch manager to unlock it.`);
   if (what === "code") fail(401, `Wrong code. ${MAX_WRONG_PASSWORDS - tries} tries left.`);
   fail(401, WRONG_LOGIN);
+}
+
+/** Did this worker log in from this internet address in the last 30 days? Then a place limit never stops them. */
+export async function knownPlace(userId: string, ip: string) {
+  if (!ip) return false;
+  const since = new Date(Date.now() - KNOWN_PLACE_DAYS * 864e5);
+  return !!(await db.activityLog.findFirst({ where: { action: "login", userId, ip, at: { gte: since } }, select: { id: true } }));
 }
 
 /** All checks passed: make the session and the login cookie. */

@@ -5,7 +5,8 @@ import { call, login, loginWithCode, freshCode, PHONES, PASSWORD, TEST_TOTP_SECR
 import { totpCode } from "../../src/lib/totp";
 import { testDb } from "./db";
 
-let ipN = 0;
+// Start at a random address: the app remembers wrong tries per address for 15 minutes, also between test runs.
+let ipN = Math.floor(Math.random() * 50_000);
 const ip = () => ({ "x-forwarded-for": `10.77.${Math.floor(++ipN / 250)}.${ipN % 250}` });
 const passwordStep = (phone: string, password = PASSWORD) => call(null, "POST", "/auth/login", { phone, password }, ip());
 const codeStep = (ticket: string, code: string) => call(null, "POST", "/auth/login/code", { ticket, code }, ip());
