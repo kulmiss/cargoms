@@ -1,5 +1,6 @@
 // Load test: many workers use the system at the same moment.
 // Each worker: save an item, look at the list, search, open an item, check-scan it, open Home.
+// Each worker has its own address 10.77.x.x (not 10.9.x.x: the login-lock tests use those and may block them).
 // Use only on a TEST copy:  TEST_BASE_URL=http://localhost:3200 USERS=50 SECONDS=60 npx tsx scripts/perf/load-test.ts
 import { call, login, PHONES, branch, category, payType, randomPhone } from "../../tests/api/helpers";
 
@@ -32,14 +33,15 @@ const pct = (a: number[], p: number) => (a.length ? [...a].sort((x, y) => x - y)
     const phone = randomPhone();
     const u = await call(sa, "POST", "/users", { name: `Load Worker ${i}`, phone, password: "demo1234", roleId: counter.id, branchId: home.id });
     if (u.status !== 200) throw new Error(`make worker: ${JSON.stringify(u.data)}`);
-    const r = await call(null, "POST", "/auth/login", { phone: u.data.user.phone, password: "demo1234" }, { "x-forwarded-for": `10.9.${Math.floor(i / 250)}.${i % 250}` });
+    const r = await call(null, "POST", "/auth/login", { phone: u.data.user.phone, password: "demo1234" }, { "x-forwarded-for": `10.77.${Math.floor(i / 250)}.${i % 250}` });
+    if (!r.data?.token) throw new Error(`log in worker ${i}: ${r.status} ${JSON.stringify(r.data)}`);
     workers.push({ token: r.data.token, home, dest });
   }
   console.log(`${USERS} workers ready. Running for ${SECONDS} seconds...`);
   const end = Date.now() + SECONDS * 1000;
   let saved = 0;
   await Promise.all(workers.map(async (w, i) => {
-    const ip = { "x-forwarded-for": `10.9.${Math.floor(i / 250)}.${i % 250}` };
+    const ip = { "x-forwarded-for": `10.77.${Math.floor(i / 250)}.${i % 250}` };
     while (Date.now() < end) {
       const s = await timed("Save an item", () => call(w.token, "POST", "/shipments", {
         destBranchId: w.dest.id, sender: { phone: randomPhone(), name: "Load Sender" }, receiver: { phone: randomPhone(), name: "Load Receiver" },

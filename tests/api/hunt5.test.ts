@@ -1,6 +1,6 @@
 // Round 5: the weak spots. Each test failed BEFORE its fix (see bug-hunt/evidence/R5-*).
 import { describe, it, expect } from "vitest";
-import { call, login, PHONES, mustSave, branch, shipment, randomPhone } from "./helpers";
+import { BASE, call, login, PHONES, mustSave, branch, shipment, randomPhone } from "./helpers";
 
 /** Two-box item in a batch that is still at the branch. Box 1 is already given to the airline. */
 async function halfGivenToAirline() {
@@ -75,7 +75,7 @@ describe("R5-2 changes to a worker work right away", () => {
 
 describe("R5-2b pages (not only the API) see the change right away", () => {
   const page = async (t: string) => {
-    const r = await fetch("http://localhost:3100/shipments", { headers: { authorization: `Bearer ${t}` }, redirect: "manual" });
+    const r = await fetch(`${BASE}/shipments`, { headers: { authorization: `Bearer ${t}` }, redirect: "manual" });
     return { status: r.status, body: await r.text() };
   };
   it("a worker who is turned off is sent to the login page at once", async () => {

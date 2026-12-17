@@ -2,11 +2,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
-import { Activity, AlertTriangle, Clock, Database, HardDrive, MessageSquareWarning, ShieldAlert, Timer } from "lucide-react";
-import { fetcher } from "@/lib/client";
+import { Activity, AlertTriangle, BellRing, Clock, Database, HardDrive, MessageSquareWarning, ShieldAlert, Timer } from "lucide-react";
+import { api, fetcher } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { BarChart } from "@/components/charts";
-import { Badge, Empty, PageHeader, Skeleton, Stat, Tabs, clsx } from "@/components/ui";
+import { Badge, Button, Empty, PageHeader, Skeleton, Stat, Tabs, clsx, useToast } from "@/components/ui";
 
 const TYPES: Record<string, { label: string; color: any }> = {
   watchdog: { label: "Strange activity", color: "amber" },
@@ -23,10 +23,13 @@ const JOB_NAMES: Record<string, string> = {
   "watchdog.check": "Look for strange activity",
   "health.check": "Check system health",
   "archive.old": "Move old items to archive",
+  "outside.alerts": "Send phone alerts (Telegram)",
 };
 
 export default function WatchdogPage() {
-  const { date } = useApp();
+  const { date, can } = useApp();
+  const toast = useToast();
+  const [testing, setTesting] = useState(false);
   const [tab, setTab] = useState<"activity" | "health">("activity");
   const [type, setType] = useState("");
   const { data } = useSWR("/watchdog", fetcher, { refreshInterval: 30000 });
@@ -80,6 +83,26 @@ export default function WatchdogPage() {
             <Stat label="Database size" value={h.dbSize} icon={<HardDrive className="h-4 w-4" />} />
             {h.failedMessages !== null && <Stat label="Messages failed (24 hours)" value={<span className={h.failedMessages ? "text-amber-600" : ""}>{h.failedMessages}</span>} icon={<MessageSquareWarning className="h-4 w-4" />} />}
             {h.messages && <Stat label="WhatsApp / SMS" value={<span className="text-base">{h.messages.WHATSAPP ? "WhatsApp ready" : "WhatsApp not set"} · {h.messages.SMS ? "SMS ready" : "SMS not set"}</span>} icon={<Activity className="h-4 w-4" />} />}
+          </div>
+          <div className="card p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h3 className="mb-1 flex items-center gap-2 font-semibold"><BellRing className="h-4 w-4" /> Phone alerts</h3>
+                <p className="text-sm text-slate-500">You get a Telegram message when the database, SMS, the backup or the disk stops working, and again when it is fixed.</p>
+                <div className="mt-2 flex flex-wrap gap-2 text-sm">
+                  <Badge color={h.phoneAlerts?.telegram ? "green" : "amber"}>{h.phoneAlerts?.telegram ? "Telegram is set up" : "Telegram is not set up"}</Badge>
+                  <Badge color={h.phoneAlerts?.heartbeat ? "green" : "amber"}>{h.phoneAlerts?.heartbeat ? "Outside checker is set up" : "Outside checker is not set up"}</Badge>
+                </div>
+                {!(h.phoneAlerts?.telegram && h.phoneAlerts?.heartbeat) && <p className="mt-2 text-xs text-slate-500">Your IT person can set this up in 10 minutes. The steps are in docs/ALERTS.md.</p>}
+              </div>
+              {can("settings.manage") && h.phoneAlerts?.telegram && (
+                <Button variant="secondary" loading={testing} onClick={async () => {
+                  setTesting(true);
+                  try { await api("/watchdog/test-alert", { method: "POST" }); toast.ok("Test alert sent. Look at Telegram on your phone."); } catch (e: any) { toast.error(e.message); }
+                  setTesting(false);
+                }}>Send a test alert</Button>
+              )}
+            </div>
           </div>
           <div className="card p-4">
             <h3 className="mb-1 font-semibold">Database answer time (last 24 hours)</h3>

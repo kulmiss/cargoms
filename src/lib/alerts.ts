@@ -14,15 +14,17 @@ type AlertInput = {
   onceHours?: number;
 };
 
-/** Make a bell alert. Never throws. */
-export async function addAlert(a: AlertInput) {
+/** Make a bell alert. Never throws. Returns true when a new alert was made (false = a repeat, or an error). */
+export async function addAlert(a: AlertInput): Promise<boolean> {
   try {
-    if (a.key && (await db.alert.findFirst({ where: { key: a.key, createdAt: { gt: new Date(Date.now() - (a.onceHours ?? 24) * 36e5) } }, select: { id: true } }))) return;
+    if (a.key && (await db.alert.findFirst({ where: { key: a.key, createdAt: { gt: new Date(Date.now() - (a.onceHours ?? 24) * 36e5) } }, select: { id: true } }))) return false;
     await db.alert.create({
       data: { type: a.type, title: a.title, body: a.body ?? "", level: a.level ?? "info", link: a.link, branchId: a.branchId ?? null, permission: a.permission ?? null, key: a.key ?? null },
     });
+    return true;
   } catch (e) {
     console.error("Alert failed", e);
+    return false;
   }
 }
 

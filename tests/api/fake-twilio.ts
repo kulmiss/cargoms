@@ -1,9 +1,10 @@
 // A fake Twilio on port 4010. The test app sends WhatsApp/SMS here, never to the real Twilio.
+// FAKE_TWILIO_HOST=0.0.0.0 lets the staging copy (in Docker) reach it too (scripts/staging/run.sh).
 // mode "ok" = sent, "fail" = Twilio says error, "badphone" = Twilio says wrong number, "down" = no internet (socket closed).
 import http from "http";
 
 export type Mode = "ok" | "fail" | "badphone" | "down";
-export const fake = { mode: "ok" as Mode, calls: [] as { to: string; body: string }[] };
+export const fake = { mode: "ok" as Mode, calls: [] as { to: string; body: string }[], telegram: [] as { chat: string; text: string }[] };
 let server: http.Server | null = null;
 
 export function startFakeTwilio(port = 4010) {
@@ -12,6 +13,14 @@ export function startFakeTwilio(port = 4010) {
       let raw = "";
       req.on("data", (c) => (raw += c));
       req.on("end", () => {
+        // The same fake also plays Telegram (phone alerts for the owner).
+        if (req.url?.endsWith("/sendMessage")) {
+          if (fake.mode === "down") return req.socket.destroy();
+          const j = JSON.parse(raw || "{}");
+          fake.telegram.push({ chat: String(j.chat_id), text: String(j.text) });
+          res.setHeader("content-type", "application/json");
+          return res.writeHead(200).end(JSON.stringify({ ok: true, result: { message_id: fake.telegram.length } }));
+        }
         const p = new URLSearchParams(raw);
         fake.calls.push({ to: p.get("To") ?? "", body: p.get("Body") ?? "" });
         if (fake.mode === "down") return req.socket.destroy();
@@ -21,7 +30,7 @@ export function startFakeTwilio(port = 4010) {
         res.writeHead(201).end(JSON.stringify({ sid: "SM" + Math.random().toString(16).slice(2), status: "queued", price: null }));
       });
     });
-    server.listen(port, "127.0.0.1", () => resolve());
+    server.listen(port, process.env.FAKE_TWILIO_HOST ?? "127.0.0.1", () => resolve());
   });
 }
 
