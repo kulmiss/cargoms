@@ -85,3 +85,13 @@ test("new owner: sets up the authenticator app, sees backup codes, then logs in"
   await page.getByRole("button", { name: "I saved them. Continue" }).click();
   await expect(page.getByRole("navigation")).toBeVisible();
 });
+
+// Round 7: with the keyboard, Tab goes from the phone straight to the password (not to "Forgot password?").
+test("login page: Tab from phone goes to password", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("Phone number").click();
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#login-password")).toBeFocused();
+  // "Forgot password?" can still be reached with the keyboard.
+  await expect(page.getByRole("link", { name: "Forgot password?" })).toBeVisible();
+});
