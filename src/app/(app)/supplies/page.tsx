@@ -2,22 +2,26 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import useSWR, { useSWRConfig } from "swr";
-import { Boxes, Plus, Trash2, Send, HandHelping, PackageCheck } from "lucide-react";
+import { Boxes, Plus, Trash2, Send, HandHelping } from "lucide-react";
 import { api, fetcher } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { Alert, Badge, Button, Checkbox, Empty, Field, Input, Modal, PageHeader, Select, Tabs, Textarea, clsx, useToast } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
 
-type Tab = "counts" | "sends" | "asks" | "history" | "list";
-type Line = { itemId: string; qty: number; got?: number; name?: string; unit?: string };
+type Tab = "counts" | "asks" | "history" | "list";
+type Line = { itemId: string; qty: number; name?: string; unit?: string };
 
 const MOVE: Record<string, { label: string; color: any }> = {
-  GOT: { label: "Got from owner", color: "green" },
+  GOT: { label: "Sent by owner", color: "green" },
   USED: { label: "Used for shipment", color: "blue" },
+  USED_HAND: { label: "Used", color: "amber" },
   TAKEN_OUT: { label: "Taken out", color: "amber" },
   COUNTED: { label: "Counted again", color: "purple" },
 };
-const SEND: Record<string, { label: string; color: any }> = { ON_THE_WAY: { label: "On the way", color: "amber" }, GOT: { label: "Got them", color: "green" }, CANCELLED: { label: "Cancelled", color: "gray" } };
+const KIND: Record<string, { label: string; color: any; help: string }> = {
+  SHIPMENT: { label: "Per shipment", color: "blue", help: "Like bags. The worker picks it when saving a shipment. The count goes down by itself." },
+  HAND: { label: "By hand", color: "purple", help: "Like tape, stickers, pens. Not on the shipment form. The manager presses \"Use 1\" when opening a new one, or counts again." },
+};
 const ASK: Record<string, { label: string; color: any }> = { WAITING: { label: "Waiting for owner", color: "amber" }, SENT: { label: "Owner sent them", color: "green" }, NO: { label: "Owner said no", color: "red" } };
 
 /** Load every supplies list again (counts, sends, asks, history) after a change. */
@@ -26,7 +30,7 @@ function useRefresh() {
   return () => mutate((k: unknown) => typeof k === "string" && k.startsWith("/supplies"));
 }
 
-const linesText = (lines: Line[], field: "qty" | "got" = "qty") => lines.map((l) => `${l[field] ?? l.qty} ${l.name}`).join(", ");
+const linesText = (lines: Line[]) => lines.map((l) => `${l.qty} ${l.name}`).join(", ");
 
 export default function SuppliesPage() {
   const { user, can } = useApp();
@@ -38,7 +42,6 @@ export default function SuppliesPage() {
   const [ask, setAsk] = useState(false);
   const tabs: { key: Tab; label: string }[] = [
     { key: "counts", label: "How many we have" },
-    { key: "sends", label: "Sent by the owner" },
     ...(can("supplies.ask") || can("supplies.send") ? [{ key: "asks" as Tab, label: "Asks" }] : []),
     { key: "history", label: "History" },
     ...(can("supplies.items") ? [{ key: "list" as Tab, label: "Supply list" }] : []),
@@ -48,9 +51,9 @@ export default function SuppliesPage() {
     <div>
       <PageHeader
         title="Branch supplies"
-        sub="Bags, tape and other things each branch needs. The owner gives them. The branch says when they come. Shipments use them."
+        sub="Bags, tape and other things each branch needs. The owner sends them. Bags go down by themselves with each shipment. Tape and pens go down when you press Use."
         actions={<div className="flex flex-wrap gap-2">
-          {can("supplies.send") && <Button icon={<Send className="h-4 w-4" />} onClick={() => setGive({ branchId: branchId || undefined })}>Give supplies to a branch</Button>}
+          {can("supplies.send") && <Button icon={<Send className="h-4 w-4" />} onClick={() => setGive({ branchId: branchId || undefined })}>Send supplies to a branch</Button>}
           {can("supplies.ask") && !!user.branchId && <Button variant="secondary" icon={<HandHelping className="h-4 w-4" />} onClick={() => setAsk(true)}>Ask the owner for supplies</Button>}
         </div>}
       />
@@ -66,7 +69,6 @@ export default function SuppliesPage() {
         </div>
       )}
       {tab === "counts" && <Counts branchId={branchId} onPick={setBranchId} />}
-      {tab === "sends" && <Sends branchId={branchId} />}
       {tab === "asks" && <Asks branchId={branchId} onGive={(a) => setGive({ branchId: a.branchId, askId: a.id, lines: a.lines })} />}
       {tab === "history" && <History branchId={branchId} />}
       {tab === "list" && <SupplyList />}
@@ -82,17 +84,18 @@ function Counts({ branchId, onPick }: { branchId: string; onPick: (id: string) =
   const { user, can } = useApp();
   const { data } = useSWR(`/supplies${branchId ? `?branchId=${branchId}` : ""}`, fetcher);
   const mutate = useRefresh();
-  const [change, setChange] = useState<null | { item: any; kind: "COUNTED" | "TAKEN_OUT"; count: number }>(null);
+  const [change, setChange] = useState<null | { item: any; count: number }>(null);
+  const [busy, setBusy] = useState("");
+  const toast = useToast();
+  const useOne = async (r: any) => {
+    setBusy(r.id);
+    try { await api("/supplies/change", { body: { branchId: data.branches[0].id, itemId: r.id, kind: "USE", qty: 1 } }); toast.ok(`Saved. ${r.name}: ${r.count - 1} left.`); mutate(); } catch (e: any) { toast.error(e.message); } finally { setBusy(""); }
+  };
   const items: any[] = data?.items ?? [];
   const tone = (n: number, low: number) => (n < 0 ? "text-red-600 font-bold" : n < low ? "text-amber-600 font-semibold" : "");
   const empty = <Empty icon={<Boxes className="h-8 w-8" />} title="No supplies yet" text={can("supplies.items") ? "Open the Supply list tab and add bags, tape and other things." : "The owner has not made the supply list yet."} />;
   if (data && !items.length) return empty;
-  const waiting = data && (data.waitingSends > 0 || data.waitingAsks > 0) && (
-    <Alert kind="info" className="mb-3">
-      {data.waitingSends > 0 && <span>{data.waitingSends} delivery(ies) on the way. Open "Sent by the owner" and press "We got them" when they come. </span>}
-      {data.waitingAsks > 0 && <span>{data.waitingAsks} ask(s) waiting for the owner.</span>}
-    </Alert>
-  );
+  const waiting = data?.waitingAsks > 0 && <Alert kind="info" className="mb-3">{data.waitingAsks} ask(s) waiting for the owner. See the Asks tab.</Alert>;
 
   // All branches: one row per branch, one column per supply.
   if (user.allBranches && !branchId) {
@@ -127,12 +130,13 @@ function Counts({ branchId, onPick }: { branchId: string; onPick: (id: string) =
         columns={[
           { key: "name", label: "Supply", mobile: "title", canHide: false, sort: (r: any) => r.name, text: (r: any) => r.name, render: (r: any) => <span className="font-semibold">{r.name}</span> },
           { key: "count", label: "We have", mobile: "sub", sort: (r: any) => r.count, render: (r: any) => <span className={clsx("text-lg", tone(r.count, r.lowAt))}>{r.count} <span className="text-xs font-normal text-slate-500">{r.unit}</span></span> },
+          { key: "kind", label: "Goes down", render: (r: any) => <Badge color={KIND[r.kind]?.color}>{KIND[r.kind]?.label}</Badge> },
           { key: "low", label: "Alert under", sort: (r: any) => r.lowAt, render: (r: any) => r.lowAt },
           { key: "state", label: "State", render: (r: any) => r.count < 0 ? <Badge color="red">Wrong count</Badge> : r.count < r.lowAt ? <Badge color="amber">Low</Badge> : <Badge color="green">OK</Badge> },
           ...(can("supplies.change") ? [{ key: "do", label: "", render: (r: any) => (
             <div className="flex justify-end gap-2">
-              <Button size="sm" variant="secondary" onClick={() => setChange({ item: r, kind: "COUNTED", count: r.count })}>Count again</Button>
-              <Button size="sm" variant="secondary" onClick={() => setChange({ item: r, kind: "TAKEN_OUT", count: r.count })}>Take out</Button>
+              {r.kind === "HAND" && <Button size="sm" loading={busy === r.id} onClick={() => useOne(r)}>Use 1</Button>}
+              <Button size="sm" variant="secondary" onClick={() => setChange({ item: r, count: r.count })}>Count again</Button>
             </div>
           ) }] : []),
         ]}
@@ -142,95 +146,26 @@ function Counts({ branchId, onPick }: { branchId: string; onPick: (id: string) =
   );
 }
 
-function ChangeModal({ branchId, branchName, item, kind, count, onClose, onDone }: { branchId: string; branchName: string; item: any; kind: "COUNTED" | "TAKEN_OUT"; count: number; onClose: () => void; onDone: () => void }) {
-  const [qty, setQty] = useState(kind === "COUNTED" ? String(Math.max(0, count)) : "");
-  const [reason, setReason] = useState(kind === "COUNTED" ? "We counted them" : "");
+function ChangeModal({ branchId, branchName, item, count, onClose, onDone }: { branchId: string; branchName: string; item: any; count: number; onClose: () => void; onDone: () => void }) {
+  const [qty, setQty] = useState(String(Math.max(0, count)));
+  const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const save = async () => {
     setBusy(true);
     try {
-      await api("/supplies/change", { body: { branchId, itemId: item.id, kind, qty: Number(qty), reason } });
+      await api("/supplies/change", { body: { branchId, itemId: item.id, kind: "COUNTED", qty: Number(qty), reason } });
       toast.ok("Saved.");
       onDone();
     } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
   };
   return (
-    <Modal open onClose={onClose} title={`${kind === "COUNTED" ? "Count again" : "Take out"}: ${item.name}`} footer={<><Button variant="secondary" onClick={onClose}>Close</Button><Button loading={busy} onClick={save} disabled={qty === ""}>Save</Button></>}>
-      <p className="mb-3 text-sm text-slate-600 dark:text-slate-300">{branchName} has <b>{count}</b> now (the system count).</p>
+    <Modal open onClose={onClose} title={`Count again: ${item.name}`} footer={<><Button variant="secondary" onClick={onClose}>Close</Button><Button loading={busy} onClick={save} disabled={qty === ""}>Save</Button></>}>
+      <p className="mb-3 text-sm text-slate-600 dark:text-slate-300">The system says {branchName} has <b>{count}</b>. Count them and type the real number.</p>
       <div className="grid gap-3">
-        <Field label={kind === "COUNTED" ? "How many do you really have?" : "How many do you take out?"}><Input inputMode="numeric" autoFocus value={qty} onChange={(e) => setQty(e.target.value.replace(/\D/g, ""))} /></Field>
-        <Field label="Reason" hint={kind === "TAKEN_OUT" ? "For example: broken, lost, used for something else." : undefined}><Input value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+        <Field label="How many do you really have?"><Input inputMode="numeric" autoFocus value={qty} onChange={(e) => setQty(e.target.value.replace(/\D/g, ""))} /></Field>
+        <Field label="Note (optional)" hint="For example: weekly count, some were broken."><Input value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
       </div>
-    </Modal>
-  );
-}
-
-// ---------- Sent by the owner ----------
-
-function Sends({ branchId }: { branchId: string }) {
-  const { date } = useApp();
-  const { data } = useSWR(`/supplies/sends${branchId ? `?branchId=${branchId}` : ""}`, fetcher);
-  const mutate = useRefresh();
-  const [got, setGot] = useState<any>(null);
-  const [busy, setBusy] = useState(false);
-  const toast = useToast();
-  const cancel = async (id: string) => {
-    setBusy(true);
-    try { await api(`/supplies/sends/${id}/cancel`, { body: {} }); toast.ok("Cancelled."); mutate(); } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
-  };
-  return (
-    <>
-      <DataTable
-        id="supplies-sends"
-        rows={data?.sends}
-        search={{ placeholder: "Branch, supply or person" }}
-        empty={<Empty icon={<Send className="h-8 w-8" />} title="Nothing sent yet" />}
-        columns={[
-          { key: "when", label: "Sent", mobile: "sub", sort: (r: any) => r.sentAt, render: (r: any) => <span className="whitespace-nowrap">{date(r.sentAt, true)}</span> },
-          { key: "branch", label: "To branch", mobile: "title", canHide: false, sort: (r: any) => r.branchName, text: (r: any) => `${r.branchName} ${linesText(r.lines)} ${r.sentByName} ${r.gotByName ?? ""}`, render: (r: any) => <span className="font-semibold">{r.branchName}</span> },
-          { key: "what", label: "What", render: (r: any) => <span className="block min-w-48 whitespace-normal">{linesText(r.lines)}</span> },
-          { key: "state", label: "State", sort: (r: any) => r.status, render: (r: any) => <Badge color={SEND[r.status]?.color}>{SEND[r.status]?.label ?? r.status}</Badge> },
-          { key: "who", label: "Who", render: (r: any) => <span className="text-xs">By {r.sentByName}{r.gotByName && <><br />Got by {r.gotByName}, {date(r.gotAt, true)}</>}{r.note && <><br /><span className="text-slate-500">{r.note}</span></>}{r.gotNote && <><br /><span className="text-amber-600">{r.gotNote}</span></>}</span> },
-          { key: "do", label: "", render: (r: any) => r.status !== "ON_THE_WAY" ? (r.status === "GOT" && r.lines.some((l: Line) => l.got !== l.qty) ? <span className="text-xs text-amber-600">Got: {linesText(r.lines, "got")}</span> : null) : (
-            <div className="flex justify-end gap-2">
-              {data.canReceive && <Button size="sm" variant="success" icon={<PackageCheck className="h-4 w-4" />} onClick={() => setGot(r)}>We got them</Button>}
-              {data.canSend && <Button size="sm" variant="secondary" loading={busy} onClick={() => cancel(r.id)}>Cancel</Button>}
-            </div>
-          ) },
-        ]}
-      />
-      {got && <GotModal send={got} onClose={() => setGot(null)} onDone={() => { setGot(null); mutate(); }} />}
-    </>
-  );
-}
-
-function GotModal({ send, onClose, onDone }: { send: any; onClose: () => void; onDone: () => void }) {
-  const [got, setGot] = useState<Record<string, string>>(Object.fromEntries(send.lines.map((l: Line) => [l.itemId, String(l.qty)])));
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  const toast = useToast();
-  const different = send.lines.some((l: Line) => Number(got[l.itemId] || 0) !== l.qty);
-  const save = async () => {
-    setBusy(true);
-    try {
-      await api(`/supplies/sends/${send.id}/got`, { body: { got: send.lines.map((l: Line) => ({ itemId: l.itemId, qty: Number(got[l.itemId] || 0) })), note } });
-      toast.ok("Saved. Your counts went up.");
-      onDone();
-    } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
-  };
-  return (
-    <Modal open onClose={onClose} title="We got the supplies" footer={<><Button variant="secondary" onClick={onClose}>Close</Button><Button variant="success" loading={busy} onClick={save}>Save</Button></>}>
-      <p className="mb-3 text-sm">Count what came. If a number is different, change it and write why.</p>
-      <div className="space-y-2">
-        {send.lines.map((l: Line) => (
-          <div key={l.itemId} className="grid grid-cols-[1fr_100px] items-center gap-2">
-            <span className="text-sm">{l.name} <span className="text-xs text-slate-500">(sent {l.qty})</span></span>
-            <Input aria-label={`${l.name} we got`} inputMode="numeric" value={got[l.itemId]} onChange={(e) => setGot({ ...got, [l.itemId]: e.target.value.replace(/\D/g, "") })} />
-          </div>
-        ))}
-      </div>
-      <Field label={different ? "Why are the numbers different? (needed)" : "Note (optional)"} className="mt-3"><Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
     </Modal>
   );
 }
@@ -260,7 +195,7 @@ function Asks({ branchId, onGive }: { branchId: string; onGive: (a: any) => void
           { key: "state", label: "State", sort: (r: any) => r.status, render: (r: any) => <span className="text-xs"><Badge color={ASK[r.status]?.color}>{ASK[r.status]?.label ?? r.status}</Badge>{r.answerNote && <span className="block text-slate-500">{r.answerNote}</span>}</span> },
           { key: "do", label: "", render: (r: any) => r.status === "WAITING" && data.canAnswer ? (
             <div className="flex justify-end gap-2">
-              <Button size="sm" onClick={() => onGive(r)}>Give these</Button>
+              <Button size="sm" onClick={() => onGive(r)}>Send these</Button>
               <Button size="sm" variant="secondary" onClick={() => setNo(r)}>Say no</Button>
             </div>
           ) : null },
@@ -325,13 +260,13 @@ function GiveModal({ start, onClose }: { start: { branchId?: string; askId?: str
     setBusy(true);
     try {
       await api("/supplies/sends", { body: { branchId, askId: start.askId, note, lines: lines.filter((l) => Number(l.qty) > 0).map((l) => ({ itemId: l.itemId, qty: Number(l.qty) })) } });
-      toast.ok("Saved. The branch will press \"We got them\" when they come.");
+      toast.ok("Sent. The branch count went up.");
       await mutate();
       onClose();
     } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
   };
   return (
-    <Modal open onClose={onClose} title={start.askId ? "Give what the branch asked for" : "Give supplies to a branch"} footer={<><Button variant="secondary" onClick={onClose}>Close</Button><Button loading={busy} onClick={save} disabled={!branchId}>Send</Button></>}>
+    <Modal open onClose={onClose} title={start.askId ? "Send what the branch asked for" : "Send supplies to a branch"} footer={<><Button variant="secondary" onClick={onClose}>Close</Button><Button loading={busy} onClick={save} disabled={!branchId}>Send</Button></>}>
       {!items.length ? <Alert kind="warn">The supply list is empty. Add supplies first (Supply list tab).</Alert> : (
         <div className="space-y-3">
           <Field label="To branch">
@@ -342,7 +277,7 @@ function GiveModal({ start, onClose }: { start: { branchId?: string; askId?: str
           </Field>
           <LinesEditor lines={lines} onChange={setLines} items={items} />
           <Field label="Note (optional)"><Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
-          <p className="text-xs text-slate-500">The branch count goes up only when the branch says &quot;We got them&quot;.</p>
+          <p className="text-xs text-slate-500">The branch count goes up at once.</p>
         </div>
       )}
     </Modal>
@@ -419,6 +354,7 @@ function SupplyList() {
         empty={<Empty icon={<Boxes className="h-8 w-8" />} title="No supplies yet" text="Add the things each branch needs, like big bags, small bags, tape." action={<Button onClick={() => setEdit({})}>Add supply</Button>} />}
         columns={[
           { key: "name", label: "Name", mobile: "title", canHide: false, sort: (r: any) => r.name, text: (r: any) => r.name, render: (r: any) => <span className="font-semibold">{r.name}</span> },
+          { key: "kind", label: "Goes down", render: (r: any) => <Badge color={KIND[r.kind]?.color}>{KIND[r.kind]?.label}</Badge> },
           { key: "unit", label: "Unit", render: (r: any) => r.unit },
           { key: "low", label: "Alert when under", sort: (r: any) => r.lowAt, render: (r: any) => r.lowAt },
           { key: "active", label: "In use", render: (r: any) => (r.active ? <Badge color="green">Yes</Badge> : <Badge>No</Badge>) },
@@ -433,6 +369,7 @@ function SupplyList() {
 function ItemModal({ item, onClose, onDone }: { item: any; onClose: () => void; onDone: () => void }) {
   const [name, setName] = useState(item.name ?? "");
   const [unit, setUnit] = useState(item.unit ?? "piece");
+  const [kind, setKind] = useState<string>(item.kind ?? "");
   const [lowAt, setLowAt] = useState(String(item.lowAt ?? 20));
   const [active, setActive] = useState(item.active ?? true);
   const [busy, setBusy] = useState(false);
@@ -440,7 +377,8 @@ function ItemModal({ item, onClose, onDone }: { item: any; onClose: () => void; 
   const save = async () => {
     setBusy(true);
     try {
-      const body = { name, unit, lowAt: Number(lowAt), active };
+      if (!kind) { toast.error("Please pick how it goes down: per shipment or by hand."); return; }
+      const body = { name, unit, kind, lowAt: Number(lowAt), active };
       if (item.id) await api(`/supplies/items/${item.id}`, { method: "PATCH", body });
       else await api("/supplies/items", { body });
       toast.ok("Saved.");
@@ -451,6 +389,17 @@ function ItemModal({ item, onClose, onDone }: { item: any; onClose: () => void; 
     <Modal open onClose={onClose} title={item.id ? `Change ${item.name}` : "Add supply"} footer={<><Button variant="secondary" onClick={onClose}>Close</Button><Button loading={busy} onClick={save}>Save</Button></>}>
       <div className="grid gap-3">
         <Field label="Name"><Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Big bag" /></Field>
+        <div>
+          <div className="mb-1 text-sm font-medium">How does it go down?</div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {Object.entries(KIND).map(([k, v]) => (
+              <button key={k} type="button" onClick={() => setKind(k)} className={clsx("rounded-lg border-2 p-3 text-left text-sm transition", kind === k ? "border-brand bg-brand-50 dark:bg-slate-800" : "border-slate-200 dark:border-slate-700")}>
+                <div className="font-semibold">{v.label}</div>
+                <div className="text-xs text-slate-500">{v.help}</div>
+              </button>
+            ))}
+          </div>
+        </div>
         <Field label="Unit" hint="How you count it: piece, roll, pack..."><Input value={unit} onChange={(e) => setUnit(e.target.value)} /></Field>
         <Field label="Alert when a branch has less than" hint="The branch manager and the owner get an alert."><Input inputMode="numeric" value={lowAt} onChange={(e) => setLowAt(e.target.value.replace(/\D/g, ""))} /></Field>
         {item.id && <Checkbox checked={active} onChange={setActive} label="In use (turn off to hide it from lists; the history stays)" />}

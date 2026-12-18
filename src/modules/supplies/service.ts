@@ -7,14 +7,10 @@ import { addAlert } from "@/lib/alerts";
 import { fail } from "@/lib/api";
 import type { CurrentUser } from "@/lib/auth";
 
-export type MoveKind = "GOT" | "USED" | "TAKEN_OUT" | "COUNTED";
+export type MoveKind = "GOT" | "USED" | "USED_HAND" | "COUNTED";
 
-export const MOVE_LABEL: Record<MoveKind, string> = {
-  GOT: "Got from the owner",
-  USED: "Used for a shipment",
-  TAKEN_OUT: "Taken out",
-  COUNTED: "Counted again",
-};
+/** Two kinds of supplies. Per shipment: the worker picks it on the shipment form (bags). By hand: the manager presses "Use" (tape, pens). */
+export const ITEM_KINDS = ["SHIPMENT", "HAND"] as const;
 
 /** A list of things and how many, like [{ itemId, qty: 5 }]. The same thing twice is added together. */
 export const LinesSchema = z
@@ -24,6 +20,7 @@ export const LinesSchema = z
 /** One supply on the list (bags, tape...). */
 export const ItemSchema = z.object({
   name: z.string().trim().min(2, "Please type the name.").max(60, "The name is too long (60 letters max)."),
+  kind: z.enum(ITEM_KINDS, { message: "Please pick how this is used: per shipment or by hand." }),
   unit: z.string().trim().min(1, "Please type the unit, like piece or roll.").max(20, "The unit is too long (20 letters max)."),
   lowAt: z.coerce.number().int("Please type a whole number.").min(0, "The alert number cannot be below 0.").max(100000, "The alert number is too big."),
   active: z.boolean(),
@@ -31,7 +28,7 @@ export const ItemSchema = z.object({
 /** Changes to one supply: send only what changes. */
 export const ItemPatchSchema = ItemSchema.partial();
 /** A new supply. */
-export const NewItemSchema = ItemSchema.extend({ unit: ItemSchema.shape.unit.default("piece"), active: z.boolean().default(true) });
+export const NewItemSchema = ItemSchema.extend({ kind: ItemSchema.shape.kind.default("SHIPMENT"), unit: ItemSchema.shape.unit.default("piece"), active: z.boolean().default(true) });
 
 
 export function mergeLines(lines: { itemId: string; qty: number }[]) {
@@ -41,13 +38,15 @@ export function mergeLines(lines: { itemId: string; qty: number }[]) {
 }
 
 /** Check that every thing in the list exists and is in use. Returns the things by id. */
-export async function loadItems(ids: string[], tx: Prisma.TransactionClient = db) {
+export async function loadItems(ids: string[], tx: Prisma.TransactionClient = db, onlyKind?: "SHIPMENT" | "HAND") {
   const items = await tx.supplyItem.findMany({ where: { id: { in: ids } } });
   const map = new Map(items.map((i) => [i.id, i]));
   for (const id of ids) {
     const it = map.get(id);
     if (!it) fail(400, "A supply you picked does not exist any more. Please open the page again.");
     if (!it!.active) fail(400, `"${it!.name}" is not used any more. Please take it off the list.`);
+    if (onlyKind === "SHIPMENT" && it!.kind !== "SHIPMENT") fail(400, `"${it!.name}" is used by hand, not per shipment. Please take it off the shipment.`);
+    if (onlyKind === "HAND" && it!.kind !== "HAND") fail(400, `"${it!.name}" is used per shipment. Shipments take it off by themselves. Use "Count again" to fix the number.`);
   }
   return map;
 }
@@ -56,7 +55,7 @@ type Change = {
   itemId: string;
   branchId: string;
   kind: MoveKind;
-  /** + or - for GOT, USED, TAKEN_OUT. For COUNTED: the new real count. */
+  /** + or - for GOT, USED, USED_HAND. For COUNTED: the new real count. */
   qty: number;
   reason?: string;
   shipmentId?: string;
@@ -105,7 +104,7 @@ export async function alertLow(changes: { itemId: string; branchId: string; befo
 export async function takeForShipment(tx: Prisma.TransactionClient, user: CurrentUser, branchId: string, shipmentId: string, code: string, lines: { itemId: string; qty: number }[]) {
   const merged = mergeLines(lines);
   if (!merged.length) return [];
-  await loadItems(merged.map((l) => l.itemId), tx);
+  await loadItems(merged.map((l) => l.itemId), tx, "SHIPMENT");
   const out = [];
   for (const l of merged) out.push(await changeCount(tx, { itemId: l.itemId, branchId, kind: "USED", qty: -l.qty, reason: code, shipmentId, user }));
   return out;

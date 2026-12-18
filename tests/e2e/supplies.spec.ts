@@ -1,5 +1,5 @@
-// Branch supplies in a real browser: owner gives bags, the manager says "we got them",
-// the counter uses bags in a shipment and the count goes down.
+// Branch supplies in a real browser: owner sends bags (count goes up at once),
+// the counter uses bags in a shipment and the count goes down; tape goes down with "Use 1".
 import { test, expect, type Page } from "@playwright/test";
 import { loginAs, uniquePhone } from "./helpers";
 import { call, login, PHONES } from "../api/helpers";
@@ -7,7 +7,7 @@ import { call, login, PHONES } from "../api/helpers";
 /** The pop-up window with this title. */
 const popup = (p: Page, title: string | RegExp) => p.locator("div.card").filter({ has: p.getByRole("heading", { name: title }) });
 
-test("owner gives bags, manager gets them, counter uses them in a shipment", async ({ browser }) => {
+test("owner sends bags, counter uses them in a shipment, manager uses tape by hand", async ({ browser }) => {
   const name = `Big bag ${Date.now()}`;
   // Owner: add the supply and give 50 to Bole
   const owner = await loginAs(browser, "0911000001");
@@ -16,27 +16,27 @@ test("owner gives bags, manager gets them, counter uses them in a shipment", asy
   await owner.getByRole("button", { name: "Add supply" }).first().click();
   const add = popup(owner, "Add supply");
   await add.getByRole("textbox", { name: "Name" }).fill(name);
+  await add.getByRole("button", { name: /^Per shipment/ }).click();
   await add.getByRole("textbox", { name: /Alert when/ }).fill("5");
   await add.getByRole("button", { name: "Save" }).click();
   await owner.getByPlaceholder("Supply name").fill(name);
   await expect(owner.getByRole("table").getByText(name)).toBeVisible();
-  await owner.getByRole("button", { name: "Give supplies to a branch" }).click();
-  const give = popup(owner, "Give supplies to a branch");
+  await owner.getByRole("button", { name: "Send supplies to a branch" }).click();
+  const give = popup(owner, "Send supplies to a branch");
   await give.getByRole("combobox", { name: "To branch" }).selectOption({ label: "Bole" });
   await give.getByRole("combobox", { name: "Supply" }).selectOption({ label: `${name} (piece)` });
   await give.getByRole("textbox", { name: "How many" }).fill("50");
   await give.getByRole("button", { name: "Send", exact: true }).click();
-  await expect(owner.getByText(/will press "We got them"/)).toBeVisible();
+  await expect(owner.getByText("Sent. The branch count went up.")).toBeVisible();
 
-  // Manager: we got them
+  // Manager: the count is already 50. Tape (by hand) goes down with "Use 1".
   const manager = await loginAs(browser, "0911000010");
   await manager.goto("/supplies");
-  await manager.getByRole("button", { name: "Sent by the owner" }).click();
-  const row = manager.getByRole("row").filter({ hasText: name });
-  await row.getByRole("button", { name: "We got them" }).click();
-  await popup(manager, "We got the supplies").getByRole("button", { name: "Save" }).click();
-  await expect(manager.getByText("Saved. Your counts went up.")).toBeVisible();
-  await manager.getByRole("button", { name: "How many we have" }).click();
+  await manager.getByPlaceholder("Supply name").fill("Packing tape");
+  const tape = manager.getByRole("row").filter({ hasText: "Packing tape" });
+  const before = Number((await tape.getByRole("cell").nth(1).innerText()).match(/-?\d+/)![0]);
+  await tape.getByRole("button", { name: "Use 1" }).click();
+  await expect(manager.getByText(`Packing tape: ${before - 1} left.`)).toBeVisible();
   await manager.getByPlaceholder("Supply name").fill(name);
   await expect(manager.getByRole("row").filter({ hasText: name })).toContainText("50");
 

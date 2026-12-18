@@ -11,7 +11,7 @@ export const GET = route({ perm: "shipments.create" }, async ({ user }) => {
     db.paymentType.findMany({ where: { active: true }, orderBy: [{ kind: "asc" }, { name: "asc" }] }),
     getSettings(),
     getFeatures(),
-    db.supplyItem.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true, unit: true } }),
+    db.supplyItem.findMany({ where: { active: true, kind: "SHIPMENT" }, orderBy: { name: "asc" }, select: { id: true, name: true, unit: true } }),
   ]);
   return {
     branches,
