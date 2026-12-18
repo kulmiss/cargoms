@@ -42,6 +42,13 @@ export const PERMISSION_GROUPS: PermGroup[] = [
     ],
   },
   {
+    group: "Damage",
+    perms: [
+      { key: "damage.report", label: "Report damaged items (with photos)" },
+      { key: "damage.decide", label: "Decide what to do with damaged items" },
+    ],
+  },
+  {
     group: "Branch supplies",
     perms: [
       { key: "supplies.view", label: "See branch supplies (bags, tape...)" },
@@ -91,7 +98,7 @@ export const ALL_PERMISSIONS = PERMISSION_GROUPS.flatMap((g) => g.perms.map((p) 
 
 const COUNTER = [
   "shipments.view", "shipments.create", "shipments.edit", "payments.take",
-  "customers.view", "batches.view", "scan.do", "pickup.do", "messages.resend",
+  "customers.view", "batches.view", "scan.do", "pickup.do", "messages.resend", "damage.report",
 ];
 
 const MANAGER = [
@@ -125,6 +132,7 @@ export const NEEDS: Record<string, string[]> = {
   "payments.take": ["shipments.view"],
   "customers.edit": ["customers.view"],
   "requests.ask": ["shipments.view"],
+  "damage.report": ["shipments.view"],
   "messages.resend": ["shipments.view"],
   "reports.export": ["reports.view"],
   "users.manage": ["users.view"],
@@ -154,7 +162,7 @@ export const missingFrom = (perms: string[], mine: string[]) => perms.filter((p)
 
 // Company-wide rights: they change things for every branch (branches, prices, settings, roles, feature switches)
 // or decide money of every branch (refunds). Only a role that sees all branches can have them.
-export const COMPANY_PERMS = ["branches.manage", "countries.manage", "prices.manage", "settings.manage", "roles.manage", "features.manage", "requests.decide", "supplies.send", "supplies.items"];
+export const COMPANY_PERMS = ["branches.manage", "countries.manage", "prices.manage", "settings.manage", "roles.manage", "features.manage", "requests.decide", "damage.decide", "supplies.send", "supplies.items"];
 
 /** The rights a role really has. A one-branch role never gets company-wide rights (also old roles saved before this rule). */
 export function usablePermissions(role: { permissions: string[]; allBranches: boolean; isSuperAdmin: boolean }) {

@@ -34,6 +34,7 @@ export const FEATURES: FeatureDef[] = [
 
   { key: "pickup", name: "Pick up", description: "Give items to the receiver after the ID check.", needs: ["shipments"] },
   { key: "requests", name: "Refunds and returns", description: "Branches ask, the owner says yes or no.", needs: ["shipments"] },
+  { key: "damage", name: "Damage reports", description: "Workers report damaged boxes with photos. The owner decides what to do.", needs: ["shipments"] },
   { key: "not_picked_up", name: "Not picked up items", description: "Finds items left too long at the branch.", needs: ["pickup"] },
 
   { key: "messages", name: "WhatsApp and SMS", description: "Send messages to customers (Twilio).", needs: ["shipments"] },

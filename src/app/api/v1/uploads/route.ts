@@ -2,12 +2,13 @@ import { route, query, fail } from "@/lib/api";
 import { can } from "@/lib/auth";
 import { saveFile, MAX_UPLOAD, sniffImage } from "@/lib/storage";
 
-// Upload one photo (payment proof, item photo, air waybill, or the company logo).
+// Upload one photo (payment proof, item photo, air waybill, damage photo, or the company logo).
 // We look at the file itself to see what it is. We do not trust the name or the type the browser sends.
 const FOLDERS: Record<string, string[]> = {
   proof: ["payments.take", "shipments.create", "pickup.do", "trips.drive", "batches.manage"],
   items: ["shipments.create", "shipments.edit"],
   branding: ["settings.manage"],
+  damage: ["damage.report"],
 };
 
 export const POST = route({}, async ({ req, user }) => {

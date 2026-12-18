@@ -323,6 +323,7 @@ model Shipment {
   scans          Scan[]
   messages       MessageLog[]
   requests       OwnerRequest[]
+  damages        DamageReport[]
 
   @@index([originBranchId, createdAt])
   @@index([destBranchId, status])
@@ -442,6 +443,36 @@ model Batch {
   @@index([toCityId, status])
   @@index([driverOutId])
   @@index([driverInId])
+}
+
+// ---------- Damage reports ----------
+// A worker sees damage on one or more boxes and reports it, with photos.
+// The owner decides: pay the customer, fix it, or no action. The item can still be picked up.
+
+model DamageReport {
+  id             String    @id @default(cuid())
+  shipmentId     String
+  shipment       Shipment  @relation(fields: [shipmentId], references: [id])
+  branchId       String // the branch of the worker who reported it
+  boxNumbers     Int[] // which boxes are damaged (1, 2, 3...)
+  note           String // what is wrong
+  photos         String[] // 1 to 4 photos
+  step           String // the item step when it was seen (SAVED, ARRIVED, READY...)
+  status         String    @default("WAITING") // WAITING, DONE
+  decision       String? // PAY, FIX, NOTHING
+  amount         Decimal?  @db.Decimal(14, 2) // money to give the customer (only for PAY)
+  currency       String?
+  answerNote     String    @default("")
+  reportedById   String
+  reportedByName String
+  answeredBy     String?
+  createdAt      DateTime  @default(now())
+  answeredAt     DateTime?
+
+  @@index([status, createdAt])
+  @@index([branchId, createdAt])
+  @@index([shipmentId])
+  @@index([createdAt])
 }
 
 // ---------- Owner requests (refunds, returns, not picked up) ----------

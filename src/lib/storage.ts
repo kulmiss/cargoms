@@ -64,7 +64,7 @@ function startsWithSvgTag(t: string) {
 /** Is this one of our own uploaded files? (For links saved with payments and boxes.) */
 export function isOurFile(url: string | null | undefined) {
   if (!url) return true;
-  if (/^\/api\/v1\/files\/(proof|items|branding)\/[\w./-]+$/.test(url) && !url.includes("..")) return true;
+  if (/^\/api\/v1\/files\/(proof|items|branding|damage)\/[\w./-]+$/.test(url) && !url.includes("..")) return true;
   const base = process.env.S3_PUBLIC_URL?.replace(/\/$/, "");
   return !!base && url.startsWith(base + "/") && !url.includes("..");
 }
@@ -90,7 +90,7 @@ export function cleanFileName(name: string) {
   const parts = name.split("/");
   if (name.includes("\\") || name.includes("\0") || parts.length < 2) return null;
   if (parts.some((p) => p === "" || p === "." || p === "..")) return null;
-  if (!["proof", "items", "branding"].includes(parts[0])) return null;
+  if (!["proof", "items", "branding", "damage"].includes(parts[0])) return null;
   return parts.join("/");
 }
 
