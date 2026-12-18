@@ -579,7 +579,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         "Take 1 to 4 photos. Press \"Send report\".",
       ] },
       { p: "The owner gets an alert and decides: pay the customer, fix it, or no action. You get an alert with the answer." },
-      { tip: "The item is not stopped. The receiver can still pick it up. At pick up, show the damage to the receiver first." },
+      { tip: "This report does not stop the item. All work goes on as normal. At pick up, show the damage to the receiver first." },
     ],
   },
   {
