@@ -61,7 +61,7 @@ export default function DamagePage() {
             <div className="flex gap-1">{r.photos.map((u: string, i: number) => <button key={u} onClick={() => setPhoto(u)} aria-label={`See photo ${i + 1} of ${r.shipment.code}`}><img src={u} alt="" className="h-10 w-10 rounded object-cover" /></button>)}</div>
           ) },
           { key: "step", label: "Item step now", hidden: true, render: (r: any) => <StatusBadge status={r.shipment.status} /> },
-          { key: "branch", label: "Reported by", sort: true, render: (r: any) => <span className="text-xs"><span className="block">{r.branchName}</span><span className="text-slate-500">{r.reportedByName}</span></span> },
+          { key: "branch", label: "Reported by", render: (r: any) => <span className="text-xs"><span className="block">{r.branchName}</span><span className="text-slate-500">{r.reportedByName}</span></span> },
           { key: "when", label: "When", sort: true, render: (r: any) => <span className="whitespace-nowrap">{date(r.createdAt, true)}</span> },
           { key: "answer", label: "Owner answer", sort: true, render: (r: any) => r.status === "WAITING" && data?.canDecide ? <Button size="sm" onClick={() => setAnswer(r)}>Decide</Button> : (
             <span className="text-xs"><DecisionBadge r={r} />{r.status === "DONE" && <span className="block text-slate-500">by {r.answeredBy}{r.answerNote && ` — ${r.answerNote}`}</span>}</span>

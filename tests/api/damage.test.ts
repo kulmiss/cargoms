@@ -175,7 +175,7 @@ describe("Damage: list, filters and report", () => {
     expect((await call(owner, "GET", "/damage?status=BAD")).status).toBe(400);
     expect((await call(owner, "GET", "/damage?decision=BAD")).status).toBe(400);
     expect((await call(owner, "GET", "/damage?page=1&sort=hack")).status).toBe(400);
-    for (const sort of ["code", "when", "answer", "branch"]) expect((await call(owner, "GET", `/damage?page=1&sort=${sort}&order=asc`)).status).toBe(200);
+    for (const sort of ["code", "when", "answer"]) expect((await call(owner, "GET", `/damage?page=1&sort=${sort}&order=asc`)).status).toBe(200);
   });
 
   it("the Damage report counts per branch", async () => {

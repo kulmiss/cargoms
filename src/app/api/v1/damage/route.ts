@@ -32,18 +32,27 @@ export const GET = route({ perm: ["damage.report", "damage.decide"], feature: "d
   if (s) {
     const branchIds = (await db.branch.findMany({ where: { name: { contains: s, mode: "insensitive" } }, select: { id: true } })).map((b) => b.id);
     const digits = searchDigits(s);
-    const person = (field: "sender" | "receiver"): Prisma.DamageReportWhereInput[] => [
-      { shipment: { [`${field}Name`]: { contains: s, mode: "insensitive" } } },
-      ...(digits.length >= 3 ? [{ shipment: { [field]: { phone: { contains: digits } } } }] : []),
-    ];
+    // Phones live on the customer. Speed: find the people first (indexed), then their items.
+    // If very many people match, use the slow way (always right). Same as the Shipments search.
+    let byPhone: Prisma.DamageReportWhereInput[] = [];
+    if (digits.length >= 3) {
+      const LIMIT = 2000;
+      const person: Prisma.CustomerWhereInput = { phone: { contains: digits } };
+      const people = (await db.customer.findMany({ where: person, select: { id: true }, take: LIMIT + 1 })).map((c) => c.id);
+      byPhone = people.length > LIMIT
+        ? [{ shipment: { sender: person } }, { shipment: { receiver: person } }]
+        : people.length ? [{ shipment: { OR: [{ senderId: { in: people } }, { receiverId: { in: people } }] } }] : [];
+    }
     and.push({ OR: [
       { shipment: { code: { contains: s.toUpperCase() } } }, { note: { contains: s, mode: "insensitive" } }, { reportedByName: { contains: s, mode: "insensitive" } },
-      ...(branchIds.length ? [{ branchId: { in: branchIds } }] : []), ...person("sender"), ...person("receiver"),
+      ...(branchIds.length ? [{ branchId: { in: branchIds } }] : []),
+      { shipment: { senderName: { contains: s, mode: "insensitive" } } }, { shipment: { receiverName: { contains: s, mode: "insensitive" } } },
+      ...byPhone,
     ] });
   }
   const where: Prisma.DamageReportWhereInput = { AND: and };
   const pg = pageArgs<Prisma.DamageReportOrderByWithRelationInput>(q, {
-    code: (d) => ({ shipment: { code: d } }), when: (d) => ({ createdAt: d }), answer: (d) => ({ status: d }), branch: (d) => ({ branchId: d }),
+    code: (d) => ({ shipment: { code: d } }), when: (d) => ({ createdAt: d }), answer: (d) => ({ status: d }),
   });
   const [rows, total, waiting] = await Promise.all([
     db.damageReport.findMany({

@@ -37,7 +37,9 @@ export const NewItemSchema = ItemSchema.extend({ unit: ItemSchema.shape.unit.def
 export function mergeLines(lines: { itemId: string; qty: number }[]) {
   const m = new Map<string, number>();
   for (const l of lines) m.set(l.itemId, (m.get(l.itemId) ?? 0) + l.qty);
-  return [...m].map(([itemId, qty]) => ({ itemId, qty }));
+  // Always the same order (by id): two shipments that lock the same counts then wait for each other
+  // in line, instead of each holding one and waiting for the other (a "deadlock", which fails both).
+  return [...m].map(([itemId, qty]) => ({ itemId, qty })).sort((x, y) => (x.itemId < y.itemId ? -1 : x.itemId > y.itemId ? 1 : 0));
 }
 
 /** Check that every thing in the list exists and is in use. Returns the things by id. */

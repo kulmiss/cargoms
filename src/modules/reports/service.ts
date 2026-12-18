@@ -155,20 +155,21 @@ export async function buildReport(user: CurrentUser, input: ReportInput): Promis
   }
 
   if (meta.key === "damage") {
-    const list = await db.damageReport.findMany({
-      where: { createdAt: inRange, ...(r.branchId ? { branchId: r.branchId } : {}) },
-      select: { branchId: true, boxNumbers: true, status: true, decision: true, amount: true, currency: true },
-      take: 50000,
-    });
+    // Counted in the database (one row per branch, answer and money type), not row by row: fast with many reports.
+    const list = await db.$queryRaw<{ branchId: string; status: string; decision: string | null; currency: string | null; n: number; boxes: number; amount: Prisma.Decimal | null }[]>`
+      SELECT "branchId", status, decision, currency, count(*)::int AS n, coalesce(sum(cardinality("boxNumbers")), 0)::int AS boxes, sum(amount) AS amount
+      FROM "DamageReport"
+      WHERE "createdAt" >= ${r.start} AND "createdAt" < ${r.end} ${r.branchId ? Prisma.sql`AND "branchId" = ${r.branchId}` : Prisma.empty}
+      GROUP BY 1, 2, 3, 4`;
     const map = new Map<string, { branch: string; reports: number; boxes: number; waiting: number; pay: number; fix: number; nothing: number; money: Map<string, number> }>();
     for (const d of list) {
       const row = map.get(d.branchId) ?? { branch: bName(d.branchId), reports: 0, boxes: 0, waiting: 0, pay: 0, fix: 0, nothing: 0, money: new Map<string, number>() };
-      row.reports++;
-      row.boxes += d.boxNumbers.length;
-      if (d.status === "WAITING") row.waiting++;
-      else if (d.decision === "PAY") row.pay++;
-      else if (d.decision === "FIX") row.fix++;
-      else row.nothing++;
+      row.reports += d.n;
+      row.boxes += d.boxes;
+      if (d.status === "WAITING") row.waiting += d.n;
+      else if (d.decision === "PAY") row.pay += d.n;
+      else if (d.decision === "FIX") row.fix += d.n;
+      else row.nothing += d.n;
       if (d.decision === "PAY" && d.amount != null && d.currency) row.money.set(d.currency, round2((row.money.get(d.currency) ?? 0) + toNum(d.amount)));
       map.set(d.branchId, row);
     }
