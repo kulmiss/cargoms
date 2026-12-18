@@ -26,6 +26,7 @@ export const shipmentInclude = {
   batch: { select: { id: true, code: true, flightNumber: true, status: true } },
   messages: { orderBy: { createdAt: "asc" }, select: { id: true, kind: true, to: true, status: true, channel: true, createdAt: true, sentAt: true, error: true } },
   requests: { orderBy: { createdAt: "desc" } },
+  damages: { orderBy: { createdAt: "desc" } },
 } satisfies Prisma.ShipmentInclude;
 
 export type FullShipment = Prisma.ShipmentGetPayload<{ include: typeof shipmentInclude }>;
@@ -188,6 +189,7 @@ export function publicShipment(s: FullShipment) {
     boxes: s.boxes.map((b) => ({ ...b, price: toNum(b.price), declaredValue: toNum(b.declaredValue), weightKg: b.weightKg == null ? null : toNum(b.weightKg) })),
     payments: s.payments.map((p) => ({ ...p, amount: toNum(p.amount) })),
     requests: s.requests.map((r) => ({ ...r, amount: r.amount == null ? null : toNum(r.amount) })),
+    damages: s.damages.map((r) => ({ ...r, amount: r.amount == null ? null : toNum(r.amount) })),
   };
 }
 

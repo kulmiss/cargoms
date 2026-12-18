@@ -46,7 +46,7 @@
 - Q10: Each airport batch stores flight number and air waybill number.
 - Q11: Record airline cost per batch to see profit per route.
 - Q12: Arrival confirmed twice: airport staff scan at terminal, branch scans on receipt.
-- Q13: No claims record for lost/damaged items.
+- Q13: (changed 18 Dec 2026) Damage reports: workers with the "Report damaged items" right report damaged boxes (one or many) with 1 to 4 photos, any time before pick up. No levels. The owner decides: pay the customer (amount only written down, not in the money check), fix it, or no action. The item is not stopped. No SMS to customers, not on the public tracking page. A Damage page with filters, and a Damage report per branch.
 - Q14: Someone else may collect only if receiver approves (SMS reply or call); ID checked only.
 - Rule: Very easy English everywhere, in chat and in the system (buttons, SMS, help).
 - Q15: Worker only checks the ID. Nothing about the ID is recorded.

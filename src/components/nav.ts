@@ -1,4 +1,4 @@
-import { Home, PackagePlus, Package, HandHelping, ScanLine, PlaneLanding, Plane, Wallet, Users, MessageSquare, BarChart3, ShieldAlert, ScrollText, Building2, Tags, UserCog, KeyRound, Settings, ToggleRight, Inbox, Bell, Truck, BookOpen, Radio, Boxes } from "lucide-react";
+import { Home, PackagePlus, Package, HandHelping, ScanLine, PlaneLanding, Plane, Wallet, Users, MessageSquare, BarChart3, ShieldAlert, ScrollText, Building2, Tags, UserCog, KeyRound, Settings, ToggleRight, Inbox, Bell, AlertTriangle, Truck, BookOpen, Radio, Boxes } from "lucide-react";
 
 export type NavItem = { href: string; label: string; icon: typeof Home; perm?: string | string[]; feature?: string; key?: string };
 export type NavGroup = { label: string; items: NavItem[] };
@@ -13,6 +13,7 @@ export const NAV: NavGroup[] = [
       { href: "/shipments", label: "Shipments", icon: Package, perm: "shipments.view" },
       { href: "/pickup", label: "Pick up", icon: HandHelping, perm: "pickup.do", feature: "pickup" },
       { href: "/customers", label: "Customers", icon: Users, perm: "customers.view", feature: "customers" },
+      { href: "/damage", label: "Damage", icon: AlertTriangle, perm: ["damage.report", "damage.decide"], feature: "damage" },
     ],
   },
   {

@@ -1,13 +1,14 @@
 "use client";
 import { useState } from "react";
 import useSWR from "swr";
-import { Printer, Pencil, XCircle, Wallet, Send, ArrowRight, Image as ImageIcon } from "lucide-react";
+import { Printer, Pencil, XCircle, Wallet, Send, ArrowRight, AlertTriangle, Image as ImageIcon } from "lucide-react";
 import { api, fetcher } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { formatMoney } from "@/lib/money";
 import { SHIPMENT_STATUS } from "@/lib/status";
 import { Alert, Badge, Button, Field, Input, Modal, Select, SidePanel, Skeleton, Textarea, clsx, useToast } from "@/components/ui";
 import { PhotoPick } from "./new-form";
+import { ReportDamage, DamageOnShipment, DAMAGE_CLOSED } from "@/modules/damage/ui";
 
 export function StatusBadge({ status, late, notPickedUp }: { status: string; late?: boolean; notPickedUp?: boolean }) {
   const s = SHIPMENT_STATUS[status] ?? { label: status, color: "gray" as const };
@@ -28,6 +29,7 @@ export function ShipmentPanel({ id, onClose, onChanged, actions }: { id: string;
   const [pay, setPay] = useState(false);
   const [photo, setPhoto] = useState<string | null>(null);
   const [ask, setAsk] = useState(false);
+  const [damage, setDamage] = useState(false);
   const s = data?.shipment;
   const reload = () => { mutate(); onChanged?.(); };
   const editable = s && (s.status === "SAVED" || s.status === "IN_BATCH");
@@ -52,12 +54,14 @@ export function ShipmentPanel({ id, onClose, onChanged, actions }: { id: string;
           {due > 0 && can("payments.take") && payHere && !["CANCELLED", "RETURNED"].includes(s.status) && <Button size="sm" icon={<Wallet className="h-4 w-4" />} onClick={() => setPay(true)}>Take payment</Button>}
           {editable && can("shipments.cancel") && <Button variant="danger" size="sm" icon={<XCircle className="h-4 w-4" />} onClick={() => setCancel(true)}>Cancel</Button>}
           {on("requests") && can("requests.ask") && !["CANCELLED", "RETURNED", "PICKED_UP"].includes(s.status) && <Button variant="secondary" size="sm" onClick={() => setAsk(true)}>Ask owner</Button>}
+          {on("damage") && can("damage.report") && !DAMAGE_CLOSED.includes(s.status) && <Button variant="secondary" size="sm" icon={<AlertTriangle className="h-4 w-4" />} onClick={() => setDamage(true)}>Report damage</Button>}
         </>
       )}>
       {!s ? <Skeleton rows={6} /> : (
         <div className="space-y-5 text-sm">
           {s.warnings?.length > 0 && <Alert kind="warn">{s.warnings.map((w: string) => <div key={w}>{w}</div>)}</Alert>}
           {s.status === "CANCELLED" && <Alert kind="danger">Cancelled: {s.cancelReason}</Alert>}
+          {on("damage") && s.damages?.length > 0 && <Alert kind="danger">This item has a damage report. See &quot;Damage&quot; below.</Alert>}
           <div className="flex items-center gap-3 rounded-lg bg-slate-50 p-3 dark:bg-slate-800/50">
             <div className="min-w-0 flex-1"><div className="text-xs text-slate-500">From</div><div className="truncate font-medium">{s.originBranch.name}</div><div className="text-xs text-slate-500">{s.originBranch.city.name}</div></div>
             <ArrowRight className="h-5 w-5 shrink-0 text-slate-400" />
@@ -88,6 +92,8 @@ export function ShipmentPanel({ id, onClose, onChanged, actions }: { id: string;
               ))}
             </div>
           </div>
+
+          {on("damage") && <DamageOnShipment s={s} onPhoto={setPhoto} />}
 
           <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
             <div className="flex justify-between"><span className="text-slate-500">Price</span><span>{formatMoney(s.subtotal, s.currency)}</span></div>
@@ -137,6 +143,7 @@ export function ShipmentPanel({ id, onClose, onChanged, actions }: { id: string;
       {edit && s && <EditShipment s={s} onClose={() => setEdit(false)} onSaved={() => { setEdit(false); reload(); }} />}
       {cancel && s && <CancelShipment s={s} onClose={() => setCancel(false)} onDone={() => { setCancel(false); reload(); }} />}
       {pay && s && <TakePayment s={s} due={due} onClose={() => setPay(false)} onDone={() => { setPay(false); reload(); }} />}
+      {damage && s && <ReportDamage s={s} onClose={() => setDamage(false)} onDone={() => { setDamage(false); reload(); }} />}
       {ask && s && <AskOwner s={s} onClose={() => setAsk(false)} onDone={() => { setAsk(false); reload(); }} />}
       <Modal open={!!photo} onClose={() => setPhoto(null)} title="Photo" wide>{photo && <img src={photo} alt="" className="mx-auto max-h-[70vh] rounded" />}</Modal>
     </SidePanel>
