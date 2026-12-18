@@ -112,9 +112,10 @@ async function assignDemoDrivers() {
 /** A few branch supplies (bags, tape) with counts, so the Branch supplies page is not empty in the demo. */
 async function seedSupplies(branches: Record<string, string>) {
   const list = [
-    { name: "Big bag", unit: "piece", lowAt: 20 },
-    { name: "Small bag", unit: "piece", lowAt: 30 },
-    { name: "Packing tape", unit: "roll", lowAt: 5 },
+    { name: "Big bag", unit: "piece", kind: "SHIPMENT", lowAt: 20 },
+    { name: "Small bag", unit: "piece", kind: "SHIPMENT", lowAt: 30 },
+    { name: "Packing tape", unit: "roll", kind: "HAND", lowAt: 5 },
+    { name: "Sticker paper", unit: "roll", kind: "HAND", lowAt: 3 },
   ];
   const ids = Object.values(branches);
   for (const [n, it] of list.entries()) {

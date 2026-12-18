@@ -519,13 +519,14 @@ model RequestStat {
 }
 
 // ---------- Branch supplies (bags, tape, sticker paper...) ----------
-// Only counts, no prices. The owner gives supplies to branches; the branch says "we got them".
+// Only counts, no prices. The owner sends supplies to branches; the branch count goes up at once.
 // Shipments use supplies (stock goes down by itself). Every change is a SupplyMove (history).
 
 model SupplyItem {
   id        String        @id @default(cuid())
   name      String        @unique
   unit      String        @default("piece") // piece, roll, pack...
+  kind      String        @default("SHIPMENT") // SHIPMENT = used per shipment (bags), HAND = used by hand (tape, pens)
   lowAt     Int           @default(10) // alert when a branch has fewer than this
   active    Boolean       @default(true)
   createdAt DateTime      @default(now())
@@ -545,7 +546,7 @@ model SupplyStock {
   @@index([branchId])
 }
 
-// One change of a count. kind: GOT (from owner), USED (by a shipment), TAKEN_OUT (lost, broken...), COUNTED (count fixed)
+// One change of a count. kind: GOT (sent by owner), USED (by a shipment), USED_HAND ("Use" button), TAKEN_OUT (old), COUNTED (count fixed)
 model SupplyMove {
   id         String     @id @default(cuid())
   itemId     String
@@ -566,7 +567,7 @@ model SupplyMove {
   @@index([shipmentId])
 }
 
-// The owner gives supplies to a branch. The count goes up only when the branch says "we got them".
+// The owner sends supplies to a branch. The count goes up at once (status GOT). ON_THE_WAY is only in old data.
 model SupplySend {
   id         String    @id @default(cuid())
   branchId   String

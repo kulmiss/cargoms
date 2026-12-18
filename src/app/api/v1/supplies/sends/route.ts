@@ -5,9 +5,9 @@ import { db } from "@/lib/db";
 import { can } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
 import { addAlert } from "@/lib/alerts";
-import { LinesSchema, loadItems, mergeLines, readLines } from "@/modules/supplies/service";
+import { LinesSchema, changeCount, loadItems, mergeLines, readLines } from "@/modules/supplies/service";
 
-// Supplies the owner gives to branches. A one-branch worker sees only their own branch.
+// Supplies the owner sent to branches. A one-branch worker sees only their own branch.
 export const GET = route({ perm: "supplies.view", feature: "supplies" }, async ({ req, user }) => {
   const q = query(req);
   const where: Prisma.SupplySendWhereInput = {};
@@ -25,7 +25,6 @@ export const GET = route({ perm: "supplies.view", feature: "supplies" }, async (
   return {
     sends: rows.map((r) => ({ ...r, branchName: bn[r.branchId] ?? "", lines: readLines(r.lines).map((l) => ({ ...l, name: it[l.itemId]?.name ?? "?", unit: it[l.itemId]?.unit ?? "" })) })),
     canSend: can(user, "supplies.send"),
-    canReceive: can(user, "supplies.receive"),
   };
 });
 
@@ -36,7 +35,7 @@ const Schema = z.object({
   askId: z.string().optional(), // when this answers a branch's ask
 });
 
-// The owner gives supplies to a branch. The branch count goes up only when the branch says "we got them".
+// The owner sends supplies to a branch. The branch count goes up at once.
 export const POST = route({ perm: "supplies.send", feature: "supplies" }, async ({ req, user }) => {
   const d = await body(req, Schema);
   const branch = await db.branch.findUnique({ where: { id: d.branchId }, select: { id: true, name: true } });
@@ -49,11 +48,13 @@ export const POST = route({ perm: "supplies.send", feature: "supplies" }, async 
       const won = await tx.supplyAsk.updateMany({ where: { id: d.askId, status: "WAITING", branchId: d.branchId }, data: { status: "SENT", answeredBy: user.name, answeredAt: new Date(), answerNote: d.note } });
       if (!won.count) fail(409, "This ask was already answered. Please open the list again.");
     }
-    const s = await tx.supplySend.create({ data: { branchId: d.branchId, lines, note: d.note, askId: d.askId ?? null, sentById: user.id, sentByName: user.name } });
+    const now = new Date();
+    const s = await tx.supplySend.create({ data: { branchId: d.branchId, status: "GOT", lines, note: d.note, askId: d.askId ?? null, sentById: user.id, sentByName: user.name, gotAt: now } });
     if (d.askId) await tx.supplyAsk.update({ where: { id: d.askId }, data: { sendId: s.id } });
+    for (const l of lines) await changeCount(tx, { itemId: l.itemId, branchId: d.branchId, kind: "GOT", qty: l.qty, reason: d.note || "Sent by the owner", sendId: s.id, user });
     return s;
   });
-  await logActivity({ user, action: "supply.send", entity: "supply_send", entityId: send.id, summary: `Gave supplies to ${branch!.name}: ${lines.length} kind(s)`, after: { lines, note: d.note }, branchId: d.branchId });
-  await addAlert({ type: "supply_send", level: "info", title: "Supplies are on the way to your branch", body: "When they come, open Branch supplies and press \"We got them\".", link: "/supplies", branchId: d.branchId, permission: "supplies.receive" });
+  await logActivity({ user, action: "supply.send", entity: "supply_send", entityId: send.id, summary: `Sent supplies to ${branch!.name}: ${lines.length} kind(s)`, after: { lines, note: d.note }, branchId: d.branchId });
+  await addAlert({ type: "supply_send", level: "info", title: "The owner sent supplies to your branch", body: "Your count went up. If the number is wrong, press \"Count again\".", link: "/supplies", branchId: d.branchId, permission: "supplies.change" });
   return { send };
 });

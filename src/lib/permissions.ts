@@ -45,11 +45,10 @@ export const PERMISSION_GROUPS: PermGroup[] = [
     group: "Branch supplies",
     perms: [
       { key: "supplies.view", label: "See branch supplies (bags, tape...)" },
-      { key: "supplies.receive", label: "Say \"we got them\" when supplies come to the branch" },
       { key: "supplies.ask", label: "Ask the owner for supplies" },
-      { key: "supplies.change", label: "Count supplies again, take out broken or lost ones" },
+      { key: "supplies.change", label: "Use supplies (tape, pens...) and count them again" },
       { key: "supplies.alerts", label: "Get an alert when supplies are low" },
-      { key: "supplies.send", label: "Give supplies to branches and answer asks" },
+      { key: "supplies.send", label: "Send supplies to branches and answer asks" },
       { key: "supplies.items", label: "Make the supply list and alert numbers" },
     ],
   },
@@ -99,7 +98,7 @@ const MANAGER = [
   "shipments.cancel", "shipments.discount", "batches.manage", "moneycheck.do",
   "moneycheck.view", "requests.ask", "users.view", "users.unlock", "activity.view",
   "reports.view", "customers.edit",
-  "supplies.view", "supplies.receive", "supplies.ask", "supplies.change", "supplies.alerts",
+  "supplies.view", "supplies.ask", "supplies.change", "supplies.alerts",
 ];
 
 const OWNER = ALL_PERMISSIONS.filter((p) => p !== "features.manage" && p !== "countries.manage" && p !== "trips.drive");
@@ -130,7 +129,6 @@ export const NEEDS: Record<string, string[]> = {
   "users.manage": ["users.view"],
   "users.unlock": ["users.view"],
   "users.logoutAll": ["users.view"],
-  "supplies.receive": ["supplies.view"],
   "supplies.ask": ["supplies.view"],
   "supplies.change": ["supplies.view"],
   "supplies.alerts": ["supplies.view"],

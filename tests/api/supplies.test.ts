@@ -1,5 +1,5 @@
-// Branch supplies (bags, tape...): the owner gives, the branch says "we got them",
-// shipments use them, low alerts, asks to the owner, branch walls and the feature switch.
+// Branch supplies (bags, tape...): the owner sends (count goes up at once), two kinds of supplies
+// (per shipment / by hand), low alerts, asks to the owner, branch walls and the feature switch.
 import { describe, it, expect, beforeAll } from "vitest";
 import { randomInt } from "crypto";
 import { call, login, PHONES, branch, mustSave, saveItem } from "./helpers";
@@ -7,8 +7,8 @@ import { call, login, PHONES, branch, mustSave, saveItem } from "./helpers";
 let owner: string, sa: string, boleM: string, boleC: string, piassaM: string, driver: string;
 let bole: any, piassa: any;
 
-const newItem = async (lowAt = 5) => {
-  const r = await call(owner, "POST", "/supplies/items", { name: `Bag ${randomInt(1e9)}`, unit: "piece", lowAt });
+const newItem = async (lowAt = 5, kind: "SHIPMENT" | "HAND" = "SHIPMENT") => {
+  const r = await call(owner, "POST", "/supplies/items", { name: `${kind === "HAND" ? "Tape" : "Bag"} ${randomInt(1e9)}`, unit: "piece", kind, lowAt });
   expect(r.status, JSON.stringify(r.data)).toBe(200);
   return r.data.item as { id: string; name: string };
 };
@@ -17,12 +17,10 @@ const count = async (token: string, itemId: string, branchId?: string) => {
   expect(r.status, JSON.stringify(r.data)).toBe(200);
   return r.data.branches[0].counts[itemId] as number;
 };
-/** Owner gives, Bole manager says "we got them". */
+/** Owner sends to Bole (the count goes up at once). */
 const fill = async (itemId: string, qty: number) => {
   const s = await call(owner, "POST", "/supplies/sends", { branchId: bole.id, lines: [{ itemId, qty }] });
   expect(s.status, JSON.stringify(s.data)).toBe(200);
-  const g = await call(boleM, "POST", `/supplies/sends/${s.data.send.id}/got`, {});
-  expect(g.status, JSON.stringify(g.data)).toBe(200);
 };
 
 beforeAll(async () => {
@@ -53,39 +51,57 @@ describe("Branch supplies: who can do what", () => {
   });
 });
 
-describe("Branch supplies: owner gives, branch says we got them", () => {
-  it("the count goes up only after 'we got them', and only once", async () => {
+describe("Branch supplies: owner sends, the count goes up at once", () => {
+  it("the same thing twice in one send is added together; the branch is told", async () => {
     const it1 = await newItem();
     const s = await call(owner, "POST", "/supplies/sends", { branchId: bole.id, lines: [{ itemId: it1.id, qty: 60 }, { itemId: it1.id, qty: 40 }] });
     expect(s.status).toBe(200);
-    expect(await count(boleM, it1.id)).toBe(0);
-    // Another branch cannot press it (branch wall)
-    expect((await call(piassaM, "POST", `/supplies/sends/${s.data.send.id}/got`, {})).status).toBe(404);
-    const [a, b] = await Promise.all([call(boleM, "POST", `/supplies/sends/${s.data.send.id}/got`, {}), call(boleM, "POST", `/supplies/sends/${s.data.send.id}/got`, {})]);
-    expect([a.status, b.status].sort()).toEqual([200, 409]);
-    expect(await count(boleM, it1.id)).toBe(100); // 60 + 40, counted once
+    expect(await count(boleM, it1.id)).toBe(100);
+    expect(await count(piassaM, it1.id)).toBe(0);
+    const moves = (await call(boleM, "GET", `/supplies/moves?itemId=${it1.id}`)).data.moves;
+    expect(moves).toHaveLength(1);
+    expect(moves[0]).toMatchObject({ kind: "GOT", qty: 100, countAfter: 100 });
+    expect((await call(boleM, "GET", "/alerts")).data.alerts.some((a: any) => a.type === "supply_send")).toBe(true);
+    // The old "we got them" step is gone
+    expect((await call(boleM, "POST", `/supplies/sends/${s.data.send.id}/got`, {})).status).toBe(404);
   });
 
-  it("different numbers need a note, and the owner is told", async () => {
-    const it1 = await newItem();
-    const s = await call(owner, "POST", "/supplies/sends", { branchId: bole.id, lines: [{ itemId: it1.id, qty: 50 }] });
-    const noNote = await call(boleM, "POST", `/supplies/sends/${s.data.send.id}/got`, { got: [{ itemId: it1.id, qty: 45 }] });
-    expect(noNote.status).toBe(400);
-    expect(noNote.data.error).toMatch(/note/);
-    const ok = await call(boleM, "POST", `/supplies/sends/${s.data.send.id}/got`, { got: [{ itemId: it1.id, qty: 45 }], note: "5 bags were torn" });
-    expect(ok.status).toBe(200);
-    expect(await count(boleM, it1.id)).toBe(45);
-    const al = (await call(owner, "GET", "/alerts")).data.alerts;
-    expect(al.some((a: any) => a.type === "supply_short" && a.body === "5 bags were torn")).toBe(true);
+  it("an item needs a kind; a wrong kind is refused", async () => {
+    expect((await call(owner, "POST", "/supplies/items", { name: `Odd ${randomInt(1e9)}`, kind: "MAGIC", lowAt: 1 })).status).toBe(400);
+    const h = await newItem(1, "HAND");
+    expect((await call(owner, "GET", "/supplies/items")).data.items.find((i: any) => i.id === h.id).kind).toBe("HAND");
+  });
+});
+
+describe("Branch supplies: used by hand (tape, pens)", () => {
+  it("'Use' takes 1 off; the shipment form does not show it and refuses it", async () => {
+    const t = await newItem(0, "HAND");
+    await fill(t.id, 5);
+    expect((await call(boleM, "POST", "/supplies/change", { itemId: t.id, kind: "USE", qty: 1 })).status).toBe(200);
+    expect(await count(boleM, t.id)).toBe(4);
+    const fd = (await call(boleC, "GET", "/shipments/form-data")).data;
+    expect(fd.supplies.some((x: any) => x.id === t.id)).toBe(false);
+    const r = await saveItem(boleC, { extra: { supplies: [{ itemId: t.id, qty: 1 }] } });
+    expect(r.status).toBe(400);
+    expect(r.data.error).toMatch(/by hand/);
+    expect(await count(boleM, t.id)).toBe(4);
+    const moves = (await call(boleM, "GET", `/supplies/moves?itemId=${t.id}`)).data.moves;
+    expect(moves[0]).toMatchObject({ kind: "USED_HAND", qty: -1, countAfter: 4 });
   });
 
-  it("the owner can cancel what is still on the way, then the branch cannot press 'we got them'", async () => {
-    const it1 = await newItem();
-    const s = await call(owner, "POST", "/supplies/sends", { branchId: bole.id, lines: [{ itemId: it1.id, qty: 10 }] });
-    expect((await call(boleM, "POST", `/supplies/sends/${s.data.send.id}/cancel`, {})).status).toBe(403);
-    expect((await call(owner, "POST", `/supplies/sends/${s.data.send.id}/cancel`, {})).status).toBe(200);
-    expect((await call(boleM, "POST", `/supplies/sends/${s.data.send.id}/got`, {})).status).toBe(409);
-    expect(await count(boleM, it1.id)).toBe(0);
+  it("'Use' is only for things used by hand (bags go down with shipments)", async () => {
+    const b = await newItem(0, "SHIPMENT");
+    await fill(b.id, 5);
+    const r = await call(boleM, "POST", "/supplies/change", { itemId: b.id, kind: "USE", qty: 1 });
+    expect(r.status).toBe(400);
+    expect(await count(boleM, b.id)).toBe(5);
+  });
+
+  it("'Use' below the alert number sends a low alert", async () => {
+    const t = await newItem(3, "HAND");
+    await fill(t.id, 3);
+    await call(boleM, "POST", "/supplies/change", { itemId: t.id, kind: "USE", qty: 1 });
+    expect((await call(owner, "GET", "/alerts")).data.alerts.some((a: any) => a.type === "supply_low" && a.title.includes(t.name))).toBe(true);
   });
 });
 
@@ -134,15 +150,13 @@ describe("Branch supplies: low alerts", () => {
   });
 });
 
-describe("Branch supplies: count again and take out", () => {
+describe("Branch supplies: count again", () => {
   it("a manager fixes the count of their own branch only", async () => {
     const it1 = await newItem(0);
     await fill(it1.id, 30);
-    expect((await call(boleM, "POST", "/supplies/change", { itemId: it1.id, kind: "TAKEN_OUT", qty: 4, reason: "" })).status).toBe(400);
-    expect((await call(boleM, "POST", "/supplies/change", { itemId: it1.id, kind: "TAKEN_OUT", qty: 4, reason: "Torn by rain" })).status).toBe(200);
-    expect(await count(boleM, it1.id)).toBe(26);
-    expect((await call(boleM, "POST", "/supplies/change", { itemId: it1.id, kind: "COUNTED", qty: 25, reason: "We counted them" })).status).toBe(200);
+    expect((await call(boleM, "POST", "/supplies/change", { itemId: it1.id, kind: "COUNTED", qty: 25 })).status).toBe(200);
     expect(await count(boleM, it1.id)).toBe(25);
+    expect((await call(boleM, "POST", "/supplies/change", { itemId: it1.id, kind: "TAKEN_OUT", qty: 1, reason: "old way" })).status).toBe(400);
     // Piassa manager sending Bole's id still changes only Piassa (branch wall)
     expect((await call(piassaM, "POST", "/supplies/change", { branchId: bole.id, itemId: it1.id, kind: "COUNTED", qty: 999, reason: "Try other branch" })).status).toBe(200);
     expect(await count(boleM, it1.id)).toBe(25);
