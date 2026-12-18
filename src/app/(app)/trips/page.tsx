@@ -2,9 +2,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
-import { CheckCircle2, MapPin, Phone, PlaneLanding, PlaneTakeoff, ScanLine, Truck } from "lucide-react";
+import { AlertTriangle, CheckCircle2, MapPin, Phone, PlaneLanding, PlaneTakeoff, ScanLine, Truck } from "lucide-react";
 import { api, fetcher } from "@/lib/client";
 import { PhotoPick } from "@/modules/shipments/new-form";
+import { useApp } from "@/components/app-context";
+import { ReportDamageByCode } from "@/modules/damage/ui";
 import { Badge, Button, Empty, Field, Input, PageHeader, Skeleton, clsx, useToast } from "@/components/ui";
 
 export default function TripsPage() {
@@ -30,6 +32,8 @@ export default function TripsPage() {
 }
 
 function Trip({ t, onChange }: { t: any; onChange: () => void }) {
+  const { on } = useApp();
+  const [damage, setDamage] = useState(false);
   const out = t.kind === "OUT";
   const pct = t.boxes ? Math.round((t.scanned / t.boxes) * 100) : 0;
   return (
@@ -71,7 +75,9 @@ function Trip({ t, onChange }: { t: any; onChange: () => void }) {
           </Link>
         )}
         {out && <Waybill t={t} onChange={onChange} />}
+        {on("damage") && t.codes?.length > 0 && <Button variant="secondary" className="w-full" icon={<AlertTriangle className="h-4 w-4" />} onClick={() => setDamage(true)}>A box is damaged? Report damage</Button>}
       </div>
+      {damage && <ReportDamageByCode codes={t.codes} onClose={() => setDamage(false)} />}
     </div>
   );
 }

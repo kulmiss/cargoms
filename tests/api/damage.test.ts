@@ -88,11 +88,10 @@ describe("Damage: reporting", () => {
 });
 
 describe("Damage: who can do what", () => {
-  it("a driver (no right) cannot report, see the list, or upload damage photos", async () => {
+  it("a driver cannot report items outside their batches, or see the list", async () => {
     const s = await mustSave(boleC);
-    expect((await report(driver, { shipmentId: s.id, boxNumbers: [1], note: "Wet box", photos: [photo] })).status).toBe(403);
+    expect((await report(driver, { shipmentId: s.id, boxNumbers: [1], note: "Wet box", photos: [photo] })).status).toBe(404);
     expect((await call(driver, "GET", "/damage")).status).toBe(403);
-    expect((await upload(driver)).status).toBe(403);
   });
 
   it("a worker of another branch cannot report or see it", async () => {
@@ -216,5 +215,76 @@ describe("Damage: feature switch", () => {
     } finally {
       await call(sa, "POST", "/features", { key: "damage", enabled: true, confirm: true });
     }
+  });
+});
+
+describe("Damage: drivers (My trips and Scan)", () => {
+  /** An item in a Bole batch to Dire Dawa, with the Bole driver taking it to the airport. */
+  async function inDriverBatch(boxes = 2) {
+    const m = await login(PHONES.boleManager);
+    const dr = await login(PHONES.boleDriver);
+    const me = (await call(dr, "GET", "/auth/me")).data.user;
+    const s = await mustSave(boleC, { boxes });
+    const b = await call(m, "POST", "/batches", { toCityId: (await branch("Dire Dawa Center")).cityId, flightNumber: "ET301", shipmentIds: [s.id] });
+    expect(b.status, JSON.stringify(b.data)).toBe(200);
+    expect((await call(m, "POST", `/batches/${b.data.batch.id}/driver`, { side: "OUT", driverId: me.id })).status).toBe(200);
+    return { s, batchId: b.data.batch.id as string };
+  }
+
+  it("a driver reports a damaged box of their own batch, without seeing what is inside", async () => {
+    const { s, batchId } = await inDriverBatch(2);
+    const up = await upload(driver);
+    expect(up.status).toBe(200);
+    // My trips lists the item codes of the batch.
+    const trip = (await call(driver, "GET", "/trips")).data.trips.find((t: any) => t.batchId === batchId);
+    expect(trip.codes).toContain(s.code);
+    // A scanned box code finds the item; the box is known, what is inside is not shown.
+    const item = await call(driver, "GET", `/damage/item?code=${s.code}-2`);
+    expect(item.status, JSON.stringify(item.data)).toBe(200);
+    expect(item.data.shipment).toMatchObject({ id: s.id, code: s.code, box: 2 });
+    expect(item.data.shipment.boxes.map((b: any) => b.description)).toEqual(["", ""]);
+    const r = await report(driver, { shipmentId: s.id, boxNumbers: [2], note: "Box fell from the truck", photos: [up.data.url] });
+    expect(r.status, JSON.stringify(r.data)).toBe(200);
+    expect(r.data.report.reportedByName).toBeTruthy();
+    // The owner sees it like any other report.
+    expect((await call(owner, "GET", `/damage?q=${s.code}`)).data.reports).toHaveLength(1);
+    // The driver still cannot open the shipment, the Damage list, or decide.
+    expect((await call(driver, "GET", `/shipments/${s.id}`)).status).toBe(403);
+    expect((await call(driver, "GET", "/damage")).status).toBe(403);
+    expect((await call(driver, "POST", `/damage/${r.data.report.id}`, { decision: "FIX" })).status).toBe(403);
+  });
+
+  it("a driver cannot report items that are not in their batches", async () => {
+    const s = await mustSave(boleC); // not in any batch
+    expect((await call(driver, "GET", `/damage/item?code=${s.code}-1`)).status).toBe(404);
+    expect((await report(driver, { shipmentId: s.id, boxNumbers: [1], note: "Wet box", photos: [photo] })).status).toBe(404);
+  });
+
+  it("the driver who brings the batch from the airport (Dire Dawa) can report too", async () => {
+    const { s, batchId } = await inDriverBatch(1);
+    const dire = await login(PHONES.direDriver);
+    const me = (await call(dire, "GET", "/auth/me")).data.user;
+    const b = (await call(owner, "GET", `/batches/${batchId}`)).data.batch;
+    expect(b.driverInId).toBe(me.id);
+    expect((await call(dire, "GET", `/damage/item?code=${s.code}`)).status).toBe(200);
+    expect((await report(dire, { shipmentId: s.id, boxNumbers: [1], note: "Wet at the airport", photos: [photo] })).status).toBe(200);
+  });
+
+  it("drivers feature off: drivers cannot report", async () => {
+    const { s } = await inDriverBatch(1);
+    expect((await call(sa, "POST", "/features", { key: "drivers", enabled: false, confirm: true })).status).toBe(200);
+    try {
+      expect((await report(driver, { shipmentId: s.id, boxNumbers: [1], note: "Wet box", photos: [photo] })).status).toBe(404);
+    } finally {
+      await call(sa, "POST", "/features", { key: "drivers", enabled: true, confirm: true });
+    }
+  });
+
+  it("a worker finds an item by code too; a bad code gets a clear message", async () => {
+    const s = await mustSave(boleC, { boxes: 1, box: { description: "Shoes" } });
+    const r = await call(boleC, "GET", `/damage/item?code=${s.code}`);
+    expect(r.data.shipment.boxes[0].description).toBe("Shoes");
+    expect((await call(piassaC, "GET", `/damage/item?code=${s.code}`)).status).toBe(404);
+    expect((await call(boleC, "GET", "/damage/item?code=hello")).data.error).toMatch(/box code/);
   });
 });

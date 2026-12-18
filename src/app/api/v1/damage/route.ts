@@ -4,8 +4,9 @@ import { route, body, query, fail, dayParam } from "@/lib/api";
 import { pageArgs } from "@/lib/paging";
 import { searchDigits } from "@/lib/phone";
 import { db } from "@/lib/db";
-import { can, canSeeBranch } from "@/lib/auth";
-import { damageScope, DAMAGE_STEPS_CLOSED } from "@/modules/damage/service";
+import { can } from "@/lib/auth";
+import { damageScope, damageItemSelect, mayReportDamage, DAMAGE_STEPS_CLOSED } from "@/modules/damage/service";
+import { isOn } from "@/lib/features";
 import { logActivity } from "@/lib/activity";
 import { addAlert } from "@/lib/alerts";
 import { isOurFile } from "@/lib/storage";
@@ -78,10 +79,11 @@ const Schema = z.object({
   photos: z.array(z.string().max(500).refine((u) => isOurFile(u), "Bad photo. Please take the photo again.")).min(1, "Please add at least 1 photo.").max(4, "You can add 4 photos at most."),
 });
 
-export const POST = route({ perm: "damage.report", feature: "damage" }, async ({ req, user }) => {
+// Workers with the "Report damaged items" right, and drivers (only items in their own batches).
+export const POST = route({ perm: ["damage.report", "trips.drive"], feature: "damage" }, async ({ req, user }) => {
   const d = await body(req, Schema);
-  const s = await db.shipment.findUnique({ where: { id: d.shipmentId }, select: { id: true, code: true, status: true, originBranchId: true, destBranchId: true, boxes: { select: { number: true } } } });
-  if (!s || !(canSeeBranch(user, s.originBranchId) || canSeeBranch(user, s.destBranchId))) fail(404, "Shipment not found.");
+  const s = await db.shipment.findUnique({ where: { id: d.shipmentId }, select: damageItemSelect });
+  if (!s || !mayReportDamage(user, s, await isOn("drivers"))) fail(404, "Shipment not found.");
   const sh = s!;
   if (DAMAGE_STEPS_CLOSED.includes(sh.status)) fail(400, "This item is picked up, cancelled or returned. You can report damage only before pick up.");
   const numbers = [...new Set(d.boxNumbers)].sort((a, b) => a - b);

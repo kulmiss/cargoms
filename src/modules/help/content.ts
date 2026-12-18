@@ -566,11 +566,10 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: "damage-report",
     part: "role",
-    perm: ["damage.report"],
+    perm: ["damage.report", "trips.drive"],
     feature: "damage",
     title: "Report a damaged item",
     sub: "You see a broken, wet or open box? Report it with photos.",
-    page: { href: "/damage", label: "Open Damage" },
     blocks: [
       { p: "You can report damage at any step before pick up: at the counter, at the airport, or when the receiver sees it at pick up." },
       { steps: [
@@ -580,7 +579,8 @@ export const HELP_TOPICS: HelpTopic[] = [
         "Write what is damaged, like \"box is wet\" or \"glass is broken\".",
         "Take 1 to 4 photos. Press \"Send report\".",
       ] },
-      { p: "The owner gets an alert and decides: pay the customer, fix it, or no action. You get an alert with the answer." },
+      { p: "Drivers: on \"My trips\", press \"Report damage\" and pick the item. Or on the Scan page, press \"Report damage\" under the box you scanned. You can report only boxes in your own batches." },
+      { p: "The owner gets an alert and decides: pay the customer, fix it, or no action." },
       { tip: "Take clear photos, so the damage is easy to see." },
     ],
   },
