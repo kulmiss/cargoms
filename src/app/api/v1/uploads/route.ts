@@ -8,7 +8,7 @@ const FOLDERS: Record<string, string[]> = {
   proof: ["payments.take", "shipments.create", "pickup.do", "trips.drive", "batches.manage"],
   items: ["shipments.create", "shipments.edit"],
   branding: ["settings.manage"],
-  damage: ["damage.report"],
+  damage: ["damage.report", "trips.drive"],
 };
 
 export const POST = route({}, async ({ req, user }) => {

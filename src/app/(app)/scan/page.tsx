@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Camera, CameraOff, ScanLine, CheckCircle2, XCircle, Info } from "lucide-react";
+import { Camera, CameraOff, ScanLine, CheckCircle2, XCircle, Info, AlertTriangle } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { api } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { beep } from "@/lib/sound";
 import { Alert, Button, PageHeader, clsx } from "@/components/ui";
+import { ReportDamageByCode } from "@/modules/damage/ui";
 
 type Step = "AIRPORT_OUT" | "AIRPORT_IN" | "BRANCH_IN" | "CHECK";
 const STEPS: { key: Step; label: string; help: string }[] = [
@@ -16,11 +17,14 @@ const STEPS: { key: Step; label: string; help: string }[] = [
   { key: "CHECK", label: "Just check", help: "Only look: see where an item is now. Nothing is saved." },
 ];
 
-type Result = { id: number; ok: boolean; text: string; code?: string; progress?: any; ready?: boolean; already?: boolean };
+type Result = { id: number; ok: boolean; text: string; code?: string; box?: string; progress?: any; ready?: boolean; already?: boolean };
 
 export default function ScanPage() {
-  const { can } = useApp();
+  const { can, on } = useApp();
   const worker = can("scan.do");
+  // Drivers and workers with the right can report a damaged box from here.
+  const canDamage = on("damage") && (can("damage.report") || (can("trips.drive") && on("drivers")));
+  const [damage, setDamage] = useState<string | null>(null);
   const sp = useSearchParams();
   const steps = worker ? STEPS : STEPS.filter((x) => x.key === "AIRPORT_OUT" || x.key === "AIRPORT_IN");
   const asked = sp.get("step") as Step | null;
@@ -48,7 +52,7 @@ export default function ScanPage() {
       const r = await api("/scan", { body: { text: t, step } });
       beep(r.already ? "alert" : "ok");
       if (r.progress) setLastBatch({ id: r.progress.batchId, code: r.progress.batch });
-      setResults((x) => [{ id: Date.now(), ok: true, text: r.message, code: r.info?.code, progress: r.progress, ready: r.ready, already: r.already }, ...x].slice(0, 50));
+      setResults((x) => [{ id: Date.now(), ok: true, text: r.message, code: r.info?.code, box: r.box?.code ?? r.info?.code, progress: r.progress, ready: r.ready, already: r.already }, ...x].slice(0, 50));
     } catch (e: any) {
       beep("error");
       setResults((x) => [{ id: Date.now(), ok: false, text: e.message }, ...x].slice(0, 50));
@@ -109,8 +113,9 @@ export default function ScanPage() {
           <div key={r.id} className={clsx("flex items-start gap-3 rounded-lg border p-3 animate-pop-in", r.ok ? (r.ready ? "border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/40" : r.already ? "border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40" : "border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900") : "border-red-300 bg-red-50 dark:border-red-900 dark:bg-red-950/40")}>
             {r.ok ? (r.already ? <Info className="h-5 w-5 shrink-0 text-amber-600" /> : <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />) : <XCircle className="h-5 w-5 shrink-0 text-red-600" />}
             <div className="min-w-0 flex-1 text-sm">
-              {r.code && <Link href={`/shipments?open=${r.code}`} className="font-mono font-semibold hover:underline">{r.code}</Link>}
+              {r.code && (can("shipments.view") ? <Link href={`/shipments?open=${r.code}`} className="font-mono font-semibold hover:underline">{r.code}</Link> : <span className="font-mono font-semibold">{r.code}</span>)}
               <div>{r.text}</div>
+              {canDamage && r.ok && r.box && step !== "CHECK" && <button onClick={() => setDamage(r.box!)} className="mt-1 inline-flex items-center gap-1 text-left text-xs font-medium text-red-600 hover:underline dark:text-red-400"><AlertTriangle className="h-3.5 w-3.5 shrink-0" />Report damage on this box</button>}
             </div>
             {r.progress && (
               <div className="whitespace-nowrap text-right text-xs text-slate-500">
@@ -121,6 +126,7 @@ export default function ScanPage() {
           </div>
         ))}
       </div>
+      {damage && <ReportDamageByCode code={damage} onClose={() => setDamage(null)} />}
     </div>
   );
 }

@@ -17,7 +17,7 @@ export const GET = route({ perm: "trips.drive", feature: "drivers" }, async ({ u
       branch: { select: { name: true, address: true, phone: true, city: { select: { name: true } } } },
       shipments: {
         where: { status: { not: "CANCELLED" } },
-        select: { destBranch: { select: { id: true, name: true, address: true } }, boxes: { select: { airportOutAt: true, airportInAt: true } } },
+        select: { code: true, status: true, destBranch: { select: { id: true, name: true, address: true } }, boxes: { select: { airportOutAt: true, airportInAt: true } } },
       },
     },
   });
@@ -25,7 +25,9 @@ export const GET = route({ perm: "trips.drive", feature: "drivers" }, async ({ u
   const trips = [];
   for (const b of batches) {
     const boxes = b.shipments.flatMap((s) => s.boxes);
-    const base = { batchId: b.id, code: b.code, status: b.status, flightNumber: b.flightNumber, awbNumber: b.awbNumber, awbPhotoUrl: b.awbPhotoUrl, from: { branch: b.branch.name, address: b.branch.address, phone: b.branch.phone, city: b.branch.city.name }, toCity: cities[b.toCityId], items: b.shipments.length, boxes: boxes.length };
+    const base = { batchId: b.id, code: b.code, status: b.status, flightNumber: b.flightNumber, awbNumber: b.awbNumber, awbPhotoUrl: b.awbPhotoUrl, from: { branch: b.branch.name, address: b.branch.address, phone: b.branch.phone, city: b.branch.city.name }, toCity: cities[b.toCityId], items: b.shipments.length, boxes: boxes.length,
+      // Item codes for "Report damage" (only items not picked up yet).
+      codes: b.shipments.filter((s) => !["PICKED_UP", "RETURNED"].includes(s.status)).map((s) => s.code).sort() };
     const isOut = (user.allBranches ? !!b.driverOutId : b.driverOutId === user.id) && (b.status === "AT_BRANCH" || b.status === "AT_AIRPORT");
     const isIn = (user.allBranches ? !!b.driverInId : b.driverInId === user.id) && b.status !== "AT_BRANCH";
     if (isOut) {

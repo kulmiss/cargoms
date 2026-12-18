@@ -2,7 +2,7 @@
 // the owner decides on the Damage page, and the pick up page warns the worker.
 import { test, expect, type Page } from "@playwright/test";
 import { loginAs } from "./helpers";
-import { call, login, mustSave, readyItem, PHONES } from "../api/helpers";
+import { branch, call, login, mustSave, readyItem, PHONES } from "../api/helpers";
 
 // A tiny real PNG (1x1 pixel)
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
@@ -79,4 +79,44 @@ test("a driver has no Damage menu and cannot open the page", async ({ browser })
   await expect(d.getByRole("link", { name: "Damage" })).toHaveCount(0);
   await d.goto("/damage");
   await expect(d.getByText("You are not allowed to open this page.")).toBeVisible();
+});
+
+test("a driver reports damage from My trips and from Scan, without opening the shipment", async ({ browser }) => {
+  const m = await login(PHONES.boleManager);
+  const dr = await login(PHONES.boleDriver);
+  const me = (await call(dr, "GET", "/auth/me")).data.user;
+  const s = await mustSave(await login(PHONES.boleCounter), { boxes: 2 });
+  const b = await call(m, "POST", "/batches", { toCityId: (await branch("Dire Dawa Center")).cityId, flightNumber: "ET302", shipmentIds: [s.id] });
+  await call(m, "POST", `/batches/${b.data.batch.id}/driver`, { side: "OUT", driverId: me.id });
+
+  const d = await loginAs(browser, "0911000060");
+  await d.goto("/trips");
+  const trip = d.locator("div.card").filter({ hasText: b.data.batch.code });
+  await trip.getByRole("button", { name: /Report damage/ }).click();
+  const pick = popup(d, "Report damage");
+  await pick.getByRole("combobox", { name: /Which item/ }).selectOption(s.code);
+  await pick.getByRole("button", { name: "Next" }).click();
+  const form = popup(d, `Report damage: ${s.code}`);
+  await form.getByRole("checkbox", { name: `${s.code}-1` }).check();
+  await form.getByRole("textbox", { name: "What is damaged?" }).fill("Box fell from the truck");
+  await form.getByLabel("Add photo").setInputFiles({ name: "fell.png", mimeType: "image/png", buffer: PNG });
+  await expect(form.getByRole("img", { name: "Damage photo 1" })).toBeVisible();
+  await form.getByRole("button", { name: "Send report" }).click();
+  await expect(d.getByText("Damage reported. The owner was told.")).toBeVisible();
+
+  // Scan: give box 2 to the airline, then report it from the scan result.
+  await d.goto("/scan?step=AIRPORT_OUT");
+  await d.getByRole("textbox", { name: "Code" }).fill(`${s.code}-2`);
+  await d.getByRole("button", { name: "OK", exact: true }).click();
+  await d.getByRole("button", { name: /Report damage on this box/ }).click();
+  const form2 = popup(d, `Report damage: ${s.code}`);
+  await expect(form2.getByRole("checkbox", { name: `${s.code}-2` })).toBeChecked(); // the scanned box is picked
+  await form2.getByRole("textbox", { name: "What is damaged?" }).fill("Torn at the airport");
+  await form2.getByLabel("Add photo").setInputFiles({ name: "torn.png", mimeType: "image/png", buffer: PNG });
+  await expect(form2.getByRole("img", { name: "Damage photo 1" })).toBeVisible();
+  await form2.getByRole("button", { name: "Send report" }).click();
+  await expect(d.getByText("Damage reported. The owner was told.")).toBeVisible();
+
+  const list = (await call(await login(PHONES.owner), "GET", `/damage?q=${s.code}`)).data.reports;
+  expect(list.map((r: any) => r.boxNumbers[0]).sort()).toEqual([1, 2]);
 });

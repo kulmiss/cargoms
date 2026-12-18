@@ -1,10 +1,10 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Camera, X, AlertTriangle } from "lucide-react";
 import { api, upload } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { formatMoney } from "@/lib/money";
-import { Alert, Badge, Button, Checkbox, Field, Modal, Textarea, useToast } from "@/components/ui";
+import { Alert, Badge, Button, Checkbox, Field, Modal, Select, Textarea, useToast } from "@/components/ui";
 
 // Damage reports: the "Report damage" window, and the list of reports on one shipment.
 
@@ -55,7 +55,7 @@ export function PhotoList({ value, onChange }: { value: string[]; onChange: (v: 
 
 export function ReportDamage({ s, onClose, onDone }: { s: any; onClose: () => void; onDone: () => void }) {
   // One box: it is chosen already. Many boxes: the worker ticks the broken ones.
-  const [boxes, setBoxes] = useState<number[]>(s.boxes.length === 1 ? [s.boxes[0].number] : []);
+  const [boxes, setBoxes] = useState<number[]>(s.boxes.length === 1 ? [s.boxes[0].number] : s.box && s.boxes.some((b: any) => b.number === s.box) ? [s.box] : []);
   const [note, setNote] = useState("");
   const [photos, setPhotos] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -74,7 +74,7 @@ export function ReportDamage({ s, onClose, onDone }: { s: any; onClose: () => vo
           <span className="label">Which box is damaged?</span>
           <div className="space-y-1.5">
             {s.boxes.map((b: any) => (
-              <Checkbox key={b.id} checked={boxes.includes(b.number)} onChange={(v) => setBoxes(v ? [...boxes, b.number] : boxes.filter((n) => n !== b.number))} label={<span><span className="font-mono font-semibold">{s.code}-{b.number}</span> <span className="text-slate-500">{b.description}</span></span>} />
+              <Checkbox key={b.id} checked={boxes.includes(b.number)} onChange={(v) => setBoxes(v ? [...boxes, b.number] : boxes.filter((n) => n !== b.number))} label={<span><span className="font-mono font-semibold">{s.code}-{b.number}</span>{b.description && <span className="text-slate-500"> {b.description}</span>}</span>} />
             ))}
           </div>
         </div>
@@ -110,5 +110,34 @@ export function DamageOnShipment({ s, onPhoto }: { s: any; onPhoto: (url: string
         ))}
       </div>
     </div>
+  );
+}
+
+/**
+ * "Report damage" for one item found by its code (drivers on My trips and Scan: they cannot open shipments).
+ * codes: the items to pick from (a batch). code: one item already known (a scanned box).
+ */
+export function ReportDamageByCode({ codes, code, onClose, onDone }: { codes?: string[]; code?: string; onClose: () => void; onDone?: () => void }) {
+  const [pick, setPick] = useState(code ?? (codes?.length === 1 ? codes[0] : ""));
+  const [item, setItem] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  const load = async (c: string) => {
+    setBusy(true);
+    try { setItem((await api(`/damage/item?code=${encodeURIComponent(c)}`)).shipment); } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
+  };
+  // A known code opens the report at once.
+  useEffect(() => { if (code) load(code); }, [code]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (item) return <ReportDamage s={item} onClose={onClose} onDone={() => { onDone?.(); onClose(); }} />;
+  if (code) return null;
+  return (
+    <Modal open onClose={onClose} title="Report damage" footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button loading={busy} disabled={!pick} onClick={() => load(pick)}>Next</Button></>}>
+      <Field label="Which item is damaged?" hint="The code is on the sticker of the box.">
+        <Select value={pick} onChange={(e) => setPick(e.target.value)}>
+          <option value="">— Pick —</option>
+          {(codes ?? []).map((c) => <option key={c} value={c}>{c}</option>)}
+        </Select>
+      </Field>
+    </Modal>
   );
 }
