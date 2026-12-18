@@ -80,7 +80,7 @@ export function ReportDamage({ s, onClose, onDone }: { s: any; onClose: () => vo
         </div>
         <Field label="What is damaged?" hint="For example: box is wet, glass is broken, box is open."><Textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} /></Field>
         <div role="group" aria-label="Photos"><span className="label">Photos (1 to {MAX_DAMAGE_PHOTOS}, needed)</span><PhotoList value={photos} onChange={setPhotos} /></div>
-        <Alert>This report does not stop the item. All work goes on as normal. The owner decides what to do.</Alert>
+        <Alert>Take clear photos, so the damage is easy to see.</Alert>
       </div>
     </Modal>
   );
