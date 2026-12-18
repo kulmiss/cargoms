@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import useSWR from "swr";
 import { useSearchParams } from "next/navigation";
-import { HandHelping, ScanLine, IdCard, CheckCircle2, UserCheck, Users, Camera } from "lucide-react";
+import { HandHelping, ScanLine, IdCard, CheckCircle2, UserCheck, Users, Camera, AlertTriangle } from "lucide-react";
 import { api, fetcher } from "@/lib/client";
 import { beep } from "@/lib/sound";
 import { useApp } from "@/components/app-context";
@@ -10,6 +10,7 @@ import { formatMoney } from "@/lib/money";
 import { Alert, Badge, Button, Checkbox, Empty, Field, Input, PageHeader, Select, Skeleton, clsx, useToast } from "@/components/ui";
 import { StatusBadge, ShipmentPanel } from "@/modules/shipments/detail";
 import { PhotoPick } from "@/modules/shipments/new-form";
+import { ReportDamage } from "@/modules/damage/ui";
 
 export default function PickupPage() {
   const { date } = useApp();
@@ -59,9 +60,10 @@ export default function PickupPage() {
 }
 
 function PickupFlow({ id, onDone }: { id: string; onDone: () => void }) {
-  const { data } = useSWR(`/shipments/${id}`, fetcher);
+  const { data, mutate } = useSWR(`/shipments/${id}`, fetcher);
   const { data: pt } = useSWR("/payment-types", fetcher);
-  const { user, can } = useApp();
+  const { user, can, on } = useApp();
+  const [damage, setDamage] = useState(false);
   const toast = useToast();
   const [idOk, setIdOk] = useState(false);
   const [who, setWho] = useState<"receiver" | "other">("receiver");
@@ -125,6 +127,7 @@ function PickupFlow({ id, onDone }: { id: string; onDone: () => void }) {
         <div className="mt-1 text-sm text-slate-500">{s.boxes.length} box(es) · from {s.originBranch.name}, {s.originBranch.city.name}</div>
       </div>
       {blocked && <Alert kind="danger">{blocked}</Alert>}
+      {on("damage") && s.damages?.length > 0 && <Alert kind="warn">This item has a damage report ({s.damages.length}). Show the damage to the receiver before you give it. <button onClick={() => setDetails(true)} className="font-semibold underline">See the photos</button></Alert>}
       {Step({ n: 1, title: "Check the ID card", icon: <IdCard className="h-4 w-4" />, ok: idOk, children: (
         <div className="space-y-3">
           <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800">
@@ -164,7 +167,9 @@ function PickupFlow({ id, onDone }: { id: string; onDone: () => void }) {
         </div>
       ) })}
       <Button size="lg" variant="success" className="h-14 w-full text-lg" disabled={!canFinish} loading={busy} onClick={finish}>Done — give the item</Button>
-      {details && <ShipmentPanel id={s.id} onClose={() => setDetails(false)} />}
+      {on("damage") && can("damage.report") && <Button variant="secondary" className="w-full" icon={<AlertTriangle className="h-4 w-4" />} onClick={() => setDamage(true)}>The receiver sees damage? Report damage</Button>}
+      {details && <ShipmentPanel id={s.id} onClose={() => setDetails(false)} onChanged={() => mutate()} />}
+      {damage && <ReportDamage s={s} onClose={() => setDamage(false)} onDone={() => { setDamage(false); mutate(); }} />}
     </div>
   );
 }

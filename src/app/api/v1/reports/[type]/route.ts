@@ -2,11 +2,14 @@ import { route, query, fail } from "@/lib/api";
 import { can } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { logActivity } from "@/lib/activity";
+import { isOn } from "@/lib/features";
 import { REPORT_TYPES, buildReport } from "@/modules/reports/service";
 import { reportToPdf, reportToXlsx } from "@/modules/reports/export";
 
 export const GET = route({ perm: "reports.view", feature: "reports" }, async ({ req, user, params }) => {
-  if (!REPORT_TYPES.some((t) => t.key === params.type)) fail(404, "This report does not exist.");
+  const meta = REPORT_TYPES.find((t) => t.key === params.type);
+  if (!meta) fail(404, "This report does not exist.");
+  if ("feature" in meta! && !(await isOn(meta.feature))) fail(403, "This part of the system is turned off.");
   const q = query(req);
   const report = await buildReport(user, { type: params.type, from: q.get("from"), to: q.get("to"), branchId: q.get("branchId") });
   const format = q.get("format");

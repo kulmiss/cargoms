@@ -10,7 +10,7 @@ import { useServerTable } from "@/lib/use-server-table";
 
 const ACTIONS = [
   ["", "All actions"], ["login", "Logins"], ["shipment", "Shipments"], ["payment", "Payments"], ["batch", "Flight batches"], ["scan", "Scans"], ["pickup", "Pick ups"],
-  ["moneycheck", "Money checks"], ["request", "Refunds and returns"], ["user", "Workers"], ["role", "Roles"], ["branch", "Branches"], ["price", "Prices"], ["settings", "Settings"], ["feature", "Feature switches"], ["message", "Messages"],
+  ["moneycheck", "Money checks"], ["request", "Refunds and returns"], ["damage", "Damage"], ["user", "Workers"], ["role", "Roles"], ["branch", "Branches"], ["price", "Prices"], ["settings", "Settings"], ["feature", "Feature switches"], ["message", "Messages"],
 ];
 
 export default function ActivityPage() {

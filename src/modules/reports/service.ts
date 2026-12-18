@@ -15,6 +15,7 @@ export const REPORT_TYPES = [
   { key: "workers", label: "Workers", note: "Items saved and money taken by each worker." },
   { key: "not_picked_up", label: "Not picked up", note: "Items that are ready but nobody came to take them." },
   { key: "profit", label: "Profit per route", note: "Money from items minus airline cost, for each route." },
+  { key: "damage", label: "Damage", note: "Damage reports in each branch (the branch of the worker who reported it), and what the owner decided.", feature: "damage" },
 ] as const;
 export type ReportType = (typeof REPORT_TYPES)[number]["key"];
 
@@ -151,6 +152,34 @@ export async function buildReport(user: CurrentUser, input: ReportInput): Promis
       { key: "readyOn", label: "Ready on" }, { key: "days", label: "Days waiting", type: "number" }, { key: "currency", label: "Currency" },
       { key: "total", label: "Price", type: "money" }, { key: "paid", label: "Paid" }, { key: "decision", label: "Owner decision" },
     ], rows };
+  }
+
+  if (meta.key === "damage") {
+    const list = await db.damageReport.findMany({
+      where: { createdAt: inRange, ...(r.branchId ? { branchId: r.branchId } : {}) },
+      select: { branchId: true, boxNumbers: true, status: true, decision: true, amount: true, currency: true },
+      take: 50000,
+    });
+    const map = new Map<string, { branch: string; reports: number; boxes: number; waiting: number; pay: number; fix: number; nothing: number; money: Map<string, number> }>();
+    for (const d of list) {
+      const row = map.get(d.branchId) ?? { branch: bName(d.branchId), reports: 0, boxes: 0, waiting: 0, pay: 0, fix: 0, nothing: 0, money: new Map<string, number>() };
+      row.reports++;
+      row.boxes += d.boxNumbers.length;
+      if (d.status === "WAITING") row.waiting++;
+      else if (d.decision === "PAY") row.pay++;
+      else if (d.decision === "FIX") row.fix++;
+      else row.nothing++;
+      if (d.decision === "PAY" && d.amount != null && d.currency) row.money.set(d.currency, round2((row.money.get(d.currency) ?? 0) + toNum(d.amount)));
+      map.set(d.branchId, row);
+    }
+    const rows = [...map.values()].sort((a, b) => b.reports - a.reports || a.branch.localeCompare(b.branch)).map(({ money, ...x }) => ({
+      ...x, money: [...money].map(([c, n]) => `${n.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${c}`).join(", ") || "-",
+    }));
+    return { ...base, columns: [
+      { key: "branch", label: "Branch" }, { key: "reports", label: "Reports", type: "number" }, { key: "boxes", label: "Boxes", type: "number" },
+      { key: "waiting", label: "Waiting for owner", type: "number" }, { key: "pay", label: "Pay the customer", type: "number" }, { key: "fix", label: "Fix it", type: "number" },
+      { key: "nothing", label: "No action", type: "number" }, { key: "money", label: "Money to pay customers" },
+    ], rows: withTotals(rows, ["reports", "boxes", "waiting", "pay", "fix", "nothing"]) };
   }
 
   // profit per route

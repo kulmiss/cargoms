@@ -132,6 +132,9 @@ If you host on a service that cannot run all the time, call `GET /api/v1/cron` e
 | GET | `/api/v1/customers` | customers.view |
 | GET | `/api/v1/customers/lookup` | shipments.create |
 | PATCH | `/api/v1/customers/{id}` | customers.edit |
+| GET | `/api/v1/damage` | [damage.report, damage.decide] |
+| POST | `/api/v1/damage` | damage.report |
+| POST | `/api/v1/damage/{id}` | damage.decide |
 | GET | `/api/v1/dashboard` | (logged in) |
 | GET | `/api/v1/drivers` | batches.manage |
 | GET | `/api/v1/features` | features.manage |

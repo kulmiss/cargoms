@@ -24,7 +24,7 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
 
 export const fetcher = (url: string) => api(url);
 
-export async function upload(file: File, folder: "proof" | "items" | "branding") {
+export async function upload(file: File, folder: "proof" | "items" | "branding" | "damage") {
   const small = await shrinkImage(file);
   const form = new FormData();
   form.set("file", small);
