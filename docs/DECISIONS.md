@@ -237,3 +237,4 @@ The owner said yes to this plan.
 - **Safety:** if the discount changed between the screen and Save (another branch saved for the same customer, or the owner changed the settings), the save stops with "Please check the price and save again". Two saves at the same moment get different numbers (never two 10th shipments).
 - **Speed:** each customer keeps 2 saved numbers (shipments counted, rewards used). The counter reads them; it never counts old shipments.
 - No SMS, and nothing on the public tracking page.
+- **Starting numbers (seeded):** every 10th shipment; Bronze from 1 (10%), Silver from 50 (15%), Gold from 100 (20%). Real system: off until the owner turns it on. Demo: on, and the demo items are counted so badges show at once. A saved owner choice is never changed by the seed.

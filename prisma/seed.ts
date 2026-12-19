@@ -2,10 +2,12 @@
 // - the 4 ready-made roles (and keeps their permissions up to date)
 // - the first super admin (from .env)
 // - the "Cash" payment type
+// - the loyalty starting numbers (off)
 // The real system starts empty: no countries, branches or shipments.
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { READY_ROLES } from "../src/lib/permissions";
+import { DEFAULT_LOYALTY } from "../src/lib/loyalty";
 
 const db = new PrismaClient();
 
@@ -17,6 +19,9 @@ export async function baseSeed() {
       update: r.key === "super_admin" ? { permissions: r.permissions, isSuperAdmin: true, allBranches: true } : {},
     });
   }
+  // Loyalty rewards: starting numbers (every 10th shipment; Bronze 10%, Silver 15%, Gold 20%). Off until the owner turns it on.
+  // Never changes what the owner already saved.
+  await db.setting.upsert({ where: { key: "loyalty" }, create: { key: "loyalty", value: DEFAULT_LOYALTY as never }, update: {} });
   const cash = await db.paymentType.findFirst({ where: { kind: "CASH", countryId: null } });
   if (!cash) await db.paymentType.create({ data: { name: "Cash", kind: "CASH", needsPhoto: false } });
 

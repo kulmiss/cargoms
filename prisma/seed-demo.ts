@@ -5,6 +5,7 @@ import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { baseSeed } from "./seed";
 import { seedDemoData } from "./seed-demo-data";
+import { DEFAULT_LOYALTY } from "../src/lib/loyalty";
 
 const db = new PrismaClient();
 const PASSWORD = "demo1234";
@@ -127,16 +128,35 @@ async function seedSupplies(branches: Record<string, string>) {
   }
 }
 
+// Demo: loyalty is ON, and the demo items count, so the badges and discounts can be seen at once.
+// firstTime = there was no loyalty setting before this run (then turn it on; later runs keep what the owner saved).
+async function seedLoyalty(firstTime: boolean) {
+  if (firstTime) await db.setting.upsert({ where: { key: "loyalty" }, create: { key: "loyalty", value: { ...DEFAULT_LOYALTY, on: true } as never }, update: { value: { ...DEFAULT_LOYALTY, on: true } as never } });
+  // Number each sender's items (not cancelled) 1, 2, 3... Only items not counted yet, only senders with no count yet.
+  await db.$executeRaw`UPDATE "Shipment" s SET "loyaltyNo" = x.rn FROM (
+      SELECT sh.id, row_number() OVER (PARTITION BY sh."senderId" ORDER BY sh."createdAt", sh.id) AS rn
+      FROM "Shipment" sh JOIN "Customer" c ON c.id = sh."senderId"
+      WHERE sh.status <> 'CANCELLED' AND sh."loyaltyNo" IS NULL AND c."loyaltyCount" = 0
+        AND NOT EXISTS (SELECT 1 FROM "Shipment" o WHERE o."senderId" = sh."senderId" AND o."loyaltyNo" IS NOT NULL)
+    ) x WHERE s.id = x.id`;
+  // Rewards earned before today count as used (the old demo prices had no loyalty discount).
+  await db.$executeRaw`UPDATE "Customer" c SET "loyaltyCount" = x.n, "loyaltyUsed" = div(x.n, ${DEFAULT_LOYALTY.every}::int) FROM (
+      SELECT "senderId", count(*)::int AS n FROM "Shipment" WHERE "loyaltyNo" IS NOT NULL AND status <> 'CANCELLED' GROUP BY 1
+    ) x WHERE c.id = x."senderId" AND c."loyaltyCount" = 0`;
+}
+
 async function main() {
   process.env.SUPERADMIN_PHONE ||= "+251900000000";
   process.env.SUPERADMIN_PASSWORD ||= PASSWORD;
   process.env.SUPERADMIN_NAME ||= "Demo Super Admin";
+  const loyaltyFirstTime = !(await db.setting.findUnique({ where: { key: "loyalty" } }));
   await baseSeed();
   const { branches, cities } = await seedPlaces();
   await seedWorkers(branches);
   await seedDemoData(db, { branches, cities });
   await assignDemoDrivers();
   await seedSupplies(branches);
+  await seedLoyalty(loyaltyFirstTime);
   console.log("Demo data is ready. Password for all demo accounts: " + PASSWORD);
 }
 
