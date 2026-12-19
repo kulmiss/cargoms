@@ -21,6 +21,13 @@ export const ShipmentSchema = z.object({
   currency: z.string().length(3),
   discount: money("The discount").default(0),
   discountReason: z.string().trim().max(MAX_TEXT).optional(),
+  // Loyalty reward. expectPercent = the % the worker saw on the screen (the save stops if it changed).
+  // remove = the worker sets the loyalty discount to 0 (needs the right and a reason). The reward moves to the next shipment.
+  loyalty: z.object({
+    expectPercent: z.number().int().min(0).max(100).optional(),
+    remove: z.boolean().default(false),
+    removeReason: z.string().trim().max(MAX_TEXT, `Reason: ${MAX_TEXT} letters max.`).optional(),
+  }).default({ remove: false }),
   note: z.string().max(500, "The note is too long (500 letters max).").default(""),
   // Branch supplies used to pack this shipment (bags, tape...). The branch count goes down.
   supplies: z.array(z.object({ itemId: z.string().min(1), qty: z.coerce.number().int("Please type whole numbers for supplies.").min(1).max(1000, "Too many supplies for one shipment.") })).max(20).default([]),

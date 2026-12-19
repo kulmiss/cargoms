@@ -141,6 +141,13 @@ export default function MoneyCheckPage() {
                   );
                 })}
               </div>
+              {data.loyalty?.length > 0 && (
+                <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 p-2.5 text-sm dark:border-emerald-900 dark:bg-emerald-950/40">
+                  <div className="font-medium">Loyalty discounts this day</div>
+                  {data.loyalty.map((x: any) => <div key={x.currency} className="flex justify-between text-xs"><span>{x.count} shipment{x.count === 1 ? "" : "s"}</span><span>− {formatMoney(x.amount, x.currency)}</span></div>)}
+                  <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">Only for your information. These customers pay less, so this money is not in the totals.</div>
+                </div>
+              )}
               <Field label="Note" className="mt-3"><Textarea rows={2} value={note} disabled={!canDo} onChange={(e) => setNote(e.target.value)} placeholder="Explain any difference" /></Field>
               {data.late.length > 0 && <Alert kind="warn" className="mt-3">{data.late.length} payment(s) came after this day was confirmed. They are not in this check.</Alert>}
               {canDo && (

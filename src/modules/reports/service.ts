@@ -15,6 +15,7 @@ export const REPORT_TYPES = [
   { key: "workers", label: "Workers", note: "Items saved and money taken by each worker." },
   { key: "not_picked_up", label: "Not picked up", note: "Items that are ready but nobody came to take them." },
   { key: "profit", label: "Profit per route", note: "Money from items minus airline cost, for each route." },
+  { key: "loyalty", label: "Loyalty discounts", note: "Every loyalty discount given or removed, in the sending branch. Cancelled shipments are not here." },
   { key: "damage", label: "Damage", note: "Damage reports in each branch (the branch of the worker who reported it), and what was decided.", feature: "damage" },
 ] as const;
 export type ReportType = (typeof REPORT_TYPES)[number]["key"];
@@ -181,6 +182,27 @@ export async function buildReport(user: CurrentUser, input: ReportInput): Promis
       { key: "waiting", label: "Waiting for an answer", type: "number" }, { key: "pay", label: "Pay the customer", type: "number" }, { key: "fix", label: "Fix it", type: "number" },
       { key: "nothing", label: "No action", type: "number" }, { key: "money", label: "Money to pay customers" },
     ], rows: withTotals(rows, ["reports", "boxes", "waiting", "pay", "fix", "nothing"]) };
+  }
+
+  if (meta.key === "loyalty") {
+    const list = await db.shipment.findMany({
+      where: { createdAt: inRange, status: { not: "CANCELLED" }, OR: [{ loyaltyUsed: true }, { loyaltyRemoved: { not: null } }], ...(r.branchId ? { originBranchId: r.branchId } : {}) },
+      select: { code: true, createdAt: true, originBranchId: true, senderName: true, sender: { select: { name: true } }, loyaltyNo: true, loyaltyLevel: true, loyaltyPercent: true, loyaltyUsed: true, loyaltyRemoved: true, loyaltyRemovedBy: true, currency: true, subtotal: true, loyaltyDiscount: true },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      take: 5000,
+    });
+    const rows = list.map((x) => ({
+      day: dayKey(x.createdAt, r.tz), code: x.code, branch: bName(x.originBranchId), sender: x.senderName || x.sender.name,
+      no: x.loyaltyNo ?? 0, level: x.loyaltyLevel ?? "-", percent: x.loyaltyUsed ? `${x.loyaltyPercent}%` : "0% (removed)",
+      currency: x.currency, price: round2(toNum(x.subtotal)), discount: round2(toNum(x.loyaltyDiscount)), given: x.loyaltyUsed ? 1 : 0, removed: x.loyaltyRemoved ? 1 : 0,
+      why: x.loyaltyRemoved ? `${x.loyaltyRemovedBy ?? ""}: ${x.loyaltyRemoved}` : "",
+    }));
+    return { ...base, note: list.length === 5000 ? `${meta.note} Only the first 5,000 are shown. Pick fewer days.` : meta.note, columns: [
+      { key: "day", label: "Day" }, { key: "code", label: "Code" }, { key: "branch", label: "Branch" }, { key: "sender", label: "Sender" },
+      { key: "no", label: "Shipment no.", type: "number" }, { key: "level", label: "Level" }, { key: "percent", label: "Discount %" }, { key: "currency", label: "Currency" },
+      { key: "price", label: "Price", type: "money" }, { key: "discount", label: "Loyalty discount", type: "money" },
+      { key: "given", label: "Given", type: "number" }, { key: "removed", label: "Removed", type: "number" }, { key: "why", label: "Why removed" },
+    ], rows: withTotals(rows, ["price", "discount", "given", "removed"], "currency") };
   }
 
   // profit per route

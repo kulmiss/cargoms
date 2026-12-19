@@ -46,7 +46,7 @@ After 5 wrong passwords the account is locked. A manager or the owner can unlock
 **Save an item (counter)**
 
 1. `GET /api/v1/shipments/form-data` - branches, categories, payment types, rules (one call, fast).
-2. `GET /api/v1/customers/lookup?phone=...` - fill the name if the customer is known.
+2. `GET /api/v1/customers/lookup?phone=...` - fill the name if the customer is known. Add `&role=sender` to also get `loyalty` (count, shipment number, `ready`, `percent`). When saving, send `loyalty: { expectPercent }` with the % you showed; the server answers 409 if it changed.
 3. `GET /api/v1/prices/route-prices?from=CITY_ID&to=CITY_ID` - prices for the route.
 4. `POST /api/v1/shipments` - save. Body: `destBranchId, sender{phone,name}, receiver{phone,name}, boxes[{categoryId, description, weightKg, declaredValue, photoUrl}], payer, currency, discount, discountReason, note, payment{paymentTypeId, proofUrl}`.
 5. Print: open `/print/{id}` (receipt and stickers).

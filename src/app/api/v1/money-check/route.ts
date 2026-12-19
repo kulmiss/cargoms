@@ -3,14 +3,14 @@ import { MAX_MONEY } from "@/lib/limits";
 import { route, body, query, fail } from "@/lib/api";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
-import { buildDay, checkDay, resolveBranch, today, totals, type Line } from "@/modules/money-check/service";
+import { buildDay, checkDay, loyaltyOnDay, resolveBranch, today, totals, type Line } from "@/modules/money-check/service";
 
 export const GET = route({ perm: ["moneycheck.do", "moneycheck.view"], feature: "money_check" }, async ({ req, user }) => {
   const q = query(req);
   const b = await resolveBranch(user, q.get("branchId"));
   const day = checkDay(q.get("day") || today(b.city.country.timeZone), b.city.country.timeZone);
-  const { check, lines, late } = await buildDay(b.id, day);
-  return { branch: { id: b.id, name: b.name, timeZone: b.city.country.timeZone }, day, today: today(b.city.country.timeZone), status: check?.status ?? "OPEN", check, lines, totals: totals(lines), late };
+  const [{ check, lines, late }, loyalty] = await Promise.all([buildDay(b.id, day), loyaltyOnDay(b.id, day, b.city.country.timeZone)]);
+  return { branch: { id: b.id, name: b.name, timeZone: b.city.country.timeZone }, day, today: today(b.city.country.timeZone), status: check?.status ?? "OPEN", check, lines, totals: totals(lines), late, loyalty };
 });
 
 const Schema = z.object({

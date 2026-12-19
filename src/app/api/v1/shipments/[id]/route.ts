@@ -8,12 +8,17 @@ import { normalizePhone } from "@/lib/phone";
 import { loadShipment, publicShipment, isEditable } from "@/modules/shipments/service";
 import { getSettings } from "@/lib/settings";
 import { forbiddenHits } from "@/lib/rules";
+import { getLoyalty } from "@/modules/loyalty/service";
+import { levelFor } from "@/lib/loyalty";
 
 export const GET = route({ perm: "shipments.view" }, async ({ user, params }) => {
   const s = await loadShipment(params.id);
   if (!s || !(canSeeBranch(user, s.originBranchId) || canSeeBranch(user, s.destBranchId))) fail(404, "Shipment not found.");
-  const users = await db.user.findMany({ where: { id: { in: [s!.createdById] } }, select: { id: true, name: true } });
-  return { shipment: { ...publicShipment(s!), createdByName: users[0]?.name ?? "" } };
+  const [users, loyalty] = await Promise.all([db.user.findMany({ where: { id: { in: [s!.createdById] } }, select: { id: true, name: true } }), getLoyalty()]);
+  // The sender's loyalty badge (count now, and the level now).
+  const lvl = levelFor(loyalty.levels, s!.sender.loyaltyCount);
+  const senderLoyalty = loyalty.on || s!.sender.loyaltyCount ? { count: s!.sender.loyaltyCount, level: lvl?.name ?? null, color: lvl?.color ?? null } : null;
+  return { shipment: { ...publicShipment(s!), createdByName: users[0]?.name ?? "", senderLoyalty } };
 });
 
 const Schema = z.object({

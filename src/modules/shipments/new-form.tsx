@@ -2,12 +2,15 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import useSWR from "swr";
-import { Plus, Trash2, Camera, Printer, PackagePlus, AlertTriangle, CheckCircle2, User, MapPin, Wallet, Package, ShoppingBag } from "lucide-react";
+import { Plus, Trash2, Camera, Printer, PackagePlus, AlertTriangle, CheckCircle2, User, MapPin, Wallet, Package, ShoppingBag, Gift } from "lucide-react";
 import { api, fetcher, upload } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { boxPrice, formatMoney, round2 } from "@/lib/money";
 import { forbiddenHits } from "@/lib/rules";
-import { Alert, Button, Field, Input, PageHeader, Select, Skeleton, Textarea, clsx, useToast } from "@/components/ui";
+import { Alert, Button, Checkbox, Field, Input, PageHeader, Select, Skeleton, Textarea, clsx, useToast } from "@/components/ui";
+import { LoyaltyBadge } from "@/components/loyalty-badge";
+import { loyaltyDiscount } from "@/lib/loyalty";
+import type { LoyaltyInfo } from "@/modules/loyalty/service";
 
 type Box = { key: number; categoryId: string; description: string; declaredValue: string; weightKg: string; photoUrl: string | null };
 const emptyBox = (k: number, categoryId = ""): Box => ({ key: k, categoryId, description: "", declaredValue: "", weightKg: "", photoUrl: null });
@@ -32,6 +35,10 @@ export default function NewShipmentForm() {
   const [discount, setDiscount] = useState("");
   const [discountReason, setDiscountReason] = useState("");
   const [note, setNote] = useState("");
+  // Loyalty: the numbers of the sender (for the phone in "phone"), and "set the discount to 0".
+  const [loy, setLoy] = useState<(LoyaltyInfo & { phone: string }) | null>(null);
+  const [loyRemove, setLoyRemove] = useState(false);
+  const [loyReason, setLoyReason] = useState("");
   // Branch supplies used to pack (bags, tape...). The last ones used are filled in, and kept for the next shipment.
   const [packs, setPacks] = useState<{ key: number; itemId: string; qty: string }[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -99,8 +106,11 @@ export default function NewShipmentForm() {
     return { price, problem, cat };
   });
   const subtotal = round2(lines.reduce((s, l) => s + (l.price ?? 0), 0));
-  const disc = Math.min(Number(discount) || 0, subtotal);
-  const total = round2(subtotal - disc);
+  // Same rule as the server: the loyalty % comes off the whole price first, then the manager's discount.
+  const loyNow = loy && loy.phone === sender.phone ? loy : null;
+  const loyOff = loyNow?.ready && !loyRemove ? loyaltyDiscount(subtotal, loyNow.percent) : 0;
+  const disc = Math.min(Number(discount) || 0, round2(subtotal - loyOff));
+  const total = round2(subtotal - loyOff - disc);
   const warnings: string[] = [];
   boxes.forEach((b, i) => {
     if (fd && b.weightKg && Number(b.weightKg) > fd.maxWeightKg) warnings.push(`Box ${i + 1} is over the max weight (${fd.maxWeightKg} kg).`);
@@ -117,6 +127,17 @@ export default function NewShipmentForm() {
     } catch {}
   }, [on]);
 
+  // The sender's loyalty numbers. Returns null when loyalty is off or the phone is not complete.
+  const loyaltyOn = !!fd?.loyalty?.on;
+  const lookupSender = useCallback(async (phone: string) => {
+    if (phone.replace(/\D/g, "").length < 7) return null;
+    const r = await api(`/customers/lookup?role=sender&phone=${encodeURIComponent(phone)}${originId ? `&branchId=${originId}` : ""}`);
+    if (r.customer && on("customers")) setSender((s) => (s.phone === phone ? { ...s, name: s.name || r.customer.name } : s));
+    const info = r.loyalty ? { ...r.loyalty, phone } : null;
+    setLoy(info);
+    return info as (LoyaltyInfo & { phone: string }) | null;
+  }, [originId, on]);
+
   const addBox = useCallback(() => {
     setBoxes((b) => [...b, emptyBox(keyRef.current++, b[b.length - 1]?.categoryId ?? fd?.categories?.[0]?.id ?? "")]);
   }, [fd]);
@@ -129,6 +150,9 @@ export default function NewShipmentForm() {
     setProofUrl(null);
     setDiscount("");
     setDiscountReason("");
+    setLoy(null);
+    setLoyRemove(false);
+    setLoyReason("");
     setNote("");
     setDone(null);
     setError(null);
@@ -143,6 +167,16 @@ export default function NewShipmentForm() {
     setBusy(true);
     setError(null);
     try {
+      // Loyalty: the worker must see the right price before saving. If the sender's numbers are not loaded yet
+      // and a discount is ready, stop here and show it.
+      let info = loyNow;
+      if (loyaltyOn && !info) {
+        info = await lookupSender(sender.phone).catch(() => null);
+        if (info?.ready) {
+          setError(`This customer gets a ${info.percent}% loyalty discount. Please check the new price, then press Save again.`);
+          return;
+        }
+      }
       const r = await api("/shipments", {
         body: {
           originBranchId: user.allBranches ? originId : undefined,
@@ -154,20 +188,24 @@ export default function NewShipmentForm() {
           currency,
           discount: disc,
           discountReason: disc ? discountReason : undefined,
+          loyalty: { expectPercent: info?.ready ? info.percent : 0, remove: !!info?.ready && loyRemove, removeReason: info?.ready && loyRemove ? loyReason : undefined },
           note,
           supplies: (packs ?? []).filter((p) => p.itemId && Number(p.qty) > 0).map((p) => ({ itemId: p.itemId, qty: Number(p.qty) })),
           payment: payer === "SENDER" ? { paymentTypeId, proofUrl } : undefined,
         },
       });
       setDone({ id: r.shipment.id, code: r.shipment.code, warnings: r.warnings });
+      setLoy(null);
       toast.ok(`Saved. Code ${r.shipment.code}`);
     } catch (e: any) {
       setError(e.message);
+      // The loyalty discount changed (another branch saved for this customer, or the owner changed it): load it again.
+      if (e.status === 409 && loyaltyOn) lookupSender(sender.phone).catch(() => {});
     } finally {
       saving.current = false;
       setBusy(false);
     }
-  }, [busy, user.allBranches, originId, destId, sender, receiver, boxes, payer, currency, disc, discountReason, note, packs, paymentTypeId, proofUrl, toast]);
+  }, [busy, user.allBranches, originId, destId, sender, receiver, boxes, payer, currency, disc, discountReason, note, packs, paymentTypeId, proofUrl, toast, loyNow, loyaltyOn, lookupSender, loyRemove, loyReason]);
 
   // Keyboard shortcuts: Ctrl+Enter = save, Alt+A = add box
   useEffect(() => {
@@ -224,7 +262,7 @@ export default function NewShipmentForm() {
             <div className="grid gap-3 sm:grid-cols-3">
               {user.allBranches && (
                 <Field label="Sending branch">
-                  <Select value={originId} onChange={(e) => { setOriginId(e.target.value); setCityId(""); }}>
+                  <Select value={originId} onChange={(e) => { setOriginId(e.target.value); setCityId(""); setLoy(null); }}>
                     {branches.map((b: any) => <option key={b.id} value={b.id}>{b.name}, {b.city.name}</option>)}
                   </Select>
                 </Field>
@@ -248,9 +286,10 @@ export default function NewShipmentForm() {
             {Section({ icon: <User className="h-4 w-4" />, title: "Sender", children: (
               <div className="space-y-3">
                 <Field label="Phone" hint={origin ? `${origin.city.country.phoneCode} · ${origin.city.country.phoneLength} numbers` : undefined}>
-                  <Input ref={senderPhoneRef} type="tel" inputMode="tel" autoFocus value={sender.phone} onChange={(e) => setSender({ ...sender, phone: e.target.value })} onBlur={() => lookup(sender.phone, originId, (n) => setSender((s) => ({ ...s, name: s.name || n })))} placeholder="0911 223 344" />
+                  <Input ref={senderPhoneRef} type="tel" inputMode="tel" autoFocus value={sender.phone} onChange={(e) => { setSender({ ...sender, phone: e.target.value }); setLoyRemove(false); }} onBlur={() => (loyaltyOn ? lookupSender(sender.phone).catch(() => {}) : lookup(sender.phone, originId, (n) => setSender((s) => ({ ...s, name: s.name || n }))))} placeholder="0911 223 344" />
                 </Field>
                 <Field label="Full name"><Input value={sender.name} onChange={(e) => setSender({ ...sender, name: e.target.value })} /></Field>
+                {loyNow && <LoyaltyBox info={loyNow} canRemove={fd.loyalty.canRemove} remove={loyRemove} setRemove={setLoyRemove} reason={loyReason} setReason={setLoyReason} />}
               </div>
             ) })}
             {Section({ icon: <User className="h-4 w-4" />, title: "Receiver", children: (
@@ -336,6 +375,7 @@ export default function NewShipmentForm() {
                   <span className={clsx(lines[i].price == null && "text-slate-400")}>{lines[i].price == null ? "—" : formatMoney(lines[i].price, currency)}</span>
                 </div>
               ))}
+              {loyOff > 0 && <div className="flex justify-between text-emerald-600"><span>Loyalty ({loyNow!.percent}% off)</span><span>− {formatMoney(loyOff, currency)}</span></div>}
               {disc > 0 && <div className="flex justify-between text-emerald-600"><span>Discount</span><span>− {formatMoney(disc, currency)}</span></div>}
             </div>
             <div className="mt-3 flex items-end justify-between border-t border-slate-200 pt-3 dark:border-slate-800">
@@ -349,6 +389,30 @@ export default function NewShipmentForm() {
             {!destId && <p className="mt-2 text-center text-xs text-slate-500">Pick the pickup branch first.</p>}
           </div>
         </aside>
+      </div>
+    </div>
+  );
+}
+
+// The loyalty message under the sender: how many shipments, and the discount when it is ready.
+function LoyaltyBox({ info, canRemove, remove, setRemove, reason, setReason }: { info: LoyaltyInfo; canRemove: boolean; remove: boolean; setRemove: (v: boolean) => void; reason: string; setReason: (v: string) => void }) {
+  const sent = `This customer has sent ${info.count} shipment${info.count === 1 ? "" : "s"}. This is number ${info.no}.`;
+  if (info.ready) {
+    return (
+      <div className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm dark:border-emerald-800 dark:bg-emerald-950/40" role="status">
+        <div className="flex items-center gap-2 font-semibold text-emerald-800 dark:text-emerald-300"><Gift className="h-4 w-4" aria-hidden /> Loyalty discount: {info.percent}% off</div>
+        <p className="mt-1 text-emerald-900 dark:text-emerald-200">{sent} {remove ? "The discount is removed. The next shipment gets it." : `This customer gets ${info.percent}% off.`}</p>
+        {canRemove && <div className="mt-2"><Checkbox label="Remove the loyalty discount (set it to 0)" checked={remove} onChange={setRemove} /></div>}
+        {remove && <Field label="Why do you remove it?" className="mt-2"><Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Short reason" maxLength={200} /></Field>}
+      </div>
+    );
+  }
+  return (
+    <div className="flex items-start gap-2 rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-800/60" role="status">
+      <LoyaltyBadge count={info.count} color={info.level?.color} level={info.level?.name} className="mt-0.5" />
+      <div>
+        <p>{sent}</p>
+        {info.moreAfterThis != null && <p className="text-slate-600 dark:text-slate-300">After this one, {info.moreAfterThis} more shipment{info.moreAfterThis === 1 ? "" : "s"} to get {info.morePercent}% off.</p>}
       </div>
     </div>
   );

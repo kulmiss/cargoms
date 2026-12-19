@@ -80,6 +80,7 @@ export default async function PrintPage({ params, searchParams }: { params: Prom
               </tbody>
             </table>
             <div className="mt-2 border-t border-black pt-1">
+              {toNum(s.loyaltyDiscount) > 0 && <div className="flex justify-between"><span>Loyalty discount ({s.loyaltyPercent}%)</span><span>− {formatMoney(s.loyaltyDiscount, s.currency)}</span></div>}
               {toNum(s.discount) > 0 && <div className="flex justify-between"><span>Discount</span><span>− {formatMoney(s.discount, s.currency)}</span></div>}
               <div className="flex justify-between text-sm font-bold"><span>TOTAL</span><span>{formatMoney(s.total, s.currency)}</span></div>
               <div className="flex justify-between"><span>{s.payer === "SENDER" ? "Paid by sender" : "Receiver pays at pickup"}</span><span>{paid > 0 ? `Paid: ${formatMoney(paid, s.currency)}` : "NOT PAID"}</span></div>

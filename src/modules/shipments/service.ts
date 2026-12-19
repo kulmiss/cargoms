@@ -14,6 +14,7 @@ import type { ShipmentInput } from "./schema";
 import { forbiddenHits } from "@/lib/rules";
 import { MAX_MONEY } from "@/lib/limits";
 import { takeForShipment } from "../supplies/service";
+import { countNewShipment, type LoyaltyResult } from "../loyalty/service";
 
 export const shipmentInclude = {
   originBranch: { include: { city: { include: { country: true } } } },
@@ -100,7 +101,6 @@ export async function createShipment(user: CurrentUser, input: ShipmentInput) {
     if (!input.discountReason || input.discountReason.length < 3) fail(400, "Please write the reason for the discount.");
     if (discount > subtotal) fail(400, "The discount cannot be more than the price.");
   } else discount = 0;
-  const total = round2(subtotal - discount);
 
   if (input.payer === "SENDER") {
     // "Sender pays" takes money now, so it needs the "Take payments" permission.
@@ -111,11 +111,18 @@ export async function createShipment(user: CurrentUser, input: ShipmentInput) {
 
   const useSupplies = input.supplies?.length > 0 && (await isOn("supplies"));
   let supplyChanges: Awaited<ReturnType<typeof takeForShipment>> = [];
+  let loyalty = null as LoyaltyResult | null;
+  let total = 0;
   const shipment = await db.$transaction(async (tx) => {
     const [sender, receiver] = await Promise.all([
       tx.customer.upsert({ where: { phone: senderPhone! }, create: { phone: senderPhone!, name: input.sender.name }, update: { name: input.sender.name } }),
       tx.customer.upsert({ where: { phone: receiverPhone! }, create: { phone: receiverPhone!, name: input.receiver.name }, update: { name: input.receiver.name } }),
     ]);
+    // Loyalty: count this shipment for the sender, and take the reward off when it is ready.
+    loyalty = await countNewShipment(tx, user, sender.id, subtotal, input.loyalty);
+    const loyaltyOff = loyalty?.loyaltyDiscount ?? 0;
+    if (discount > round2(subtotal - loyaltyOff)) fail(400, "The discount and the loyalty discount together cannot be more than the price.");
+    total = round2(subtotal - loyaltyOff - discount);
     const code = await newCode(o.city.code, tx);
     const s = await tx.shipment.create({
       data: {
@@ -133,6 +140,10 @@ export async function createShipment(user: CurrentUser, input: ShipmentInput) {
         subtotal,
         discount,
         discountReason: discount ? input.discountReason : null,
+        ...(loyalty ? {
+          loyaltyNo: loyalty.loyaltyNo, loyaltyLevel: loyalty.loyaltyLevel, loyaltyColor: loyalty.loyaltyColor, loyaltyPercent: loyalty.loyaltyPercent,
+          loyaltyDiscount: loyalty.loyaltyDiscount, loyaltyUsed: loyalty.loyaltyUsed, loyaltyRemoved: loyalty.loyaltyRemoved, loyaltyRemovedBy: loyalty.loyaltyRemovedBy,
+        } : {}),
         total,
         paid: input.payer === "SENDER",
         note: input.note,
@@ -149,7 +160,7 @@ export async function createShipment(user: CurrentUser, input: ShipmentInput) {
     if (useSupplies) supplyChanges = await takeForShipment(tx, user, o.id, s.id, code, input.supplies);
     return s;
   });
-  return { shipment, origin: o, dest: d, warnings, discount, supplyChanges };
+  return { shipment, origin: o, dest: d, warnings, discount, supplyChanges, loyalty };
 }
 
 /** Can this shipment still be changed? Only before it leaves for the airport. */
@@ -184,6 +195,7 @@ export function publicShipment(s: FullShipment) {
     ...itemNames(s),
     subtotal: toNum(s.subtotal),
     discount: toNum(s.discount),
+    loyaltyDiscount: toNum(s.loyaltyDiscount),
     total: toNum(s.total),
     paidAmount: round2(s.payments.reduce((t, p) => t + toNum(p.amount), 0)),
     boxes: s.boxes.map((b) => ({ ...b, price: toNum(b.price), declaredValue: toNum(b.declaredValue), weightKg: b.weightKg == null ? null : toNum(b.weightKg) })),
