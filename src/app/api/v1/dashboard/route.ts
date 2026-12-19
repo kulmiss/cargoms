@@ -56,9 +56,17 @@ export const GET = route({ perm: "shipments.view" }, async ({ user }) => {
       c.lng = (c.lng * c.n + br.lng!) / (c.n + 1);
       c.n++;
     }
+    // Items on the way that can't be drawn, because their city has no branch with a map place.
+    const noPlace: Record<string, number> = {};
+    for (const r of routes) {
+      if (cityPos[r.fromCityId] && cityPos[r.toCityId]) continue;
+      for (const id of new Set([r.fromCityId, r.toCityId])) if (!cityPos[id]) noPlace[id] = (noPlace[id] ?? 0) + r._count;
+    }
+    const noPlaceCities = Object.keys(noPlace).length ? await db.city.findMany({ where: { id: { in: Object.keys(noPlace) } }, select: { id: true, name: true } }) : [];
     map = {
       branches,
       routes: routes.filter((r) => cityPos[r.fromCityId] && cityPos[r.toCityId]).map((r) => ({ from: cityPos[r.fromCityId], to: cityPos[r.toCityId], count: r._count })),
+      notDrawn: noPlaceCities.map((c) => ({ city: c.name, count: noPlace[c.id] })).sort((a, b) => a.city.localeCompare(b.city)),
     };
   }
 
