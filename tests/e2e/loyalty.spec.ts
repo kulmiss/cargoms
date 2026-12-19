@@ -72,7 +72,7 @@ test("owner sets up loyalty; the counter sees the count, the discount and the ba
   await owner.goto(`/customers`);
   await owner.getByPlaceholder("Search by phone or name").fill(phone.slice(1));
   const row = owner.getByRole("row").filter({ hasText: phone.slice(1) });
-  await expect(row.getByText("3 shipments · Bronze")).toBeVisible();
+  await expect(row.getByText("3 counted · Bronze")).toBeVisible();
   await expect(owner.getByRole("row").filter({ hasText: "Loyal Lula" })).toHaveCount(1);
   if (SHOTS) await owner.screenshot({ path: `${SHOTS}/5-customers-badge.png`, fullPage: true });
 });
@@ -108,14 +108,52 @@ test("manager removes the discount with a reason; the save stops if the discount
   await m.getByRole("textbox", { name: /^Phone/ }).nth(1).fill(uniquePhone("0919"));
   await m.getByRole("textbox", { name: "Full name" }).nth(1).fill("Receiver");
   await m.getByPlaceholder(/What is inside/).fill("Books");
+  await expect(m.getByPlaceholder(/What is inside/), "box text is kept").toHaveValue("Books");
   await m.getByRole("textbox", { name: /^Phone/ }).nth(0).fill(phone);
+  await expect(m.getByPlaceholder(/What is inside/), "box text is kept after the phone").toHaveValue("Books");
   await m.getByRole("textbox", { name: /^Phone/ }).nth(0).blur();
   await expect(m.getByText(/This is number 4. This customer gets 20% off/)).toBeVisible();
+  await expect(m.getByPlaceholder(/What is inside/), "box text is kept after the lookup").toHaveValue("Books");
   expect((await saveItem(c, { extra: { sender: { phone, name: "Remove Me" }, loyalty: { expectPercent: 20 } } })).status).toBe(200);
+  // Check the form is still full before Save (so a failure here says which field is empty).
+  await expect(m.getByRole("textbox", { name: /^Phone/ }).nth(0)).toHaveValue(phone);
+  await expect(m.getByPlaceholder(/What is inside/)).toHaveValue("Books");
   await m.getByRole("button", { name: "Save shipment" }).click();
   await expect(m.getByText(/changed\. Please check the price and save again/)).toBeVisible();
   // The new numbers are loaded: number 4, no discount. Save again works.
   await expect(m.getByText("This customer has sent 4 shipments. This is number 5.")).toBeVisible();
   await m.getByRole("button", { name: "Save shipment" }).click();
   await expect(m.getByRole("heading", { name: "Shipment saved" })).toBeVisible();
+});
+
+test("demo customer (counted by the demo seed) shows at the counter for the super admin; when off, only a note", async ({ browser }) => {
+  const o = await login(PHONES.owner);
+  expect((await call(o, "PATCH", "/settings", { loyalty: { on: true, every: 10, levels: [{ name: "Bronze", from: 1, percent: 10, color: "bronze" }] } })).status).toBe(200);
+  // A demo sender with a loyalty count, and their phone as typed at the counter (0 + 9 numbers).
+  const top = (await call(o, "GET", "/customers?sort=loyalty&order=desc&take=1")).data.customers[0];
+  expect(top.loyalty.count).toBeGreaterThan(0);
+  const typed = "0" + top.phone.slice(-9);
+  const sa = await loginAs(browser, "0900000000");
+  await sa.goto("/shipments/new");
+  await sa.getByRole("textbox", { name: /^Phone/ }).nth(0).fill(typed);
+  await sa.getByRole("textbox", { name: /^Phone/ }).nth(0).blur();
+  await expect(sa.getByText(`This customer has sent ${top.loyalty.count} shipment${top.loyalty.count === 1 ? "" : "s"}. This is number ${top.loyalty.count + 1}.`)).toBeVisible();
+
+  // Off: no loyalty box, no badge; a person who can change settings sees where to turn it on.
+  expect((await call(o, "PATCH", "/settings", { loyalty: OFF })).status).toBe(200);
+  await sa.goto("/shipments/new");
+  await sa.getByRole("textbox", { name: /^Phone/ }).nth(0).fill(typed);
+  await sa.getByRole("textbox", { name: /^Phone/ }).nth(0).blur();
+  await expect(sa.getByText("Loyalty rewards are off. To use them, turn them on in Settings, Loyalty.")).toBeVisible();
+  await expect(sa.getByText(/This customer has sent/)).toHaveCount(0);
+  const counter = await loginAs(browser, "0911000011");
+  await counter.goto("/shipments/new");
+  await counter.getByRole("textbox", { name: /^Phone/ }).nth(0).fill(typed);
+  await counter.getByRole("textbox", { name: /^Phone/ }).nth(0).blur();
+  await expect(counter.getByText(/Loyalty rewards are off/)).toHaveCount(0); // counter workers are not told
+  await sa.goto("/customers");
+  await sa.getByPlaceholder("Search by phone or name").fill(top.phone.slice(-9));
+  const row = sa.getByRole("row").filter({ hasText: top.phone.slice(-9) });
+  await expect(row.getByText(`${top.loyalty.count} counted`)).toBeVisible();
+  await expect(row.locator("span.rounded-full")).toHaveCount(0); // no star badge while off
 });

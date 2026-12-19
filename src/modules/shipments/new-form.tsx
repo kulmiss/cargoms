@@ -156,7 +156,12 @@ export default function NewShipmentForm() {
     setNote("");
     setDone(null);
     setError(null);
-    setTimeout(() => senderPhoneRef.current?.focus(), 50);
+    // Put the cursor in the sender phone, but never take it away from a box the worker already clicked
+    // (fast typing went into the wrong box before).
+    setTimeout(() => {
+      const el = document.activeElement;
+      if (!el || el === document.body || el.tagName === "BUTTON") senderPhoneRef.current?.focus();
+    }, 50);
   };
 
   // A ref changes at once (state waits for the next screen update). So two fast key presses save only once.
@@ -289,6 +294,7 @@ export default function NewShipmentForm() {
                   <Input ref={senderPhoneRef} type="tel" inputMode="tel" autoFocus value={sender.phone} onChange={(e) => { setSender({ ...sender, phone: e.target.value }); setLoyRemove(false); }} onBlur={() => (loyaltyOn ? lookupSender(sender.phone).catch(() => {}) : lookup(sender.phone, originId, (n) => setSender((s) => ({ ...s, name: s.name || n }))))} placeholder="0911 223 344" />
                 </Field>
                 <Field label="Full name"><Input value={sender.name} onChange={(e) => setSender({ ...sender, name: e.target.value })} /></Field>
+                {!loyaltyOn && can("settings.manage") && sender.phone.replace(/\D/g, "").length >= 7 && <p className="text-xs text-slate-500">Loyalty rewards are off. To use them, turn them on in Settings, Loyalty.</p>}
                 {loyNow && <LoyaltyBox info={loyNow} canRemove={fd.loyalty.canRemove} remove={loyRemove} setRemove={setLoyRemove} reason={loyReason} setReason={setLoyReason} />}
               </div>
             ) })}

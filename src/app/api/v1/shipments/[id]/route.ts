@@ -17,7 +17,8 @@ export const GET = route({ perm: "shipments.view" }, async ({ user, params }) =>
   const [users, loyalty] = await Promise.all([db.user.findMany({ where: { id: { in: [s!.createdById] } }, select: { id: true, name: true } }), getLoyalty()]);
   // The sender's loyalty badge (count now, and the level now).
   const lvl = levelFor(loyalty.levels, s!.sender.loyaltyCount);
-  const senderLoyalty = loyalty.on || s!.sender.loyaltyCount ? { count: s!.sender.loyaltyCount, level: lvl?.name ?? null, color: lvl?.color ?? null } : null;
+  // Only while loyalty is on (when it is off, nothing about loyalty shows, so nobody waits for a discount).
+  const senderLoyalty = loyalty.on ? { count: s!.sender.loyaltyCount, level: lvl?.name ?? null, color: lvl?.color ?? null } : null;
   return { shipment: { ...publicShipment(s!), createdByName: users[0]?.name ?? "", senderLoyalty } };
 });
 

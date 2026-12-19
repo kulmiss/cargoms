@@ -25,11 +25,12 @@ export default function CustomersPage() {
             server={list.server}
             search={{ ...list.search, placeholder: "Search by phone or name" }}
             empty={<Empty icon={<Users className="h-8 w-8" />} title="No customers found" />} columns={[
-            { key: "name", label: "Name", mobile: "title", canHide: false, sort: true, render: (c: any) => <span className="inline-flex flex-wrap items-center gap-1.5 font-medium">{c.name}<LoyaltyBadge count={c.loyalty.count} color={c.loyalty.color} level={c.loyalty.level} />{c.loyalty.ready && <LoyaltyBadge count={c.loyalty.count} ready percent={c.loyalty.percent} />}</span> },
+            { key: "name", label: "Name", mobile: "title", canHide: false, sort: true, render: (c: any) => <span className="inline-flex flex-wrap items-center gap-1.5 font-medium">{c.name}{data?.loyaltyOn && <LoyaltyBadge count={c.loyalty.count} color={c.loyalty.color} level={c.loyalty.level} />}{data?.loyaltyOn && c.loyalty.ready && <LoyaltyBadge count={c.loyalty.count} ready percent={c.loyalty.percent} />}</span> },
             { key: "phone", label: "Phone", sort: true, render: (c: any) => c.phone },
             { key: "sent", label: "Sent", render: (c: any) => c._count.sent },
             { key: "received", label: "Received", render: (c: any) => c._count.received },
-            { key: "loyalty", label: "Loyalty", sort: true, render: (c: any) => (c.loyalty.count ? <span>{c.loyalty.count} shipment{c.loyalty.count === 1 ? "" : "s"}{c.loyalty.level ? ` · ${c.loyalty.level}` : ""}</span> : <span className="text-slate-400">—</span>) },
+            // "Sent" counts every item (also cancelled ones). Loyalty counts only what earns rewards: not cancelled, saved while loyalty was on.
+            { key: "loyalty", label: "Loyalty count", sort: true, render: (c: any) => (c.loyalty.count ? <span title="Shipments that count for loyalty. Cancelled shipments, and shipments saved while loyalty was off, do not count.">{c.loyalty.count} counted{c.loyalty.level ? ` · ${c.loyalty.level}` : ""}</span> : <span className="text-slate-400">—</span>) },
             { key: "since", label: "Since", sort: true, render: (c: any) => date(c.createdAt) },
             { key: "act", label: "", className: "text-right", render: (c: any) => (
               <div className="flex justify-end gap-1">
