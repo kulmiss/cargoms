@@ -74,26 +74,26 @@ model Role {
 }
 
 model User {
-  id           String    @id @default(cuid())
+  id           String        @id @default(cuid())
   name         String
-  phone        String    @unique // full phone, e.g. +251911223344
+  phone        String        @unique // full phone, e.g. +251911223344
   passwordHash String
   roleId       String
-  role         Role      @relation(fields: [roleId], references: [id])
+  role         Role          @relation(fields: [roleId], references: [id])
   branchId     String?
-  branch       Branch?   @relation(fields: [branchId], references: [id])
-  active       Boolean   @default(true) // false = left the company
-  failedLogins Int       @default(0)
+  branch       Branch?       @relation(fields: [branchId], references: [id])
+  active       Boolean       @default(true) // false = left the company
+  failedLogins Int           @default(0)
   lockedAt     DateTime?
   lastLoginAt  DateTime?
   // Two-step login with an authenticator app (owner and super admin)
   totpSecret   String? // secret shared with the app (set during setup)
   totpOnAt     DateTime? // when the app was set up and checked. null = not set up
-  totpLastStep Int       @default(0) // last code used, so a code can't be used twice
+  totpLastStep Int           @default(0) // last code used, so a code can't be used twice
   backupCodes  String[] // sha256 of one-time backup codes
   loginTickets LoginTicket[]
-  prefs        Json      @default("{}") // last city/branch picked, menu style...
-  createdAt    DateTime  @default(now())
+  prefs        Json          @default("{}") // last city/branch picked, menu style...
+  createdAt    DateTime      @default(now())
   sessions     Session[]
 
   @@index([branchId])
@@ -212,15 +212,19 @@ model AlertRead {
 // ---------- Customers and prices ----------
 
 model Customer {
-  id        String     @id @default(cuid())
-  phone     String     @unique
-  name      String
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
-  sent      Shipment[] @relation("sender")
-  received  Shipment[] @relation("receiver")
+  id           String     @id @default(cuid())
+  phone        String     @unique
+  name         String
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  // Loyalty rewards (only as SENDER). Kept as numbers here, so the counter never counts old items (fast).
+  loyaltyCount Int        @default(0) // shipments sent and counted (cancelled ones are taken away)
+  loyaltyUsed  Int        @default(0) // loyalty discounts used (on shipments that are not cancelled)
+  sent         Shipment[] @relation("sender")
+  received     Shipment[] @relation("receiver")
 
   @@index([name])
+  @@index([loyaltyCount])
 }
 
 enum PriceMode {
@@ -279,51 +283,60 @@ enum ShipmentStatus {
 }
 
 model Shipment {
-  id             String         @id @default(cuid())
-  code           String         @unique
-  status         ShipmentStatus @default(SAVED)
-  originBranchId String
-  originBranch   Branch         @relation("originBranch", fields: [originBranchId], references: [id])
-  destBranchId   String
-  destBranch     Branch         @relation("destBranch", fields: [destBranchId], references: [id])
-  fromCityId     String
-  toCityId       String
-  senderId       String
-  sender         Customer       @relation("sender", fields: [senderId], references: [id])
-  receiverId     String
-  receiver       Customer       @relation("receiver", fields: [receiverId], references: [id])
+  id               String         @id @default(cuid())
+  code             String         @unique
+  status           ShipmentStatus @default(SAVED)
+  originBranchId   String
+  originBranch     Branch         @relation("originBranch", fields: [originBranchId], references: [id])
+  destBranchId     String
+  destBranch       Branch         @relation("destBranch", fields: [destBranchId], references: [id])
+  fromCityId       String
+  toCityId         String
+  senderId         String
+  sender           Customer       @relation("sender", fields: [senderId], references: [id])
+  receiverId       String
+  receiver         Customer       @relation("receiver", fields: [receiverId], references: [id])
   // The names typed for THIS item. The customer record keeps the newest name (to fill the form),
   // but an item always shows the names it was saved with (the receiver's ID is checked against it).
-  senderName     String         @default("")
-  receiverName   String         @default("")
-  payer          String // SENDER or RECEIVER
-  currency       String
-  subtotal       Decimal        @db.Decimal(14, 2)
-  discount       Decimal        @default(0) @db.Decimal(14, 2)
-  discountReason String?
-  total          Decimal        @db.Decimal(14, 2)
-  paid           Boolean        @default(false)
-  note           String         @default("")
-  warnings       String[]
-  batchId        String?
-  batch          Batch?         @relation(fields: [batchId], references: [id])
-  createdById    String
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
-  readyAt        DateTime?
-  pickedUpAt     DateTime?
-  pickedUpBy     String? // "receiver" or name of other person
-  cancelReason   String?
-  notPickedUpAt  DateTime? // marked as not picked up after X days
-  decision       String? // RETURN or KEEP (owner decides)
-  lateAlertAt    DateTime?
-  archived       Boolean        @default(false)
-  boxes          Box[]
-  payments       Payment[]
-  scans          Scan[]
-  messages       MessageLog[]
-  requests       OwnerRequest[]
-  damages        DamageReport[]
+  senderName       String         @default("")
+  receiverName     String         @default("")
+  payer            String // SENDER or RECEIVER
+  currency         String
+  subtotal         Decimal        @db.Decimal(14, 2)
+  discount         Decimal        @default(0) @db.Decimal(14, 2)
+  discountReason   String?
+  // Loyalty reward: the sender's shipment number (null = not counted), the level and the discount.
+  loyaltyNo        Int?
+  loyaltyLevel     String?
+  loyaltyColor     String?
+  loyaltyPercent   Int?
+  loyaltyDiscount  Decimal        @default(0) @db.Decimal(14, 2)
+  loyaltyUsed      Boolean        @default(false) // true = this shipment used a reward
+  loyaltyRemoved   String? // reason, when a worker set the reward to 0 (it moves to the next shipment)
+  loyaltyRemovedBy String?
+  total            Decimal        @db.Decimal(14, 2)
+  paid             Boolean        @default(false)
+  note             String         @default("")
+  warnings         String[]
+  batchId          String?
+  batch            Batch?         @relation(fields: [batchId], references: [id])
+  createdById      String
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  readyAt          DateTime?
+  pickedUpAt       DateTime?
+  pickedUpBy       String? // "receiver" or name of other person
+  cancelReason     String?
+  notPickedUpAt    DateTime? // marked as not picked up after X days
+  decision         String? // RETURN or KEEP (owner decides)
+  lateAlertAt      DateTime?
+  archived         Boolean        @default(false)
+  boxes            Box[]
+  payments         Payment[]
+  scans            Scan[]
+  messages         MessageLog[]
+  requests         OwnerRequest[]
+  damages          DamageReport[]
 
   @@index([originBranchId, createdAt])
   @@index([destBranchId, status])

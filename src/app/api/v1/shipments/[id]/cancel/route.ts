@@ -7,6 +7,7 @@ import { isOn } from "@/lib/features";
 import { addAlert } from "@/lib/alerts";
 import { toNum, round2 } from "@/lib/money";
 import { loadShipment, isEditable } from "@/modules/shipments/service";
+import { uncountShipment } from "@/modules/loyalty/service";
 
 const Schema = z.object({ reason: z.string().trim().min(3, "Please write why you cancel.").max(200, "The reason is too long (200 letters max).") });
 
@@ -24,6 +25,8 @@ export const POST = route({ perm: "shipments.cancel" }, async ({ req, user, para
     // Not when a box was just given to the airline.
     const won = await tx.shipment.updateMany({ where: { id: sh.id, status: { in: ["SAVED", "IN_BATCH"] }, boxes: { none: { airportOutAt: { not: null } } } }, data: { status: "CANCELLED", cancelReason: reason, batchId: null } });
     if (!won.count) fail(409, "This shipment was just changed by someone else. Please open it again.");
+    // Loyalty: a cancelled shipment does not count. If it used a reward, the customer gets it back.
+    await uncountShipment(tx, sh);
     // Count the money AFTER the cancel won: a payment may have been taken at this same moment.
     const pays = await tx.payment.findMany({ where: { shipmentId: sh.id }, select: { amount: true } });
     paid = round2(pays.reduce((t, p) => t + toNum(p.amount), 0));

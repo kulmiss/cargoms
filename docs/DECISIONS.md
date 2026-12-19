@@ -80,7 +80,7 @@
 - Q43: No hub. Each branch takes its own items to the airport and collects its own on arrival.
 - Q44: Not needed (no hub).
 - Q45: Owner sets a max weight; worker warned above it.
-- Q46: Same price for all customers; no special customer prices.
+- Q46: Same price for all customers; no special customer prices. (19 Dec 2026: one exception, loyalty rewards. See "Customer loyalty rewards" below.)
 - Q47: Workers can search shipments by phone number or code.
 - Q48: Workers can log in any time.
 - Q49: Daily backup of all data.
@@ -220,3 +220,20 @@ The owner said: "Do what you recommend."
 
 - **Refunds come out of the branch that took the money.** Any branch (sending or pickup) can ask the owner for a refund. When the owner says yes, the money goes back from the branch that took it, in the same money type. Why: before, the money came out of the branch that asked. A pickup branch in another country could have to give back money it never took, in another country's money. Then its daily money check was wrong.
 - **A branch takes money only in its own country's money.** A "receiver pays" item is priced in the pickup country's money (Q19). If that is another country's money, the sending branch cannot take the payment. The receiver pays at the pickup branch. If the sender wants to pay, cancel the item and save it again with "Sender pays". Why: a branch should never hold money of another country. Its money check would show money it cannot use. Inside one country (same money) the sending branch can still take the payment.
+
+## Customer loyalty rewards (19 Dec 2026)
+
+The owner said yes to this plan.
+
+- **Who counts:** only the sender, by phone number, in all branches and countries. Everyone starts from 0 (old shipments do not count).
+- **When:** every Xth shipment (the 10th, 20th, 30th...) gets a discount off the whole price. The count never starts again. The owner or super admin sets X (2 to 1000) in Settings > Loyalty.
+- **Levels:** the owner adds up to 10 levels. Each has a name, the shipment it starts at, a discount (1% to 50%, never more) and a badge color. The level of the shipment decides the %. Example: Bronze from 1 (10%), Silver from 50 (15%), Gold from 100 (20%).
+- **At the counter:** typing the sender phone shows "This customer has sent 9 shipments. This is number 10. This customer gets 10% off." The price goes down by itself. If not ready: "After this one, 2 more shipments to get 10% off."
+- **Remove:** workers with the new right "Remove loyalty discount" (branch manager, owner, super admin) can set it to 0 with a reason. The reward is not lost: the next shipment gets it.
+- **Cancel:** a cancelled shipment does not count. If it used a reward, the reward comes back (only once).
+- **Badge:** a small star with the shipment count, in the level color, next to the customer (counter, Customers page, shipment page). Green "10% off" when the next shipment gets the discount.
+- **Money:** the loyalty discount is its own line on the shipment and the receipt. The daily money check shows the loyalty discounts of the day (only to read; the money taken is already the lower price). Report: Reports > Loyalty discounts.
+- **Off:** when loyalty is off, shipments are not counted and no discount is given. Turning it on again goes on from the saved counts.
+- **Safety:** if the discount changed between the screen and Save (another branch saved for the same customer, or the owner changed the settings), the save stops with "Please check the price and save again". Two saves at the same moment get different numbers (never two 10th shipments).
+- **Speed:** each customer keeps 2 saved numbers (shipments counted, rewards used). The counter reads them; it never counts old shipments.
+- No SMS, and nothing on the public tracking page.

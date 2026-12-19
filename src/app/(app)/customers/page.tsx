@@ -7,6 +7,7 @@ import { useApp } from "@/components/app-context";
 import { Button, Empty, Field, Input, Modal, PageHeader, useToast } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
 import { useServerTable } from "@/lib/use-server-table";
+import { LoyaltyBadge } from "@/components/loyalty-badge";
 
 export default function CustomersPage() {
   const { can, date } = useApp();
@@ -24,10 +25,11 @@ export default function CustomersPage() {
             server={list.server}
             search={{ ...list.search, placeholder: "Search by phone or name" }}
             empty={<Empty icon={<Users className="h-8 w-8" />} title="No customers found" />} columns={[
-            { key: "name", label: "Name", mobile: "title", canHide: false, sort: true, render: (c: any) => <span className="font-medium">{c.name}</span> },
+            { key: "name", label: "Name", mobile: "title", canHide: false, sort: true, render: (c: any) => <span className="inline-flex flex-wrap items-center gap-1.5 font-medium">{c.name}<LoyaltyBadge count={c.loyalty.count} color={c.loyalty.color} level={c.loyalty.level} />{c.loyalty.ready && <LoyaltyBadge count={c.loyalty.count} ready percent={c.loyalty.percent} />}</span> },
             { key: "phone", label: "Phone", sort: true, render: (c: any) => c.phone },
             { key: "sent", label: "Sent", render: (c: any) => c._count.sent },
             { key: "received", label: "Received", render: (c: any) => c._count.received },
+            { key: "loyalty", label: "Loyalty", sort: true, render: (c: any) => (c.loyalty.count ? <span>{c.loyalty.count} shipment{c.loyalty.count === 1 ? "" : "s"}{c.loyalty.level ? ` · ${c.loyalty.level}` : ""}</span> : <span className="text-slate-400">—</span>) },
             { key: "since", label: "Since", sort: true, render: (c: any) => date(c.createdAt) },
             { key: "act", label: "", className: "text-right", render: (c: any) => (
               <div className="flex justify-end gap-1">

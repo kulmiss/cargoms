@@ -7,6 +7,7 @@ import { useApp } from "@/components/app-context";
 import { formatMoney } from "@/lib/money";
 import { SHIPMENT_STATUS } from "@/lib/status";
 import { Alert, Badge, Button, Field, Input, Modal, Select, SidePanel, Skeleton, Textarea, clsx, useToast } from "@/components/ui";
+import { LoyaltyBadge } from "@/components/loyalty-badge";
 import { PhotoPick } from "./new-form";
 import { ReportDamage, DamageOnShipment, DAMAGE_CLOSED } from "@/modules/damage/ui";
 
@@ -68,7 +69,7 @@ export function ShipmentPanel({ id, onClose, onChanged, actions }: { id: string;
             <div className="min-w-0 flex-1 text-right"><div className="text-xs text-slate-500">Pickup at</div><div className="truncate font-medium">{s.destBranch.name}</div><div className="text-xs text-slate-500">{s.destBranch.city.name}</div></div>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Sender"><div className="font-medium">{s.sender.name}</div><div className="text-slate-500">{s.sender.phone}</div></Field>
+            <Field label="Sender"><div className="flex flex-wrap items-center gap-1.5 font-medium">{s.sender.name}{s.senderLoyalty && <LoyaltyBadge count={s.senderLoyalty.count} color={s.senderLoyalty.color} level={s.senderLoyalty.level} />}</div><div className="text-slate-500">{s.sender.phone}</div></Field>
             <Field label="Receiver"><div className="font-medium">{s.receiver.name}</div><div className="text-slate-500">{s.receiver.phone}</div></Field>
             <Field label="Saved"><div>{date(s.createdAt, true)}</div><div className="text-slate-500">by {s.createdByName}</div></Field>
             <Field label="Flight batch">{s.batch ? <div>{s.batch.code}{s.batch.flightNumber && ` · ${s.batch.flightNumber}`}</div> : <span className="text-slate-500 dark:text-slate-400">Not in a batch</span>}</Field>
@@ -97,6 +98,8 @@ export function ShipmentPanel({ id, onClose, onChanged, actions }: { id: string;
 
           <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
             <div className="flex justify-between"><span className="text-slate-500">Price</span><span>{formatMoney(s.subtotal, s.currency)}</span></div>
+            {s.loyaltyDiscount > 0 && <div className="flex justify-between text-emerald-600"><span>Loyalty ({s.loyaltyPercent}% off, shipment {s.loyaltyNo} of this sender)</span><span>− {formatMoney(s.loyaltyDiscount, s.currency)}</span></div>}
+            {s.loyaltyRemoved && <div className="text-xs text-slate-500">Loyalty discount removed by {s.loyaltyRemovedBy}: {s.loyaltyRemoved}. The sender's next shipment gets it.</div>}
             {s.discount > 0 && <div className="flex justify-between text-emerald-600"><span>Discount ({s.discountReason})</span><span>− {formatMoney(s.discount, s.currency)}</span></div>}
             <div className="mt-1 flex justify-between font-semibold"><span>Total</span><span>{formatMoney(s.total, s.currency)}</span></div>
             <div className="mt-1 flex justify-between"><span className="text-slate-500">{s.payer === "SENDER" ? "Sender pays" : "Receiver pays"}</span>{due > 0 ? <Badge color="amber">Still to pay: {formatMoney(due, s.currency)}{!payHere && can("payments.take") ? ` (at ${s.destBranch.name})` : ""}</Badge> : <Badge color="green">Paid</Badge>}</div>

@@ -12,6 +12,7 @@ export const PERMISSION_GROUPS: PermGroup[] = [
       { key: "shipments.edit", label: "Change shipments (before they leave)" },
       { key: "shipments.cancel", label: "Cancel shipments" },
       { key: "shipments.discount", label: "Give discounts" },
+      { key: "loyalty.remove", label: "Remove loyalty discount (set it to 0)" },
       { key: "payments.take", label: "Take payments" },
       { key: "customers.view", label: "See customers" },
       { key: "customers.edit", label: "Change customers" },
@@ -102,7 +103,7 @@ const COUNTER = [
 
 const MANAGER = [
   ...COUNTER,
-  "shipments.cancel", "shipments.discount", "batches.manage", "moneycheck.do",
+  "shipments.cancel", "shipments.discount", "loyalty.remove", "batches.manage", "moneycheck.do",
   "moneycheck.view", "requests.ask", "users.view", "users.unlock", "activity.view",
   "reports.view", "customers.edit",
   "supplies.view", "supplies.ask", "supplies.change", "supplies.alerts",
@@ -128,6 +129,7 @@ export const NEEDS: Record<string, string[]> = {
   "shipments.edit": ["shipments.view"],
   "shipments.cancel": ["shipments.view"],
   "shipments.discount": ["shipments.create"],
+  "loyalty.remove": ["shipments.create"],
   "payments.take": ["shipments.view"],
   "customers.edit": ["customers.view"],
   "requests.ask": ["shipments.view"],
