@@ -75,10 +75,21 @@ export default function HomeView() {
           {data.map && (
             <div className="card overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 text-sm font-semibold dark:border-slate-800">
-                <span className="flex items-center gap-2"><MapIcon className="h-4 w-4 text-blue-500" />Live map: branches and items on the way</span>
-                <span className="text-xs font-normal text-slate-500">Orange lines = items on the way. Updates every minute.</span>
+                <span className="flex items-center gap-2"><MapIcon className="h-4 w-4 text-blue-500" />Map: items between cities</span>
+                <span className="text-xs font-normal text-slate-500">Orange lines = items flying between cities. Updates every minute.</span>
               </div>
               <div className="p-3"><BranchMap branches={data.map.branches} routes={data.map.routes} /></div>
+              {data.map.notDrawn?.length > 0 && (
+                <div className="mx-3 mb-3 flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200" data-testid="map-not-drawn">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <div>
+                    {data.map.notDrawn.map((n: { city: string; count: number }) => (
+                      <p key={n.city}>{n.count} {n.count === 1 ? "item is" : "items are"} on the way but not on the map: {n.city} has no branch with a map place.</p>
+                    ))}
+                    {can("branches.manage") && <p className="mt-1"><Link href="/places" className="font-medium underline">Add a map place on the Branches page</Link></p>}
+                  </div>
+                </div>
+              )}
             </div>
           )}
           {on("dashboard") && (
