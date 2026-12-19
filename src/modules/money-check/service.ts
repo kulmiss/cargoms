@@ -3,6 +3,7 @@ import { fail } from "@/lib/api";
 import type { CurrentUser } from "@/lib/auth";
 import { dayKey } from "@/lib/dates";
 import { round2, toNum } from "@/lib/money";
+import { localDayStart } from "@/modules/reports/service";
 
 export type Line = { userId: string; userName: string; paymentTypeId: string; typeName: string; kind: string; currency: string; expected: number; count: number; counted: number | null; proofs: { url: string; code: string; amount: number }[] };
 
@@ -56,6 +57,18 @@ export function totals(lines: Line[]) {
     t.set(k, x);
   }
   return [...t.values()];
+}
+
+/** Loyalty discounts given in a branch on one day (shipments saved that day, not cancelled). Only to show: no money moves. */
+export async function loyaltyOnDay(branchId: string, day: string, tz: string) {
+  const start = localDayStart(day, tz);
+  const rows = await db.shipment.groupBy({
+    by: ["currency"],
+    where: { originBranchId: branchId, createdAt: { gte: start, lt: new Date(start.getTime() + 864e5) }, loyaltyUsed: true, status: { not: "CANCELLED" } },
+    _sum: { loyaltyDiscount: true },
+    _count: { _all: true },
+  });
+  return rows.map((r) => ({ currency: r.currency, count: r._count._all, amount: round2(toNum(r._sum.loyaltyDiscount)) }));
 }
 
 export function today(tz: string) {

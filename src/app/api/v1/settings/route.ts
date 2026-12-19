@@ -3,6 +3,7 @@ import { route, body, fail } from "@/lib/api";
 import { LOGIN_LIMITS_RANGE as R } from "@/lib/login-guard";
 import { getSettings, saveSetting, DEFAULT_SETTINGS, type SettingKey } from "@/lib/settings";
 import { logActivity } from "@/lib/activity";
+import { LOYALTY_COLOR_KEYS, LOYALTY_LIMITS as LL, loyaltyProblem, sortLevels, type LoyaltyColor } from "@/lib/loyalty";
 
 export const GET = route({ perm: "settings.manage" }, async () => ({ settings: await getSettings(), defaults: DEFAULT_SETTINGS }));
 
@@ -23,6 +24,19 @@ const Schema = z.object({
   loginLimits: z.object({
     wrongPasswords: z.number().int("Please type a whole number.").min(R.wrongPasswords.min, `Wrong passwords: ${R.wrongPasswords.min} or more.`).max(R.wrongPasswords.max, `Wrong passwords: ${R.wrongPasswords.max} or less.`),
     lockMinutes: z.number().int("Please type a whole number.").min(R.lockMinutes.min, `Wait time: ${R.lockMinutes.min} minutes or more.`).max(R.lockMinutes.max, `Wait time: ${R.lockMinutes.max} minutes (1 day) or less.`),
+  }).optional(),
+  loyalty: z.object({
+    on: z.boolean(),
+    every: z.number().int("Please type a whole number.").min(LL.minEvery, `"Every how many shipments": ${LL.minEvery} or more.`).max(LL.maxEvery, `"Every how many shipments": ${LL.maxEvery} or less.`),
+    levels: z.array(z.object({
+      name: z.string().trim().min(1, "Each level needs a name.").max(20, "Level name: 20 letters max."),
+      from: z.number().int("Please type a whole number.").min(1, "\"From shipment\" must be 1 or more.").max(LL.maxFrom),
+      percent: z.number().int("The discount must be a whole number, like 10.").min(1, "The discount must be 1% or more.").max(LL.maxPercent, `The discount can be ${LL.maxPercent}% at most.`),
+      color: z.enum(LOYALTY_COLOR_KEYS as [LoyaltyColor, ...LoyaltyColor[]], { message: "Please pick a badge color." }),
+    })).max(LL.maxLevels, `You can have ${LL.maxLevels} levels, not more.`),
+  }).transform((l) => ({ ...l, levels: sortLevels(l.levels) })).superRefine((l, ctx) => {
+    const p = loyaltyProblem(l);
+    if (p) ctx.addIssue({ code: "custom", message: p });
   }).optional(),
 });
 

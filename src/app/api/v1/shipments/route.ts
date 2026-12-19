@@ -87,22 +87,24 @@ export const GET = route({ perm: "shipments.view" }, async ({ req, user }) => {
 
 export const POST = route({ perm: "shipments.create" }, async ({ req, user }) => {
   const input = await body(req, ShipmentSchema);
-  const { shipment, origin, dest, warnings, discount, supplyChanges } = await createShipment(user, input);
+  const { shipment, origin, dest, warnings, discount, supplyChanges, loyalty } = await createShipment(user, input);
+  const lp = loyalty?.loyaltyUsed ? ` (loyalty ${loyalty.loyaltyPercent}% off: ${loyalty.loyaltyDiscount})` : "";
   await logActivity({
     user,
     action: "shipment.create",
     entity: "shipment",
     entityId: shipment.id,
-    summary: `Saved ${shipment.code}: ${origin.name} → ${dest.name}, ${input.boxes.length} box(es), ${toNum(shipment.total)} ${shipment.currency}${discount ? ` (discount ${discount}: ${input.discountReason})` : ""}`,
-    after: { code: shipment.code, total: toNum(shipment.total), currency: shipment.currency, payer: shipment.payer, discount, warnings },
+    summary: `Saved ${shipment.code}: ${origin.name} → ${dest.name}, ${input.boxes.length} box(es), ${toNum(shipment.total)} ${shipment.currency}${lp}${discount ? ` (discount ${discount}: ${input.discountReason})` : ""}`,
+    after: { code: shipment.code, total: toNum(shipment.total), currency: shipment.currency, payer: shipment.payer, discount, warnings, ...(loyalty ? { loyaltyNo: loyalty.loyaltyNo, loyaltyPercent: loyalty.loyaltyPercent, loyaltyDiscount: loyalty.loyaltyDiscount } : {}) },
     branchId: origin.id,
   });
   if (discount > 0) await logActivity({ user, action: "shipment.discount", entity: "shipment", entityId: shipment.id, summary: `Discount ${discount} ${shipment.currency} on ${shipment.code}: ${input.discountReason}`, after: { discount, subtotal: toNum(shipment.subtotal) }, branchId: origin.id });
+  if (loyalty?.loyaltyRemoved) await logActivity({ user, action: "loyalty.remove", entity: "shipment", entityId: shipment.id, summary: `Removed the ${loyalty.readyPercent}% loyalty discount on ${shipment.code} (shipment ${loyalty.loyaltyNo} of this sender): ${loyalty.loyaltyRemoved}. It moves to the next shipment.`, after: { loyaltyNo: loyalty.loyaltyNo, percent: loyalty.readyPercent, reason: loyalty.loyaltyRemoved }, branchId: origin.id });
   await alertLow(supplyChanges);
   // Remember the last city and branch this worker picked, and the supplies used (the form fills them in next time).
   const lastSupplies = supplyChanges.length ? input.supplies : user.prefs.lastSupplies;
   await db.user.update({ where: { id: user.id }, data: { prefs: { ...user.prefs, lastDestCityId: dest.cityId, lastDestBranchId: dest.id, ...(lastSupplies ? { lastSupplies } : {}) } as never } });
   forgetSessions(user.id);
   void notifySaved(shipment.id).catch((e) => console.error("notify", e));
-  return { shipment: { id: shipment.id, code: shipment.code }, warnings };
+  return { shipment: { id: shipment.id, code: shipment.code }, warnings, loyalty: loyalty ? { no: loyalty.loyaltyNo, percent: loyalty.loyaltyPercent, discount: loyalty.loyaltyDiscount, removed: !!loyalty.loyaltyRemoved } : null };
 });

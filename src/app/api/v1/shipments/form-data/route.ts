@@ -23,6 +23,8 @@ export const GET = route({ perm: "shipments.create" }, async ({ user }) => {
     myBranchId: user.branchId,
     discounts: features.discounts && (user.isSuperAdmin || user.permissions.includes("shipments.discount")),
     photos: features.item_photos,
+    // Loyalty rewards: the counter shows the customer's count and the discount. canRemove = may set it to 0.
+    loyalty: { on: s.loyalty.on, canRemove: user.isSuperAdmin || user.permissions.includes("loyalty.remove") },
     // Branch supplies used to pack (null = feature off). The last ones used are filled in.
     supplies: features.supplies ? supplies : null,
     lastSupplies: Array.isArray(user.prefs.lastSupplies) ? user.prefs.lastSupplies : [],
