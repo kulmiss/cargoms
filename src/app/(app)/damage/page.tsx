@@ -26,8 +26,8 @@ export default function DamagePage() {
   const [photo, setPhoto] = useState<string | null>(null);
   return (
     <div>
-      <PageHeader title="Damage" sub={`Boxes that workers saw damaged, with photos. The owner decides what to do.${user.allBranches ? "" : " You see your branch only."}`} />
-      <Tabs tabs={[{ key: "WAITING" as const, label: `Waiting for the owner${data?.waiting ? ` (${data.waiting})` : ""}` }, { key: "" as const, label: "All" }]} value={tab} onChange={(v) => { setTab(v); if (v === "WAITING") setDecision(""); }} />
+      <PageHeader title="Damage" sub={`Boxes that workers saw damaged, with photos. Each report gets an answer: pay the customer, fix it, or no action.${user.allBranches ? "" : " You see your branch only."}`} />
+      <Tabs tabs={[{ key: "WAITING" as const, label: `Waiting for an answer${data?.waiting ? ` (${data.waiting})` : ""}` }, { key: "" as const, label: "All" }]} value={tab} onChange={(v) => { setTab(v); if (v === "WAITING") setDecision(""); }} />
       <DataTable
         id="damage"
         rows={data?.reports}
@@ -42,7 +42,7 @@ export default function DamagePage() {
             </Select>
           )}
           {tab === "" && (
-            <Select value={decision} onChange={(e) => setDecision(e.target.value)} aria-label="Owner answer">
+            <Select value={decision} onChange={(e) => setDecision(e.target.value)} aria-label="Answer">
               <option value="">All answers</option>
               {Object.entries(DECISION).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
             </Select>
@@ -63,7 +63,7 @@ export default function DamagePage() {
           { key: "step", label: "Item step now", hidden: true, render: (r: any) => <StatusBadge status={r.shipment.status} /> },
           { key: "branch", label: "Reported by", render: (r: any) => <span className="text-xs"><span className="block">{r.branchName}</span><span className="text-slate-500">{r.reportedByName}</span></span> },
           { key: "when", label: "When", sort: true, render: (r: any) => <span className="whitespace-nowrap">{date(r.createdAt, true)}</span> },
-          { key: "answer", label: "Owner answer", sort: true, render: (r: any) => r.status === "WAITING" && data?.canDecide ? <Button size="sm" onClick={() => setAnswer(r)}>Decide</Button> : (
+          { key: "answer", label: "Answer", sort: true, render: (r: any) => r.status === "WAITING" && data?.canDecide ? <Button size="sm" onClick={() => setAnswer(r)}>Decide</Button> : (
             <span className="text-xs"><DecisionBadge r={r} />{r.status === "DONE" && <span className="block text-slate-500">by {r.answeredBy}{r.answerNote && ` — ${r.answerNote}`}</span>}</span>
           ) },
         ]}

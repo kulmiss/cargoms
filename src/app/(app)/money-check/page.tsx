@@ -73,7 +73,7 @@ export default function MoneyCheckPage() {
     setBusy(true);
     try {
       const r = await api("/money-check/confirm", { body: { branchId: data.branch.id, day: data.day, note } });
-      toast.ok(r.hasDiff ? "Confirmed. The owner was told about the difference." : "Confirmed. The day is locked.");
+      toast.ok(r.hasDiff ? "Confirmed. The difference was reported." : "Confirmed. The day is locked.");
       setConfirm(false);
       mutate();
     } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
@@ -141,7 +141,7 @@ export default function MoneyCheckPage() {
                   );
                 })}
               </div>
-              <Field label="Note (for the owner)" className="mt-3"><Textarea rows={2} value={note} disabled={!canDo} onChange={(e) => setNote(e.target.value)} placeholder="Explain any difference" /></Field>
+              <Field label="Note" className="mt-3"><Textarea rows={2} value={note} disabled={!canDo} onChange={(e) => setNote(e.target.value)} placeholder="Explain any difference" /></Field>
               {data.late.length > 0 && <Alert kind="warn" className="mt-3">{data.late.length} payment(s) came after this day was confirmed. They are not in this check.</Alert>}
               {canDo && (
                 <div className="mt-4 grid gap-2">
@@ -155,7 +155,7 @@ export default function MoneyCheckPage() {
           </aside>
         </div>
       )}
-      <Confirm open={confirm} title="Confirm and lock this day?" text="After this, nobody can change the money for this day. If there is a difference, the owner gets an alert." yes="Yes, confirm" loading={busy} onNo={() => setConfirm(false)} onYes={doConfirm} />
+      <Confirm open={confirm} title="Confirm and lock this day?" text="After this, nobody can change the money for this day. If there is a difference, it will be reported." yes="Yes, confirm" loading={busy} onNo={() => setConfirm(false)} onYes={doConfirm} />
       <Modal open={!!proofs} onClose={() => setProofs(null)} title="Payment photos" wide>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {proofs?.map((p) => (

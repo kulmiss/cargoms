@@ -26,7 +26,7 @@ export async function markNotPickedUp() {
     await addAlert({ type: "not_picked_up", level: "warn", title: `${marked.length} item(s) not picked up`, body: `Waiting more than ${s.notPickedUpDays} days. Please decide: return or keep.`, link: "/requests", permission: "requests.decide" });
     for (const b of new Set(marked.map((l) => l.destBranchId))) {
       const n = marked.filter((l) => l.destBranchId === b).length;
-      await addAlert({ type: "not_picked_up", level: "warn", title: `${n} item(s) not picked up at your branch`, body: "Please call the receivers. The owner will decide what to do.", link: "/shipments?status=NOT_PICKED_UP", branchId: b, permission: "pickup.do" });
+      await addAlert({ type: "not_picked_up", level: "warn", title: `${n} item(s) not picked up at your branch`, body: "Please call the receivers. You will be told what to do.", link: "/shipments?status=NOT_PICKED_UP", branchId: b, permission: "pickup.do" });
     }
   }
   return marked.length;

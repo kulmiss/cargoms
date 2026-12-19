@@ -12,7 +12,7 @@ type Tab = "counts" | "asks" | "history" | "list";
 type Line = { itemId: string; qty: number; name?: string; unit?: string };
 
 const MOVE: Record<string, { label: string; color: any }> = {
-  GOT: { label: "Sent by owner", color: "green" },
+  GOT: { label: "Received", color: "green" },
   USED: { label: "Used for shipment", color: "blue" },
   USED_HAND: { label: "Used", color: "amber" },
   TAKEN_OUT: { label: "Taken out", color: "amber" },
@@ -22,7 +22,7 @@ const KIND: Record<string, { label: string; color: any; help: string }> = {
   SHIPMENT: { label: "Per shipment", color: "blue", help: "Like bags. The worker picks it when saving a shipment. The count goes down by itself." },
   HAND: { label: "By hand", color: "purple", help: "Like tape, stickers, pens. Not on the shipment form. The manager presses \"Use 1\" when opening a new one, or counts again." },
 };
-const ASK: Record<string, { label: string; color: any }> = { WAITING: { label: "Waiting for owner", color: "amber" }, SENT: { label: "Owner sent them", color: "green" }, NO: { label: "Owner said no", color: "red" } };
+const ASK: Record<string, { label: string; color: any }> = { WAITING: { label: "Waiting for an answer", color: "amber" }, SENT: { label: "Sent", color: "green" }, NO: { label: "Answer is no", color: "red" } };
 
 /** Load every supplies list again (counts, sends, asks, history) after a change. */
 function useRefresh() {
@@ -51,10 +51,10 @@ export default function SuppliesPage() {
     <div>
       <PageHeader
         title="Branch supplies"
-        sub="Bags, tape and other things each branch needs. The owner sends them. Bags go down by themselves with each shipment. Tape and pens go down when you press Use."
+        sub="Bags, tape and other things each branch needs. They are sent to each branch. Bags go down by themselves with each shipment. Tape and pens go down when you press Use."
         actions={<div className="flex flex-wrap gap-2">
           {can("supplies.send") && <Button icon={<Send className="h-4 w-4" />} onClick={() => setGive({ branchId: branchId || undefined })}>Send supplies to a branch</Button>}
-          {can("supplies.ask") && !!user.branchId && <Button variant="secondary" icon={<HandHelping className="h-4 w-4" />} onClick={() => setAsk(true)}>Ask the owner for supplies</Button>}
+          {can("supplies.ask") && !!user.branchId && <Button variant="secondary" icon={<HandHelping className="h-4 w-4" />} onClick={() => setAsk(true)}>Ask for supplies</Button>}
         </div>}
       />
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
@@ -93,9 +93,9 @@ function Counts({ branchId, onPick }: { branchId: string; onPick: (id: string) =
   };
   const items: any[] = data?.items ?? [];
   const tone = (n: number, low: number) => (n < 0 ? "text-red-600 font-bold" : n < low ? "text-amber-600 font-semibold" : "");
-  const empty = <Empty icon={<Boxes className="h-8 w-8" />} title="No supplies yet" text={can("supplies.items") ? "Open the Supply list tab and add bags, tape and other things." : "The owner has not made the supply list yet."} />;
+  const empty = <Empty icon={<Boxes className="h-8 w-8" />} title="No supplies yet" text={can("supplies.items") ? "Open the Supply list tab and add bags, tape and other things." : "The supply list is not ready yet."} />;
   if (data && !items.length) return empty;
-  const waiting = data?.waitingAsks > 0 && <Alert kind="info" className="mb-3">{data.waitingAsks} ask(s) waiting for the owner. See the Asks tab.</Alert>;
+  const waiting = data?.waitingAsks > 0 && <Alert kind="info" className="mb-3">{data.waitingAsks} ask(s) waiting for an answer. See the Asks tab.</Alert>;
 
   // All branches: one row per branch, one column per supply.
   if (user.allBranches && !branchId) {
@@ -296,14 +296,14 @@ function AskModal({ onClose }: { onClose: () => void }) {
     setBusy(true);
     try {
       await api("/supplies/asks", { body: { note, lines: lines.filter((l) => Number(l.qty) > 0).map((l) => ({ itemId: l.itemId, qty: Number(l.qty) })) } });
-      toast.ok("Sent to the owner.");
+      toast.ok("Your ask was sent.");
       await mutate();
       onClose();
     } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
   };
   return (
-    <Modal open onClose={onClose} title="Ask the owner for supplies" footer={<><Button variant="secondary" onClick={onClose}>Close</Button><Button loading={busy} onClick={save}>Send to the owner</Button></>}>
-      {!items.length ? <Alert kind="warn">The owner has not made the supply list yet.</Alert> : (
+    <Modal open onClose={onClose} title="Ask for supplies" footer={<><Button variant="secondary" onClick={onClose}>Close</Button><Button loading={busy} onClick={save}>Send ask</Button></>}>
+      {!items.length ? <Alert kind="warn">The supply list is not ready yet.</Alert> : (
         <div className="space-y-3">
           <LinesEditor lines={lines} onChange={setLines} items={items} />
           <Field label="Note (optional)"><Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></Field>

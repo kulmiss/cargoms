@@ -79,7 +79,7 @@ function PickupFlow({ id, onDone }: { id: string; onDone: () => void }) {
   const due = Math.max(0, s.total - s.paidAmount);
   const types = (pt?.types ?? []).filter((t: any) => t.active && (!t.countryId || t.countryId === (user.countryId ?? s.destBranch.city.countryId)));
   const t = types.find((x: any) => x.id === (typeId || types[0]?.id));
-  const blocked = s.status !== "READY" ? (s.status === "ARRIVED" ? "Not all boxes are scanned in yet. Scan them on the Scan page first." : `This item is ${s.status.toLowerCase().replace("_", " ")}.`) : s.decision === "RETURN" ? "The owner decided to RETURN this item. Do not give it out." : due > 0 && !can("payments.take") ? "This item is not paid yet. You are not allowed to take money. Ask a coworker who can take money." : null;
+  const blocked = s.status !== "READY" ? (s.status === "ARRIVED" ? "Not all boxes are scanned in yet. Scan them on the Scan page first." : `This item is ${s.status.toLowerCase().replace("_", " ")}.`) : s.decision === "RETURN" ? "This item must be sent BACK. Do not give it out." : due > 0 && !can("payments.take") ? "This item is not paid yet. You are not allowed to take money. Ask a coworker who can take money." : null;
   const canFinish = !blocked && idOk && (who === "receiver" || (otherName.trim().length >= 3 && approvedHow)) && (due === 0 || (t && (!t.needsPhoto || proof)));
 
   const finish = async () => {

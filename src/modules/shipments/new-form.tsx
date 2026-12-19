@@ -185,8 +185,8 @@ export default function NewShipmentForm() {
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!fd) return <Skeleton rows={8} />;
-  if (!user.branchId && !user.allBranches) return <Alert kind="warn">You do not have a branch. Ask the owner to give you a branch.</Alert>;
-  if (!fd.categories.length) return <Alert kind="warn">There are no categories and prices yet. The owner must add them on the Prices page.</Alert>;
+  if (!user.branchId && !user.allBranches) return <Alert kind="warn">You do not have a branch yet. Ask your manager to give you one.</Alert>;
+  if (!fd.categories.length) return <Alert kind="warn">There are no categories and prices yet. They must be added on the Prices page first.</Alert>;
 
   if (done) {
     return (

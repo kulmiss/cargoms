@@ -25,7 +25,7 @@ export const POST = route({ perm: "pickup.do", feature: "pickup" }, async ({ req
   const sh = s!;
   if (sh.status === "PICKED_UP") fail(400, "This item was already picked up.");
   if (sh.status !== "READY") fail(400, sh.status === "ARRIVED" ? "Not all boxes are scanned in at the branch yet. Scan them first." : "This item is not ready to pick up.");
-  if (sh.decision === "RETURN") fail(400, "The owner decided to return this item. Do not give it out.");
+  if (sh.decision === "RETURN") fail(400, "This item must be sent back. Do not give it out.");
   if (d.who === "other") {
     if (!d.otherName || d.otherName.length < 3) fail(400, "Please type the name of the person who picks up.");
     if (!d.approvedHow) fail(400, "The receiver must agree first (by SMS reply or a call).");

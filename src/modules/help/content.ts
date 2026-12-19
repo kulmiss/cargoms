@@ -185,7 +185,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     sub: "Messages you may see, and who to ask.",
     blocks: [
       { list: [
-        "\"You are not allowed to open this page\": your role cannot use this page. If you need it, ask your manager or the owner.",
+        "\"You are not allowed to open this page\": your role cannot use this page. If you need it, ask your manager.",
         "\"This part of the system is turned off\": the super admin turned this part off. Ask them to turn it on.",
         "A red message after you press a button: read it. It tells you what to fix. Nothing was saved.",
         "The page does not load: check your internet. Then press the reload button of your browser.",
@@ -276,7 +276,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         "Type the amount to take off the price.",
         "Write the reason, like \"good customer\".",
       ] },
-      { p: "The owner can see every discount and its reason." },
+      { p: "Every discount and its reason are saved and can be checked." },
     ],
   },
   {
@@ -332,26 +332,26 @@ export const HELP_TOPICS: HelpTopic[] = [
         "Press \"Yes, cancel\".",
       ] },
       { p: "You can cancel only while it is \"Saved\" or \"In batch\"." },
-      { warn: "If the sender already paid, do not give the money back yet. The owner gets a question and says yes or no to the refund (giving money back)." },
+      { warn: "If the sender already paid, do not give the money back yet. Wait for a yes or no on the refund (giving money back)." },
     ],
   },
   {
-    id: "ask-owner",
+    id: "ask-refund",
     part: "role",
     perm: ["requests.ask"],
     feature: "requests",
-    title: "Ask the owner for a refund or return",
+    title: "Ask for a refund or return",
     sub: "Refund = give money back. Return = send the boxes back.",
     blocks: [
       { steps: [
         "Open the shipment.",
-        "Press \"Ask owner\".",
+        "Press \"Ask for refund or return\".",
         "Pick \"Give money back (refund)\" or \"Send the item back (return)\".",
         "Write why.",
-        "Press \"Send to owner\".",
+        "Press \"Send question\".",
       ] },
       { p: "You see the answer on the \"Refunds and returns\" page. You also get an alert." },
-      { p: "If the owner says yes to a refund: give the money back from your branch, in the same money type. It shows as minus in your money check." },
+      { p: "If the answer to a refund is yes: give the money back from your branch, in the same money type. It shows as minus in your money check." },
     ],
   },
   {
@@ -372,7 +372,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         "Press \"Done, give the item\". Give all the boxes.",
       ] },
       { p: "Someone else picks up? Only if the receiver agrees. Type the person's name from their ID. Pick how the receiver agreed: by SMS, or you called them." },
-      { warn: "If you see a red message, do not give the boxes. For example: not all boxes are scanned in yet, or the owner decided to return the item." },
+      { warn: "If you see a red message, do not give the boxes. For example: not all boxes are scanned in yet, or the item must be sent back." },
       { p: "Nothing about the ID card is saved. When you finish, the sender gets a message." },
     ],
   },
@@ -429,7 +429,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     page: { href: "/customers", label: "Open Customers" },
     blocks: [
       { p: "Every sender and receiver is saved here. When you type a phone at the counter, the name fills in from this list." },
-      { p: "\"Sent\" and \"Received\" count the shipments of your own branch only. The owner sees all branches." },
+      { p: "\"Sent\" and \"Received\" count the shipments of your own branch only." },
       { p: "Search by phone or name. Click a customer to see their shipments." },
     ],
   },
@@ -493,7 +493,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         "Arrived: when the driver collects the boxes at the other airport.",
         "At pickup branch: when all boxes are scanned in at the branches.",
       ] },
-      { p: "Press \"change\" next to \"Airline cost\" to type what the airline charged. The owner uses it to see the profit of each route." },
+      { p: "Press \"change\" next to \"Airline cost\" to type what the airline charged. It is used to see the profit of each route." },
     ],
   },
   {
@@ -514,7 +514,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         "Pick the driver. Press \"Save\".",
       ] },
       { p: "The driver sees the batch on their \"My trips\" page." },
-      { p: "No driver in the list? Ask the owner to add a worker with the role \"Driver\" in your city." },
+      { p: "No driver in the list? Ask your manager to add a worker with the role \"Driver\" in your city." },
     ],
   },
   {
@@ -531,11 +531,11 @@ export const HELP_TOPICS: HelpTopic[] = [
         "For each worker and each payment type, you see \"Should be\" (what the system says).",
         "Count the cash. Type the counted amount. For mobile money and bank, check the payment photos and type the checked amount.",
         "The difference shows. \"OK\" in green means it matches.",
-        "If there is a difference, write a note for the owner.",
+        "If there is a difference, write a note to explain it.",
         "Press \"Save (not confirmed)\" if you want to finish later.",
         "When every worker is checked, press \"Confirm branch total\", then \"Yes, confirm\".",
       ] },
-      { warn: "A confirmed day is locked. Nobody can change it. If there is a difference, the owner gets an alert." },
+      { warn: "A confirmed day is locked. Nobody can change it. If there is a difference, it will be reported." },
       { p: "Money given back (refunds) shows as minus on the day you gave it." },
       { p: "\"Past checks\" shows the days before." },
     ],
@@ -546,21 +546,21 @@ export const HELP_TOPICS: HelpTopic[] = [
     perm: ["supplies.ask", "supplies.change"],
     feature: "supplies",
     title: "Branch supplies (bags, tape...)",
-    sub: "See how many bags and other things you have. Use them. Ask the owner for more.",
+    sub: "See how many bags and other things you have. Use them. Ask for more when you need it.",
     page: { href: "/supplies", label: "Open Branch supplies" },
     blocks: [
-      { p: "The owner sends supplies to your branch. Your count goes up at once. There are two kinds:" },
+      { p: "When supplies are sent to your branch, your count goes up at once. There are two kinds:" },
       { words: [
         ["Per shipment", "Like bags. When you save a shipment, pick the bags you used under \"Bags and supplies used\". The count goes down by itself."],
         ["By hand", "Like tape, stickers, pens. When you open a new one, press \"Use 1\"."],
       ] },
       { list: [
         "\"Count again\": count them and type the real number (for example, once a week).",
-        "Need more? Press \"Ask the owner for supplies\". Branches do not ask each other.",
+        "Need more? Press \"Ask for supplies\". Branches do not ask each other.",
         "\"History\" shows every change: who, when and why.",
       ] },
-      { tip: "When a supply is low (under the alert number), the branch manager and the owner get an alert." },
-      { words: [["Low", "Fewer than the alert number. Ask the owner for more."], ["Wrong count", "The system count is below 0. Please count again."]] },
+      { tip: "When a supply is low (under the alert number), an alert is sent." },
+      { words: [["Low", "Fewer than the alert number. Ask for more."], ["Wrong count", "The system count is below 0. Please count again."]] },
     ],
   },
   {
@@ -580,7 +580,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         "Take 1 to 4 photos. Press \"Send report\".",
       ] },
       { p: "Drivers: on \"My trips\", press \"Report damage\" and pick the item. Or on the Scan page, press \"Report damage\" under the box you scanned. You can report only boxes in your own batches." },
-      { p: "The owner gets an alert and decides: pay the customer, fix it, or no action." },
+      { p: "The report is checked. The answer is one of these: pay the customer, fix it, or no action." },
       { tip: "Take clear photos, so the damage is easy to see." },
     ],
   },
@@ -594,7 +594,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     page: { href: "/damage", label: "Open Damage" },
     blocks: [
       { steps: [
-        "Open \"Damage\". The tab \"Waiting for the owner\" shows new reports.",
+        "Open \"Damage\". The tab \"Waiting for an answer\" shows new reports.",
         "Look at the photos and the text. Press \"Decide\".",
         "Choose: \"Pay the customer\", \"Fix it\" or \"No action\".",
         "For \"Pay the customer\", type the amount. Write a note to the branch if you want. Press \"Save answer\".",
@@ -650,7 +650,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         "Find the worker. Their status says \"Locked\".",
         "Press \"Unlock\".",
       ] },
-      { p: "You cannot change an account that is stronger than yours (for example the owner)." },
+      { p: "You cannot change an account that is stronger than yours." },
     ],
   },
   {
@@ -755,7 +755,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     blocks: [
       { p: "Branches ask for a refund (give money back) or a return (send the boxes back). Items not picked up for too long also come here." },
       { steps: [
-        "Open \"Refunds and returns\". The tab \"Waiting for the owner\" shows open cases.",
+        "Open \"Refunds and returns\". The tab \"Waiting for an answer\" shows open cases.",
         "Press \"Answer\" on a case.",
         "Read the reason. Say yes or no. For items not picked up: \"Keep it at the branch\" or \"Return it\".",
         "Write a note to the branch if you want. Save.",

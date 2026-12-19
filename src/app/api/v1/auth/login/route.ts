@@ -25,7 +25,7 @@ export const POST = route({ public: true }, async ({ req }) => {
   // so nobody can find out which phone numbers have an account.
   if (!user || !user.active) {
     const right = await checkPassword(password, user?.passwordHash ?? (await getDummyHash()));
-    if (user && right) fail(403, "This account is turned off. Please talk to the owner.");
+    if (user && right) fail(403, "This account is turned off. Please talk to your manager.");
     addIpWrong(ip, phone);
     fail(401, WRONG_LOGIN);
   }

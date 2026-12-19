@@ -46,7 +46,7 @@ function NotAllowed({ reason }: { reason: "perm" | "feature" }) {
   return (
     <div className="card mx-auto mt-10 max-w-md p-6 text-center">
       <h1 className="text-lg font-semibold">{reason === "perm" ? "You are not allowed to open this page." : "This part of the system is turned off."}</h1>
-      <p className="mt-2 text-sm text-slate-500">{reason === "perm" ? "Your role cannot use this page. If you need it, ask your manager or the owner." : "Ask the super admin to turn it on."}</p>
+      <p className="mt-2 text-sm text-slate-500">{reason === "perm" ? "Your role cannot use this page. If you need it, ask your manager." : "Ask the super admin to turn it on."}</p>
       <Link href="/" className="mt-4 inline-block text-sm font-medium text-brand">Go to the home page</Link>
     </div>
   );

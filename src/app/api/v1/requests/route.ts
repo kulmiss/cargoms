@@ -47,13 +47,13 @@ export const POST = route({ perm: "requests.ask", feature: "requests" }, async (
   const d = await body(req, Schema);
   const s = await db.shipment.findUnique({ where: { id: d.shipmentId }, include: { payments: true } });
   if (!s || !(canSeeBranch(user, s.originBranchId) || canSeeBranch(user, s.destBranchId))) fail(404, "Shipment not found.");
-  if (["PICKED_UP", "CANCELLED", "RETURNED"].includes(s!.status)) fail(400, "This item is picked up, cancelled or returned. You cannot ask the owner about it now.");
-  if (await db.ownerRequest.findFirst({ where: { shipmentId: s!.id, type: d.type, status: "WAITING" } })) fail(400, "There is already a question waiting for the owner about this.");
+  if (["PICKED_UP", "CANCELLED", "RETURNED"].includes(s!.status)) fail(400, "This item is picked up, cancelled or returned. You cannot ask about it now.");
+  if (await db.ownerRequest.findFirst({ where: { shipmentId: s!.id, type: d.type, status: "WAITING" } })) fail(400, "There is already a question waiting for an answer about this.");
   const paid = round2(s!.payments.reduce((t, p) => t + toNum(p.amount), 0));
   if (d.type === "REFUND" && paid <= 0) fail(400, "Nothing was paid, so there is nothing to give back.");
   const branchId = user.branchId ?? s!.originBranchId;
   const r = await db.ownerRequest.create({ data: { type: d.type, shipmentId: s!.id, branchId, reason: d.reason, amount: d.type === "REFUND" ? paid : null, askedById: user.id, askedByName: user.name } });
-  await logActivity({ user, action: `request.${d.type.toLowerCase()}`, entity: "shipment", entityId: s!.id, summary: `Asked owner for ${d.type === "REFUND" ? "a refund" : "a return"} on ${s!.code}: ${d.reason}`, branchId });
+  await logActivity({ user, action: `request.${d.type.toLowerCase()}`, entity: "shipment", entityId: s!.id, summary: `Asked for ${d.type === "REFUND" ? "a refund" : "a return"} on ${s!.code}: ${d.reason}`, branchId });
   await addAlert({ type: "request", level: "warn", title: `${d.type === "REFUND" ? "Refund" : "Return"} asked: ${s!.code}`, body: d.reason, link: "/requests", permission: "requests.decide" });
   return { request: r };
 });

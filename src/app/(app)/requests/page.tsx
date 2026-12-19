@@ -21,8 +21,8 @@ export default function RequestsPage() {
   const [openId, setOpenId] = useState<string | null>(null);
   return (
     <div>
-      <PageHeader title="Refunds and returns" sub="The branch asks. The owner says yes or no, one case at a time. Items not picked up also come here." />
-      <Tabs tabs={[{ key: "WAITING" as const, label: "Waiting for the owner" }, { key: "" as const, label: "All" }]} value={tab} onChange={setTab} />
+      <PageHeader title="Refunds and returns" sub="The branch asks. Each case gets a yes or no, one at a time. Items not picked up also come here." />
+      <Tabs tabs={[{ key: "WAITING" as const, label: "Waiting for an answer" }, { key: "" as const, label: "All" }]} value={tab} onChange={setTab} />
       <DataTable
         id="requests"
         rows={data?.requests}

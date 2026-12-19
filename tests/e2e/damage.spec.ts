@@ -28,10 +28,10 @@ test("counter reports damage with a photo, owner decides to pay the customer", a
   await form.getByLabel("Add photo").setInputFiles({ name: "wet.png", mimeType: "image/png", buffer: PNG });
   await expect(form.getByRole("img", { name: "Damage photo 1" })).toBeVisible();
   await form.getByRole("button", { name: "Send report" }).click();
-  await expect(counter.getByText("Damage reported. The owner was told.")).toBeVisible();
+  await expect(counter.getByText("Damage reported. It will be checked.")).toBeVisible();
   await expect(counter.getByText("This item has a damage report.")).toBeVisible();
   await expect(counter.getByText("Box is wet and open")).toBeVisible();
-  await expect(counter.getByText("Waiting for the owner")).toBeVisible();
+  await expect(counter.getByText("Waiting for an answer")).toBeVisible();
 
   const owner = await loginAs(browser, "0911000001");
   await owner.goto("/damage");
@@ -102,7 +102,7 @@ test("a driver reports damage from My trips and from Scan, without opening the s
   await form.getByLabel("Add photo").setInputFiles({ name: "fell.png", mimeType: "image/png", buffer: PNG });
   await expect(form.getByRole("img", { name: "Damage photo 1" })).toBeVisible();
   await form.getByRole("button", { name: "Send report" }).click();
-  await expect(d.getByText("Damage reported. The owner was told.")).toBeVisible();
+  await expect(d.getByText("Damage reported. It will be checked.")).toBeVisible();
 
   // Scan: give box 2 to the airline, then report it from the scan result.
   await d.goto("/scan?step=AIRPORT_OUT");
@@ -115,7 +115,7 @@ test("a driver reports damage from My trips and from Scan, without opening the s
   await form2.getByLabel("Add photo").setInputFiles({ name: "torn.png", mimeType: "image/png", buffer: PNG });
   await expect(form2.getByRole("img", { name: "Damage photo 1" })).toBeVisible();
   await form2.getByRole("button", { name: "Send report" }).click();
-  await expect(d.getByText("Damage reported. The owner was told.")).toBeVisible();
+  await expect(d.getByText("Damage reported. It will be checked.")).toBeVisible();
 
   const list = (await call(await login(PHONES.owner), "GET", `/damage?q=${s.code}`)).data.reports;
   expect(list.map((r: any) => r.boxNumbers[0]).sort()).toEqual([1, 2]);

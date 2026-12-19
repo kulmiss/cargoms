@@ -97,7 +97,7 @@ export async function alertLow(changes: { itemId: string; branchId: string; befo
     if (c.after < 0) {
       await addAlert({ type: "supply_wrong", level: "danger", title: `${br.name}: ${it.name} count is below 0`, body: `The system says ${c.after}. Please count again and fix the number.`, link: "/supplies", branchId: c.branchId, permission: "supplies.alerts", key: `supply_wrong:${c.branchId}:${c.itemId}`, onceHours: 24 });
     } else if (c.after < it.lowAt) {
-      await addAlert({ type: "supply_low", level: "warn", title: `${br.name}: only ${c.after} ${it.name} left`, body: `Alert number is ${it.lowAt}. Ask the owner for more.`, link: "/supplies", branchId: c.branchId, permission: "supplies.alerts", key: `supply_low:${c.branchId}:${c.itemId}`, onceHours: 24 });
+      await addAlert({ type: "supply_low", level: "warn", title: `${br.name}: only ${c.after} ${it.name} left`, body: `Alert number is ${it.lowAt}. Press \"Ask for supplies\" to get more.`, link: "/supplies", branchId: c.branchId, permission: "supplies.alerts", key: `supply_low:${c.branchId}:${c.itemId}`, onceHours: 24 });
     }
   }
 }

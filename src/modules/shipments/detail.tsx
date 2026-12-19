@@ -53,7 +53,7 @@ export function ShipmentPanel({ id, onClose, onChanged, actions }: { id: string;
           {editable && can("shipments.edit") && <Button variant="secondary" size="sm" icon={<Pencil className="h-4 w-4" />} onClick={() => setEdit(true)}>Change</Button>}
           {due > 0 && can("payments.take") && payHere && !["CANCELLED", "RETURNED"].includes(s.status) && <Button size="sm" icon={<Wallet className="h-4 w-4" />} onClick={() => setPay(true)}>Take payment</Button>}
           {editable && can("shipments.cancel") && <Button variant="danger" size="sm" icon={<XCircle className="h-4 w-4" />} onClick={() => setCancel(true)}>Cancel</Button>}
-          {on("requests") && can("requests.ask") && !["CANCELLED", "RETURNED", "PICKED_UP"].includes(s.status) && <Button variant="secondary" size="sm" onClick={() => setAsk(true)}>Ask owner</Button>}
+          {on("requests") && can("requests.ask") && !["CANCELLED", "RETURNED", "PICKED_UP"].includes(s.status) && <Button variant="secondary" size="sm" onClick={() => setAsk(true)}>Ask for refund or return</Button>}
           {on("damage") && can("damage.report") && !DAMAGE_CLOSED.includes(s.status) && <Button variant="secondary" size="sm" icon={<AlertTriangle className="h-4 w-4" />} onClick={() => setDamage(true)}>Report damage</Button>}
         </>
       )}>
@@ -196,7 +196,7 @@ function CancelShipment({ s, onClose, onDone }: { s: any; onClose: () => void; o
   const toast = useToast();
   return (
     <Modal open onClose={onClose} title={`Cancel ${s.code}?`} footer={<><Button variant="secondary" onClick={onClose}>No, go back</Button><Button variant="danger" loading={busy} onClick={async () => { setBusy(true); try { const r = await api(`/shipments/${s.id}/cancel`, { body: { reason } }); toast.ok(r.refundAsked ? "Cancelled. The owner will decide about the refund." : "Cancelled."); onDone(); } catch (e: any) { toast.error(e.message); } finally { setBusy(false); } }}>Yes, cancel</Button></>}>
-      {s.paidAmount > 0 && <Alert kind="warn" className="mb-3">The sender paid {formatMoney(s.paidAmount, s.currency)}. Do not give money back yet. The owner will say yes or no to the refund.</Alert>}
+      {s.paidAmount > 0 && <Alert kind="warn" className="mb-3">The sender paid {formatMoney(s.paidAmount, s.currency)}. Do not give money back yet. Wait for a yes or no on the refund.</Alert>}
       <Field label="Why do you cancel?"><Textarea value={reason} onChange={(e) => setReason(e.target.value)} autoFocus /></Field>
     </Modal>
   );
@@ -229,7 +229,7 @@ function AskOwner({ s, onClose, onDone }: { s: any; onClose: () => void; onDone:
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   return (
-    <Modal open onClose={onClose} title={`Ask the owner about ${s.code}`} footer={<Button loading={busy} onClick={async () => { setBusy(true); try { await api("/requests", { body: { type, shipmentId: s.id, reason } }); toast.ok("Sent to the owner."); onDone(); } catch (e: any) { toast.error(e.message); } finally { setBusy(false); } }}>Send to owner</Button>}>
+    <Modal open onClose={onClose} title={`Ask for a refund or return: ${s.code}`} footer={<Button loading={busy} onClick={async () => { setBusy(true); try { await api("/requests", { body: { type, shipmentId: s.id, reason } }); toast.ok("Your question was sent."); onDone(); } catch (e: any) { toast.error(e.message); } finally { setBusy(false); } }}>Send question</Button>}>
       <div className="space-y-3">
         <Field label="What do you ask?"><Select value={type} onChange={(e) => setType(e.target.value as never)}><option value="REFUND">Give money back (refund)</option><option value="RETURN">Send the item back (return)</option></Select></Field>
         <Field label="Why?"><Textarea value={reason} onChange={(e) => setReason(e.target.value)} autoFocus /></Field>
