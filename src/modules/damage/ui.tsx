@@ -19,7 +19,7 @@ export const DECISION: Record<string, { label: string; color: "amber" | "blue" |
 
 /** The owner's answer, in easy words, like "Pay the customer 500 ETB". */
 export function DecisionBadge({ r }: { r: any }) {
-  if (r.status === "WAITING") return <Badge dot color="amber">Waiting for the owner</Badge>;
+  if (r.status === "WAITING") return <Badge dot color="amber">Waiting for an answer</Badge>;
   const d = DECISION[r.decision] ?? { label: r.decision, color: "gray" as const };
   return <Badge color={d.color}>{d.label}{r.decision === "PAY" && r.amount != null ? ` ${formatMoney(r.amount, r.currency)}` : ""}</Badge>;
 }
@@ -65,7 +65,7 @@ export function ReportDamage({ s, onClose, onDone }: { s: any; onClose: () => vo
     if (note.trim().length < 3) return toast.error("Please write what is damaged.");
     if (!photos.length) return toast.error("Please add at least 1 photo.");
     setBusy(true);
-    try { await api("/damage", { body: { shipmentId: s.id, boxNumbers: boxes, note, photos } }); toast.ok("Damage reported. The owner was told."); onDone(); } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
+    try { await api("/damage", { body: { shipmentId: s.id, boxNumbers: boxes, note, photos } }); toast.ok("Damage reported. It will be checked."); onDone(); } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
   };
   return (
     <Modal open onClose={onClose} title={`Report damage: ${s.code}`} footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button variant="danger" loading={busy} onClick={send}>Send report</Button></>}>
@@ -105,7 +105,7 @@ export function DamageOnShipment({ s, onPhoto }: { s: any; onPhoto: (url: string
               {r.photos.map((u: string, i: number) => <button key={u} onClick={() => onPhoto(u)} aria-label={`See damage photo ${i + 1}`}><img src={u} alt="" className="h-14 w-14 rounded object-cover" /></button>)}
             </div>
             <div className="mt-1 text-xs text-slate-500">{date(r.createdAt, true)} · {r.reportedByName}</div>
-            {r.status === "DONE" && <div className="mt-1 text-xs text-slate-500">Owner: {r.answeredBy}{r.answerNote && ` — ${r.answerNote}`}</div>}
+            {r.status === "DONE" && <div className="mt-1 text-xs text-slate-500">Answered by {r.answeredBy}{r.answerNote && ` — ${r.answerNote}`}</div>}
           </div>
         ))}
       </div>

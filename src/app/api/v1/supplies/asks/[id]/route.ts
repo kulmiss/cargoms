@@ -13,6 +13,6 @@ export const POST = route({ perm: "supplies.send", feature: "supplies" }, async 
   if (!won.count) fail(409, "This ask was already answered. Please open the list again.");
   const a = await db.supplyAsk.findUniqueOrThrow({ where: { id: params.id } });
   await logActivity({ user, action: "supply.ask_no", entity: "supply_ask", entityId: a.id, summary: `Said no to a supply ask: ${d.note}`, branchId: a.branchId });
-  await addAlert({ type: "supply_ask_no", level: "info", title: "The owner said no to your supply ask", body: d.note, link: "/supplies?tab=asks", branchId: a.branchId, permission: "supplies.ask" });
+  await addAlert({ type: "supply_ask_no", level: "info", title: "The answer to your supply ask is no", body: d.note, link: "/supplies?tab=asks", branchId: a.branchId, permission: "supplies.ask" });
   return { ok: true };
 });

@@ -12,7 +12,7 @@ const Schema = z.object({ phone: z.string().min(4, "Please type your phone numbe
 export const POST = route({ public: true }, async ({ req }) => {
   const { phone } = await body(req, Schema);
   const demo = process.env.DEMO_MODE === "true";
-  if (!(await isOn("reset_sms")) && !demo) fail(400, "Password reset by SMS is turned off. Ask your manager or the owner to set a new password for you.");
+  if (!(await isOn("reset_sms")) && !demo) fail(400, "Password reset by SMS is turned off. Ask your manager to set a new password for you.");
   const user = await findUserByPhone(phone);
   // We do not say if the phone exists, to keep accounts safe.
   if (!user || !user.active) return { ok: true };

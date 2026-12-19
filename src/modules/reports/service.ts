@@ -16,7 +16,7 @@ export const REPORT_TYPES = [
   { key: "not_picked_up", label: "Not picked up", note: "Items that are ready but nobody came to take them." },
   { key: "profit", label: "Profit per route", note: "Money from items minus airline cost, for each route." },
   { key: "loyalty", label: "Loyalty discounts", note: "Every loyalty discount given or removed, in the sending branch. Cancelled shipments are not here." },
-  { key: "damage", label: "Damage", note: "Damage reports in each branch (the branch of the worker who reported it), and what the owner decided.", feature: "damage" },
+  { key: "damage", label: "Damage", note: "Damage reports in each branch (the branch of the worker who reported it), and what was decided.", feature: "damage" },
 ] as const;
 export type ReportType = (typeof REPORT_TYPES)[number]["key"];
 
@@ -151,7 +151,7 @@ export async function buildReport(user: CurrentUser, input: ReportInput): Promis
     return { ...base, note: `${meta.note} After ${s.notPickedUpDays} days. Date filter is not used here.`, columns: [
       { key: "code", label: "Code" }, { key: "branch", label: "Branch" }, { key: "receiver", label: "Receiver" }, { key: "phone", label: "Phone" },
       { key: "readyOn", label: "Ready on" }, { key: "days", label: "Days waiting", type: "number" }, { key: "currency", label: "Currency" },
-      { key: "total", label: "Price", type: "money" }, { key: "paid", label: "Paid" }, { key: "decision", label: "Owner decision" },
+      { key: "total", label: "Price", type: "money" }, { key: "paid", label: "Paid" }, { key: "decision", label: "Decision" },
     ], rows };
   }
 
@@ -179,7 +179,7 @@ export async function buildReport(user: CurrentUser, input: ReportInput): Promis
     }));
     return { ...base, columns: [
       { key: "branch", label: "Branch" }, { key: "reports", label: "Reports", type: "number" }, { key: "boxes", label: "Boxes", type: "number" },
-      { key: "waiting", label: "Waiting for owner", type: "number" }, { key: "pay", label: "Pay the customer", type: "number" }, { key: "fix", label: "Fix it", type: "number" },
+      { key: "waiting", label: "Waiting for an answer", type: "number" }, { key: "pay", label: "Pay the customer", type: "number" }, { key: "fix", label: "Fix it", type: "number" },
       { key: "nothing", label: "No action", type: "number" }, { key: "money", label: "Money to pay customers" },
     ], rows: withTotals(rows, ["reports", "boxes", "waiting", "pay", "fix", "nothing"]) };
   }

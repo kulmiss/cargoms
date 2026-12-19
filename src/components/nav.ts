@@ -34,7 +34,7 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
-    label: "Owner",
+    label: "Reports and alerts",
     items: [
       { href: "/reports", label: "Reports", icon: BarChart3, perm: "reports.view", feature: "reports" },
       { href: "/messages", label: "Messages", icon: MessageSquare, perm: "messages.view", feature: "messages" },

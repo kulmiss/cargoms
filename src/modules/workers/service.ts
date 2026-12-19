@@ -38,7 +38,7 @@ export async function checkWorker(actor: { isSuperAdmin: boolean; allBranches?: 
 export function checkTarget(actor: { isSuperAdmin: boolean; allBranches?: boolean; permissions?: string[] }, target: { allBranches: boolean; isSuperAdmin: boolean; permissions: string[] }) {
   if (actor.isSuperAdmin) return;
   const mine = new Set([...(actor.permissions ?? []), "trips.drive"]);
-  if (target.isSuperAdmin || (target.allBranches && !actor.allBranches) || target.permissions.some((p) => !mine.has(p))) fail(403, actor.allBranches ? "This worker's role can do more than your own role. Ask the super admin." : "This worker's role can do more than your own role. Ask the owner.");
+  if (target.isSuperAdmin || (target.allBranches && !actor.allBranches) || target.permissions.some((p) => !mine.has(p))) fail(403, actor.allBranches ? "This worker's role can do more than your own role. Ask the super admin." : "This worker's role can do more than your own role. You cannot change it.");
 }
 
 /** Same rule as checkTarget, but answers yes or no (for buttons). */

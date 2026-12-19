@@ -9,7 +9,7 @@ export const GET = route({ perm: "supplies.view", feature: "supplies" }, async (
   const q = query(req);
   const asked = q.get("branchId");
   const branchId = user.allBranches ? asked : user.branchId;
-  if (!user.allBranches && !branchId) fail(400, "You have no branch. Ask the owner to give you one.");
+  if (!user.allBranches && !branchId) fail(400, "You do not have a branch yet. Ask your manager to give you one.");
   if (branchId && !canSeeBranch(user, branchId)) fail(404, "Branch not found.");
   const items = await db.supplyItem.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true, unit: true, kind: true, lowAt: true } });
   const branches = await db.branch.findMany({

@@ -29,7 +29,7 @@ export const POST = route({ perm: "damage.decide", feature: "damage" }, async ({
   });
   if (!won.count) fail(400, "This was already answered.");
   const what = d.decision === "PAY" ? `${WORDS.PAY} ${formatMoney(amount!, rep.shipment.currency)}` : WORDS[d.decision];
-  await logActivity({ user, action: "damage.answer", entity: "shipment", entityId: rep.shipmentId, summary: `Owner answered damage on ${rep.shipment.code}: ${what}${d.note ? ` (${d.note})` : ""}`, after: { ...d, amount }, branchId: rep.branchId });
+  await logActivity({ user, action: "damage.answer", entity: "shipment", entityId: rep.shipmentId, summary: `Answered damage on ${rep.shipment.code}: ${what}${d.note ? ` (${d.note})` : ""}`, after: { ...d, amount }, branchId: rep.branchId });
   await addAlert({ type: "damage_answer", level: "info", title: `Damage on ${rep.shipment.code}: ${what}`, body: d.note, link: "/damage", branchId: rep.branchId, permission: "damage.report" });
   return { ok: true };
 });

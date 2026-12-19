@@ -56,7 +56,7 @@ export async function priceShipment(input: Pick<ShipmentInput, "boxes" | "curren
     const cat = catMap[b.categoryId];
     if (!cat || !cat.active) fail(400, `Box ${i + 1}: please pick a category.`);
     const amount = prices[b.categoryId]?.[input.currency] ?? null;
-    if (amount == null) fail(400, `Box ${i + 1}: there is no price for "${cat.name}" on this route in ${input.currency}. Ask the owner to add it.`);
+    if (amount == null) fail(400, `Box ${i + 1}: there is no price for "${cat.name}" on this route in ${input.currency}. It must be added on the Prices page first.`);
     if (cat.mode === "KG" && !b.weightKg) fail(400, `Box ${i + 1}: "${cat.name}" is priced per kg. Please type the weight.`);
     const price = boxPrice({ categoryId: b.categoryId, mode: cat.mode, amount, weightKg: b.weightKg ?? null })!;
     if (b.weightKg && b.weightKg > settings.maxWeightKg) warnings.push(`Box ${i + 1} is ${b.weightKg} kg. This is over the max weight (${settings.maxWeightKg} kg).`);

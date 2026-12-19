@@ -51,10 +51,10 @@ export const POST = route({ perm: "supplies.send", feature: "supplies" }, async 
     const now = new Date();
     const s = await tx.supplySend.create({ data: { branchId: d.branchId, status: "GOT", lines, note: d.note, askId: d.askId ?? null, sentById: user.id, sentByName: user.name, gotAt: now } });
     if (d.askId) await tx.supplyAsk.update({ where: { id: d.askId }, data: { sendId: s.id } });
-    for (const l of lines) await changeCount(tx, { itemId: l.itemId, branchId: d.branchId, kind: "GOT", qty: l.qty, reason: d.note || "Sent by the owner", sendId: s.id, user });
+    for (const l of lines) await changeCount(tx, { itemId: l.itemId, branchId: d.branchId, kind: "GOT", qty: l.qty, reason: d.note || "Supplies sent to the branch", sendId: s.id, user });
     return s;
   });
   await logActivity({ user, action: "supply.send", entity: "supply_send", entityId: send.id, summary: `Sent supplies to ${branch!.name}: ${lines.length} kind(s)`, after: { lines, note: d.note }, branchId: d.branchId });
-  await addAlert({ type: "supply_send", level: "info", title: "The owner sent supplies to your branch", body: "Your count went up. If the number is wrong, press \"Count again\".", link: "/supplies", branchId: d.branchId, permission: "supplies.change" });
+  await addAlert({ type: "supply_send", level: "info", title: "Supplies were sent to your branch", body: "Your count went up. If the number is wrong, press \"Count again\".", link: "/supplies", branchId: d.branchId, permission: "supplies.change" });
   return { send };
 });

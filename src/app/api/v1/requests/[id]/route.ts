@@ -48,7 +48,7 @@ export const POST = route({ perm: "requests.decide", feature: "requests" }, asyn
     if (d.decision === "KEEP") await tx.shipment.update({ where: { id: rq.shipmentId }, data: { decision: "KEEP" } });
   });
   const what = rq.type === "NOT_PICKED_UP" ? (d.decision === "RETURN" ? "Return it" : "Keep it") : d.answer === "YES" ? "Yes" : "No";
-  await logActivity({ user, action: "request.answer", entity: "shipment", entityId: rq.shipmentId, summary: `Owner answered ${rq.type.toLowerCase().replace(/_/g, " ")} for ${rq.shipment.code}: ${what}${d.note ? ` (${d.note})` : ""}`, after: d, branchId: rq.branchId });
-  await addAlert({ type: "request_answer", level: "info", title: `Owner answered: ${rq.shipment.code} — ${what}`, body: d.note || (rq.type === "REFUND" && d.answer === "YES" ? "Give the money back to the customer." : ""), link: `/shipments?open=${rq.shipmentId}`, branchId: rq.branchId, permission: "requests.ask" });
+  await logActivity({ user, action: "request.answer", entity: "shipment", entityId: rq.shipmentId, summary: `Answered ${rq.type.toLowerCase().replace(/_/g, " ")} for ${rq.shipment.code}: ${what}${d.note ? ` (${d.note})` : ""}`, after: d, branchId: rq.branchId });
+  await addAlert({ type: "request_answer", level: "info", title: `Answer for ${rq.shipment.code} — ${what}`, body: d.note || (rq.type === "REFUND" && d.answer === "YES" ? "Give the money back to the customer." : ""), link: `/shipments?open=${rq.shipmentId}`, branchId: rq.branchId, permission: "requests.ask" });
   return { ok: true };
 });

@@ -38,7 +38,7 @@ export const PERMISSION_GROUPS: PermGroup[] = [
     group: "Pick up",
     perms: [
       { key: "pickup.do", label: "Hand items to receivers" },
-      { key: "requests.ask", label: "Ask owner for refund or return" },
+      { key: "requests.ask", label: "Ask for refund or return" },
       { key: "requests.decide", label: "Say yes or no to refunds and returns" },
     ],
   },
@@ -53,7 +53,7 @@ export const PERMISSION_GROUPS: PermGroup[] = [
     group: "Branch supplies",
     perms: [
       { key: "supplies.view", label: "See branch supplies (bags, tape...)" },
-      { key: "supplies.ask", label: "Ask the owner for supplies" },
+      { key: "supplies.ask", label: "Ask for supplies" },
       { key: "supplies.change", label: "Use supplies (tape, pens...) and count them again" },
       { key: "supplies.alerts", label: "Get an alert when supplies are low" },
       { key: "supplies.send", label: "Send supplies to branches and answer asks" },
