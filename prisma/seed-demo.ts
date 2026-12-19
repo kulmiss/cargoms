@@ -129,9 +129,12 @@ async function seedSupplies(branches: Record<string, string>) {
 }
 
 // Demo: loyalty is ON, and the demo items count, so the badges and discounts can be seen at once.
-// firstTime = there was no loyalty setting before this run (then turn it on; later runs keep what the owner saved).
-async function seedLoyalty(firstTime: boolean) {
-  if (firstTime) await db.setting.upsert({ where: { key: "loyalty" }, create: { key: "loyalty", value: { ...DEFAULT_LOYALTY, on: true } as never }, update: { value: { ...DEFAULT_LOYALTY, on: true } as never } });
+// Turned on only while nobody has saved the loyalty settings yet (later runs keep what the owner saved).
+// Note: the base setup (prisma/seed.ts) runs first and saves the starting numbers with "off", so we can not
+// look for "no setting yet". We look in the Activity Log: a person's save is always written there.
+async function seedLoyalty() {
+  const ownerSaved = await db.activityLog.findFirst({ where: { action: "settings.update", entityId: "loyalty" }, select: { id: true } });
+  if (!ownerSaved) await db.setting.upsert({ where: { key: "loyalty" }, create: { key: "loyalty", value: { ...DEFAULT_LOYALTY, on: true } as never }, update: { value: { ...DEFAULT_LOYALTY, on: true } as never } });
   // Number each sender's items (not cancelled) 1, 2, 3... Only items not counted yet, only senders with no count yet.
   await db.$executeRaw`UPDATE "Shipment" s SET "loyaltyNo" = x.rn FROM (
       SELECT sh.id, row_number() OVER (PARTITION BY sh."senderId" ORDER BY sh."createdAt", sh.id) AS rn
@@ -149,14 +152,13 @@ async function main() {
   process.env.SUPERADMIN_PHONE ||= "+251900000000";
   process.env.SUPERADMIN_PASSWORD ||= PASSWORD;
   process.env.SUPERADMIN_NAME ||= "Demo Super Admin";
-  const loyaltyFirstTime = !(await db.setting.findUnique({ where: { key: "loyalty" } }));
   await baseSeed();
   const { branches, cities } = await seedPlaces();
   await seedWorkers(branches);
   await seedDemoData(db, { branches, cities });
   await assignDemoDrivers();
   await seedSupplies(branches);
-  await seedLoyalty(loyaltyFirstTime);
+  await seedLoyalty();
   console.log("Demo data is ready. Password for all demo accounts: " + PASSWORD);
 }
 
