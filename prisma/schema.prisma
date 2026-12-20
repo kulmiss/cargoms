@@ -535,6 +535,7 @@ model MessageLog {
   error        String?
   createdAt    DateTime  @default(now())
   sentAt       DateTime?
+  sendingAt    DateTime? // when the last try started (a try that never ends is "stuck" 2 minutes later)
 
   @@index([status, nextTryAt])
   @@index([createdAt])

@@ -11,3 +11,6 @@ CREATE INDEX "GuessCount_first_idx" ON "GuessCount"("first");
 
 -- The payments in a confirmed money check, so a payment saved at the same moment as the confirm is never lost.
 ALTER TABLE "MoneyCheck" ADD COLUMN "paymentIds" JSONB;
+
+-- When the last send try of a message started. Only a try that started long ago counts as "stuck".
+ALTER TABLE "MessageLog" ADD COLUMN "sendingAt" TIMESTAMP(3);

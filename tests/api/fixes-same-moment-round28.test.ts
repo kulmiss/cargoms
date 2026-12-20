@@ -2,7 +2,7 @@
 // Each test failed BEFORE its fix. The code in each test name (like R28-1) is the bug-hunt round and bug number.
 import { describe, it, expect } from "vitest";
 import { randomInt } from "crypto";
-import { call, login, PHONES, saveItem, mustSave, payType, branch, randomPhone } from "./helpers";
+import { BASE, call, login, PHONES, saveItem, mustSave, payType, branch, randomPhone } from "./helpers";
 import { testDb } from "./db";
 
 describe("R28-1 two people send to each other at the same moment", () => {
@@ -82,5 +82,31 @@ describe("R28-6 an item added to a batch at the same moment the batch goes to th
       const stuck = await testDb.shipment.count({ where: { batchId: id, status: "IN_BATCH" } });
       expect(batch.status === "AT_BRANCH" || stuck === 0, `round ${round}`).toBe(true);
     }
+  });
+});
+
+describe("R28-7 an old message that is being sent again right now", () => {
+  it("is not taken as 'stuck' and sent a second time", async () => {
+    const hourAgo = new Date(Date.now() - 3600_000);
+    const m = await testDb.messageLog.create({
+      data: {
+        kind: "TEST",
+        to: "+251911999999",
+        body: "Test",
+        status: "SENDING", // a retry started a moment ago (the Resend button, or the last minute's run)
+        tries: 1,
+        createdAt: hourAgo, // but the message was made an hour ago
+        sendingAt: new Date(),
+      },
+    });
+    const r = await fetch(`${BASE}/api/v1/cron?force=1`, { headers: { authorization: "Bearer test-cron" } });
+    expect(r.status).toBe(200);
+    const after = await testDb.messageLog.findUniqueOrThrow({ where: { id: m.id } });
+    expect(after.status).toBe("SENDING");
+    expect(after.tries).toBe(1);
+    // A try that started long ago (the app stopped in the middle) is still picked up again.
+    await testDb.messageLog.update({ where: { id: m.id }, data: { sendingAt: hourAgo } });
+    await fetch(`${BASE}/api/v1/cron?force=1`, { headers: { authorization: "Bearer test-cron" } });
+    expect((await testDb.messageLog.findUniqueOrThrow({ where: { id: m.id } })).tries).toBe(2);
   });
 });

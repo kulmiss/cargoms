@@ -5,6 +5,7 @@ type Job = { name: string; everyMin: number; run: () => Promise<unknown> };
 
 const g = globalThis as unknown as {
   __cmsJobs?: boolean;
+  __cmsRunning?: boolean;
   __cmsLast?: Record<string, number>;
   __cmsResult?: Record<string, { at: number; out: string }>;
 };
@@ -24,6 +25,19 @@ export async function jobList(): Promise<Job[]> {
 }
 
 export async function runDue(force = false) {
+  // One run at a time. A slow run (for example many messages to send) must not overlap the next minute's run,
+  // or the same job runs twice at once.
+  if (force) return runJobs(true); // tests and the cron address: run now
+  if (g.__cmsRunning) return { skipped: "the last run is still busy" };
+  g.__cmsRunning = true;
+  try {
+    return await runJobs(force);
+  } finally {
+    g.__cmsRunning = false;
+  }
+}
+
+async function runJobs(force: boolean) {
   const last = (g.__cmsLast ??= {});
   const out: Record<string, string> = {};
   for (const j of await jobList()) {

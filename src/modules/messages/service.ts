@@ -63,7 +63,7 @@ export async function trySend(id: string, smsOnly = false): Promise<boolean> {
   // Take the message (so two workers never send the same one).
   const took = await db.messageLog.updateMany({
     where: { id, status: { in: ["WAITING", "FAILED"] } },
-    data: { status: "SENDING", tries: { increment: 1 } },
+    data: { status: "SENDING", tries: { increment: 1 }, sendingAt: new Date() },
   });
   if (!took.count) return false;
   const m = await db.messageLog.findUniqueOrThrow({ where: { id } });
@@ -161,15 +161,20 @@ export async function retryDue() {
     take: 50,
     select: { id: true },
   });
-  // Messages stuck in WAITING (for example after a restart)
-  const stuck = await db.messageLog.findMany({
-    where: { status: { in: ["WAITING", "SENDING"] }, createdAt: { lt: new Date(Date.now() - 2 * 60_000) } },
-    take: 50,
-    select: { id: true },
-  });
+  // Messages stuck in WAITING or SENDING (for example after a restart).
+  // SENDING counts as stuck only when its try STARTED more than 2 minutes ago. Before, the time the message was
+  // MADE was used: a retry of an old message that was being sent right now was taken as "stuck" and sent twice.
+  const old = new Date(Date.now() - 2 * 60_000);
+  const stuckWhere = {
+    OR: [
+      { status: "WAITING", createdAt: { lt: old } },
+      { status: "SENDING", OR: [{ sendingAt: { lt: old } }, { sendingAt: null, createdAt: { lt: old } }] },
+    ],
+  };
+  const stuck = await db.messageLog.findMany({ where: stuckWhere, take: 50, select: { id: true } });
   if (stuck.length)
     await db.messageLog.updateMany({
-      where: { id: { in: stuck.map((s) => s.id) }, status: "SENDING" },
+      where: { AND: [{ id: { in: stuck.map((s) => s.id) } }, stuckWhere, { status: "SENDING" }] },
       data: { status: "WAITING" },
     });
   for (const m of [...due, ...stuck]) await trySend(m.id);

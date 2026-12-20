@@ -156,19 +156,20 @@ export async function createShipment(user: CurrentUser, input: ShipmentInput) {
   let supplyChanges: Awaited<ReturnType<typeof takeForShipment>> = [];
   let loyalty = null as LoyaltyResult | null;
   let total = 0;
+  // Save the two customers first, each on its own (not inside the shipment transaction), one after the other in
+  // the same order (by phone). Before, both were locked for the whole save: two shipments at the same moment
+  // between the same two people (A sends to B, B sends to A) each locked one and waited for the other
+  // (a "deadlock"), and busy customers made other saves wait too long (error 500).
+  const people = [
+    { phone: senderPhone!, name: input.sender.name },
+    { phone: receiverPhone!, name: input.receiver.name },
+  ];
+  const saved = new Map<string, Awaited<ReturnType<typeof db.customer.upsert>>>();
+  for (const p of [...people].sort((a, b) => (a.phone < b.phone ? -1 : a.phone > b.phone ? 1 : 0)))
+    saved.set(p.phone, await db.customer.upsert({ where: { phone: p.phone }, create: p, update: { name: p.name } }));
+  const sender = saved.get(senderPhone!)!,
+    receiver = saved.get(receiverPhone!)!;
   const shipment = await db.$transaction(async (tx) => {
-    // Save the two customers one after the other, always in the same order (by phone). Two shipments at the
-    // same moment between the same two people (A sends to B, B sends to A) then wait in line, instead of each
-    // locking one customer and waiting for the other (a "deadlock", which stopped one save).
-    const people = [
-      { phone: senderPhone!, name: input.sender.name },
-      { phone: receiverPhone!, name: input.receiver.name },
-    ];
-    const saved = new Map<string, Awaited<ReturnType<typeof tx.customer.upsert>>>();
-    for (const p of [...people].sort((a, b) => (a.phone < b.phone ? -1 : a.phone > b.phone ? 1 : 0)))
-      saved.set(p.phone, await tx.customer.upsert({ where: { phone: p.phone }, create: p, update: { name: p.name } }));
-    const sender = saved.get(senderPhone!)!,
-      receiver = saved.get(receiverPhone!)!;
     // Loyalty: count this shipment for the sender, and take the reward off when it is ready.
     loyalty = await countNewShipment(tx, user, sender.id, subtotal, input.loyalty);
     const loyaltyOff = loyalty?.loyaltyDiscount ?? 0;
