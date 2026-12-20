@@ -1,4 +1,5 @@
-// Bug hunt R27 (18 Dec 2026): the newest work (branch supplies, damage reports).
+// Bug fixes from round 27 (18 Dec 2026): two shipments use the same bags at the same moment.
+// Each test failed BEFORE its fix. The code in each test name (like R23-1) is the bug-hunt round and bug number.
 import { describe, it, expect, beforeAll } from "vitest";
 import { randomInt } from "crypto";
 import { call, login, PHONES, saveItem } from "./helpers";

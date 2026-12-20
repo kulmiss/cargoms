@@ -1,4 +1,5 @@
-// Round 23: the system tested as each role (role inspector). Each test failed BEFORE its fix (see bug-hunt/evidence/R23-*).
+// Bug fixes from round 23: the system tested as each role (who may see and change what).
+// Each test failed BEFORE its fix. The code in each test name (like R23-1) is the bug-hunt round and bug number (evidence: bug-hunt/evidence/R23-*).
 import { describe, it, expect, beforeAll } from "vitest";
 import { call, login, PHONES, branch, saveItem, mustSave, sendToAirport, readyItem, payType } from "./helpers";
 import { testDb } from "./db";

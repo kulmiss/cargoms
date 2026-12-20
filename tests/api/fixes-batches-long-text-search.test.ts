@@ -1,4 +1,5 @@
-// Round 4 bug hunt. Each test failed BEFORE its fix (see bug-hunt/evidence/R4-*).
+// Bug fixes from round 4: batches made at the same moment, stronger accounts, size limits for long text, arrival scan, phone and name search.
+// Each test failed BEFORE its fix. The code in each test name (like R23-1) is the bug-hunt round and bug number (evidence: bug-hunt/evidence/R4-*).
 import { describe, it, expect } from "vitest";
 import { call, login, PHONES, mustSave, branch, shipment, randomPhone } from "./helpers";
 

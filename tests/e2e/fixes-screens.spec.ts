@@ -1,4 +1,5 @@
-// Round 8: weak spots found in the screens. Each test failed BEFORE its fix (see bug-hunt/evidence/R8-*).
+// Bug fixes found in the screens (rounds 8 to 21): double Ctrl+Enter, field names for screen readers, dark mode colors, long words on paper.
+// Each test failed BEFORE its fix. The code in each test name (like R23-1) is the bug-hunt round and bug number (evidence: bug-hunt/evidence/R8-*).
 import { test, expect } from "@playwright/test";
 import { loginAs, uniquePhone } from "./helpers";
 import { login, call, PHONES } from "../api/helpers";

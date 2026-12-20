@@ -1,4 +1,5 @@
-// Round 3 bug hunt (after the new look). Each test failed BEFORE its fix (see bug-hunt/evidence/R3-*).
+// Bug fixes from round 3 (after the new look): reset codes stay secret, bad values give 400, items with the airline, refunds only once, money check days.
+// Each test failed BEFORE its fix. The code in each test name (like R23-1) is the bug-hunt round and bug number (evidence: bug-hunt/evidence/R3-*).
 import { describe, it, expect } from "vitest";
 import { call, login, PHONES, mustSave, readyItem, shipment, branch, sleep } from "./helpers";
 

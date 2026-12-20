@@ -1,4 +1,5 @@
-// Round 5: the weak spots. Each test failed BEFORE its fix (see bug-hunt/evidence/R5-*).
+// Bug fixes from round 5: no changes while an item leaves, worker changes work at once, big requests refused, names on each item.
+// Each test failed BEFORE its fix. The code in each test name (like R23-1) is the bug-hunt round and bug number (evidence: bug-hunt/evidence/R5-*).
 import { describe, it, expect } from "vitest";
 import { BASE, call, login, PHONES, mustSave, branch, shipment, randomPhone } from "./helpers";
 

@@ -1,4 +1,5 @@
-// Round 7: new weak spots. Each test failed BEFORE its fix (see bug-hunt/evidence/R7-*).
+// Bug fixes from rounds 7 to 22: input checks (weight, cities, names, time zones), tracking page, money at the same moment, who may open what, and other small fixes.
+// Each test failed BEFORE its fix. The code in each test name (like R23-1) is the bug-hunt round and bug number (evidence: bug-hunt/evidence/R7-*).
 import { describe, it, expect } from "vitest";
 import { call, login, PHONES, mustSave, saveItem, category, shipment, BASE } from "./helpers";
 
