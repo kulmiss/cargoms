@@ -9,7 +9,12 @@ let owner: string, sa: string, boleM: string, boleC: string, piassaM: string, dr
 let bole: Awaited<ReturnType<typeof branch>>, piassa: Awaited<ReturnType<typeof branch>>;
 
 const newItem = async (lowAt = 5, kind: "SHIPMENT" | "HAND" = "SHIPMENT") => {
-  const r = await call(owner, "POST", "/supplies/items", { name: `${kind === "HAND" ? "Tape" : "Bag"} ${randomInt(1e9)}`, unit: "piece", kind, lowAt });
+  const r = await call(owner, "POST", "/supplies/items", {
+    name: `${kind === "HAND" ? "Tape" : "Bag"} ${randomInt(1e9)}`,
+    unit: "piece",
+    kind,
+    lowAt,
+  });
   expect(r.status, JSON.stringify(r.data)).toBe(200);
   return r.data.item as { id: string; name: string };
 };
@@ -25,14 +30,24 @@ const fill = async (itemId: string, qty: number) => {
 };
 
 beforeAll(async () => {
-  [owner, sa, boleM, boleC, piassaM, driver] = await Promise.all([PHONES.owner, PHONES.superAdmin, PHONES.boleManager, PHONES.boleCounter, PHONES.piassaManager, PHONES.boleDriver].map((p) => login(p)));
+  [owner, sa, boleM, boleC, piassaM, driver] = await Promise.all(
+    [
+      PHONES.owner,
+      PHONES.superAdmin,
+      PHONES.boleManager,
+      PHONES.boleCounter,
+      PHONES.piassaManager,
+      PHONES.boleDriver,
+    ].map((p) => login(p)),
+  );
   [bole, piassa] = await Promise.all([branch("Bole"), branch("Piassa")]);
   await call(sa, "POST", "/features", { key: "supplies", enabled: true, confirm: true });
 });
 
 describe("Branch supplies: who can do what", () => {
   it("only the owner makes the supply list", async () => {
-    for (const t of [boleM, boleC, driver]) expect((await call(t, "POST", "/supplies/items", { name: "Hack bag", lowAt: 1 })).status).toBe(403);
+    for (const t of [boleM, boleC, driver])
+      expect((await call(t, "POST", "/supplies/items", { name: "Hack bag", lowAt: 1 })).status).toBe(403);
     const it1 = await newItem();
     expect((await call(boleM, "PATCH", `/supplies/items/${it1.id}`, { lowAt: 0 })).status).toBe(403);
     const ch = await call(owner, "PATCH", `/supplies/items/${it1.id}`, { lowAt: 7 });
@@ -47,7 +62,9 @@ describe("Branch supplies: who can do what", () => {
     expect((await call(driver, "GET", "/supplies")).status).toBe(403);
     expect((await call(boleC, "GET", "/supplies/items")).status).toBe(200); // the counter form needs the list
     const it1 = await newItem();
-    expect((await call(boleM, "POST", "/supplies/sends", { branchId: bole.id, lines: [{ itemId: it1.id, qty: 5 }] })).status).toBe(403);
+    expect(
+      (await call(boleM, "POST", "/supplies/sends", { branchId: bole.id, lines: [{ itemId: it1.id, qty: 5 }] })).status,
+    ).toBe(403);
     expect((await call(boleC, "POST", "/supplies/asks", { lines: [{ itemId: it1.id, qty: 5 }] })).status).toBe(403);
   });
 });
@@ -55,7 +72,13 @@ describe("Branch supplies: who can do what", () => {
 describe("Branch supplies: owner sends, the count goes up at once", () => {
   it("the same thing twice in one send is added together; the branch is told", async () => {
     const it1 = await newItem();
-    const s = await call(owner, "POST", "/supplies/sends", { branchId: bole.id, lines: [{ itemId: it1.id, qty: 60 }, { itemId: it1.id, qty: 40 }] });
+    const s = await call(owner, "POST", "/supplies/sends", {
+      branchId: bole.id,
+      lines: [
+        { itemId: it1.id, qty: 60 },
+        { itemId: it1.id, qty: 40 },
+      ],
+    });
     expect(s.status).toBe(200);
     expect(await count(boleM, it1.id)).toBe(100);
     expect(await count(piassaM, it1.id)).toBe(0);
@@ -68,9 +91,13 @@ describe("Branch supplies: owner sends, the count goes up at once", () => {
   });
 
   it("an item needs a kind; a wrong kind is refused", async () => {
-    expect((await call(owner, "POST", "/supplies/items", { name: `Odd ${randomInt(1e9)}`, kind: "MAGIC", lowAt: 1 })).status).toBe(400);
+    expect(
+      (await call(owner, "POST", "/supplies/items", { name: `Odd ${randomInt(1e9)}`, kind: "MAGIC", lowAt: 1 })).status,
+    ).toBe(400);
     const h = await newItem(1, "HAND");
-    expect((await call(owner, "GET", "/supplies/items")).data.items.find((i: SupplyItem) => i.id === h.id).kind).toBe("HAND");
+    expect((await call(owner, "GET", "/supplies/items")).data.items.find((i: SupplyItem) => i.id === h.id).kind).toBe(
+      "HAND",
+    );
   });
 });
 
@@ -102,7 +129,11 @@ describe("Branch supplies: used by hand (tape, pens)", () => {
     const t = await newItem(3, "HAND");
     await fill(t.id, 3);
     await call(boleM, "POST", "/supplies/change", { itemId: t.id, kind: "USE", qty: 1 });
-    expect((await call(owner, "GET", "/alerts")).data.alerts.some((a: Alert) => a.type === "supply_low" && a.title.includes(t.name))).toBe(true);
+    expect(
+      (await call(owner, "GET", "/alerts")).data.alerts.some(
+        (a: Alert) => a.type === "supply_low" && a.title.includes(t.name),
+      ),
+    ).toBe(true);
   });
 });
 
@@ -142,7 +173,10 @@ describe("Branch supplies: low alerts", () => {
     await fill(it1.id, 6);
     await mustSave(boleC, { extra: { supplies: [{ itemId: it1.id, qty: 2 }] } });
     expect(await count(boleM, it1.id)).toBe(4);
-    const seen = async (t: string) => (await call(t, "GET", "/alerts")).data.alerts.some((a: Alert) => a.type === "supply_low" && a.title.includes(it1.name));
+    const seen = async (t: string) =>
+      (await call(t, "GET", "/alerts")).data.alerts.some(
+        (a: Alert) => a.type === "supply_low" && a.title.includes(it1.name),
+      );
     expect(await seen(boleM)).toBe(true);
     expect(await seen(owner)).toBe(true);
     expect(await seen(sa)).toBe(true);
@@ -155,14 +189,38 @@ describe("Branch supplies: count again", () => {
   it("a manager fixes the count of their own branch only", async () => {
     const it1 = await newItem(0);
     await fill(it1.id, 30);
-    expect((await call(boleM, "POST", "/supplies/change", { itemId: it1.id, kind: "COUNTED", qty: 25 })).status).toBe(200);
+    expect((await call(boleM, "POST", "/supplies/change", { itemId: it1.id, kind: "COUNTED", qty: 25 })).status).toBe(
+      200,
+    );
     expect(await count(boleM, it1.id)).toBe(25);
-    expect((await call(boleM, "POST", "/supplies/change", { itemId: it1.id, kind: "TAKEN_OUT", qty: 1, reason: "old way" })).status).toBe(400);
+    expect(
+      (await call(boleM, "POST", "/supplies/change", { itemId: it1.id, kind: "TAKEN_OUT", qty: 1, reason: "old way" }))
+        .status,
+    ).toBe(400);
     // Piassa manager sending Bole's id still changes only Piassa (branch wall)
-    expect((await call(piassaM, "POST", "/supplies/change", { branchId: bole.id, itemId: it1.id, kind: "COUNTED", qty: 999, reason: "Try other branch" })).status).toBe(200);
+    expect(
+      (
+        await call(piassaM, "POST", "/supplies/change", {
+          branchId: bole.id,
+          itemId: it1.id,
+          kind: "COUNTED",
+          qty: 999,
+          reason: "Try other branch",
+        })
+      ).status,
+    ).toBe(200);
     expect(await count(boleM, it1.id)).toBe(25);
     expect(await count(piassaM, it1.id)).toBe(999);
-    expect((await call(boleC, "POST", "/supplies/change", { itemId: it1.id, kind: "COUNTED", qty: 1, reason: "Counter try" })).status).toBe(403);
+    expect(
+      (
+        await call(boleC, "POST", "/supplies/change", {
+          itemId: it1.id,
+          kind: "COUNTED",
+          qty: 1,
+          reason: "Counter try",
+        })
+      ).status,
+    ).toBe(403);
   });
 
   it("a one-branch manager only sees their own branch counts and history", async () => {
@@ -186,10 +244,21 @@ describe("Branch supplies: asks go to the owner", () => {
     const it1 = await newItem(0);
     const a = await call(boleM, "POST", "/supplies/asks", { lines: [{ itemId: it1.id, qty: 50 }], note: "Busy week" });
     expect(a.status).toBe(200);
-    expect((await call(owner, "GET", "/alerts")).data.alerts.some((x: Alert) => x.type === "supply_ask" && x.body === "Busy week")).toBe(true);
+    expect(
+      (await call(owner, "GET", "/alerts")).data.alerts.some(
+        (x: Alert) => x.type === "supply_ask" && x.body === "Busy week",
+      ),
+    ).toBe(true);
     // Piassa does not see Bole's ask
-    expect((await call(piassaM, "GET", "/supplies/asks")).data.asks.some((x: SupplyAsk) => x.id === a.data.ask.id)).toBe(false);
-    const give = () => call(owner, "POST", "/supplies/sends", { branchId: bole.id, askId: a.data.ask.id, lines: [{ itemId: it1.id, qty: 50 }] });
+    expect(
+      (await call(piassaM, "GET", "/supplies/asks")).data.asks.some((x: SupplyAsk) => x.id === a.data.ask.id),
+    ).toBe(false);
+    const give = () =>
+      call(owner, "POST", "/supplies/sends", {
+        branchId: bole.id,
+        askId: a.data.ask.id,
+        lines: [{ itemId: it1.id, qty: 50 }],
+      });
     const [g1, g2] = await Promise.all([give(), give()]);
     expect([g1.status, g2.status].sort()).toEqual([200, 409]);
     const ask = (await call(boleM, "GET", "/supplies/asks")).data.asks.find((x: SupplyAsk) => x.id === a.data.ask.id);

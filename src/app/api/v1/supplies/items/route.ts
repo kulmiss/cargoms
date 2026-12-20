@@ -9,10 +9,17 @@ export const GET = route({ perm: ["supplies.view", "shipments.create"], feature:
   return { items };
 });
 
-
 export const POST = route({ perm: "supplies.items", feature: "supplies" }, async ({ req, user }) => {
   const d = await body(req, NewItemSchema);
   const item = await db.supplyItem.create({ data: d });
-  await logActivity({ user, action: "supply.item_add", entity: "supply", entityId: item.id, summary: `Added supply "${item.name}" (alert under ${item.lowAt})`, after: d, branchId: null });
+  await logActivity({
+    user,
+    action: "supply.item_add",
+    entity: "supply",
+    entityId: item.id,
+    summary: `Added supply "${item.name}" (alert under ${item.lowAt})`,
+    after: d,
+    branchId: null,
+  });
   return { item };
 });

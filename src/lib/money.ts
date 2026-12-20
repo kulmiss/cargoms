@@ -16,7 +16,12 @@ export function formatMoney(amount: unknown, currency: string) {
   return `${n.toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })} ${currency}`;
 }
 
-export type PriceLine = { categoryId: string; mode: "ITEM" | "KG" | "FIXED"; amount: number | null; weightKg?: number | null };
+export type PriceLine = {
+  categoryId: string;
+  mode: "ITEM" | "KG" | "FIXED";
+  amount: number | null;
+  weightKg?: number | null;
+};
 
 /** Price of one box. Returns null if there is no price, or the weight is missing for a per-kg price. */
 export function boxPrice(line: PriceLine): number | null {

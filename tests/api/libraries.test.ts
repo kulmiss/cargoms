@@ -20,7 +20,9 @@ describe("outside libraries", () => {
 
   it("Excel report download still works and can be opened", async () => {
     const token = await login(PHONES.owner);
-    const res = await fetch(`${BASE}/api/v1/reports/money?format=xlsx`, { headers: { authorization: `Bearer ${token}` } });
+    const res = await fetch(`${BASE}/api/v1/reports/money?format=xlsx`, {
+      headers: { authorization: `Bearer ${token}` },
+    });
     expect(res.status).toBe(200);
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(await res.arrayBuffer());

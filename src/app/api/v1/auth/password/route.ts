@@ -4,7 +4,13 @@ import { db } from "@/lib/db";
 import { checkPassword, hashPassword, forgetSessions } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
 
-const Schema = z.object({ current: z.string().min(1, "Type your password now."), password: z.string().min(6, "The new password must have at least 6 letters or numbers.").max(72, "The password is too long (72 letters max).") });
+const Schema = z.object({
+  current: z.string().min(1, "Type your password now."),
+  password: z
+    .string()
+    .min(6, "The new password must have at least 6 letters or numbers.")
+    .max(72, "The password is too long (72 letters max)."),
+});
 
 export const POST = route({}, async ({ req, user }) => {
   const { current, password } = await body(req, Schema);
@@ -14,6 +20,12 @@ export const POST = route({}, async ({ req, user }) => {
   // A new password logs out all OTHER phones and computers (someone may know the old password). This one stays in.
   await db.session.deleteMany({ where: { userId: user.id, id: { not: user.sessionId } } });
   forgetSessions(user.id);
-  await logActivity({ user, action: "password.change", entity: "user", entityId: user.id, summary: "Changed own password" });
+  await logActivity({
+    user,
+    action: "password.change",
+    entity: "user",
+    entityId: user.id,
+    summary: "Changed own password",
+  });
   return { ok: true };
 });

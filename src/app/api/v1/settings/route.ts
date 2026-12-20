@@ -5,39 +5,102 @@ import { getSettings, saveSetting, DEFAULT_SETTINGS, type SettingKey } from "@/l
 import { logActivity } from "@/lib/activity";
 import { LOYALTY_COLOR_KEYS, LOYALTY_LIMITS as LL, loyaltyProblem, sortLevels, type LoyaltyColor } from "@/lib/loyalty";
 
-export const GET = route({ perm: "settings.manage" }, async () => ({ settings: await getSettings(), defaults: DEFAULT_SETTINGS }));
+export const GET = route({ perm: "settings.manage" }, async () => ({
+  settings: await getSettings(),
+  defaults: DEFAULT_SETTINGS,
+}));
 
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Color must look like #2563eb.");
 // A message is sent as SMS. A long text costs many SMS, so we keep it short.
-const msgText = z.string().trim().min(5, "A message must have at least 5 letters.").max(500, "A message can have 500 letters at most.");
+const msgText = z
+  .string()
+  .trim()
+  .min(5, "A message must have at least 5 letters.")
+  .max(500, "A message can have 500 letters at most.");
 
 const Schema = z.object({
-  branding: z.object({ name: z.string().trim().min(1, "Please type the company name. It can not be empty.").max(40), slogan: z.string().max(80), logoUrl: z.string(), loginImageUrl: z.string(), brandColor: color }).optional(),
-  messageTexts: z.object({ savedSender: msgText, savedReceiver: msgText, ready: msgText, pickedUp: msgText, resetCode: msgText.includes("{code}", { message: "The reset message must have {code} in it." }) }).optional(),
-  forbiddenItems: z.array(z.string().trim().min(1).max(60, "Each item that is not allowed: 60 letters max.")).max(100, "You can have 100 items that are not allowed, not more.").optional(),
+  branding: z
+    .object({
+      name: z.string().trim().min(1, "Please type the company name. It can not be empty.").max(40),
+      slogan: z.string().max(80),
+      logoUrl: z.string(),
+      loginImageUrl: z.string(),
+      brandColor: color,
+    })
+    .optional(),
+  messageTexts: z
+    .object({
+      savedSender: msgText,
+      savedReceiver: msgText,
+      ready: msgText,
+      pickedUp: msgText,
+      resetCode: msgText.includes("{code}", { message: "The reset message must have {code} in it." }),
+    })
+    .optional(),
+  forbiddenItems: z
+    .array(z.string().trim().min(1).max(60, "Each item that is not allowed: 60 letters max."))
+    .max(100, "You can have 100 items that are not allowed, not more.")
+    .optional(),
   maxWeightKg: z.number().positive().max(10000).optional(),
   notPickedUpDays: z.number().int().min(1).max(365).optional(),
-  idleLogoutMinutes: z.number().int().min(0).max(24 * 60).optional(),
+  idleLogoutMinutes: z
+    .number()
+    .int()
+    .min(0)
+    .max(24 * 60)
+    .optional(),
   calendar: z.enum(["gregorian", "ethiopian"]).optional(),
   lateFactor: z.number().min(1).max(10).optional(),
   messageCost: z.record(z.string(), z.number().min(0)).optional(),
-  loginLimits: z.object({
-    wrongPasswords: z.number().int("Please type a whole number.").min(R.wrongPasswords.min, `Wrong passwords: ${R.wrongPasswords.min} or more.`).max(R.wrongPasswords.max, `Wrong passwords: ${R.wrongPasswords.max} or less.`),
-    lockMinutes: z.number().int("Please type a whole number.").min(R.lockMinutes.min, `Wait time: ${R.lockMinutes.min} minutes or more.`).max(R.lockMinutes.max, `Wait time: ${R.lockMinutes.max} minutes (1 day) or less.`),
-  }).optional(),
-  loyalty: z.object({
-    on: z.boolean(),
-    every: z.number().int("Please type a whole number.").min(LL.minEvery, `"Every how many shipments": ${LL.minEvery} or more.`).max(LL.maxEvery, `"Every how many shipments": ${LL.maxEvery} or less.`),
-    levels: z.array(z.object({
-      name: z.string().trim().min(1, "Each level needs a name.").max(20, "Level name: 20 letters max."),
-      from: z.number().int("Please type a whole number.").min(1, "\"From shipment\" must be 1 or more.").max(LL.maxFrom),
-      percent: z.number().int("The discount must be a whole number, like 10.").min(1, "The discount must be 1% or more.").max(LL.maxPercent, `The discount can be ${LL.maxPercent}% at most.`),
-      color: z.enum(LOYALTY_COLOR_KEYS as [LoyaltyColor, ...LoyaltyColor[]], { message: "Please pick a badge color." }),
-    })).max(LL.maxLevels, `You can have ${LL.maxLevels} levels, not more.`),
-  }).transform((l) => ({ ...l, levels: sortLevels(l.levels) })).superRefine((l, ctx) => {
-    const p = loyaltyProblem(l);
-    if (p) ctx.addIssue({ code: "custom", message: p });
-  }).optional(),
+  loginLimits: z
+    .object({
+      wrongPasswords: z
+        .number()
+        .int("Please type a whole number.")
+        .min(R.wrongPasswords.min, `Wrong passwords: ${R.wrongPasswords.min} or more.`)
+        .max(R.wrongPasswords.max, `Wrong passwords: ${R.wrongPasswords.max} or less.`),
+      lockMinutes: z
+        .number()
+        .int("Please type a whole number.")
+        .min(R.lockMinutes.min, `Wait time: ${R.lockMinutes.min} minutes or more.`)
+        .max(R.lockMinutes.max, `Wait time: ${R.lockMinutes.max} minutes (1 day) or less.`),
+    })
+    .optional(),
+  loyalty: z
+    .object({
+      on: z.boolean(),
+      every: z
+        .number()
+        .int("Please type a whole number.")
+        .min(LL.minEvery, `"Every how many shipments": ${LL.minEvery} or more.`)
+        .max(LL.maxEvery, `"Every how many shipments": ${LL.maxEvery} or less.`),
+      levels: z
+        .array(
+          z.object({
+            name: z.string().trim().min(1, "Each level needs a name.").max(20, "Level name: 20 letters max."),
+            from: z
+              .number()
+              .int("Please type a whole number.")
+              .min(1, '"From shipment" must be 1 or more.')
+              .max(LL.maxFrom),
+            percent: z
+              .number()
+              .int("The discount must be a whole number, like 10.")
+              .min(1, "The discount must be 1% or more.")
+              .max(LL.maxPercent, `The discount can be ${LL.maxPercent}% at most.`),
+            color: z.enum(LOYALTY_COLOR_KEYS as [LoyaltyColor, ...LoyaltyColor[]], {
+              message: "Please pick a badge color.",
+            }),
+          }),
+        )
+        .max(LL.maxLevels, `You can have ${LL.maxLevels} levels, not more.`),
+    })
+    .transform((l) => ({ ...l, levels: sortLevels(l.levels) }))
+    .superRefine((l, ctx) => {
+      const p = loyaltyProblem(l);
+      if (p) ctx.addIssue({ code: "custom", message: p });
+    })
+    .optional(),
 });
 
 // Settings only the super admin can change (login safety).
@@ -46,13 +109,28 @@ const SUPER_ADMIN_ONLY: SettingKey[] = ["loginLimits"];
 export const PATCH = route({ perm: "settings.manage" }, async ({ req, user }) => {
   const data = await body(req, Schema);
   const before = await getSettings();
-  for (const k of SUPER_ADMIN_ONLY) if (data[k as keyof typeof data] !== undefined && JSON.stringify(data[k as keyof typeof data]) !== JSON.stringify(before[k]) && !user.isSuperAdmin) fail(403, "Only the super admin can change the login safety numbers.");
+  for (const k of SUPER_ADMIN_ONLY)
+    if (
+      data[k as keyof typeof data] !== undefined &&
+      JSON.stringify(data[k as keyof typeof data]) !== JSON.stringify(before[k]) &&
+      !user.isSuperAdmin
+    )
+      fail(403, "Only the super admin can change the login safety numbers.");
   for (const [k, v] of Object.entries(data)) {
     if (v === undefined) continue;
     const key = k as SettingKey;
     if (JSON.stringify(before[key]) === JSON.stringify(v)) continue;
     await saveSetting(key, v as never);
-    await logActivity({ user, action: "settings.update", entity: "setting", entityId: key, summary: `Changed setting: ${key}`, before: before[key], after: v, branchId: null });
+    await logActivity({
+      user,
+      action: "settings.update",
+      entity: "setting",
+      entityId: key,
+      summary: `Changed setting: ${key}`,
+      before: before[key],
+      after: v,
+      branchId: null,
+    });
   }
   return { settings: await getSettings() };
 });

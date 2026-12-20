@@ -11,10 +11,20 @@ let ipN = Math.floor(Math.random() * 50_000);
 const ip = () => ({ "x-forwarded-for": `10.24.${Math.floor(++ipN / 250)}.${ipN % 250}` });
 
 async function role(maker: string, permissions: string[], allBranches = false) {
-  return call(maker, "POST", "/roles", { name: `R24 ${Math.random().toString(36).slice(2, 10)}`, permissions, allBranches });
+  return call(maker, "POST", "/roles", {
+    name: `R24 ${Math.random().toString(36).slice(2, 10)}`,
+    permissions,
+    allBranches,
+  });
 }
 async function worker(maker: string, roleId: string, br: string | null = "Bole") {
-  const u = await call(maker, "POST", "/users", { name: "R24 Worker", phone: newPhone(), password: "pass12345", roleId, ...(br ? { branchId: (await branch(br)).id } : {}) });
+  const u = await call(maker, "POST", "/users", {
+    name: "R24 Worker",
+    phone: newPhone(),
+    password: "pass12345",
+    roleId,
+    ...(br ? { branchId: (await branch(br)).id } : {}),
+  });
   if (u.status !== 200) throw new Error(JSON.stringify(u.data));
   return u.data.user as { id: string; phone: string };
 }
@@ -34,7 +44,10 @@ describe("R24-1 company-wide rights are only for roles that see all branches", (
   }
   it("adding it later to a one-branch role is refused too; on an all-branches role it is fine", async () => {
     const r = await role(owner, ["shipments.view"]);
-    expect((await call(owner, "PATCH", `/roles/${r.data.role.id}`, { permissions: ["shipments.view", "branches.manage"] })).status).toBe(400);
+    expect(
+      (await call(owner, "PATCH", `/roles/${r.data.role.id}`, { permissions: ["shipments.view", "branches.manage"] }))
+        .status,
+    ).toBe(400);
     const all = await role(owner, ["shipments.view", "branches.manage"], true);
     expect(all.status).toBe(200);
     // Taking "Sees all branches" away from a role that has company rights is refused.
@@ -42,7 +55,10 @@ describe("R24-1 company-wide rights are only for roles that see all branches", (
   });
   it("an old one-branch role that already has such a right (saved before this fix) cannot use it", async () => {
     const r = await role(owner, ["shipments.view"]);
-    await testDb.role.update({ where: { id: r.data.role.id }, data: { permissions: ["shipments.view", "branches.manage", "requests.decide"] } });
+    await testDb.role.update({
+      where: { id: r.data.role.id },
+      data: { permissions: ["shipments.view", "branches.manage", "requests.decide"] },
+    });
     const w = await worker(owner, r.data.role.id);
     const t = await login(w.phone, "pass12345");
     const pb = await branch("Piassa");
@@ -54,13 +70,22 @@ describe("R24-1 company-wide rights are only for roles that see all branches", (
 describe("R24-2 refunds: an answer only for requests the person can see", () => {
   it("a one-branch decider (old role) cannot answer another branch's request", async () => {
     const r = await role(owner, ["shipments.view"]);
-    await testDb.role.update({ where: { id: r.data.role.id }, data: { permissions: ["shipments.view", "requests.decide"] } });
+    await testDb.role.update({
+      where: { id: r.data.role.id },
+      data: { permissions: ["shipments.view", "requests.decide"] },
+    });
     const w = await worker(owner, r.data.role.id, "Piassa");
     const s = await mustSave(await login(PHONES.boleCounter));
-    const ask = await call(await login(PHONES.boleManager), "POST", "/requests", { type: "REFUND", shipmentId: s.id, reason: "R24 test reason" });
+    const ask = await call(await login(PHONES.boleManager), "POST", "/requests", {
+      type: "REFUND",
+      shipmentId: s.id,
+      reason: "R24 test reason",
+    });
     expect(ask.status).toBe(200);
     const t = await login(w.phone, "pass12345");
-    expect([403, 404]).toContain((await call(t, "POST", `/requests/${ask.data.request.id}`, { answer: "YES", note: "" })).status);
+    expect([403, 404]).toContain(
+      (await call(t, "POST", `/requests/${ask.data.request.id}`, { answer: "YES", note: "" })).status,
+    );
     expect((await call(owner, "GET", `/requests?q=${s.code}`)).data.requests[0].status).toBe("WAITING");
   });
 });
@@ -103,7 +128,10 @@ describe("R24-5 the printed item list shows only what the branch may see", () =>
   it("another branch in the arrival city does not see items for Bole", async () => {
     const s = await mustSave(await login(PHONES.direCounter), { to: "Bole" });
     const b = await sendToAirport([s.id], "Bole", PHONES.direManager);
-    const page = async (t: string) => (await (await fetch(`${BASE}/print/batch/${b.id}`, { headers: { cookie: `cms_session=${t}` } })).text()).includes(s.code);
+    const page = async (t: string) =>
+      (await (await fetch(`${BASE}/print/batch/${b.id}`, { headers: { cookie: `cms_session=${t}` } })).text()).includes(
+        s.code,
+      );
     expect(await page(await login(PHONES.piassaCounter))).toBe(false);
     expect(await page(await login(PHONES.boleCounter))).toBe(true);
     expect(await page(await login(PHONES.direManager))).toBe(true);

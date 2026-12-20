@@ -47,10 +47,22 @@ describe("phone alerts (Telegram)", () => {
     // Earlier test files leave FAILED messages that are tried again later. The jobs below would send
     // up to 50 of them again (the fake SMS works here), and a SENT message means "SMS works".
     // That made this test fail sometimes, after other test files. Move their next try far away.
-    await testDb.messageLog.updateMany({ where: { status: "FAILED" }, data: { nextTryAt: new Date(Date.now() + 864e5) } });
+    await testDb.messageLog.updateMany({
+      where: { status: "FAILED" },
+      data: { nextTryAt: new Date(Date.now() + 864e5) },
+    });
     // Nothing was sent in the last 30 minutes, and 3 messages failed (all tries used).
     await testDb.$executeRaw`UPDATE "MessageLog" SET "sentAt" = "sentAt" - interval '1 hour' WHERE "sentAt" > now() - interval '31 minutes'`;
-    await testDb.messageLog.createMany({ data: [1, 2, 3].map(() => ({ to: "+251900111222", body: "test", kind: "TEST" as const, status: "FAILED" as const, tries: 3, error: "SMS: Server error" })) });
+    await testDb.messageLog.createMany({
+      data: [1, 2, 3].map(() => ({
+        to: "+251900111222",
+        body: "test",
+        kind: "TEST" as const,
+        status: "FAILED" as const,
+        tries: 3,
+        error: "SMS: Server error",
+      })),
+    });
     fake.telegram.length = 0;
     expect((await runJobs()).status).toBe(200);
     expect(said("SMS and WhatsApp are not working")).toBe(true);
@@ -64,7 +76,9 @@ describe("phone alerts (Telegram)", () => {
     const w = (await call(o, "GET", "/watchdog")).data;
     expect(w.alerts.some((a: Alert) => a.title === "SMS and WhatsApp are not working")).toBe(true);
     // One message is sent again: SMS works.
-    await testDb.messageLog.create({ data: { to: "+251900111222", body: "test", kind: "TEST", status: "SENT", sentAt: new Date(), channel: "SMS" } });
+    await testDb.messageLog.create({
+      data: { to: "+251900111222", body: "test", kind: "TEST", status: "SENT", sentAt: new Date(), channel: "SMS" },
+    });
     fake.telegram.length = 0;
     await runJobs();
     expect(said("fixed now")).toBe(true);

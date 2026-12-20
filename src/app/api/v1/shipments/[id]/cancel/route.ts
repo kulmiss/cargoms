@@ -9,7 +9,13 @@ import { toNum, round2 } from "@/lib/money";
 import { loadShipment, isEditable } from "@/modules/shipments/service";
 import { uncountShipment } from "@/modules/loyalty/service";
 
-const Schema = z.object({ reason: z.string().trim().min(3, "Please write why you cancel.").max(200, "The reason is too long (200 letters max).") });
+const Schema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(3, "Please write why you cancel.")
+    .max(200, "The reason is too long (200 letters max)."),
+});
 
 // Only a branch manager can cancel. If money was paid, the owner decides about the refund.
 export const POST = route({ perm: "shipments.cancel" }, async ({ req, user, params }) => {
@@ -18,12 +24,16 @@ export const POST = route({ perm: "shipments.cancel" }, async ({ req, user, para
   if (!s || !canSeeBranch(user, s.originBranchId)) fail(404, "Shipment not found.");
   const sh = s!;
   if (!isEditable(sh.status)) fail(400, "This shipment has left the branch. It cannot be cancelled now.");
-  if (sh.boxes.some((b) => b.airportOutAt)) fail(400, "A box of this item is already with the airline. It cannot be cancelled now.");
+  if (sh.boxes.some((b) => b.airportOutAt))
+    fail(400, "A box of this item is already with the airline. It cannot be cancelled now.");
   let paid = 0;
   await db.$transaction(async (tx) => {
     // Only one click can cancel (no second refund request).
     // Not when a box was just given to the airline.
-    const won = await tx.shipment.updateMany({ where: { id: sh.id, status: { in: ["SAVED", "IN_BATCH"] }, boxes: { none: { airportOutAt: { not: null } } } }, data: { status: "CANCELLED", cancelReason: reason, batchId: null } });
+    const won = await tx.shipment.updateMany({
+      where: { id: sh.id, status: { in: ["SAVED", "IN_BATCH"] }, boxes: { none: { airportOutAt: { not: null } } } },
+      data: { status: "CANCELLED", cancelReason: reason, batchId: null },
+    });
     if (!won.count) fail(409, "This shipment was just changed by someone else. Please open it again.");
     // Loyalty: a cancelled shipment does not count. If it used a reward, the customer gets it back.
     await uncountShipment(tx, sh);
@@ -31,12 +41,42 @@ export const POST = route({ perm: "shipments.cancel" }, async ({ req, user, para
     const pays = await tx.payment.findMany({ where: { shipmentId: sh.id }, select: { amount: true } });
     paid = round2(pays.reduce((t, p) => t + toNum(p.amount), 0));
     // If a refund question is already waiting, do not ask a second time (the money must go back only once).
-    const waiting = await tx.ownerRequest.findFirst({ where: { shipmentId: sh.id, type: "REFUND", status: "WAITING" }, select: { id: true } });
+    const waiting = await tx.ownerRequest.findFirst({
+      where: { shipmentId: sh.id, type: "REFUND", status: "WAITING" },
+      select: { id: true },
+    });
     if (paid > 0 && !waiting && (await isOn("requests"))) {
-      await tx.ownerRequest.create({ data: { type: "REFUND", shipmentId: sh.id, branchId: sh.originBranchId, reason: `Cancelled: ${reason}`, amount: paid, askedById: user.id, askedByName: user.name } });
+      await tx.ownerRequest.create({
+        data: {
+          type: "REFUND",
+          shipmentId: sh.id,
+          branchId: sh.originBranchId,
+          reason: `Cancelled: ${reason}`,
+          amount: paid,
+          askedById: user.id,
+          askedByName: user.name,
+        },
+      });
     }
   });
-  await logActivity({ user, action: "shipment.cancel", entity: "shipment", entityId: sh.id, summary: `Cancelled ${sh.code}: ${reason}`, before: { status: sh.status }, after: { status: "CANCELLED", reason }, branchId: sh.originBranchId });
-  if (paid > 0) await addAlert({ type: "refund", level: "warn", title: `Refund asked: ${sh.code}`, body: `${sh.originBranch.name} cancelled a paid shipment (${paid} ${sh.currency}). Please say yes or no.`, link: "/requests", permission: "requests.decide" });
+  await logActivity({
+    user,
+    action: "shipment.cancel",
+    entity: "shipment",
+    entityId: sh.id,
+    summary: `Cancelled ${sh.code}: ${reason}`,
+    before: { status: sh.status },
+    after: { status: "CANCELLED", reason },
+    branchId: sh.originBranchId,
+  });
+  if (paid > 0)
+    await addAlert({
+      type: "refund",
+      level: "warn",
+      title: `Refund asked: ${sh.code}`,
+      body: `${sh.originBranch.name} cancelled a paid shipment (${paid} ${sh.currency}). Please say yes or no.`,
+      link: "/requests",
+      permission: "requests.decide",
+    });
   return { ok: true, refundAsked: paid > 0 };
 });

@@ -21,10 +21,24 @@ export const DECISION: Record<string, { label: string; color: "amber" | "blue" |
 };
 
 /** The owner's answer, in easy words, like "Pay the customer 500 ETB". */
-export function DecisionBadge({ r }: { r: { status: string; decision: string | null; amount: number | string | null; currency: string | null } }) {
-  if (r.status === "WAITING") return <Badge dot color="amber">Waiting for an answer</Badge>;
+export function DecisionBadge({
+  r,
+}: {
+  r: { status: string; decision: string | null; amount: number | string | null; currency: string | null };
+}) {
+  if (r.status === "WAITING")
+    return (
+      <Badge dot color="amber">
+        Waiting for an answer
+      </Badge>
+    );
   const d = DECISION[r.decision ?? ""] ?? { label: r.decision, color: "gray" as const };
-  return <Badge color={d.color}>{d.label}{r.decision === "PAY" && r.amount != null ? ` ${formatMoney(r.amount, r.currency ?? "")}` : ""}</Badge>;
+  return (
+    <Badge color={d.color}>
+      {d.label}
+      {r.decision === "PAY" && r.amount != null ? ` ${formatMoney(r.amount, r.currency ?? "")}` : ""}
+    </Badge>
+  );
 }
 
 /** 1 to 4 photos. Each one is uploaded at once. */
@@ -36,20 +50,42 @@ export function PhotoList({ value, onChange }: { value: string[]; onChange: (v: 
       {value.map((u, i) => (
         <div key={u} className="relative">
           <img src={u} alt={`Damage photo ${i + 1}`} className="h-20 w-20 rounded-lg object-cover" />
-          <button type="button" onClick={() => onChange(value.filter((x) => x !== u))} className="absolute -right-2 -top-2 grid h-6 w-6 place-items-center rounded-full bg-slate-800 text-white shadow" aria-label={`Remove photo ${i + 1}`}><X className="h-3.5 w-3.5" /></button>
+          <button
+            type="button"
+            onClick={() => onChange(value.filter((x) => x !== u))}
+            className="absolute -right-2 -top-2 grid h-6 w-6 place-items-center rounded-full bg-slate-800 text-white shadow"
+            aria-label={`Remove photo ${i + 1}`}
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
         </div>
       ))}
       {value.length < MAX_DAMAGE_PHOTOS && (
         <label className="inline-flex h-20 w-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-slate-300 text-xs text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-800">
           <Camera className="h-5 w-5 text-slate-400" />
           {busy ? "Uploading..." : "Add photo"}
-          <input type="file" accept="image/*" capture="environment" className="hidden" disabled={busy} aria-label="Add photo" onChange={async (e) => {
-            const f = e.target.files?.[0];
-            e.target.value = "";
-            if (!f) return;
-            setBusy(true);
-            try { const url = await upload(f, "damage"); onChange([...value, url].slice(0, MAX_DAMAGE_PHOTOS)); } catch (err) { toast.error(errorText(err)); } finally { setBusy(false); }
-          }} />
+          <input
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="hidden"
+            disabled={busy}
+            aria-label="Add photo"
+            onChange={async (e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (!f) return;
+              setBusy(true);
+              try {
+                const url = await upload(f, "damage");
+                onChange([...value, url].slice(0, MAX_DAMAGE_PHOTOS));
+              } catch (err) {
+                toast.error(errorText(err));
+              } finally {
+                setBusy(false);
+              }
+            }}
+          />
         </label>
       )}
     </div>
@@ -57,9 +93,19 @@ export function PhotoList({ value, onChange }: { value: string[]; onChange: (v: 
 }
 
 /** s: the item. box: the box that was scanned, if any. */
-export function ReportDamage({ s, onClose, onDone }: { s: { id: string; code: string; boxes: { id: string; number: number; description: string }[]; box?: number | null }; onClose: () => void; onDone: () => void }) {
+export function ReportDamage({
+  s,
+  onClose,
+  onDone,
+}: {
+  s: { id: string; code: string; boxes: { id: string; number: number; description: string }[]; box?: number | null };
+  onClose: () => void;
+  onDone: () => void;
+}) {
   // One box: it is chosen already. Many boxes: the worker ticks the broken ones.
-  const [boxes, setBoxes] = useState<number[]>(s.boxes.length === 1 ? [s.boxes[0].number] : s.box && s.boxes.some((b) => b.number === s.box) ? [s.box] : []);
+  const [boxes, setBoxes] = useState<number[]>(
+    s.boxes.length === 1 ? [s.boxes[0].number] : s.box && s.boxes.some((b) => b.number === s.box) ? [s.box] : [],
+  );
   const [note, setNote] = useState("");
   const [photos, setPhotos] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -69,21 +115,60 @@ export function ReportDamage({ s, onClose, onDone }: { s: { id: string; code: st
     if (note.trim().length < 3) return toast.error("Please write what is damaged.");
     if (!photos.length) return toast.error("Please add at least 1 photo.");
     setBusy(true);
-    try { await api("/damage", { body: { shipmentId: s.id, boxNumbers: boxes, note, photos } }); toast.ok("Damage reported. It will be checked."); onDone(); } catch (e) { toast.error(errorText(e)); } finally { setBusy(false); }
+    try {
+      await api("/damage", { body: { shipmentId: s.id, boxNumbers: boxes, note, photos } });
+      toast.ok("Damage reported. It will be checked.");
+      onDone();
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setBusy(false);
+    }
   };
   return (
-    <Modal open onClose={onClose} title={`Report damage: ${s.code}`} footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button variant="danger" loading={busy} onClick={send}>Send report</Button></>}>
+    <Modal
+      open
+      onClose={onClose}
+      title={`Report damage: ${s.code}`}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="danger" loading={busy} onClick={send}>
+            Send report
+          </Button>
+        </>
+      }
+    >
       <div className="space-y-4">
         <div role="group" aria-label="Which box is damaged?">
           <span className="label">Which box is damaged?</span>
           <div className="space-y-1.5">
             {s.boxes.map((b) => (
-              <Checkbox key={b.id} checked={boxes.includes(b.number)} onChange={(v) => setBoxes(v ? [...boxes, b.number] : boxes.filter((n) => n !== b.number))} label={<span><span className="font-mono font-semibold">{s.code}-{b.number}</span>{b.description && <span className="text-slate-500"> {b.description}</span>}</span>} />
+              <Checkbox
+                key={b.id}
+                checked={boxes.includes(b.number)}
+                onChange={(v) => setBoxes(v ? [...boxes, b.number] : boxes.filter((n) => n !== b.number))}
+                label={
+                  <span>
+                    <span className="font-mono font-semibold">
+                      {s.code}-{b.number}
+                    </span>
+                    {b.description && <span className="text-slate-500"> {b.description}</span>}
+                  </span>
+                }
+              />
             ))}
           </div>
         </div>
-        <Field label="What is damaged?" hint="For example: box is wet, glass is broken, box is open."><Textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} /></Field>
-        <div role="group" aria-label="Photos"><span className="label">Photos (1 to {MAX_DAMAGE_PHOTOS}, needed)</span><PhotoList value={photos} onChange={setPhotos} /></div>
+        <Field label="What is damaged?" hint="For example: box is wet, glass is broken, box is open.">
+          <Textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
+        </Field>
+        <div role="group" aria-label="Photos">
+          <span className="label">Photos (1 to {MAX_DAMAGE_PHOTOS}, needed)</span>
+          <PhotoList value={photos} onChange={setPhotos} />
+        </div>
         <Alert>Take clear photos, so the damage is easy to see.</Alert>
       </div>
     </Modal>
@@ -91,25 +176,50 @@ export function ReportDamage({ s, onClose, onDone }: { s: { id: string; code: st
 }
 
 /** Damage reports on one shipment (inside the shipment panel). */
-export function DamageOnShipment({ s, onPhoto }: { s: ApiData<typeof ShipmentsOneGet>["shipment"]; onPhoto: (url: string) => void }) {
+export function DamageOnShipment({
+  s,
+  onPhoto,
+}: {
+  s: ApiData<typeof ShipmentsOneGet>["shipment"];
+  onPhoto: (url: string) => void;
+}) {
   const { date } = useApp();
   if (!s.damages?.length) return null;
   return (
     <div>
-      <h3 className="mb-2 flex items-center gap-1.5 font-semibold text-red-600 dark:text-red-400"><AlertTriangle className="h-4 w-4" />Damage ({s.damages.length})</h3>
+      <h3 className="mb-2 flex items-center gap-1.5 font-semibold text-red-600 dark:text-red-400">
+        <AlertTriangle className="h-4 w-4" />
+        Damage ({s.damages.length})
+      </h3>
       <div className="space-y-2">
         {s.damages.map((r) => (
-          <div key={r.id} className="rounded-lg border border-red-200 bg-red-50/50 p-3 dark:border-red-900/60 dark:bg-red-950/20">
+          <div
+            key={r.id}
+            className="rounded-lg border border-red-200 bg-red-50/50 p-3 dark:border-red-900/60 dark:bg-red-950/20"
+          >
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-xs font-semibold">Box {r.boxNumbers.map((n: number) => `${s.code}-${n}`).join(", ")}</span>
+              <span className="font-mono text-xs font-semibold">
+                Box {r.boxNumbers.map((n: number) => `${s.code}-${n}`).join(", ")}
+              </span>
               <DecisionBadge r={r} />
             </div>
             <p className="mt-1 whitespace-pre-wrap">{r.note}</p>
             <div className="mt-2 flex flex-wrap gap-2">
-              {r.photos.map((u: string, i: number) => <button key={u} onClick={() => onPhoto(u)} aria-label={`See damage photo ${i + 1}`}><img src={u} alt="" className="h-14 w-14 rounded object-cover" /></button>)}
+              {r.photos.map((u: string, i: number) => (
+                <button key={u} onClick={() => onPhoto(u)} aria-label={`See damage photo ${i + 1}`}>
+                  <img src={u} alt="" className="h-14 w-14 rounded object-cover" />
+                </button>
+              ))}
             </div>
-            <div className="mt-1 text-xs text-slate-500">{date(r.createdAt, true)} · {r.reportedByName}</div>
-            {r.status === "DONE" && <div className="mt-1 text-xs text-slate-500">Answered by {r.answeredBy}{r.answerNote && ` — ${r.answerNote}`}</div>}
+            <div className="mt-1 text-xs text-slate-500">
+              {date(r.createdAt, true)} · {r.reportedByName}
+            </div>
+            {r.status === "DONE" && (
+              <div className="mt-1 text-xs text-slate-500">
+                Answered by {r.answeredBy}
+                {r.answerNote && ` — ${r.answerNote}`}
+              </div>
+            )}
           </div>
         ))}
       </div>
@@ -121,25 +231,71 @@ export function DamageOnShipment({ s, onPhoto }: { s: ApiData<typeof ShipmentsOn
  * "Report damage" for one item found by its code (drivers on My trips and Scan: they cannot open shipments).
  * codes: the items to pick from (a batch). code: one item already known (a scanned box).
  */
-export function ReportDamageByCode({ codes, code, onClose, onDone }: { codes?: string[]; code?: string; onClose: () => void; onDone?: () => void }) {
+export function ReportDamageByCode({
+  codes,
+  code,
+  onClose,
+  onDone,
+}: {
+  codes?: string[];
+  code?: string;
+  onClose: () => void;
+  onDone?: () => void;
+}) {
   const [pick, setPick] = useState(code ?? (codes?.length === 1 ? codes[0] : ""));
   const [item, setItem] = useState<ApiData<typeof DamageItemGet>["shipment"] | null>(null);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const load = async (c: string) => {
     setBusy(true);
-    try { setItem((await api<ApiData<typeof DamageItemGet>>(`/damage/item?code=${encodeURIComponent(c)}`)).shipment); } catch (e) { toast.error(errorText(e)); } finally { setBusy(false); }
+    try {
+      setItem((await api<ApiData<typeof DamageItemGet>>(`/damage/item?code=${encodeURIComponent(c)}`)).shipment);
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setBusy(false);
+    }
   };
   // A known code opens the report at once.
-  useEffect(() => { if (code) load(code); }, [code]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (item) return <ReportDamage s={item} onClose={onClose} onDone={() => { onDone?.(); onClose(); }} />;
+  useEffect(() => {
+    if (code) load(code);
+  }, [code]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (item)
+    return (
+      <ReportDamage
+        s={item}
+        onClose={onClose}
+        onDone={() => {
+          onDone?.();
+          onClose();
+        }}
+      />
+    );
   if (code) return null;
   return (
-    <Modal open onClose={onClose} title="Report damage" footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button loading={busy} disabled={!pick} onClick={() => load(pick)}>Next</Button></>}>
+    <Modal
+      open
+      onClose={onClose}
+      title="Report damage"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button loading={busy} disabled={!pick} onClick={() => load(pick)}>
+            Next
+          </Button>
+        </>
+      }
+    >
       <Field label="Which item is damaged?" hint="The code is on the sticker of the box.">
         <Select value={pick} onChange={(e) => setPick(e.target.value)}>
           <option value="">— Pick —</option>
-          {(codes ?? []).map((c) => <option key={c} value={c}>{c}</option>)}
+          {(codes ?? []).map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
         </Select>
       </Field>
     </Modal>

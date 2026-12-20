@@ -4,7 +4,19 @@ import useSWR from "swr";
 import { AlertTriangle } from "lucide-react";
 import { api, fetcher, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
-import { Button, Empty, Field, Input, Modal, PageHeader, Select, Tabs, Textarea, clsx, useToast } from "@/components/ui";
+import {
+  Button,
+  Empty,
+  Field,
+  Input,
+  Modal,
+  PageHeader,
+  Select,
+  Tabs,
+  Textarea,
+  clsx,
+  useToast,
+} from "@/components/ui";
 import { DataTable } from "@/components/data-table";
 import { useServerTable } from "@/lib/use-server-table";
 import { ShipmentPanel, StatusBadge } from "@/modules/shipments/detail";
@@ -24,63 +36,203 @@ export default function DamagePage() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const { data: br } = useSWR<ApiData<typeof BranchesGet>>(user.allBranches ? "/branches" : null, fetcher);
-  const list = useServerTable<ApiData<typeof DamageGet>>("damage", "/damage", { status: tab, branchId, decision, from, to });
+  const list = useServerTable<ApiData<typeof DamageGet>>("damage", "/damage", {
+    status: tab,
+    branchId,
+    decision,
+    from,
+    to,
+  });
   const { data, mutate } = list;
   const [answer, setAnswer] = useState<Report | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
   return (
     <div>
-      <PageHeader title="Damage" sub={`Boxes that workers saw damaged, with photos. Each report gets an answer: pay the customer, fix it, or no action.${user.allBranches ? "" : " You see your branch only."}`} />
-      <Tabs tabs={[{ key: "WAITING" as const, label: `Waiting for an answer${data?.waiting ? ` (${data.waiting})` : ""}` }, { key: "" as const, label: "All" }]} value={tab} onChange={(v) => { setTab(v); if (v === "WAITING") setDecision(""); }} />
+      <PageHeader
+        title="Damage"
+        sub={`Boxes that workers saw damaged, with photos. Each report gets an answer: pay the customer, fix it, or no action.${user.allBranches ? "" : " You see your branch only."}`}
+      />
+      <Tabs
+        tabs={[
+          { key: "WAITING" as const, label: `Waiting for an answer${data?.waiting ? ` (${data.waiting})` : ""}` },
+          { key: "" as const, label: "All" },
+        ]}
+        value={tab}
+        onChange={(v) => {
+          setTab(v);
+          if (v === "WAITING") setDecision("");
+        }}
+      />
       <DataTable
         id="damage"
         rows={data?.reports}
         state={list.state}
         server={list.server}
         search={{ ...list.search, placeholder: "Code, name, phone, branch or text" }}
-        filters={<>
-          {user.allBranches && (
-            <Select value={branchId} onChange={(e) => setBranchId(e.target.value)} aria-label="Branch">
-              <option value="">All branches</option>
-              {br?.branches?.map((b) => <option key={b.id} value={b.id}>{b.name}, {b.city.name}</option>)}
-            </Select>
-          )}
-          {tab === "" && (
-            <Select value={decision} onChange={(e) => setDecision(e.target.value)} aria-label="Answer">
-              <option value="">All answers</option>
-              {Object.entries(DECISION).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-            </Select>
-          )}
-          <Field label="From date"><Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
-          <Field label="To date"><Input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
-        </>}
+        filters={
+          <>
+            {user.allBranches && (
+              <Select value={branchId} onChange={(e) => setBranchId(e.target.value)} aria-label="Branch">
+                <option value="">All branches</option>
+                {br?.branches?.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}, {b.city.name}
+                  </option>
+                ))}
+              </Select>
+            )}
+            {tab === "" && (
+              <Select value={decision} onChange={(e) => setDecision(e.target.value)} aria-label="Answer">
+                <option value="">All answers</option>
+                {Object.entries(DECISION).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v.label}
+                  </option>
+                ))}
+              </Select>
+            )}
+            <Field label="From date">
+              <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+            </Field>
+            <Field label="To date">
+              <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+            </Field>
+          </>
+        }
         activeFilters={(branchId ? 1 : 0) + (decision ? 1 : 0) + (from ? 1 : 0) + (to ? 1 : 0)}
-        onClearFilters={() => { setBranchId(""); setDecision(""); setFrom(""); setTo(""); }}
-        empty={<Empty icon={<AlertTriangle className="h-8 w-8" />} title={tab === "WAITING" ? "Nothing waiting" : "No damage reports"} />}
+        onClearFilters={() => {
+          setBranchId("");
+          setDecision("");
+          setFrom("");
+          setTo("");
+        }}
+        empty={
+          <Empty
+            icon={<AlertTriangle className="h-8 w-8" />}
+            title={tab === "WAITING" ? "Nothing waiting" : "No damage reports"}
+          />
+        }
         columns={[
-          { key: "code", label: "Code", mobile: "title", canHide: false, sort: true, text: (r) => `${r.shipment.code} ${r.note} ${r.branchName} ${r.reportedByName}`, render: (r) => <button onClick={() => setOpenId(r.shipment.id)} className="whitespace-nowrap font-mono font-semibold text-brand hover:underline">{r.shipment.code}</button> },
-          { key: "boxes", label: "Boxes", mobile: "sub", render: (r) => <span className="whitespace-nowrap text-sm">{r.boxNumbers.length === 1 ? "Box" : "Boxes"} {r.boxNumbers.join(", ")}</span> },
-          { key: "note", label: "What is damaged", render: (r) => <span className="block min-w-48 whitespace-normal">{r.note}</span> },
-          { key: "photos", label: "Photos", render: (r) => (
-            <div className="flex gap-1">{r.photos.map((u: string, i: number) => <button key={u} onClick={() => setPhoto(u)} aria-label={`See photo ${i + 1} of ${r.shipment.code}`}><img src={u} alt="" className="h-10 w-10 rounded object-cover" /></button>)}</div>
-          ) },
-          { key: "step", label: "Item step now", hidden: true, render: (r) => <StatusBadge status={r.shipment.status} /> },
-          { key: "branch", label: "Reported by", render: (r) => <span className="text-xs"><span className="block">{r.branchName}</span><span className="text-slate-500">{r.reportedByName}</span></span> },
-          { key: "when", label: "When", sort: true, render: (r) => <span className="whitespace-nowrap">{date(r.createdAt, true)}</span> },
-          { key: "answer", label: "Answer", sort: true, render: (r) => r.status === "WAITING" && data?.canDecide ? <Button size="sm" onClick={() => setAnswer(r)}>Decide</Button> : (
-            <span className="text-xs"><DecisionBadge r={r} />{r.status === "DONE" && <span className="block text-slate-500">by {r.answeredBy}{r.answerNote && ` — ${r.answerNote}`}</span>}</span>
-          ) },
+          {
+            key: "code",
+            label: "Code",
+            mobile: "title",
+            canHide: false,
+            sort: true,
+            text: (r) => `${r.shipment.code} ${r.note} ${r.branchName} ${r.reportedByName}`,
+            render: (r) => (
+              <button
+                onClick={() => setOpenId(r.shipment.id)}
+                className="whitespace-nowrap font-mono font-semibold text-brand hover:underline"
+              >
+                {r.shipment.code}
+              </button>
+            ),
+          },
+          {
+            key: "boxes",
+            label: "Boxes",
+            mobile: "sub",
+            render: (r) => (
+              <span className="whitespace-nowrap text-sm">
+                {r.boxNumbers.length === 1 ? "Box" : "Boxes"} {r.boxNumbers.join(", ")}
+              </span>
+            ),
+          },
+          {
+            key: "note",
+            label: "What is damaged",
+            render: (r) => <span className="block min-w-48 whitespace-normal">{r.note}</span>,
+          },
+          {
+            key: "photos",
+            label: "Photos",
+            render: (r) => (
+              <div className="flex gap-1">
+                {r.photos.map((u: string, i: number) => (
+                  <button key={u} onClick={() => setPhoto(u)} aria-label={`See photo ${i + 1} of ${r.shipment.code}`}>
+                    <img src={u} alt="" className="h-10 w-10 rounded object-cover" />
+                  </button>
+                ))}
+              </div>
+            ),
+          },
+          {
+            key: "step",
+            label: "Item step now",
+            hidden: true,
+            render: (r) => <StatusBadge status={r.shipment.status} />,
+          },
+          {
+            key: "branch",
+            label: "Reported by",
+            render: (r) => (
+              <span className="text-xs">
+                <span className="block">{r.branchName}</span>
+                <span className="text-slate-500">{r.reportedByName}</span>
+              </span>
+            ),
+          },
+          {
+            key: "when",
+            label: "When",
+            sort: true,
+            render: (r) => <span className="whitespace-nowrap">{date(r.createdAt, true)}</span>,
+          },
+          {
+            key: "answer",
+            label: "Answer",
+            sort: true,
+            render: (r) =>
+              r.status === "WAITING" && data?.canDecide ? (
+                <Button size="sm" onClick={() => setAnswer(r)}>
+                  Decide
+                </Button>
+              ) : (
+                <span className="text-xs">
+                  <DecisionBadge r={r} />
+                  {r.status === "DONE" && (
+                    <span className="block text-slate-500">
+                      by {r.answeredBy}
+                      {r.answerNote && ` — ${r.answerNote}`}
+                    </span>
+                  )}
+                </span>
+              ),
+          },
         ]}
       />
-      {answer && <DecideModal r={answer} onPhoto={setPhoto} onClose={() => setAnswer(null)} onDone={() => { setAnswer(null); mutate(); }} />}
+      {answer && (
+        <DecideModal
+          r={answer}
+          onPhoto={setPhoto}
+          onClose={() => setAnswer(null)}
+          onDone={() => {
+            setAnswer(null);
+            mutate();
+          }}
+        />
+      )}
       {openId && <ShipmentPanel id={openId} onClose={() => setOpenId(null)} onChanged={() => mutate()} />}
-      <Modal open={!!photo} onClose={() => setPhoto(null)} title="Damage photo" wide>{photo && <img src={photo} alt="" className="mx-auto max-h-[70vh] rounded" />}</Modal>
+      <Modal open={!!photo} onClose={() => setPhoto(null)} title="Damage photo" wide>
+        {photo && <img src={photo} alt="" className="mx-auto max-h-[70vh] rounded" />}
+      </Modal>
     </div>
   );
 }
 
-function DecideModal({ r, onClose, onDone, onPhoto }: { r: Report; onClose: () => void; onDone: () => void; onPhoto: (u: string) => void }) {
+function DecideModal({
+  r,
+  onClose,
+  onDone,
+  onPhoto,
+}: {
+  r: Report;
+  onClose: () => void;
+  onDone: () => void;
+  onPhoto: (u: string) => void;
+}) {
   const [decision, setDecision] = useState("");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
@@ -88,33 +240,94 @@ function DecideModal({ r, onClose, onDone, onPhoto }: { r: Report; onClose: () =
   const toast = useToast();
   const save = async () => {
     if (!decision) return toast.error("Please choose what to do.");
-    if (decision === "PAY" && !(Number(amount) > 0)) return toast.error("Please type how much money to give the customer.");
+    if (decision === "PAY" && !(Number(amount) > 0))
+      return toast.error("Please type how much money to give the customer.");
     setBusy(true);
-    try { await api(`/damage/${r.id}`, { body: { decision, amount: decision === "PAY" ? Number(amount) : undefined, note } }); toast.ok("Answer saved. The branch was told."); onDone(); } catch (e) { toast.error(errorText(e)); } finally { setBusy(false); }
+    try {
+      await api(`/damage/${r.id}`, {
+        body: { decision, amount: decision === "PAY" ? Number(amount) : undefined, note },
+      });
+      toast.ok("Answer saved. The branch was told.");
+      onDone();
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setBusy(false);
+    }
   };
   return (
-    <Modal open onClose={onClose} title={`Damage: ${r.shipment.code}`} footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button loading={busy} onClick={save}>Save answer</Button></>}>
+    <Modal
+      open
+      onClose={onClose}
+      title={`Damage: ${r.shipment.code}`}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button loading={busy} onClick={save}>
+            Save answer
+          </Button>
+        </>
+      }
+    >
       <div className="space-y-4 text-sm">
         <div>
-          <div className="font-mono text-xs font-semibold">Box {r.boxNumbers.map((n: number) => `${r.shipment.code}-${n}`).join(", ")}</div>
+          <div className="font-mono text-xs font-semibold">
+            Box {r.boxNumbers.map((n: number) => `${r.shipment.code}-${n}`).join(", ")}
+          </div>
           <p className="mt-1 whitespace-pre-wrap">{r.note}</p>
-          <div className="mt-2 flex flex-wrap gap-2">{r.photos.map((u: string, i: number) => <button key={u} onClick={() => onPhoto(u)} aria-label={`See photo ${i + 1}`}><img src={u} alt="" className="h-16 w-16 rounded object-cover" /></button>)}</div>
-          <div className="mt-1 text-xs text-slate-500">{r.branchName} · {r.reportedByName}</div>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {r.photos.map((u: string, i: number) => (
+              <button key={u} onClick={() => onPhoto(u)} aria-label={`See photo ${i + 1}`}>
+                <img src={u} alt="" className="h-16 w-16 rounded object-cover" />
+              </button>
+            ))}
+          </div>
+          <div className="mt-1 text-xs text-slate-500">
+            {r.branchName} · {r.reportedByName}
+          </div>
         </div>
         <div role="radiogroup" aria-label="What do we do?">
           <span className="label">What do we do?</span>
           <div className="grid gap-2 sm:grid-cols-3">
             {Object.entries(DECISION).map(([k, v]) => (
-              <button key={k} type="button" role="radio" aria-checked={decision === k} onClick={() => setDecision(k)} className={clsx("rounded-lg border p-3 text-left font-medium", decision === k ? "border-brand bg-brand/10 ring-2 ring-brand" : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800")}>{v.label}</button>
+              <button
+                key={k}
+                type="button"
+                role="radio"
+                aria-checked={decision === k}
+                onClick={() => setDecision(k)}
+                className={clsx(
+                  "rounded-lg border p-3 text-left font-medium",
+                  decision === k
+                    ? "border-brand bg-brand/10 ring-2 ring-brand"
+                    : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800",
+                )}
+              >
+                {v.label}
+              </button>
             ))}
           </div>
         </div>
         {decision === "PAY" && (
-          <Field label={`How much money to give the customer? (${r.shipment.currency})`} hint="This is only written down. It does not change the daily money check.">
-            <Input type="number" inputMode="decimal" min={0} value={amount} onChange={(e) => setAmount(e.target.value)} autoFocus />
+          <Field
+            label={`How much money to give the customer? (${r.shipment.currency})`}
+            hint="This is only written down. It does not change the daily money check."
+          >
+            <Input
+              type="number"
+              inputMode="decimal"
+              min={0}
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              autoFocus
+            />
           </Field>
         )}
-        <Field label="Note to the branch (optional)"><Textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} /></Field>
+        <Field label="Note to the branch (optional)">
+          <Textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
+        </Field>
       </div>
     </Modal>
   );

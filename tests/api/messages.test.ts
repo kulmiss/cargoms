@@ -76,7 +76,9 @@ describe("messages", () => {
   });
 
   it("Twilio status call without a valid signature is refused", async () => {
-    const r = await call(null, "POST", "/messages/status", "MessageSid=SM1&MessageStatus=failed", { "content-type": "application/x-www-form-urlencoded" });
+    const r = await call(null, "POST", "/messages/status", "MessageSid=SM1&MessageStatus=failed", {
+      "content-type": "application/x-www-form-urlencoded",
+    });
     expect(r.status).toBe(403);
   });
 });

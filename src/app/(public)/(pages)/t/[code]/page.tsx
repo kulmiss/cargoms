@@ -1,11 +1,36 @@
 import { ipFrom } from "@/lib/https";
 import { headers } from "next/headers";
-import { Check, MapPin, Phone, Package, ArrowRight, Navigation, IdCard, SearchX, ShieldQuestion, Warehouse, Layers, Plane, PlaneLanding, Store, PackageCheck, XCircle, Undo2 } from "lucide-react";
+import {
+  Check,
+  MapPin,
+  Phone,
+  Package,
+  ArrowRight,
+  Navigation,
+  IdCard,
+  SearchX,
+  ShieldQuestion,
+  Warehouse,
+  Layers,
+  Plane,
+  PlaneLanding,
+  Store,
+  PackageCheck,
+  XCircle,
+  Undo2,
+} from "lucide-react";
 import { isOn } from "@/lib/features";
 import { getSettings } from "@/lib/settings";
 import { formatDate } from "@/lib/dates";
 import { publicTrack } from "@/modules/tracking/service";
-import { needsCaptcha, addWrong, clearWrong, newCaptcha, checkCaptcha, tooManyWrongAnswers } from "@/modules/tracking/guard";
+import {
+  needsCaptcha,
+  addWrong,
+  clearWrong,
+  newCaptcha,
+  checkCaptcha,
+  tooManyWrongAnswers,
+} from "@/modules/tracking/guard";
 import { TrackSearch, TrackingOff } from "../../track/search-bar";
 import { mapLink } from "../../../map-link";
 
@@ -22,24 +47,70 @@ const ICON_BG = { blue: "bg-blue-600", green: "bg-emerald-600", violet: "bg-viol
 
 function look(status: string, city: string): Look & { color: keyof typeof TONE } {
   switch (status) {
-    case "SAVED": return { title: "Saved at the branch", text: "We have your item. It will go on a flight soon.", icon: Warehouse, color: "blue" };
-    case "IN_BATCH": return { title: "Waiting for the flight", text: "Your item is packed and waits for the flight.", icon: Layers, color: "blue" };
-    case "AT_AIRPORT": return { title: "At the airport", text: "Your item is with the airline. It is on the way.", icon: Plane, color: "blue" };
-    case "ARRIVED": return { title: `Arrived in ${city}`, text: "Your item is going to the pickup branch now.", icon: PlaneLanding, color: "blue" };
-    case "READY": return { title: "Ready to pick up", text: "Come to the branch with this code and your ID card.", icon: Store, color: "green" };
-    case "PICKED_UP": return { title: "Picked up", text: "This item was picked up. Thank you!", icon: PackageCheck, color: "violet" };
-    case "CANCELLED": return { title: "Cancelled", text: "This item was cancelled. Please call the branch.", icon: XCircle, color: "red" };
-    default: return { title: "Returned", text: "This item was sent back. Please call the branch.", icon: Undo2, color: "red" };
+    case "SAVED":
+      return {
+        title: "Saved at the branch",
+        text: "We have your item. It will go on a flight soon.",
+        icon: Warehouse,
+        color: "blue",
+      };
+    case "IN_BATCH":
+      return {
+        title: "Waiting for the flight",
+        text: "Your item is packed and waits for the flight.",
+        icon: Layers,
+        color: "blue",
+      };
+    case "AT_AIRPORT":
+      return {
+        title: "At the airport",
+        text: "Your item is with the airline. It is on the way.",
+        icon: Plane,
+        color: "blue",
+      };
+    case "ARRIVED":
+      return {
+        title: `Arrived in ${city}`,
+        text: "Your item is going to the pickup branch now.",
+        icon: PlaneLanding,
+        color: "blue",
+      };
+    case "READY":
+      return {
+        title: "Ready to pick up",
+        text: "Come to the branch with this code and your ID card.",
+        icon: Store,
+        color: "green",
+      };
+    case "PICKED_UP":
+      return { title: "Picked up", text: "This item was picked up. Thank you!", icon: PackageCheck, color: "violet" };
+    case "CANCELLED":
+      return {
+        title: "Cancelled",
+        text: "This item was cancelled. Please call the branch.",
+        icon: XCircle,
+        color: "red",
+      };
+    default:
+      return { title: "Returned", text: "This item was sent back. Please call the branch.", icon: Undo2, color: "red" };
   }
 }
 
-export default async function TrackCode({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ ct?: string; ca?: string; b?: string }> }) {
+export default async function TrackCode({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ code: string }>;
+  searchParams: Promise<{ ct?: string; ca?: string; b?: string }>;
+}) {
   if (!(await isOn("tracking"))) return <TrackingOff />;
   const { code: raw } = await params;
   const sp = await searchParams;
   // A broken address (like %E0%A4) must not crash the page: then use the text as it is.
   let code = raw;
-  try { code = decodeURIComponent(raw); } catch {}
+  try {
+    code = decodeURIComponent(raw);
+  } catch {}
   code = code.toUpperCase().slice(0, 40);
   const h = await headers();
   const ip = ipFrom((n) => h.get(n)) || "local";
@@ -51,7 +122,9 @@ export default async function TrackCode({ params, searchParams }: { params: Prom
         <div className="card mx-auto mt-3 max-w-sm p-6 text-center">
           <ShieldQuestion className="mx-auto h-10 w-10 text-brand" />
           <h1 className="mt-3 text-lg font-semibold">Please wait 15 minutes</h1>
-          <p className="mt-1 text-sm text-slate-500">Too many wrong answers. This keeps our customers safe. Please try again later.</p>
+          <p className="mt-1 text-sm text-slate-500">
+            Too many wrong answers. This keeps our customers safe. Please try again later.
+          </p>
         </div>
       </div>
     );
@@ -72,8 +145,17 @@ export default async function TrackCode({ params, searchParams }: { params: Prom
               <div className="text-3xl font-bold">{c.question} = ?</div>
               <input type="hidden" name="ct" value={c.token} />
               {sp.b && <input type="hidden" name="b" value={sp.b} />}
-              <input name="ca" inputMode="numeric" required autoFocus aria-label="Your answer" className="input h-12 text-center text-lg" />
-              <button className="h-12 w-full rounded-xl bg-brand font-semibold text-white hover:bg-brand-600">Continue</button>
+              <input
+                name="ca"
+                inputMode="numeric"
+                required
+                autoFocus
+                aria-label="Your answer"
+                className="input h-12 text-center text-lg"
+              />
+              <button className="h-12 w-full rounded-xl bg-brand font-semibold text-white hover:bg-brand-600">
+                Continue
+              </button>
               {sp.ca && <p className="text-sm text-red-600">Wrong answer. Try again.</p>}
             </form>
           </div>
@@ -94,7 +176,8 @@ export default async function TrackCode({ params, searchParams }: { params: Prom
           </div>
           <h1 className="mt-4 text-xl font-semibold">We can not find this code</h1>
           <p className="mx-auto mt-1 max-w-sm text-slate-500">
-            Please check <span className="font-mono font-semibold text-slate-700">{code}</span> on your receipt. Fix it in the box above and press Track.
+            Please check <span className="font-mono font-semibold text-slate-700">{code}</span> on your receipt. Fix it
+            in the box above and press Track.
           </p>
         </div>
       </div>
@@ -129,9 +212,20 @@ export default async function TrackCode({ params, searchParams }: { params: Prom
           </div>
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-current/10 pt-3 text-sm">
-          <span className="flex items-center gap-1.5 font-medium">{t.from.city}<ArrowRight className="h-4 w-4 opacity-50" />{t.to.city}</span>
-          <span className="flex items-center gap-1.5 opacity-80"><Package className="h-4 w-4" />{t.boxes === 1 ? "1 box" : `${t.boxes} boxes`}</span>
-          {showBox && <span className="rounded-full bg-white/70 px-2.5 py-0.5 text-xs font-semibold">This is box {boxNo} of {t.boxes}</span>}
+          <span className="flex items-center gap-1.5 font-medium">
+            {t.from.city}
+            <ArrowRight className="h-4 w-4 opacity-50" />
+            {t.to.city}
+          </span>
+          <span className="flex items-center gap-1.5 opacity-80">
+            <Package className="h-4 w-4" />
+            {t.boxes === 1 ? "1 box" : `${t.boxes} boxes`}
+          </span>
+          {showBox && (
+            <span className="rounded-full bg-white/70 px-2.5 py-0.5 text-xs font-semibold">
+              This is box {boxNo} of {t.boxes}
+            </span>
+          )}
         </div>
       </section>
 
@@ -141,26 +235,45 @@ export default async function TrackCode({ params, searchParams }: { params: Prom
           <h2 className="mb-4 text-sm font-semibold text-slate-500">Steps</h2>
           <ol>
             {/* Newest step on top, first step at the bottom */}
-            {t.steps.map((x, i) => ({ x, i })).reverse().map(({ x, i }) => {
-              const isDone = allDone || i < lastIdx;
-              const isNow = !allDone && i === lastIdx;
-              const last = i === 0;
-              return (
-                <li key={x.key} className="relative flex gap-4 pb-5 last:pb-0">
-                  {!last && <span className={`absolute left-[13px] top-7 h-[calc(100%-1.75rem)] w-0.5 ${i <= lastIdx || allDone ? "bg-emerald-500" : "bg-slate-200"}`} />}
-                  <span className={`relative grid h-7 w-7 shrink-0 place-items-center rounded-full ${isDone ? "bg-emerald-500 text-white" : isNow ? "bg-brand text-white ring-4 ring-brand/20" : "border-2 border-slate-200 bg-white"}`}>
-                    {isDone ? <Check className="h-4 w-4" strokeWidth={3} /> : isNow ? <span className="h-2.5 w-2.5 rounded-full bg-white" /> : null}
-                  </span>
-                  <div className="min-w-0 pt-0.5">
-                    <div className={`flex flex-wrap items-center gap-2 ${isDone || isNow ? "font-semibold" : "text-slate-400"}`}>
-                      {x.label}
-                      {isNow && <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand dark:bg-slate-800">Now</span>}
+            {t.steps
+              .map((x, i) => ({ x, i }))
+              .reverse()
+              .map(({ x, i }) => {
+                const isDone = allDone || i < lastIdx;
+                const isNow = !allDone && i === lastIdx;
+                const last = i === 0;
+                return (
+                  <li key={x.key} className="relative flex gap-4 pb-5 last:pb-0">
+                    {!last && (
+                      <span
+                        className={`absolute left-[13px] top-7 h-[calc(100%-1.75rem)] w-0.5 ${i <= lastIdx || allDone ? "bg-emerald-500" : "bg-slate-200"}`}
+                      />
+                    )}
+                    <span
+                      className={`relative grid h-7 w-7 shrink-0 place-items-center rounded-full ${isDone ? "bg-emerald-500 text-white" : isNow ? "bg-brand text-white ring-4 ring-brand/20" : "border-2 border-slate-200 bg-white"}`}
+                    >
+                      {isDone ? (
+                        <Check className="h-4 w-4" strokeWidth={3} />
+                      ) : isNow ? (
+                        <span className="h-2.5 w-2.5 rounded-full bg-white" />
+                      ) : null}
+                    </span>
+                    <div className="min-w-0 pt-0.5">
+                      <div
+                        className={`flex flex-wrap items-center gap-2 ${isDone || isNow ? "font-semibold" : "text-slate-400"}`}
+                      >
+                        {x.label}
+                        {isNow && (
+                          <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand dark:bg-slate-800">
+                            Now
+                          </span>
+                        )}
+                      </div>
+                      {x.at && <div className="text-sm text-slate-500">{fmt(x.at)}</div>}
                     </div>
-                    {x.at && <div className="text-sm text-slate-500">{fmt(x.at)}</div>}
-                  </div>
-                </li>
-              );
-            })}
+                  </li>
+                );
+              })}
           </ol>
         </section>
       )}
@@ -175,12 +288,22 @@ export default async function TrackCode({ params, searchParams }: { params: Prom
         </div>
         <div className="mt-4 grid grid-cols-2 gap-2">
           {phone ? (
-            <a href={`tel:${phone}`} className="flex h-12 items-center justify-center gap-2 rounded-xl bg-brand font-semibold text-white hover:bg-brand-600">
-              <Phone className="h-5 w-5" />Call
+            <a
+              href={`tel:${phone}`}
+              className="flex h-12 items-center justify-center gap-2 rounded-xl bg-brand font-semibold text-white hover:bg-brand-600"
+            >
+              <Phone className="h-5 w-5" />
+              Call
             </a>
           ) : null}
-          <a href={mapUrl} target="_blank" rel="noopener noreferrer" className={`flex h-12 items-center justify-center gap-2 rounded-xl border border-slate-200 font-semibold hover:bg-slate-50 ${phone ? "" : "col-span-2"}`}>
-            <Navigation className="h-5 w-5" />Open map
+          <a
+            href={mapUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`flex h-12 items-center justify-center gap-2 rounded-xl border border-slate-200 font-semibold hover:bg-slate-50 ${phone ? "" : "col-span-2"}`}
+          >
+            <Navigation className="h-5 w-5" />
+            Open map
           </a>
         </div>
         {t.to.phone && <div className="mt-2 text-center text-sm text-slate-500">{t.to.phone}</div>}

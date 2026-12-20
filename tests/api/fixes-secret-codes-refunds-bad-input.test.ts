@@ -83,7 +83,11 @@ describe("R3-4 money is given back only once", () => {
     const c = await login(PHONES.boleCounter);
     const s = await mustSave(c); // sender pays now
     const m = await login(PHONES.boleManager);
-    const ask = await call(m, "POST", "/requests", { type: "REFUND", shipmentId: s.id, reason: "customer changed mind" });
+    const ask = await call(m, "POST", "/requests", {
+      type: "REFUND",
+      shipmentId: s.id,
+      reason: "customer changed mind",
+    });
     expect(ask.status).toBe(200);
     expect((await call(m, "POST", `/shipments/${s.id}/cancel`, { reason: "customer changed mind" })).status).toBe(200);
     const o = await login(PHONES.owner);
@@ -99,7 +103,11 @@ describe("R3-5 owner answers after the item was picked up", () => {
   it("'Return it' does not change an item that the receiver already took", async () => {
     const s = await readyItem();
     const dm = await login(PHONES.direManager);
-    const ask = await call(dm, "POST", "/requests", { type: "RETURN", shipmentId: s.id, reason: "receiver does not answer" });
+    const ask = await call(dm, "POST", "/requests", {
+      type: "RETURN",
+      shipmentId: s.id,
+      reason: "receiver does not answer",
+    });
     expect(ask.status).toBe(200);
     const w = await login(PHONES.direCounter);
     expect((await call(w, "POST", `/shipments/${s.id}/pickup`, { idChecked: true, who: "receiver" })).status).toBe(200);

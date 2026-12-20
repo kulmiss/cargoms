@@ -40,7 +40,15 @@ describe("start-up check", () => {
     expect(appUrlProblem({ APP_URL: "http://cargo.example.com", NODE_ENV: "production" })).toMatch(/https/);
   });
   it("allows https, this computer, and the office network", () => {
-    for (const u of ["https://cargo.example.com", "http://localhost:3000", "http://127.0.0.1:3000", "http://192.168.1.20:3000", "http://10.0.0.5", "http://cargo.local", "http://cargoserver:3000"])
+    for (const u of [
+      "https://cargo.example.com",
+      "http://localhost:3000",
+      "http://127.0.0.1:3000",
+      "http://192.168.1.20:3000",
+      "http://10.0.0.5",
+      "http://cargo.local",
+      "http://cargoserver:3000",
+    ])
       expect(appUrlProblem({ APP_URL: u, NODE_ENV: "production", TRUST_PROXY: "true" }), u).toBeNull();
   });
   it("asks for TRUST_PROXY with an https address", () => {

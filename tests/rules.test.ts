@@ -123,7 +123,8 @@ describe("ready roles", () => {
   });
   it("driver only drives: no money, no prices, no customers", () => {
     expect(hasPerm("DRIVER", "trips.drive")).toBe(true);
-    for (const p of ["payments.take", "shipments.view", "customers.view", "prices.manage", "moneycheck.do", "scan.do"]) expect(hasPerm("DRIVER", p)).toBe(false);
+    for (const p of ["payments.take", "shipments.view", "customers.view", "prices.manage", "moneycheck.do", "scan.do"])
+      expect(hasPerm("DRIVER", p)).toBe(false);
     expect(hasPerm("OWNER", "trips.drive")).toBe(false);
   });
 });

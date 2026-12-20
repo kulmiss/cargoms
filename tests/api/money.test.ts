@@ -33,7 +33,15 @@ describe("money", () => {
     const w = await login(PHONES.direCounter);
     expect((await call(w, "POST", `/shipments/${s.id}/pickup`, { idChecked: true, who: "receiver" })).status).toBe(400); // must pay first
     const cash = await payType("Cash");
-    expect((await call(w, "POST", `/shipments/${s.id}/pickup`, { idChecked: true, who: "receiver", payment: { paymentTypeId: cash.id } })).status).toBe(200);
+    expect(
+      (
+        await call(w, "POST", `/shipments/${s.id}/pickup`, {
+          idChecked: true,
+          who: "receiver",
+          payment: { paymentTypeId: cash.id },
+        })
+      ).status,
+    ).toBe(200);
     sh = await shipment(s.id);
     expect(sh.paid).toBe(true);
     expect(sh.paidAmount).toBe(sh.total);
@@ -77,7 +85,9 @@ describe("money", () => {
     const c = await login(PHONES.boleCounter);
     const s = await mustSave(c, { payer: "RECEIVER" });
     const cash = await payType("Cash");
-    const rs = await Promise.all([1, 2, 3].map(() => call(c, "POST", `/shipments/${s.id}/pay`, { paymentTypeId: cash.id })));
+    const rs = await Promise.all(
+      [1, 2, 3].map(() => call(c, "POST", `/shipments/${s.id}/pay`, { paymentTypeId: cash.id })),
+    );
     expect(rs.filter((r) => r.status === 200)).toHaveLength(1);
     const sh = await shipment(s.id);
     expect(sh.payments).toHaveLength(1);
@@ -95,7 +105,9 @@ describe("money", () => {
     const c = await login(PHONES.boleCounter);
     const s = await mustSave(c);
     const m = await login(PHONES.boleManager);
-    const rs = await Promise.all([1, 2].map(() => call(m, "POST", `/shipments/${s.id}/cancel`, { reason: "wrong city" })));
+    const rs = await Promise.all(
+      [1, 2].map(() => call(m, "POST", `/shipments/${s.id}/cancel`, { reason: "wrong city" })),
+    );
     expect(rs.filter((r) => r.status === 200)).toHaveLength(1);
     const sh = await shipment(s.id);
     expect(sh.status).toBe("CANCELLED");

@@ -8,7 +8,12 @@ const WINDOW_MS = 15 * 60_000;
 const wrong = new Map<string, { n: number; first: number }>();
 
 function secret() {
-  return process.env.CAPTCHA_SECRET || createHash("sha256").update("cms-captcha:" + (process.env.DATABASE_URL ?? "")).digest("hex");
+  return (
+    process.env.CAPTCHA_SECRET ||
+    createHash("sha256")
+      .update("cms-captcha:" + (process.env.DATABASE_URL ?? ""))
+      .digest("hex")
+  );
 }
 
 export function needsCaptcha(ip: string) {
@@ -34,9 +39,13 @@ export function clearWrong(ip: string) {
 
 /** A small sum. The answer is kept inside a signed token. */
 export function newCaptcha() {
-  const a = randomInt(2, 10), b = randomInt(2, 10);
+  const a = randomInt(2, 10),
+    b = randomInt(2, 10);
   const exp = Date.now() + 10 * 60_000;
-  const sig = createHmac("sha256", secret()).update(`${a + b}|${exp}`).digest("hex").slice(0, 32);
+  const sig = createHmac("sha256", secret())
+    .update(`${a + b}|${exp}`)
+    .digest("hex")
+    .slice(0, 32);
   return { question: `${a} + ${b}`, token: `${exp}.${sig}` };
 }
 
@@ -72,7 +81,10 @@ export function checkCaptcha(token: string | null | undefined, answer: string | 
   for (const [t, end] of usedTokens) if (end < now) usedTokens.delete(t);
   if (usedTokens.size > 50_000) usedTokens.clear();
   usedTokens.set(token, Number(exp));
-  const good = createHmac("sha256", secret()).update(`${Number(answer.trim())}|${exp}`).digest("hex").slice(0, 32);
+  const good = createHmac("sha256", secret())
+    .update(`${Number(answer.trim())}|${exp}`)
+    .digest("hex")
+    .slice(0, 32);
   if (good !== sig) {
     addWrongAnswer(ip);
     return false;

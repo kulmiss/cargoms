@@ -9,7 +9,9 @@ test("R8-3 Ctrl+Enter pressed twice very fast (key held down) makes only ONE ite
   const sender = uniquePhone("0916");
   await page.goto("/shipments/new");
   await page.getByRole("combobox", { name: "Pickup city" }).selectOption({ label: "Dire Dawa (DIR)" });
-  await page.getByRole("combobox", { name: "Pickup branch" }).selectOption({ label: "Dire Dawa Center — Kezira, main street" });
+  await page
+    .getByRole("combobox", { name: "Pickup branch" })
+    .selectOption({ label: "Dire Dawa Center — Kezira, main street" });
   const phones = page.getByRole("textbox", { name: /^Phone/ });
   const names = page.getByRole("textbox", { name: "Full name" });
   await phones.nth(0).fill(sender);
@@ -19,7 +21,8 @@ test("R8-3 Ctrl+Enter pressed twice very fast (key held down) makes only ONE ite
   await page.getByPlaceholder(/What is inside/).fill("Books");
   // Two key presses in the same moment, like a held-down key repeating.
   await page.evaluate(() => {
-    for (let i = 0; i < 2; i++) window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true }));
+    for (let i = 0; i < 2; i++)
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true }));
   });
   await expect(page.getByRole("heading", { name: "Shipment saved" })).toBeVisible();
   await page.waitForTimeout(1500);
@@ -28,7 +31,9 @@ test("R8-3 Ctrl+Enter pressed twice very fast (key held down) makes only ONE ite
   expect(found.data.shipments).toHaveLength(1);
 });
 
-test("R13-1 every box field and the money check filters have a name (screen readers say what they are)", async ({ browser }) => {
+test("R13-1 every box field and the money check filters have a name (screen readers say what they are)", async ({
+  browser,
+}) => {
   const page = await loginAs(browser, "0911000011");
   await page.goto("/shipments/new");
   await expect(page.getByRole("combobox", { name: "Box 1: category" })).toBeVisible();
@@ -49,15 +54,27 @@ test("R18-1 dark mode: gray text and blue item codes are easy to read", async ({
     // The browser can give colors in many forms, so we paint one dot and read it back.
     const ctx = document.createElement("canvas").getContext("2d")!;
     const lum = (c: string) => {
-      ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1);
-      const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3).map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = c;
+      ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3).map((v) => {
+        const x = v / 255;
+        return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+      });
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
     const bgOf = (el: Element | null): string => {
-      for (; el; el = el.parentElement) { const b = getComputedStyle(el).backgroundColor; if (b && !b.endsWith(", 0)") && b !== "transparent") return b; }
+      for (; el; el = el.parentElement) {
+        const b = getComputedStyle(el).backgroundColor;
+        if (b && !b.endsWith(", 0)") && b !== "transparent") return b;
+      }
       return "rgb(0, 0, 0)";
     };
-    const ratio = (el: Element) => { const a = lum(getComputedStyle(el).color), b = lum(bgOf(el)); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); };
+    const ratio = (el: Element) => {
+      const a = lum(getComputedStyle(el).color),
+        b = lum(bgOf(el));
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    };
     const code = document.querySelector("tbody .text-brand")!;
     const search = [...document.querySelectorAll("span")].find((s) => s.textContent === "Search...")!;
     return { code: ratio(code), search: ratio(search) };
@@ -72,11 +89,16 @@ test("R21-1 long words stay on the paper (receipt and batch list)", async ({ bro
   test.setTimeout(120_000);
   const c = await login(PHONES.boleCounter);
   const { mustSave, call: api, branch } = await import("../api/helpers");
-  const s = await mustSave(c, { boxes: 2, extra: { receiver: { phone: uniquePhone("0917"), name: "M".repeat(60) } }, box: { description: "ልብስ " + "W".repeat(190) } });
-  const fits = async (p: import("@playwright/test").Page, sel: string) => p.evaluate((q) => {
-    const box = document.querySelector(q) as HTMLElement;
-    return { page: document.documentElement.scrollWidth <= innerWidth, box: box.scrollWidth <= box.clientWidth + 1 };
-  }, sel);
+  const s = await mustSave(c, {
+    boxes: 2,
+    extra: { receiver: { phone: uniquePhone("0917"), name: "M".repeat(60) } },
+    box: { description: "ልብስ " + "W".repeat(190) },
+  });
+  const fits = async (p: import("@playwright/test").Page, sel: string) =>
+    p.evaluate((q) => {
+      const box = document.querySelector(q) as HTMLElement;
+      return { page: document.documentElement.scrollWidth <= innerWidth, box: box.scrollWidth <= box.clientWidth + 1 };
+    }, sel);
   const page = await loginAs(browser, "0911000011");
   await page.goto(`/print/${s.id}`);
   await expect(page.getByText(s.code).first()).toBeVisible();

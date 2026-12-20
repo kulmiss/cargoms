@@ -23,7 +23,13 @@ export const LOYALTY_COLORS = {
 export type LoyaltyColor = keyof typeof LOYALTY_COLORS;
 export const LOYALTY_COLOR_KEYS = Object.keys(LOYALTY_COLORS) as LoyaltyColor[];
 
-export const LOYALTY_LIMITS = { maxPercent: 50, maxLevels: 10, minEvery: 2, maxEvery: 1000, maxFrom: 1_000_000 } as const;
+export const LOYALTY_LIMITS = {
+  maxPercent: 50,
+  maxLevels: 10,
+  minEvery: 2,
+  maxEvery: 1000,
+  maxFrom: 1_000_000,
+} as const;
 
 export type LoyaltyLevel = { name: string; from: number; percent: number; color: LoyaltyColor };
 export type LoyaltySettings = { on: boolean; every: number; levels: LoyaltyLevel[] };
@@ -46,7 +52,8 @@ export function levelFor(levels: LoyaltyLevel[], count: number): LoyaltyLevel | 
 }
 
 /** Rewards earned with this many shipments. */
-export const rewardsEarned = (count: number, every: number) => (every >= 1 ? Math.floor(Math.max(0, count) / every) : 0);
+export const rewardsEarned = (count: number, every: number) =>
+  every >= 1 ? Math.floor(Math.max(0, count) / every) : 0;
 
 /**
  * What the NEXT shipment of a customer gets.
@@ -75,12 +82,14 @@ export function nextRewardAt(s: LoyaltySettings, count: number, used: number): {
 }
 
 /** The discount money for a price (2 decimals). */
-export const loyaltyDiscount = (subtotal: number, percent: number) => (percent > 0 && subtotal > 0 ? round2((subtotal * percent) / 100) : 0);
+export const loyaltyDiscount = (subtotal: number, percent: number) =>
+  percent > 0 && subtotal > 0 ? round2((subtotal * percent) / 100) : 0;
 
 /** Check the owner's settings. Returns a short easy message, or null when OK. */
 export function loyaltyProblem(s: LoyaltySettings): string | null {
   const L = LOYALTY_LIMITS;
-  if (!Number.isInteger(s.every) || s.every < L.minEvery || s.every > L.maxEvery) return `"Every how many shipments" must be a whole number from ${L.minEvery} to ${L.maxEvery}.`;
+  if (!Number.isInteger(s.every) || s.every < L.minEvery || s.every > L.maxEvery)
+    return `"Every how many shipments" must be a whole number from ${L.minEvery} to ${L.maxEvery}.`;
   if (s.levels.length > L.maxLevels) return `You can have ${L.maxLevels} levels, not more.`;
   if (s.on && s.levels.length === 0) return "Please add at least one level, or turn loyalty off.";
   const names = new Set<string>();
@@ -90,10 +99,12 @@ export function loyaltyProblem(s: LoyaltySettings): string | null {
     if (n.length < 1 || n.length > 20) return "Each level needs a name (20 letters max).";
     if (names.has(n.toLowerCase())) return `Two levels have the same name: "${n}".`;
     names.add(n.toLowerCase());
-    if (!Number.isInteger(l.from) || l.from < 1 || l.from > L.maxFrom) return `Level "${n}": "From shipment" must be a whole number, 1 or more.`;
+    if (!Number.isInteger(l.from) || l.from < 1 || l.from > L.maxFrom)
+      return `Level "${n}": "From shipment" must be a whole number, 1 or more.`;
     if (froms.has(l.from)) return `Two levels start at the same shipment (${l.from}).`;
     froms.add(l.from);
-    if (!Number.isInteger(l.percent) || l.percent < 1 || l.percent > L.maxPercent) return `Level "${n}": the discount must be a whole number from 1% to ${L.maxPercent}%.`;
+    if (!Number.isInteger(l.percent) || l.percent < 1 || l.percent > L.maxPercent)
+      return `Level "${n}": the discount must be a whole number from 1% to ${L.maxPercent}%.`;
     if (!(l.color in LOYALTY_COLORS)) return `Level "${n}": please pick a badge color.`;
   }
   return null;

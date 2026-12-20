@@ -6,8 +6,12 @@ import { branch, call, login, mustSave, readyItem, PHONES } from "../api/helpers
 import type { DamageReport } from "../api/types";
 
 // A tiny real PNG (1x1 pixel)
-const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
-const popup = (p: Page, title: string | RegExp) => p.locator("div.card").filter({ has: p.getByRole("heading", { name: title }) });
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
+const popup = (p: Page, title: string | RegExp) =>
+  p.locator("div.card").filter({ has: p.getByRole("heading", { name: title }) });
 
 test.beforeAll(async () => {
   await call(await login(PHONES.superAdmin), "POST", "/features", { key: "damage", enabled: true, confirm: true });
@@ -87,7 +91,11 @@ test("a driver reports damage from My trips and from Scan, without opening the s
   const dr = await login(PHONES.boleDriver);
   const me = (await call(dr, "GET", "/auth/me")).data.user;
   const s = await mustSave(await login(PHONES.boleCounter), { boxes: 2 });
-  const b = await call(m, "POST", "/batches", { toCityId: (await branch("Dire Dawa Center")).cityId, flightNumber: "ET302", shipmentIds: [s.id] });
+  const b = await call(m, "POST", "/batches", {
+    toCityId: (await branch("Dire Dawa Center")).cityId,
+    flightNumber: "ET302",
+    shipmentIds: [s.id],
+  });
   await call(m, "POST", `/batches/${b.data.batch.id}/driver`, { side: "OUT", driverId: me.id });
 
   const d = await loginAs(browser, "0911000060");

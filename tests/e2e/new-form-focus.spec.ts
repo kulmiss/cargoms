@@ -7,14 +7,23 @@ test("typing at once after New shipment: every box keeps its own text", async ({
   const m = await loginAs(browser, "0911000010");
   await m.goto("/shipments/new");
   await m.getByRole("combobox", { name: "Pickup city" }).selectOption({ label: "Dire Dawa (DIR)" });
-  await m.getByRole("combobox", { name: "Pickup branch" }).selectOption({ label: "Dire Dawa Center — Kezira, main street" });
+  await m
+    .getByRole("combobox", { name: "Pickup branch" })
+    .selectOption({ label: "Dire Dawa Center — Kezira, main street" });
   for (let i = 0; i < 4; i++) {
-    const s = uniquePhone("0912"), r = uniquePhone("0913");
+    const s = uniquePhone("0912"),
+      r = uniquePhone("0913");
     // Receiver first: the cursor starts in the sender phone, so this is where a jump would hurt.
-    await m.getByRole("textbox", { name: /^Phone/ }).nth(1).fill(r);
+    await m
+      .getByRole("textbox", { name: /^Phone/ })
+      .nth(1)
+      .fill(r);
     await m.getByRole("textbox", { name: "Full name" }).nth(1).fill("Fast Receiver");
     await m.getByPlaceholder(/What is inside/).fill("Books");
-    await m.getByRole("textbox", { name: /^Phone/ }).nth(0).fill(s);
+    await m
+      .getByRole("textbox", { name: /^Phone/ })
+      .nth(0)
+      .fill(s);
     await m.getByRole("textbox", { name: "Full name" }).nth(0).fill("Fast Sender");
     await expect(m.getByRole("textbox", { name: /^Phone/ }).nth(0)).toHaveValue(s);
     await expect(m.getByRole("textbox", { name: /^Phone/ }).nth(1)).toHaveValue(r);

@@ -6,8 +6,16 @@ import { reportToPdf } from "@/modules/reports/export";
 import type { ReportRow } from "@/modules/reports/service";
 
 const report = (rows: ReportRow[], branchName = "All branches") => ({
-  type: "not_picked_up", title: "Not picked up", note: "Test.", from: "2026-01-01", to: "2026-01-02", branchName,
-  columns: [{ key: "receiver", label: "Receiver" }, { key: "total", label: "Price", type: "money" as const }],
+  type: "not_picked_up",
+  title: "Not picked up",
+  note: "Test.",
+  from: "2026-01-01",
+  to: "2026-01-02",
+  branchName,
+  columns: [
+    { key: "receiver", label: "Receiver" },
+    { key: "total", label: "Price", type: "money" as const },
+  ],
   rows,
 });
 
@@ -22,14 +30,26 @@ function streams(pdf: Buffer) {
   const s = pdf.toString("latin1");
   for (const m of s.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)) {
     const start = m.index! + m[0].indexOf("\n") + 1;
-    try { out.push(inflateSync(pdf.subarray(start, start + m[1].length)).toString("latin1")); } catch { /* not packed */ }
+    try {
+      out.push(inflateSync(pdf.subarray(start, start + m[1].length)).toString("latin1"));
+    } catch {
+      /* not packed */
+    }
   }
   return out.join("\n");
 }
 
 describe("R19-1 report PDF with Amharic names", () => {
   it("puts a font with Amharic letters in the PDF and uses it for the Amharic name", async () => {
-    const pdf = await pdfOf(report([{ receiver: "አበበ በቀለ", total: 10 }, { receiver: "Abebe Bekele", total: 5 }], "አዲስ አበባ"));
+    const pdf = await pdfOf(
+      report(
+        [
+          { receiver: "አበበ በቀለ", total: 10 },
+          { receiver: "Abebe Bekele", total: 5 },
+        ],
+        "አዲስ አበባ",
+      ),
+    );
     expect(/NotoSansEthiopic/.test(pdf.toString("latin1"))).toBe(true);
   });
 

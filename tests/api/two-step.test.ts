@@ -9,7 +9,8 @@ import type { Role } from "./types";
 // Start at a random address: the app remembers wrong tries per address for 15 minutes, also between test runs.
 let ipN = Math.floor(Math.random() * 50_000);
 const ip = () => ({ "x-forwarded-for": `10.77.${Math.floor(++ipN / 250)}.${ipN % 250}` });
-const passwordStep = (phone: string, password = PASSWORD) => call(null, "POST", "/auth/login", { phone, password }, ip());
+const passwordStep = (phone: string, password = PASSWORD) =>
+  call(null, "POST", "/auth/login", { phone, password }, ip());
 const codeStep = (ticket: string, code: string) => call(null, "POST", "/auth/login/code", { ticket, code }, ip());
 
 let ownerRoleId: string;
@@ -17,7 +18,13 @@ let ownerRoleId: string;
 async function newOwner() {
   const sa = await login(PHONES.superAdmin);
   const phone = "+2519" + String(Math.floor(Math.random() * 1e8)).padStart(8, "0");
-  const r = await call(sa, "POST", "/users", { name: "Second Owner", phone, password: "owner-pass-1", roleId: ownerRoleId, branchId: (await branch("Bole")).id });
+  const r = await call(sa, "POST", "/users", {
+    name: "Second Owner",
+    phone,
+    password: "owner-pass-1",
+    roleId: ownerRoleId,
+    branchId: (await branch("Bole")).id,
+  });
   if (r.status !== 200) throw new Error(JSON.stringify(r.data));
   return { id: r.data.user.id as string, phone, password: "owner-pass-1" };
 }
@@ -25,8 +32,18 @@ async function newOwner() {
 async function setUp(o: { phone: string; password: string }) {
   const t = (await passwordStep(o.phone, o.password)).data.ticket;
   const s = await call(null, "POST", "/auth/2fa/setup", { ticket: t }, ip());
-  const done = await call(null, "POST", "/auth/2fa/confirm", { ticket: t, code: await freshCode(o.phone, s.data.secret) }, ip());
-  return { secret: s.data.secret as string, backupCodes: done.data.backupCodes as string[], token: done.data.token as string };
+  const done = await call(
+    null,
+    "POST",
+    "/auth/2fa/confirm",
+    { ticket: t, code: await freshCode(o.phone, s.data.secret) },
+    ip(),
+  );
+  return {
+    secret: s.data.secret as string,
+    backupCodes: done.data.backupCodes as string[],
+    token: done.data.token as string,
+  };
 }
 
 beforeAll(async () => {
@@ -89,7 +106,10 @@ describe("two-step login: the code step", () => {
   it("a made-up or old ticket is refused", async () => {
     expect((await codeStep("made-up-ticket", "123456")).status).toBe(401);
     const t = (await passwordStep(PHONES.owner)).data.ticket;
-    await testDb.loginTicket.updateMany({ where: { user: { phone: PHONES.owner } }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    await testDb.loginTicket.updateMany({
+      where: { user: { phone: PHONES.owner } },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
     expect((await codeStep(t, totpCode(TEST_TOTP_SECRET))).status).toBe(401);
   });
   it("5 wrong codes lock the account for 1 hour (codes can't be guessed)", async () => {
@@ -122,8 +142,16 @@ describe("two-step login: setting up the app", () => {
     expect(s.status).toBe(200);
     expect(s.data.secret).toMatch(/^[A-Z2-7]{32}$/);
     expect(s.data.qr).toMatch(/^data:image\/png;base64,/);
-    expect((await call(null, "POST", "/auth/2fa/confirm", { ticket: r.data.ticket, code: "000000" }, ip())).status).toBe(401);
-    const ok = await call(null, "POST", "/auth/2fa/confirm", { ticket: r.data.ticket, code: await freshCode(o.phone, s.data.secret) }, ip());
+    expect(
+      (await call(null, "POST", "/auth/2fa/confirm", { ticket: r.data.ticket, code: "000000" }, ip())).status,
+    ).toBe(401);
+    const ok = await call(
+      null,
+      "POST",
+      "/auth/2fa/confirm",
+      { ticket: r.data.ticket, code: await freshCode(o.phone, s.data.secret) },
+      ip(),
+    );
     expect(ok.status).toBe(200);
     expect(typeof ok.data.token).toBe("string");
     expect(ok.data.backupCodes).toHaveLength(10);

@@ -13,15 +13,24 @@ let roleId: string;
 async function newWorker(active = true) {
   const o = await login(PHONES.owner);
   const phone = unknownPhone();
-  const u = await call(o, "POST", "/users", { name: "Hide Test", phone, password: "right-pass", roleId, branchId: (await branch("Bole")).id });
+  const u = await call(o, "POST", "/users", {
+    name: "Hide Test",
+    phone,
+    password: "right-pass",
+    roleId,
+    branchId: (await branch("Bole")).id,
+  });
   if (u.status !== 200) throw new Error(JSON.stringify(u.data));
   if (!active) await call(o, "PATCH", `/users/${u.data.user.id}`, { active: false });
   return phone;
 }
-const loginTry = (phone: string, password = "wrong-pass") => call(null, "POST", "/auth/login", { phone, password }, ip());
+const loginTry = (phone: string, password = "wrong-pass") =>
+  call(null, "POST", "/auth/login", { phone, password }, ip());
 
 beforeAll(async () => {
-  roleId = (await call(await login(PHONES.owner), "GET", "/roles")).data.roles.find((r: Role) => r.key === "counter_worker").id;
+  roleId = (await call(await login(PHONES.owner), "GET", "/roles")).data.roles.find(
+    (r: Role) => r.key === "counter_worker",
+  ).id;
   await call(await login(PHONES.superAdmin), "POST", "/features", { key: "reset_sms", enabled: true, confirm: true });
 });
 
@@ -59,7 +68,10 @@ describe("login does not show if a phone has an account", () => {
     await loginTry(unknownPhone()); // warm up
     const realMs = await median(() => real);
     const unknownMs = await median(unknownPhone);
-    expect(Math.abs(realMs - unknownMs), `real ${realMs.toFixed(0)} ms, unknown ${unknownMs.toFixed(0)} ms`).toBeLessThan(35);
+    expect(
+      Math.abs(realMs - unknownMs),
+      `real ${realMs.toFixed(0)} ms, unknown ${unknownMs.toFixed(0)} ms`,
+    ).toBeLessThan(35);
   });
 });
 

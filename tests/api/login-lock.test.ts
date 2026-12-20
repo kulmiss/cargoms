@@ -15,14 +15,21 @@ async function newWorker() {
   const o = await login(PHONES.owner);
   const phone = "+2519" + String(Math.floor(Math.random() * 1e8)).padStart(8, "0");
   const bole = await branch("Bole");
-  const u = await call(o, "POST", "/users", { name: "Lock Test", phone, password: "right-pass", roleId, branchId: bole.id });
+  const u = await call(o, "POST", "/users", {
+    name: "Lock Test",
+    phone,
+    password: "right-pass",
+    roleId,
+    branchId: bole.id,
+  });
   if (u.status !== 200) throw new Error(JSON.stringify(u.data));
   return { id: u.data.user.id as string, phone };
 }
 // Start at a random address: the app remembers wrong tries per address for 15 minutes, also between test runs.
 let ipN = Math.floor(Math.random() * 50_000);
 const ip = () => ({ "x-forwarded-for": `10.9.${Math.floor(++ipN / 250)}.${ipN % 250}` }); // a new "internet address"
-const tryLogin = (phone: string, password: string, from = ip()) => call(null, "POST", "/auth/login", { phone, password }, from);
+const tryLogin = (phone: string, password: string, from = ip()) =>
+  call(null, "POST", "/auth/login", { phone, password }, from);
 
 beforeAll(async () => {
   const roles = (await call(await login(PHONES.owner), "GET", "/roles")).data.roles;
@@ -73,7 +80,9 @@ describe("login lock", () => {
   // and workers who logged in from that place before can always still log in.
   it("R25-1 many wrong passwords from one branch do NOT block the other workers there", async () => {
     const branchPlace = ip();
-    const a = await newWorker(), b = await newWorker(), c = await newWorker();
+    const a = await newWorker(),
+      b = await newWorker(),
+      c = await newWorker();
     for (const w of [a, b]) for (let i = 0; i < 5; i++) await tryLogin(w.phone, "wrong", branchPlace); // 10 wrong, 2 workers
     expect((await tryLogin(c.phone, "right-pass", branchPlace)).status).toBe(200); // a new worker at the same place
     expect((await tryLogin(PHONES.boleCounter, "demo1234", branchPlace)).status).toBe(200);
@@ -116,25 +125,44 @@ describe("R26 the super admin sets the login safety numbers (Settings > Login sa
   });
 
   it("starts at 5 wrong passwords and 1 hour", async () => {
-    expect((await call(await login(PHONES.superAdmin), "GET", "/settings")).data.settings.loginLimits).toEqual(defaults);
+    expect((await call(await login(PHONES.superAdmin), "GET", "/settings")).data.settings.loginLimits).toEqual(
+      defaults,
+    );
   });
   it("the owner cannot change them (only the super admin)", async () => {
-    const r = await call(await login(PHONES.owner), "PATCH", "/settings", { loginLimits: { wrongPasswords: 20, lockMinutes: 5 } });
+    const r = await call(await login(PHONES.owner), "PATCH", "/settings", {
+      loginLimits: { wrongPasswords: 20, lockMinutes: 5 },
+    });
     expect(r.status).toBe(403);
     // Saving other settings with the same numbers still works for the owner.
     const s = (await call(await login(PHONES.owner), "GET", "/settings")).data.settings;
-    expect((await call(await login(PHONES.owner), "PATCH", "/settings", { loginLimits: s.loginLimits, maxWeightKg: s.maxWeightKg })).status).toBe(200);
+    expect(
+      (
+        await call(await login(PHONES.owner), "PATCH", "/settings", {
+          loginLimits: s.loginLimits,
+          maxWeightKg: s.maxWeightKg,
+        })
+      ).status,
+    ).toBe(200);
   });
   it("numbers out of range are refused with a clear message", async () => {
     const sa = await login(PHONES.superAdmin);
-    for (const bad of [{ wrongPasswords: 2, lockMinutes: 60 }, { wrongPasswords: 21, lockMinutes: 60 }, { wrongPasswords: 5, lockMinutes: 4 }, { wrongPasswords: 5, lockMinutes: 1441 }, { wrongPasswords: 4.5, lockMinutes: 60 }]) {
+    for (const bad of [
+      { wrongPasswords: 2, lockMinutes: 60 },
+      { wrongPasswords: 21, lockMinutes: 60 },
+      { wrongPasswords: 5, lockMinutes: 4 },
+      { wrongPasswords: 5, lockMinutes: 1441 },
+      { wrongPasswords: 4.5, lockMinutes: 60 },
+    ]) {
       const r = await call(sa, "PATCH", "/settings", { loginLimits: bad });
       expect(r.status, JSON.stringify(bad)).toBe(400);
     }
   });
   it("3 wrong passwords and 10 minutes: the lock follows the new numbers", async () => {
     const sa = await login(PHONES.superAdmin);
-    expect((await call(sa, "PATCH", "/settings", { loginLimits: { wrongPasswords: 3, lockMinutes: 10 } })).status).toBe(200);
+    expect((await call(sa, "PATCH", "/settings", { loginLimits: { wrongPasswords: 3, lockMinutes: 10 } })).status).toBe(
+      200,
+    );
     const w = await newWorker();
     for (let i = 0; i < 3; i++) await tryLogin(w.phone, "wrong");
     const r = await tryLogin(w.phone, "right-pass");
@@ -153,7 +181,11 @@ describe("password reset code", () => {
     const w = await newWorker();
     const f = await call(null, "POST", "/auth/forgot", { phone: w.phone }, ip());
     expect([200, 503]).toContain(f.status); // 503 = fake SMS not running in this file; the code is still made
-    const guesses = await Promise.all(Array.from({ length: 30 }, (_, i) => call(null, "POST", "/auth/reset", { phone: w.phone, code: String(100000 + i), password: "newpass1" }, ip())));
+    const guesses = await Promise.all(
+      Array.from({ length: 30 }, (_, i) =>
+        call(null, "POST", "/auth/reset", { phone: w.phone, code: String(100000 + i), password: "newpass1" }, ip()),
+      ),
+    );
     // The answers all look the same now (to hide which phones have accounts), so count in the database.
     const rc = await testDb.passwordResetCode.findFirst({ where: { userId: w.id }, orderBy: { createdAt: "desc" } });
     expect(rc!.tries).toBeLessThanOrEqual(5);

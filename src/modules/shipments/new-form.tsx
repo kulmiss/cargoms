@@ -2,12 +2,38 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import useSWR from "swr";
-import { Plus, Trash2, Camera, Printer, PackagePlus, AlertTriangle, CheckCircle2, User, MapPin, Wallet, Package, ShoppingBag, Gift } from "lucide-react";
+import {
+  Plus,
+  Trash2,
+  Camera,
+  Printer,
+  PackagePlus,
+  AlertTriangle,
+  CheckCircle2,
+  User,
+  MapPin,
+  Wallet,
+  Package,
+  ShoppingBag,
+  Gift,
+} from "lucide-react";
 import { api, fetcher, upload, errorStatus, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { boxPrice, formatMoney, round2 } from "@/lib/money";
 import { forbiddenHits } from "@/lib/rules";
-import { Alert, Button, Checkbox, Field, Input, PageHeader, Select, Skeleton, Textarea, clsx, useToast } from "@/components/ui";
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Field,
+  Input,
+  PageHeader,
+  Select,
+  Skeleton,
+  Textarea,
+  clsx,
+  useToast,
+} from "@/components/ui";
 import { LoyaltyBadge } from "@/components/loyalty-badge";
 import { loyaltyDiscount } from "@/lib/loyalty";
 import type { LoyaltyInfo } from "@/modules/loyalty/service";
@@ -19,14 +45,30 @@ import type { POST as ShipmentsPost } from "@/app/api/v1/shipments/route";
 
 type Category = ApiData<typeof ShipmentsFormDataGet>["categories"][number];
 
-type Box = { key: number; categoryId: string; description: string; declaredValue: string; weightKg: string; photoUrl: string | null };
-const emptyBox = (k: number, categoryId = ""): Box => ({ key: k, categoryId, description: "", declaredValue: "", weightKg: "", photoUrl: null });
+type Box = {
+  key: number;
+  categoryId: string;
+  description: string;
+  declaredValue: string;
+  weightKg: string;
+  photoUrl: string | null;
+};
+const emptyBox = (k: number, categoryId = ""): Box => ({
+  key: k,
+  categoryId,
+  description: "",
+  declaredValue: "",
+  weightKg: "",
+  photoUrl: null,
+});
 
 export default function NewShipmentForm() {
   const { user, on, can } = useApp();
   // A role without "Take payments" can only save "Receiver pays" items.
   const takesMoney = can("payments.take");
-  const { data: fd } = useSWR<ApiData<typeof ShipmentsFormDataGet>>("/shipments/form-data", fetcher, { revalidateOnFocus: false });
+  const { data: fd } = useSWR<ApiData<typeof ShipmentsFormDataGet>>("/shipments/form-data", fetcher, {
+    revalidateOnFocus: false,
+  });
   const toast = useToast();
 
   const [originId, setOriginId] = useState<string>(user.branchId ?? "");
@@ -79,7 +121,8 @@ export default function NewShipmentForm() {
       const ok = (fd.lastSupplies ?? []).filter((l) => supplies.some((s) => s.id === l.itemId));
       setPacks(ok.map((l) => ({ key: keyRef.current++, itemId: l.itemId, qty: String(l.qty) })));
     }
-    if (fd.categories.length) setBoxes((bx) => bx.map((b) => (b.categoryId ? b : { ...b, categoryId: fd.categories[0].id })));
+    if (fd.categories.length)
+      setBoxes((bx) => bx.map((b) => (b.categoryId ? b : { ...b, categoryId: fd.categories[0].id })));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fd]);
 
@@ -90,17 +133,23 @@ export default function NewShipmentForm() {
   }, [cityId]);
 
   // Money type: sender pays -> sending country; receiver pays -> pickup country.
-  const currencies: string[] = payer === "SENDER" ? origin?.city.country.currencies ?? [] : dest?.city.country.currencies ?? [];
+  const currencies: string[] =
+    payer === "SENDER" ? (origin?.city.country.currencies ?? []) : (dest?.city.country.currencies ?? []);
   useEffect(() => {
     if (!currencies.includes(currency)) setCurrency(currencies[0] ?? "");
   }, [currencies.join(","), currency]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const { data: rp } = useSWR<ApiData<typeof PricesRoutePricesGet>>(origin && cityId ? `/prices/route-prices?from=${origin.cityId}&to=${cityId}` : null, fetcher, { revalidateOnFocus: false });
+  const { data: rp } = useSWR<ApiData<typeof PricesRoutePricesGet>>(
+    origin && cityId ? `/prices/route-prices?from=${origin.cityId}&to=${cityId}` : null,
+    fetcher,
+    { revalidateOnFocus: false },
+  );
 
   const payTypes = (fd?.paymentTypes ?? []).filter((t) => !t.countryId || t.countryId === origin?.city.country.id);
   const payType = payTypes.find((t) => t.id === paymentTypeId);
   useEffect(() => {
-    if (!paymentTypeId && payTypes.length) setPaymentTypeId(payTypes.find((t) => t.kind === "CASH")?.id ?? payTypes[0].id);
+    if (!paymentTypeId && payTypes.length)
+      setPaymentTypeId(payTypes.find((t) => t.kind === "CASH")?.id ?? payTypes[0].id);
   }, [payTypes.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Live price
@@ -123,32 +172,44 @@ export default function NewShipmentForm() {
   const total = round2(subtotal - loyOff - disc);
   const warnings: string[] = [];
   boxes.forEach((b, i) => {
-    if (fd && b.weightKg && Number(b.weightKg) > fd.maxWeightKg) warnings.push(`Box ${i + 1} is over the max weight (${fd.maxWeightKg} kg).`);
+    if (fd && b.weightKg && Number(b.weightKg) > fd.maxWeightKg)
+      warnings.push(`Box ${i + 1} is over the max weight (${fd.maxWeightKg} kg).`);
     const hits = fd ? forbiddenHits(b.description, fd.forbiddenItems) : [];
     if (hits.length) warnings.push(`Box ${i + 1} may be a forbidden item: ${hits.join(", ")}.`);
   });
 
   // Typing a phone fills in the name
-  const lookup = useCallback(async (phone: string, branchId: string | undefined, set: (n: string) => void) => {
-    if (!on("customers") || phone.replace(/\D/g, "").length < 7) return;
-    try {
-      const r = await api<ApiData<typeof CustomersLookupGet>>(`/customers/lookup?phone=${encodeURIComponent(phone)}${branchId ? `&branchId=${branchId}` : ""}`);
-      if (r.customer) set(r.customer.name);
-    } catch {}
-  }, [on]);
+  const lookup = useCallback(
+    async (phone: string, branchId: string | undefined, set: (n: string) => void) => {
+      if (!on("customers") || phone.replace(/\D/g, "").length < 7) return;
+      try {
+        const r = await api<ApiData<typeof CustomersLookupGet>>(
+          `/customers/lookup?phone=${encodeURIComponent(phone)}${branchId ? `&branchId=${branchId}` : ""}`,
+        );
+        if (r.customer) set(r.customer.name);
+      } catch {}
+    },
+    [on],
+  );
 
   // The sender's loyalty numbers. Returns null when loyalty is off or the phone is not complete.
   const loyaltyOn = !!fd?.loyalty?.on;
-  const lookupSender = useCallback(async (phone: string) => {
-    if (phone.replace(/\D/g, "").length < 7) return null;
-    const r = await api<ApiData<typeof CustomersLookupGet>>(`/customers/lookup?role=sender&phone=${encodeURIComponent(phone)}${originId ? `&branchId=${originId}` : ""}`);
-    const { customer } = r;
-    if (customer && on("customers")) setSender((s) => (s.phone === phone ? { ...s, name: s.name || customer.name } : s));
-    const loyalty = "loyalty" in r ? r.loyalty : undefined;
-    const info = loyalty ? { ...loyalty, phone } : null;
-    setLoy(info);
-    return info;
-  }, [originId, on]);
+  const lookupSender = useCallback(
+    async (phone: string) => {
+      if (phone.replace(/\D/g, "").length < 7) return null;
+      const r = await api<ApiData<typeof CustomersLookupGet>>(
+        `/customers/lookup?role=sender&phone=${encodeURIComponent(phone)}${originId ? `&branchId=${originId}` : ""}`,
+      );
+      const { customer } = r;
+      if (customer && on("customers"))
+        setSender((s) => (s.phone === phone ? { ...s, name: s.name || customer.name } : s));
+      const loyalty = "loyalty" in r ? r.loyalty : undefined;
+      const info = loyalty ? { ...loyalty, phone } : null;
+      setLoy(info);
+      return info;
+    },
+    [originId, on],
+  );
 
   const addBox = useCallback(() => {
     setBoxes((b) => [...b, emptyBox(keyRef.current++, b[b.length - 1]?.categoryId ?? fd?.categories?.[0]?.id ?? "")]);
@@ -190,7 +251,9 @@ export default function NewShipmentForm() {
       if (loyaltyOn && !info) {
         info = await lookupSender(sender.phone).catch(() => null);
         if (info?.ready) {
-          setError(`This customer gets a ${info.percent}% loyalty discount. Please check the new price, then press Save again.`);
+          setError(
+            `This customer gets a ${info.percent}% loyalty discount. Please check the new price, then press Save again.`,
+          );
           return;
         }
       }
@@ -200,14 +263,26 @@ export default function NewShipmentForm() {
           destBranchId: destId,
           sender,
           receiver,
-          boxes: boxes.map((b) => ({ categoryId: b.categoryId, description: b.description, declaredValue: Number(b.declaredValue) || 0, weightKg: b.weightKg ? Number(b.weightKg) : null, photoUrl: b.photoUrl })),
+          boxes: boxes.map((b) => ({
+            categoryId: b.categoryId,
+            description: b.description,
+            declaredValue: Number(b.declaredValue) || 0,
+            weightKg: b.weightKg ? Number(b.weightKg) : null,
+            photoUrl: b.photoUrl,
+          })),
           payer,
           currency,
           discount: disc,
           discountReason: disc ? discountReason : undefined,
-          loyalty: { expectPercent: info?.ready ? info.percent : 0, remove: !!info?.ready && loyRemove, removeReason: info?.ready && loyRemove ? loyReason : undefined },
+          loyalty: {
+            expectPercent: info?.ready ? info.percent : 0,
+            remove: !!info?.ready && loyRemove,
+            removeReason: info?.ready && loyRemove ? loyReason : undefined,
+          },
           note,
-          supplies: (packs ?? []).filter((p) => p.itemId && Number(p.qty) > 0).map((p) => ({ itemId: p.itemId, qty: Number(p.qty) })),
+          supplies: (packs ?? [])
+            .filter((p) => p.itemId && Number(p.qty) > 0)
+            .map((p) => ({ itemId: p.itemId, qty: Number(p.qty) })),
           payment: payer === "SENDER" ? { paymentTypeId, proofUrl } : undefined,
         },
       });
@@ -222,26 +297,61 @@ export default function NewShipmentForm() {
       saving.current = false;
       setBusy(false);
     }
-  }, [busy, user.allBranches, originId, destId, sender, receiver, boxes, payer, currency, disc, discountReason, note, packs, paymentTypeId, proofUrl, toast, loyNow, loyaltyOn, lookupSender, loyRemove, loyReason]);
+  }, [
+    busy,
+    user.allBranches,
+    originId,
+    destId,
+    sender,
+    receiver,
+    boxes,
+    payer,
+    currency,
+    disc,
+    discountReason,
+    note,
+    packs,
+    paymentTypeId,
+    proofUrl,
+    toast,
+    loyNow,
+    loyaltyOn,
+    lookupSender,
+    loyRemove,
+    loyReason,
+  ]);
 
   // Keyboard shortcuts: Ctrl+Enter = save, Alt+A = add box
   useEffect(() => {
     if (!on("shortcuts")) return;
     const h = (e: KeyboardEvent) => {
       if (done) {
-        if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); reset(); }
+        if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+          e.preventDefault();
+          reset();
+        }
         return;
       }
-      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); if (!e.repeat) save(); }
-      if (e.altKey && e.key.toLowerCase() === "a") { e.preventDefault(); addBox(); }
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault();
+        if (!e.repeat) save();
+      }
+      if (e.altKey && e.key.toLowerCase() === "a") {
+        e.preventDefault();
+        addBox();
+      }
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!fd) return <Skeleton rows={8} />;
-  if (!user.branchId && !user.allBranches) return <Alert kind="warn">You do not have a branch yet. Ask your manager to give you one.</Alert>;
-  if (!fd.categories.length) return <Alert kind="warn">There are no categories and prices yet. They must be added on the Prices page first.</Alert>;
+  if (!user.branchId && !user.allBranches)
+    return <Alert kind="warn">You do not have a branch yet. Ask your manager to give you one.</Alert>;
+  if (!fd.categories.length)
+    return (
+      <Alert kind="warn">There are no categories and prices yet. They must be added on the Prices page first.</Alert>
+    );
 
   if (done) {
     return (
@@ -250,136 +360,403 @@ export default function NewShipmentForm() {
         <h1 className="mt-3 text-xl font-semibold">Shipment saved</h1>
         <div className="mt-2 font-mono text-4xl font-bold tracking-wider text-brand">{done.code}</div>
         <p className="mt-1 text-sm text-slate-500">Give the receipt to the sender. Put one sticker on each box.</p>
-        {done.warnings.length > 0 && <Alert kind="warn" className="mt-4 text-left">{done.warnings.map((w) => <div key={w}>{w}</div>)}</Alert>}
+        {done.warnings.length > 0 && (
+          <Alert kind="warn" className="mt-4 text-left">
+            {done.warnings.map((w) => (
+              <div key={w}>{w}</div>
+            ))}
+          </Alert>
+        )}
         <div className="mt-6 grid gap-2 sm:grid-cols-2">
-          {on("printing") && <>
-            <a href={`/print/${done.id}?doc=receipt`} target="_blank" rel="noreferrer"><Button size="lg" className="w-full" icon={<Printer className="h-5 w-5" />}>Print receipt</Button></a>
-            <a href={`/print/${done.id}?doc=stickers`} target="_blank" rel="noreferrer"><Button size="lg" variant="secondary" className="w-full" icon={<Printer className="h-5 w-5" />}>Print stickers</Button></a>
-          </>}
-          <Button size="lg" variant="secondary" className="w-full sm:col-span-2" icon={<PackagePlus className="h-5 w-5" />} onClick={reset}>New shipment {on("shortcuts") && <span className="kbd ml-1">Ctrl Enter</span>}</Button>
-          <Link href={`/shipments?open=${done.id}`} className="text-sm text-brand hover:underline sm:col-span-2">Open this shipment</Link>
+          {on("printing") && (
+            <>
+              <a href={`/print/${done.id}?doc=receipt`} target="_blank" rel="noreferrer">
+                <Button size="lg" className="w-full" icon={<Printer className="h-5 w-5" />}>
+                  Print receipt
+                </Button>
+              </a>
+              <a href={`/print/${done.id}?doc=stickers`} target="_blank" rel="noreferrer">
+                <Button size="lg" variant="secondary" className="w-full" icon={<Printer className="h-5 w-5" />}>
+                  Print stickers
+                </Button>
+              </a>
+            </>
+          )}
+          <Button
+            size="lg"
+            variant="secondary"
+            className="w-full sm:col-span-2"
+            icon={<PackagePlus className="h-5 w-5" />}
+            onClick={reset}
+          >
+            New shipment {on("shortcuts") && <span className="kbd ml-1">Ctrl Enter</span>}
+          </Button>
+          <Link href={`/shipments?open=${done.id}`} className="text-sm text-brand hover:underline sm:col-span-2">
+            Open this shipment
+          </Link>
         </div>
       </div>
     );
   }
 
-  const Section = ({ icon, title, children, right }: { icon: React.ReactNode; title: string; children: React.ReactNode; right?: React.ReactNode }) => (
+  const Section = ({
+    icon,
+    title,
+    children,
+    right,
+  }: {
+    icon: React.ReactNode;
+    title: string;
+    children: React.ReactNode;
+    right?: React.ReactNode;
+  }) => (
     <section className="card p-4">
-      <div className="mb-3 flex items-center gap-2 text-sm font-semibold"><span className="text-brand">{icon}</span>{title}<div className="ml-auto">{right}</div></div>
+      <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
+        <span className="text-brand">{icon}</span>
+        {title}
+        <div className="ml-auto">{right}</div>
+      </div>
       {children}
     </section>
   );
 
   return (
     <div>
-      <PageHeader title="New shipment" sub={origin ? `From ${origin.name}, ${origin.city.name}` : undefined} actions={on("shortcuts") && <span className="hidden text-xs text-slate-500 md:inline"><span className="kbd">Alt A</span> add box · <span className="kbd">Ctrl Enter</span> save</span>} />
+      <PageHeader
+        title="New shipment"
+        sub={origin ? `From ${origin.name}, ${origin.city.name}` : undefined}
+        actions={
+          on("shortcuts") && (
+            <span className="hidden text-xs text-slate-500 md:inline">
+              <span className="kbd">Alt A</span> add box · <span className="kbd">Ctrl Enter</span> save
+            </span>
+          )
+        }
+      />
       <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
         <div className="space-y-4">
-          {Section({ icon: <MapPin className="h-4 w-4" />, title: "Where to", children: (
-            <div className="grid gap-3 sm:grid-cols-3">
-              {user.allBranches && (
-                <Field label="Sending branch">
-                  <Select value={originId} onChange={(e) => { setOriginId(e.target.value); setCityId(""); setLoy(null); }}>
-                    {branches.map((b) => <option key={b.id} value={b.id}>{b.name}, {b.city.name}</option>)}
-                  </Select>
-                </Field>
-              )}
-              <Field label="Pickup city">
-                <Select value={cityId} onChange={(e) => setCityId(e.target.value)}>
-                  <option value="">— Pick city —</option>
-                  {cities.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.code})</option>)}
-                </Select>
-              </Field>
-              <Field label="Pickup branch" className={user.allBranches ? "" : "sm:col-span-2"}>
-                <Select value={destId} onChange={(e) => setDestId(e.target.value)} disabled={!cityId}>
-                  <option value="">— Pick branch —</option>
-                  {destBranches.map((b) => <option key={b.id} value={b.id}>{b.name}{b.address ? ` — ${b.address}` : ""}</option>)}
-                </Select>
-              </Field>
-            </div>
-          ) })}
-
-          <div className="grid gap-4 md:grid-cols-2">
-            {Section({ icon: <User className="h-4 w-4" />, title: "Sender", children: (
-              <div className="space-y-3">
-                <Field label="Phone" hint={origin ? `${origin.city.country.phoneCode} · ${origin.city.country.phoneLength} numbers` : undefined}>
-                  <Input ref={senderPhoneRef} type="tel" inputMode="tel" autoFocus value={sender.phone} onChange={(e) => { setSender({ ...sender, phone: e.target.value }); setLoyRemove(false); }} onBlur={() => (loyaltyOn ? lookupSender(sender.phone).catch(() => {}) : lookup(sender.phone, originId, (n) => setSender((s) => ({ ...s, name: s.name || n }))))} placeholder="0911 223 344" />
-                </Field>
-                <Field label="Full name"><Input value={sender.name} onChange={(e) => setSender({ ...sender, name: e.target.value })} /></Field>
-                {!loyaltyOn && can("settings.manage") && sender.phone.replace(/\D/g, "").length >= 7 && <p className="text-xs text-slate-500">Loyalty rewards are off. To use them, turn them on in Settings, Loyalty.</p>}
-                {loyNow && <LoyaltyBox info={loyNow} canRemove={fd.loyalty.canRemove} remove={loyRemove} setRemove={setLoyRemove} reason={loyReason} setReason={setLoyReason} />}
-              </div>
-            ) })}
-            {Section({ icon: <User className="h-4 w-4" />, title: "Receiver", children: (
-              <div className="space-y-3">
-                <Field label="Phone" hint={dest ? `${dest.city.country.phoneCode} · ${dest.city.country.phoneLength} numbers` : undefined}>
-                  <Input type="tel" inputMode="tel" value={receiver.phone} onChange={(e) => setReceiver({ ...receiver, phone: e.target.value })} onBlur={() => lookup(receiver.phone, destId || undefined, (n) => setReceiver((s) => ({ ...s, name: s.name || n })))} />
-                </Field>
-                <Field label="Full name"><Input value={receiver.name} onChange={(e) => setReceiver({ ...receiver, name: e.target.value })} /></Field>
-              </div>
-            ) })}
-          </div>
-
-          {Section({ icon: <Package className="h-4 w-4" />, title: `Boxes (${boxes.length})`, right: <Button size="sm" variant="secondary" icon={<Plus className="h-3.5 w-3.5" />} onClick={addBox}>Add box</Button>, children: (
-            <div className="space-y-3">
-              {boxes.map((b, i) => (
-                <BoxRow key={b.key} n={i + 1} box={b} categories={fd.categories} line={lines[i]} currency={currency} photos={fd.photos}
-                  onChange={(nb) => setBoxes((all) => all.map((x) => (x.key === b.key ? nb : x)))}
-                  onRemove={boxes.length > 1 ? () => setBoxes((all) => all.filter((x) => x.key !== b.key)) : undefined} />
-              ))}
-            </div>
-          ) })}
-
-          {supplies && supplies.length > 0 && Section({ icon: <ShoppingBag className="h-4 w-4" />, title: "Bags and supplies used", right: <Button size="sm" variant="secondary" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => setPacks((p) => [...(p ?? []), { key: keyRef.current++, itemId: supplies[0].id, qty: "1" }])}>Add</Button>, children: (
-            <div className="space-y-2">
-              {(packs ?? []).length === 0 && <p className="text-sm text-slate-500">No bags or supplies used. Press Add if you used some.</p>}
-              {(packs ?? []).map((p) => (
-                <div key={p.key} className="grid grid-cols-[1fr_90px_auto] items-end gap-2">
-                  <Field label="What"><Select value={p.itemId} onChange={(e) => setPacks((all) => all!.map((x) => (x.key === p.key ? { ...x, itemId: e.target.value } : x)))}>
-                    {supplies.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                  </Select></Field>
-                  <Field label="How many"><Input inputMode="numeric" value={p.qty} onChange={(e) => setPacks((all) => all!.map((x) => (x.key === p.key ? { ...x, qty: e.target.value.replace(/\D/g, "") } : x)))} /></Field>
-                  <Button variant="ghost" aria-label="Remove" icon={<Trash2 className="h-4 w-4" />} onClick={() => setPacks((all) => all!.filter((x) => x.key !== p.key))} />
-                </div>
-              ))}
-              {(packs ?? []).length > 0 && <p className="text-xs text-slate-500">These come off your branch count when you save. Next time they are filled in for you.</p>}
-            </div>
-          ) })}
-
-          {Section({ icon: <Wallet className="h-4 w-4" />, title: "Payment", children: (
-            <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-2">
-                {(["SENDER", "RECEIVER"] as const).map((p) => (
-                  <button key={p} disabled={p === "SENDER" && !takesMoney} onClick={() => setPayer(p)} className={clsx("rounded-lg border-2 p-3 text-left text-sm transition disabled:cursor-not-allowed disabled:opacity-50", payer === p ? "border-brand bg-brand-50 dark:bg-slate-800" : "border-slate-200 dark:border-slate-700")}>
-                    <div className="font-semibold">{p === "SENDER" ? "Sender pays now" : "Receiver pays at pickup"}</div>
-                    <div className="text-xs text-slate-500">{p === "SENDER" ? (takesMoney ? "Take the money now." : "You cannot take money.") : "Money is taken at the pickup branch."}</div>
-                  </button>
-                ))}
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Money type">
-                  <Select value={currency} onChange={(e) => setCurrency(e.target.value)} disabled={currencies.length < 2}>
-                    {currencies.map((c) => <option key={c}>{c}</option>)}
-                  </Select>
-                </Field>
-                {payer === "SENDER" && (
-                  <Field label="How does the sender pay?">
-                    <Select value={paymentTypeId} onChange={(e) => { setPaymentTypeId(e.target.value); setProofUrl(null); }}>
-                      {payTypes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          {Section({
+            icon: <MapPin className="h-4 w-4" />,
+            title: "Where to",
+            children: (
+              <div className="grid gap-3 sm:grid-cols-3">
+                {user.allBranches && (
+                  <Field label="Sending branch">
+                    <Select
+                      value={originId}
+                      onChange={(e) => {
+                        setOriginId(e.target.value);
+                        setCityId("");
+                        setLoy(null);
+                      }}
+                    >
+                      {branches.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name}, {b.city.name}
+                        </option>
+                      ))}
                     </Select>
                   </Field>
                 )}
+                <Field label="Pickup city">
+                  <Select value={cityId} onChange={(e) => setCityId(e.target.value)}>
+                    <option value="">— Pick city —</option>
+                    {cities.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name} ({c.code})
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field label="Pickup branch" className={user.allBranches ? "" : "sm:col-span-2"}>
+                  <Select value={destId} onChange={(e) => setDestId(e.target.value)} disabled={!cityId}>
+                    <option value="">— Pick branch —</option>
+                    {destBranches.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}
+                        {b.address ? ` — ${b.address}` : ""}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
               </div>
-              {payer === "SENDER" && payType?.needsPhoto && <PhotoPick label="Photo of payment proof (needed)" value={proofUrl} onChange={setProofUrl} folder="proof" />}
-              {fd.discounts && (
-                <div className="grid gap-3 sm:grid-cols-[140px_1fr]">
-                  <Field label="Discount"><Input inputMode="decimal" value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0" /></Field>
-                  <Field label="Reason for discount"><Input value={discountReason} onChange={(e) => setDiscountReason(e.target.value)} disabled={!Number(discount)} placeholder="Why?" /></Field>
+            ),
+          })}
+
+          <div className="grid gap-4 md:grid-cols-2">
+            {Section({
+              icon: <User className="h-4 w-4" />,
+              title: "Sender",
+              children: (
+                <div className="space-y-3">
+                  <Field
+                    label="Phone"
+                    hint={
+                      origin
+                        ? `${origin.city.country.phoneCode} · ${origin.city.country.phoneLength} numbers`
+                        : undefined
+                    }
+                  >
+                    <Input
+                      ref={senderPhoneRef}
+                      type="tel"
+                      inputMode="tel"
+                      autoFocus
+                      value={sender.phone}
+                      onChange={(e) => {
+                        setSender({ ...sender, phone: e.target.value });
+                        setLoyRemove(false);
+                      }}
+                      onBlur={() =>
+                        loyaltyOn
+                          ? lookupSender(sender.phone).catch(() => {})
+                          : lookup(sender.phone, originId, (n) => setSender((s) => ({ ...s, name: s.name || n })))
+                      }
+                      placeholder="0911 223 344"
+                    />
+                  </Field>
+                  <Field label="Full name">
+                    <Input value={sender.name} onChange={(e) => setSender({ ...sender, name: e.target.value })} />
+                  </Field>
+                  {!loyaltyOn && can("settings.manage") && sender.phone.replace(/\D/g, "").length >= 7 && (
+                    <p className="text-xs text-slate-500">
+                      Loyalty rewards are off. To use them, turn them on in Settings, Loyalty.
+                    </p>
+                  )}
+                  {loyNow && (
+                    <LoyaltyBox
+                      info={loyNow}
+                      canRemove={fd.loyalty.canRemove}
+                      remove={loyRemove}
+                      setRemove={setLoyRemove}
+                      reason={loyReason}
+                      setReason={setLoyReason}
+                    />
+                  )}
                 </div>
-              )}
-              <Field label="Note (optional)"><Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
-            </div>
-          ) })}
+              ),
+            })}
+            {Section({
+              icon: <User className="h-4 w-4" />,
+              title: "Receiver",
+              children: (
+                <div className="space-y-3">
+                  <Field
+                    label="Phone"
+                    hint={
+                      dest ? `${dest.city.country.phoneCode} · ${dest.city.country.phoneLength} numbers` : undefined
+                    }
+                  >
+                    <Input
+                      type="tel"
+                      inputMode="tel"
+                      value={receiver.phone}
+                      onChange={(e) => setReceiver({ ...receiver, phone: e.target.value })}
+                      onBlur={() =>
+                        lookup(receiver.phone, destId || undefined, (n) =>
+                          setReceiver((s) => ({ ...s, name: s.name || n })),
+                        )
+                      }
+                    />
+                  </Field>
+                  <Field label="Full name">
+                    <Input value={receiver.name} onChange={(e) => setReceiver({ ...receiver, name: e.target.value })} />
+                  </Field>
+                </div>
+              ),
+            })}
+          </div>
+
+          {Section({
+            icon: <Package className="h-4 w-4" />,
+            title: `Boxes (${boxes.length})`,
+            right: (
+              <Button size="sm" variant="secondary" icon={<Plus className="h-3.5 w-3.5" />} onClick={addBox}>
+                Add box
+              </Button>
+            ),
+            children: (
+              <div className="space-y-3">
+                {boxes.map((b, i) => (
+                  <BoxRow
+                    key={b.key}
+                    n={i + 1}
+                    box={b}
+                    categories={fd.categories}
+                    line={lines[i]}
+                    currency={currency}
+                    photos={fd.photos}
+                    onChange={(nb) => setBoxes((all) => all.map((x) => (x.key === b.key ? nb : x)))}
+                    onRemove={
+                      boxes.length > 1 ? () => setBoxes((all) => all.filter((x) => x.key !== b.key)) : undefined
+                    }
+                  />
+                ))}
+              </div>
+            ),
+          })}
+
+          {supplies &&
+            supplies.length > 0 &&
+            Section({
+              icon: <ShoppingBag className="h-4 w-4" />,
+              title: "Bags and supplies used",
+              right: (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon={<Plus className="h-3.5 w-3.5" />}
+                  onClick={() =>
+                    setPacks((p) => [...(p ?? []), { key: keyRef.current++, itemId: supplies[0].id, qty: "1" }])
+                  }
+                >
+                  Add
+                </Button>
+              ),
+              children: (
+                <div className="space-y-2">
+                  {(packs ?? []).length === 0 && (
+                    <p className="text-sm text-slate-500">No bags or supplies used. Press Add if you used some.</p>
+                  )}
+                  {(packs ?? []).map((p) => (
+                    <div key={p.key} className="grid grid-cols-[1fr_90px_auto] items-end gap-2">
+                      <Field label="What">
+                        <Select
+                          value={p.itemId}
+                          onChange={(e) =>
+                            setPacks((all) => all!.map((x) => (x.key === p.key ? { ...x, itemId: e.target.value } : x)))
+                          }
+                        >
+                          {supplies.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.name}
+                            </option>
+                          ))}
+                        </Select>
+                      </Field>
+                      <Field label="How many">
+                        <Input
+                          inputMode="numeric"
+                          value={p.qty}
+                          onChange={(e) =>
+                            setPacks((all) =>
+                              all!.map((x) => (x.key === p.key ? { ...x, qty: e.target.value.replace(/\D/g, "") } : x)),
+                            )
+                          }
+                        />
+                      </Field>
+                      <Button
+                        variant="ghost"
+                        aria-label="Remove"
+                        icon={<Trash2 className="h-4 w-4" />}
+                        onClick={() => setPacks((all) => all!.filter((x) => x.key !== p.key))}
+                      />
+                    </div>
+                  ))}
+                  {(packs ?? []).length > 0 && (
+                    <p className="text-xs text-slate-500">
+                      These come off your branch count when you save. Next time they are filled in for you.
+                    </p>
+                  )}
+                </div>
+              ),
+            })}
+
+          {Section({
+            icon: <Wallet className="h-4 w-4" />,
+            title: "Payment",
+            children: (
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-2">
+                  {(["SENDER", "RECEIVER"] as const).map((p) => (
+                    <button
+                      key={p}
+                      disabled={p === "SENDER" && !takesMoney}
+                      onClick={() => setPayer(p)}
+                      className={clsx(
+                        "rounded-lg border-2 p-3 text-left text-sm transition disabled:cursor-not-allowed disabled:opacity-50",
+                        payer === p
+                          ? "border-brand bg-brand-50 dark:bg-slate-800"
+                          : "border-slate-200 dark:border-slate-700",
+                      )}
+                    >
+                      <div className="font-semibold">
+                        {p === "SENDER" ? "Sender pays now" : "Receiver pays at pickup"}
+                      </div>
+                      <div className="text-xs text-slate-500">
+                        {p === "SENDER"
+                          ? takesMoney
+                            ? "Take the money now."
+                            : "You cannot take money."
+                          : "Money is taken at the pickup branch."}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label="Money type">
+                    <Select
+                      value={currency}
+                      onChange={(e) => setCurrency(e.target.value)}
+                      disabled={currencies.length < 2}
+                    >
+                      {currencies.map((c) => (
+                        <option key={c}>{c}</option>
+                      ))}
+                    </Select>
+                  </Field>
+                  {payer === "SENDER" && (
+                    <Field label="How does the sender pay?">
+                      <Select
+                        value={paymentTypeId}
+                        onChange={(e) => {
+                          setPaymentTypeId(e.target.value);
+                          setProofUrl(null);
+                        }}
+                      >
+                        {payTypes.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.name}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                  )}
+                </div>
+                {payer === "SENDER" && payType?.needsPhoto && (
+                  <PhotoPick
+                    label="Photo of payment proof (needed)"
+                    value={proofUrl}
+                    onChange={setProofUrl}
+                    folder="proof"
+                  />
+                )}
+                {fd.discounts && (
+                  <div className="grid gap-3 sm:grid-cols-[140px_1fr]">
+                    <Field label="Discount">
+                      <Input
+                        inputMode="decimal"
+                        value={discount}
+                        onChange={(e) => setDiscount(e.target.value)}
+                        placeholder="0"
+                      />
+                    </Field>
+                    <Field label="Reason for discount">
+                      <Input
+                        value={discountReason}
+                        onChange={(e) => setDiscountReason(e.target.value)}
+                        disabled={!Number(discount)}
+                        placeholder="Why?"
+                      />
+                    </Field>
+                  </div>
+                )}
+                <Field label="Note (optional)">
+                  <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+                </Field>
+              </div>
+            ),
+          })}
         </div>
 
         {/* Live summary */}
@@ -389,21 +766,50 @@ export default function NewShipmentForm() {
             <div className="mt-3 space-y-1.5 text-sm">
               {boxes.map((b, i) => (
                 <div key={b.key} className="flex justify-between gap-2">
-                  <span className="truncate text-slate-500">Box {i + 1} · {lines[i].cat?.name ?? "—"}</span>
-                  <span className={clsx(lines[i].price == null && "text-slate-400")}>{lines[i].price == null ? "—" : formatMoney(lines[i].price, currency)}</span>
+                  <span className="truncate text-slate-500">
+                    Box {i + 1} · {lines[i].cat?.name ?? "—"}
+                  </span>
+                  <span className={clsx(lines[i].price == null && "text-slate-400")}>
+                    {lines[i].price == null ? "—" : formatMoney(lines[i].price, currency)}
+                  </span>
                 </div>
               ))}
-              {loyOff > 0 && <div className="flex justify-between text-emerald-600"><span>Loyalty ({loyNow!.percent}% off)</span><span>− {formatMoney(loyOff, currency)}</span></div>}
-              {disc > 0 && <div className="flex justify-between text-emerald-600"><span>Discount</span><span>− {formatMoney(disc, currency)}</span></div>}
+              {loyOff > 0 && (
+                <div className="flex justify-between text-emerald-600">
+                  <span>Loyalty ({loyNow!.percent}% off)</span>
+                  <span>− {formatMoney(loyOff, currency)}</span>
+                </div>
+              )}
+              {disc > 0 && (
+                <div className="flex justify-between text-emerald-600">
+                  <span>Discount</span>
+                  <span>− {formatMoney(disc, currency)}</span>
+                </div>
+              )}
             </div>
             <div className="mt-3 flex items-end justify-between border-t border-slate-200 pt-3 dark:border-slate-800">
               <span className="text-sm text-slate-500">Total</span>
               <span className="text-2xl font-bold tracking-tight">{formatMoney(total, currency)}</span>
             </div>
-            <div className="mt-1 text-right text-xs text-slate-500">{payer === "SENDER" ? "Sender pays now" : "Receiver pays at pickup"}</div>
-            {warnings.length > 0 && <Alert kind="warn" className="mt-3">{warnings.map((w) => <div key={w}>{w}</div>)}<div className="mt-1 text-xs">You can still save.</div></Alert>}
-            {error && <Alert kind="danger" className="mt-3">{error}</Alert>}
-            <Button size="lg" className="mt-4 w-full" loading={busy} onClick={save} disabled={!destId}>Save shipment</Button>
+            <div className="mt-1 text-right text-xs text-slate-500">
+              {payer === "SENDER" ? "Sender pays now" : "Receiver pays at pickup"}
+            </div>
+            {warnings.length > 0 && (
+              <Alert kind="warn" className="mt-3">
+                {warnings.map((w) => (
+                  <div key={w}>{w}</div>
+                ))}
+                <div className="mt-1 text-xs">You can still save.</div>
+              </Alert>
+            )}
+            {error && (
+              <Alert kind="danger" className="mt-3">
+                {error}
+              </Alert>
+            )}
+            <Button size="lg" className="mt-4 w-full" loading={busy} onClick={save} disabled={!destId}>
+              Save shipment
+            </Button>
             {!destId && <p className="mt-2 text-center text-xs text-slate-500">Pick the pickup branch first.</p>}
           </div>
         </aside>
@@ -413,15 +819,50 @@ export default function NewShipmentForm() {
 }
 
 // The loyalty message under the sender: how many shipments, and the discount when it is ready.
-function LoyaltyBox({ info, canRemove, remove, setRemove, reason, setReason }: { info: LoyaltyInfo; canRemove: boolean; remove: boolean; setRemove: (v: boolean) => void; reason: string; setReason: (v: string) => void }) {
+function LoyaltyBox({
+  info,
+  canRemove,
+  remove,
+  setRemove,
+  reason,
+  setReason,
+}: {
+  info: LoyaltyInfo;
+  canRemove: boolean;
+  remove: boolean;
+  setRemove: (v: boolean) => void;
+  reason: string;
+  setReason: (v: string) => void;
+}) {
   const sent = `This customer has sent ${info.count} shipment${info.count === 1 ? "" : "s"}. This is number ${info.no}.`;
   if (info.ready) {
     return (
-      <div className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm dark:border-emerald-800 dark:bg-emerald-950/40" role="status">
-        <div className="flex items-center gap-2 font-semibold text-emerald-800 dark:text-emerald-300"><Gift className="h-4 w-4" aria-hidden /> Loyalty discount: {info.percent}% off</div>
-        <p className="mt-1 text-emerald-900 dark:text-emerald-200">{sent} {remove ? "The discount is removed. The next shipment gets it." : `This customer gets ${info.percent}% off.`}</p>
-        {canRemove && <div className="mt-2"><Checkbox label="Remove the loyalty discount (set it to 0)" checked={remove} onChange={setRemove} /></div>}
-        {remove && <Field label="Why do you remove it?" className="mt-2"><Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Short reason" maxLength={200} /></Field>}
+      <div
+        className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm dark:border-emerald-800 dark:bg-emerald-950/40"
+        role="status"
+      >
+        <div className="flex items-center gap-2 font-semibold text-emerald-800 dark:text-emerald-300">
+          <Gift className="h-4 w-4" aria-hidden /> Loyalty discount: {info.percent}% off
+        </div>
+        <p className="mt-1 text-emerald-900 dark:text-emerald-200">
+          {sent}{" "}
+          {remove ? "The discount is removed. The next shipment gets it." : `This customer gets ${info.percent}% off.`}
+        </p>
+        {canRemove && (
+          <div className="mt-2">
+            <Checkbox label="Remove the loyalty discount (set it to 0)" checked={remove} onChange={setRemove} />
+          </div>
+        )}
+        {remove && (
+          <Field label="Why do you remove it?" className="mt-2">
+            <Input
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="Short reason"
+              maxLength={200}
+            />
+          </Field>
+        )}
       </div>
     );
   }
@@ -430,49 +871,148 @@ function LoyaltyBox({ info, canRemove, remove, setRemove, reason, setReason }: {
       <LoyaltyBadge count={info.count} color={info.level?.color} level={info.level?.name} className="mt-0.5" />
       <div>
         <p>{sent}</p>
-        {info.moreAfterThis != null && <p className="text-slate-600 dark:text-slate-300">After this one, {info.moreAfterThis} more shipment{info.moreAfterThis === 1 ? "" : "s"} to get {info.morePercent}% off.</p>}
+        {info.moreAfterThis != null && (
+          <p className="text-slate-600 dark:text-slate-300">
+            After this one, {info.moreAfterThis} more shipment{info.moreAfterThis === 1 ? "" : "s"} to get{" "}
+            {info.morePercent}% off.
+          </p>
+        )}
       </div>
     </div>
   );
 }
 
-function BoxRow({ n, box, categories, line, currency, photos, onChange, onRemove }: { n: number; box: Box; categories: Category[]; line: { price: number | null; problem: string | null; cat: Category | undefined }; currency: string; photos: boolean; onChange: (b: Box) => void; onRemove?: () => void }) {
+function BoxRow({
+  n,
+  box,
+  categories,
+  line,
+  currency,
+  photos,
+  onChange,
+  onRemove,
+}: {
+  n: number;
+  box: Box;
+  categories: Category[];
+  line: { price: number | null; problem: string | null; cat: Category | undefined };
+  currency: string;
+  photos: boolean;
+  onChange: (b: Box) => void;
+  onRemove?: () => void;
+}) {
   return (
     <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
       <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-slate-500">
         BOX {n}
-        <span className="ml-auto text-sm font-semibold text-slate-900 dark:text-slate-100">{line.price != null ? formatMoney(line.price, currency) : ""}</span>
-        {onRemove && <button onClick={onRemove} className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600" aria-label="Remove box"><Trash2 className="h-4 w-4" /></button>}
+        <span className="ml-auto text-sm font-semibold text-slate-900 dark:text-slate-100">
+          {line.price != null ? formatMoney(line.price, currency) : ""}
+        </span>
+        {onRemove && (
+          <button
+            onClick={onRemove}
+            className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
+            aria-label="Remove box"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
+        )}
       </div>
       <div className="grid gap-2 sm:grid-cols-[180px_1fr]">
-        <Select aria-label={`Box ${n}: category`} value={box.categoryId} onChange={(e) => onChange({ ...box, categoryId: e.target.value })}>
-          {categories.map((c) => <option key={c.id} value={c.id}>{c.name}{c.mode === "KG" ? " (per kg)" : ""}</option>)}
+        <Select
+          aria-label={`Box ${n}: category`}
+          value={box.categoryId}
+          onChange={(e) => onChange({ ...box, categoryId: e.target.value })}
+        >
+          {categories.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+              {c.mode === "KG" ? " (per kg)" : ""}
+            </option>
+          ))}
         </Select>
-        <Input aria-label={`Box ${n}: what is inside`} value={box.description} onChange={(e) => onChange({ ...box, description: e.target.value })} placeholder="What is inside? e.g. clothes, shoes" />
+        <Input
+          aria-label={`Box ${n}: what is inside`}
+          value={box.description}
+          onChange={(e) => onChange({ ...box, description: e.target.value })}
+          placeholder="What is inside? e.g. clothes, shoes"
+        />
       </div>
       <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_auto]">
-        <Input inputMode="decimal" value={box.weightKg} onChange={(e) => onChange({ ...box, weightKg: e.target.value })} placeholder={line.cat?.mode === "KG" ? "Weight kg (needed)" : "Weight kg (if big)"} />
-        <Input inputMode="decimal" value={box.declaredValue} onChange={(e) => onChange({ ...box, declaredValue: e.target.value })} placeholder="Value (what it is worth)" />
-        {photos && <PhotoPick small value={box.photoUrl} onChange={(v) => onChange({ ...box, photoUrl: v })} folder="items" />}
+        <Input
+          inputMode="decimal"
+          value={box.weightKg}
+          onChange={(e) => onChange({ ...box, weightKg: e.target.value })}
+          placeholder={line.cat?.mode === "KG" ? "Weight kg (needed)" : "Weight kg (if big)"}
+        />
+        <Input
+          inputMode="decimal"
+          value={box.declaredValue}
+          onChange={(e) => onChange({ ...box, declaredValue: e.target.value })}
+          placeholder="Value (what it is worth)"
+        />
+        {photos && (
+          <PhotoPick small value={box.photoUrl} onChange={(v) => onChange({ ...box, photoUrl: v })} folder="items" />
+        )}
       </div>
-      {line.problem && <div className="mt-2 flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400"><AlertTriangle className="h-3.5 w-3.5" />{line.problem}</div>}
+      {line.problem && (
+        <div className="mt-2 flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400">
+          <AlertTriangle className="h-3.5 w-3.5" />
+          {line.problem}
+        </div>
+      )}
     </div>
   );
 }
 
-export function PhotoPick({ label, value, onChange, folder, small }: { label?: string; value: string | null; onChange: (v: string | null) => void; folder: "proof" | "items"; small?: boolean }) {
+export function PhotoPick({
+  label,
+  value,
+  onChange,
+  folder,
+  small,
+}: {
+  label?: string;
+  value: string | null;
+  onChange: (v: string | null) => void;
+  folder: "proof" | "items";
+  small?: boolean;
+}) {
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const input = (
-    <label className={clsx("inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 text-sm hover:bg-slate-50 dark:border-slate-600 dark:hover:bg-slate-800", small ? "col-span-2 h-10 px-3 sm:col-span-1" : "h-20 w-full")}>
-      {value ? <img src={value} alt="" className={clsx("rounded object-cover", small ? "h-7 w-7" : "h-16 w-16")} /> : <Camera className="h-4 w-4 text-slate-400" />}
-      <span className="text-slate-600 dark:text-slate-300">{busy ? "Uploading..." : value ? "Change photo" : small ? "Photo" : "Take photo"}</span>
-      <input type="file" accept="image/*" capture="environment" className="hidden" onChange={async (e) => {
-        const f = e.target.files?.[0];
-        if (!f) return;
-        setBusy(true);
-        try { onChange(await upload(f, folder)); } catch (err) { toast.error(errorText(err)); } finally { setBusy(false); }
-      }} />
+    <label
+      className={clsx(
+        "inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 text-sm hover:bg-slate-50 dark:border-slate-600 dark:hover:bg-slate-800",
+        small ? "col-span-2 h-10 px-3 sm:col-span-1" : "h-20 w-full",
+      )}
+    >
+      {value ? (
+        <img src={value} alt="" className={clsx("rounded object-cover", small ? "h-7 w-7" : "h-16 w-16")} />
+      ) : (
+        <Camera className="h-4 w-4 text-slate-400" />
+      )}
+      <span className="text-slate-600 dark:text-slate-300">
+        {busy ? "Uploading..." : value ? "Change photo" : small ? "Photo" : "Take photo"}
+      </span>
+      <input
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="hidden"
+        onChange={async (e) => {
+          const f = e.target.files?.[0];
+          if (!f) return;
+          setBusy(true);
+          try {
+            onChange(await upload(f, folder));
+          } catch (err) {
+            toast.error(errorText(err));
+          } finally {
+            setBusy(false);
+          }
+        }}
+      />
     </label>
   );
   return label ? <Field label={label}>{input}</Field> : input;

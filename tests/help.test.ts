@@ -5,7 +5,11 @@ import { READY_ROLES } from "@/lib/permissions";
 const ALL_ON = () => true;
 function viewer(key: string, features: (f: string) => boolean = ALL_ON) {
   const r = READY_ROLES.find((x) => x.key === key)!;
-  return { can: (p: string) => r.isSuperAdmin || r.permissions.includes(p), on: features, isOwner: r.isSuperAdmin || r.key === "owner" };
+  return {
+    can: (p: string) => r.isSuperAdmin || r.permissions.includes(p),
+    on: features,
+    isOwner: r.isSuperAdmin || r.key === "owner",
+  };
 }
 const ids = (key: string, f?: (x: string) => boolean) => topicsFor(viewer(key, f)).map((t) => t.id);
 const GENERAL = HELP_TOPICS.filter((t) => t.part === "general").map((t) => t.id);
@@ -18,24 +22,30 @@ describe("Help guide", () => {
   it("driver sees only driver work, no money or prices", () => {
     const d = ids("driver");
     expect(d).toEqual(expect.arrayContaining(["trips", "driver-scan"]));
-    for (const no of ["new-shipment", "money-at-counter", "money-check", "prices", "pickup", "customers", "two-step"]) expect(d).not.toContain(no);
+    for (const no of ["new-shipment", "money-at-counter", "money-check", "prices", "pickup", "customers", "two-step"])
+      expect(d).not.toContain(no);
   });
 
   it("counter worker sees counter work, not manager or owner work", () => {
     const c = ids("counter_worker");
     expect(c).toEqual(expect.arrayContaining(["new-shipment", "pickup", "scan", "find-shipment"]));
-    for (const no of ["cancel", "batches", "money-check", "prices", "workers-manage", "trips", "two-step"]) expect(c).not.toContain(no);
+    for (const no of ["cancel", "batches", "money-check", "prices", "workers-manage", "trips", "two-step"])
+      expect(c).not.toContain(no);
   });
 
   it("branch manager sees batches and money check, not prices or settings", () => {
     const m = ids("branch_manager");
-    expect(m).toEqual(expect.arrayContaining(["batches", "drivers", "money-check", "cancel", "unlock", "new-shipment"]));
+    expect(m).toEqual(
+      expect.arrayContaining(["batches", "drivers", "money-check", "cancel", "unlock", "new-shipment"]),
+    );
     for (const no of ["prices", "settings", "features", "requests", "trips"]) expect(m).not.toContain(no);
   });
 
   it("owner sees owner work and two-step login, not feature switches", () => {
     const o = ids("owner");
-    expect(o).toEqual(expect.arrayContaining(["two-step", "prices", "settings", "requests", "workers-manage", "roles"]));
+    expect(o).toEqual(
+      expect.arrayContaining(["two-step", "prices", "settings", "requests", "workers-manage", "roles"]),
+    );
     expect(o).not.toContain("features");
     expect(ids("super_admin")).toContain("features");
   });

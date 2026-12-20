@@ -11,7 +11,8 @@ const inside = (d: PDFKit.PDFDocument) => d as unknown as PdfInside;
 // Amharic letters (Ethiopic) are not in the normal PDF font (Helvetica), so they came out
 // as nonsense. We add a free font (Noto Sans Ethiopic, OFL license) only when a PDF needs it.
 const ETHIOPIC = /[\u1200-\u139F\u2D80-\u2DDF\uAB00-\uAB2F]/;
-const AM_FONT = (bold: boolean) => path.join(process.cwd(), "assets/fonts", bold ? "NotoSansEthiopic-Bold.ttf" : "NotoSansEthiopic-Regular.ttf");
+const AM_FONT = (bold: boolean) =>
+  path.join(process.cwd(), "assets/fonts", bold ? "NotoSansEthiopic-Bold.ttf" : "NotoSansEthiopic-Regular.ttf");
 // Helvetica can only show these letters. Any other letter is shown as "?" (not nonsense).
 const HELV_OK = /^[\x20-\x7E\xA0-\xFF\u2013\u2014\u2018\u2019\u201C\u201D\u2022\u2026\u20AC]*$/;
 
@@ -41,12 +42,16 @@ export async function reportToXlsx(r: Report, company: string) {
   head.font = { bold: true, color: { argb: "FFFFFFFF" } };
   head.eachCell((c) => (c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF2563EB" } }));
   for (const row of r.rows) {
-    const x = ws.addRow(r.columns.map((c, i) => (row._total && i === 0 ? "Total" : row[c.key] ?? "")));
+    const x = ws.addRow(r.columns.map((c, i) => (row._total && i === 0 ? "Total" : (row[c.key] ?? ""))));
     if (row._total) x.font = { bold: true };
   }
   r.columns.forEach((c, i) => {
     const col = ws.getColumn(i + 1);
-    col.width = Math.max(12, c.label.length + 4, ...r.rows.slice(0, 200).map((row) => String(row[c.key] ?? "").length + 2));
+    col.width = Math.max(
+      12,
+      c.label.length + 4,
+      ...r.rows.slice(0, 200).map((row) => String(row[c.key] ?? "").length + 2),
+    );
     if (c.type === "money") col.numFmt = "#,##0.00";
   });
   ws.views = [{ state: "frozen", ySplit: 5 }];
@@ -69,15 +74,31 @@ export async function reportToPdf(r: Report, company: string) {
   // Write one text on one line. Amharic pieces use the Amharic font; the rest uses Helvetica.
   // We place each piece ourselves, so the line never breaks, too long text ends with "...",
   // and Amharic and English letters sit on the same line.
-  const write = (text: string, bold: boolean, x?: number, y?: number, opts: { width?: number; align?: string } = {}) => {
+  const write = (
+    text: string,
+    bold: boolean,
+    x?: number,
+    y?: number,
+    opts: { width?: number; align?: string } = {},
+  ) => {
     const base = bold ? "Helvetica-Bold" : "Helvetica";
     text = [...text].slice(0, 300).join(""); // a cell never shows more than this
     const own = x === undefined;
     const X = own ? 36 : x!;
     const Y = own ? doc.y : y!;
     const width = opts.width ?? doc.page.width - 72;
-    const parts = (amOk && ETHIOPIC.test(text) ? pieces(text) : [{ am: false, t: pieces(text).map((p) => p.t).join("") }])
-      .map((p) => ({ ...p, f: p.am ? AM_FONT(bold) : base }));
+    const parts = (
+      amOk && ETHIOPIC.test(text)
+        ? pieces(text)
+        : [
+            {
+              am: false,
+              t: pieces(text)
+                .map((p) => p.t)
+                .join(""),
+            },
+          ]
+    ).map((p) => ({ ...p, f: p.am ? AM_FONT(bold) : base }));
     const size = inside(doc)._fontSize;
     const w = (f: string, t: string) => doc.font(f).widthOfString(t);
     let total = parts.reduce((n, p) => n + w(p.f, p.t), 0);
@@ -119,23 +140,42 @@ export async function reportToPdf(r: Report, company: string) {
   const sum = widths.reduce((a, b) => a + b, 0);
   const colW = widths.map((w) => (w / sum) * W);
   const rowH = 18;
-  const fmt = (v: ReportValue, t?: string) => (v == null || v === "" ? "" : t === "money" ? Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : String(v));
+  const fmt = (v: ReportValue, t?: string) =>
+    v == null || v === ""
+      ? ""
+      : t === "money"
+        ? Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+        : String(v);
 
   const header = () => {
     let x = 36;
     const y = doc.y;
     doc.rect(36, y, W, rowH).fill("#2563EB");
     doc.fillColor("#FFFFFF").font("Helvetica-Bold").fontSize(8.5);
-    r.columns.forEach((c, i) => { doc.text(c.label, x + 4, y + 5, { width: colW[i] - 8, align: c.type ? "right" : "left", lineBreak: false, ellipsis: true }); x += colW[i]; });
+    r.columns.forEach((c, i) => {
+      doc.text(c.label, x + 4, y + 5, {
+        width: colW[i] - 8,
+        align: c.type ? "right" : "left",
+        lineBreak: false,
+        ellipsis: true,
+      });
+      x += colW[i];
+    });
     doc.y = y + rowH;
   };
   header();
   r.rows.forEach((row, idx) => {
-    if (doc.y + rowH > doc.page.height - 40) { doc.addPage(); header(); }
+    if (doc.y + rowH > doc.page.height - 40) {
+      doc.addPage();
+      header();
+    }
     const y = doc.y;
     if (row._total) doc.rect(36, y, W, rowH).fill("#E2E8F0");
     else if (idx % 2) doc.rect(36, y, W, rowH).fill("#F8FAFC");
-    doc.fillColor("#0F172A").font(row._total ? "Helvetica-Bold" : "Helvetica").fontSize(8.5);
+    doc
+      .fillColor("#0F172A")
+      .font(row._total ? "Helvetica-Bold" : "Helvetica")
+      .fontSize(8.5);
     let x = 36;
     for (let i = 0; i < n; i++) {
       const c = r.columns[i];
@@ -145,11 +185,23 @@ export async function reportToPdf(r: Report, company: string) {
     }
     doc.y = y + rowH;
   });
-  if (!r.rows.length) doc.fillColor("#64748B").fontSize(10).text("No data for these dates.", 36, doc.y + 8);
-  doc.fontSize(8).fillColor("#94A3B8").text(`Made on ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC`, 36, doc.page.height - 30, { lineBreak: false });
+  if (!r.rows.length)
+    doc
+      .fillColor("#64748B")
+      .fontSize(10)
+      .text("No data for these dates.", 36, doc.y + 8);
+  doc
+    .fontSize(8)
+    .fillColor("#94A3B8")
+    .text(`Made on ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC`, 36, doc.page.height - 30, {
+      lineBreak: false,
+    });
   doc.end();
   const buf = await done;
   return new Response(new Uint8Array(buf), {
-    headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${fileName(r, "pdf")}"` },
+    headers: {
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `attachment; filename="${fileName(r, "pdf")}"`,
+    },
   });
 }

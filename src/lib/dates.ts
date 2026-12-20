@@ -12,10 +12,32 @@ function gregorianToJdn(y: number, m: number, d: number) {
   const a = Math.floor((14 - m) / 12);
   const yy = y + 4800 - a;
   const mm = m + 12 * a - 3;
-  return d + Math.floor((153 * mm + 2) / 5) + 365 * yy + Math.floor(yy / 4) - Math.floor(yy / 100) + Math.floor(yy / 400) - 32045;
+  return (
+    d +
+    Math.floor((153 * mm + 2) / 5) +
+    365 * yy +
+    Math.floor(yy / 4) -
+    Math.floor(yy / 100) +
+    Math.floor(yy / 400) -
+    32045
+  );
 }
 
-export const ETH_MONTHS = ["Meskerem", "Tikimt", "Hidar", "Tahsas", "Tir", "Yekatit", "Megabit", "Miyazya", "Ginbot", "Sene", "Hamle", "Nehase", "Pagume"];
+export const ETH_MONTHS = [
+  "Meskerem",
+  "Tikimt",
+  "Hidar",
+  "Tahsas",
+  "Tir",
+  "Yekatit",
+  "Megabit",
+  "Miyazya",
+  "Ginbot",
+  "Sene",
+  "Hamle",
+  "Nehase",
+  "Pagume",
+];
 
 export function toEthiopian(y: number, m: number, d: number) {
   const jdn = gregorianToJdn(y, m, d);
@@ -26,14 +48,25 @@ export function toEthiopian(y: number, m: number, d: number) {
 }
 
 function parts(d: Date, timeZone: string) {
-  const f = new Intl.DateTimeFormat("en-GB", { timeZone, year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+  const f = new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
   const o = Object.fromEntries(f.formatToParts(d).map((p) => [p.type, p.value]));
   return { y: +o.year, m: +o.month, d: +o.day, time: `${o.hour}:${o.minute}` };
 }
 
 const G_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-export function formatDate(input: Date | string | null | undefined, opts: { timeZone?: string; calendar?: Calendar; time?: boolean } = {}) {
+export function formatDate(
+  input: Date | string | null | undefined,
+  opts: { timeZone?: string; calendar?: Calendar; time?: boolean } = {},
+) {
   if (!input) return "";
   const d = typeof input === "string" ? new Date(input) : input;
   const tz = opts.timeZone || "Africa/Addis_Ababa";

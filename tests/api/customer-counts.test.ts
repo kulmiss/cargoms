@@ -61,19 +61,28 @@ describe("customer pages (Next and Previous)", () => {
 
   it("sort by name works on the server, across pages", async () => {
     const owner = await login(PHONES.owner);
-    const p1 = (await call(owner, "GET", "/customers?page=1&take=50&sort=name&order=asc")).data.customers.map((c: Customer) => c.name);
-    const p2 = (await call(owner, "GET", "/customers?page=2&take=50&sort=name&order=asc")).data.customers.map((c: Customer) => c.name);
+    const p1 = (await call(owner, "GET", "/customers?page=1&take=50&sort=name&order=asc")).data.customers.map(
+      (c: Customer) => c.name,
+    );
+    const p2 = (await call(owner, "GET", "/customers?page=2&take=50&sort=name&order=asc")).data.customers.map(
+      (c: Customer) => c.name,
+    );
     expect(p1.at(-1).localeCompare(p2[0], "en", { sensitivity: "base" })).toBeLessThanOrEqual(0);
     expect((await call(owner, "GET", "/customers?sort=password")).status).toBe(400);
   });
 
   it("a branch never gets another branch's customer, on any page", async () => {
     const secret = `Piassa Only ${Date.now()}`;
-    await mustSave(await login(PHONES.piassaCounter), { to: "Mekelle Center", extra: { sender: { phone: randomPhone(), name: secret } } });
+    await mustSave(await login(PHONES.piassaCounter), {
+      to: "Mekelle Center",
+      extra: { sender: { phone: randomPhone(), name: secret } },
+    });
     const bole = await login(PHONES.boleManager);
     const first = (await call(bole, "GET", "/customers?take=100")).data;
     for (let page = 1; page <= first.pages; page++) {
-      const names = (await call(bole, "GET", `/customers?page=${page}&take=100`)).data.customers.map((c: Customer) => c.name);
+      const names = (await call(bole, "GET", `/customers?page=${page}&take=100`)).data.customers.map(
+        (c: Customer) => c.name,
+      );
       expect(names).not.toContain(secret);
     }
   });

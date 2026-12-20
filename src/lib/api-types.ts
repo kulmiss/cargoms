@@ -15,7 +15,9 @@ export type Jsonify<T> = T extends { toJSON(): infer J }
         : T;
 
 /** A route handler from route() in src/lib/api.ts. `__out` is never set: it only carries the type of the answer. */
-export type Handler<T> = ((req: Request, ctx: { params: Promise<Record<string, string>> }) => Promise<Response>) & { readonly __out?: T };
+export type Handler<T> = ((req: Request, ctx: { params: Promise<Record<string, string>> }) => Promise<Response>) & {
+  readonly __out?: T;
+};
 
 /**
  * The JSON answer of a route, as the screen gets it.
@@ -23,5 +25,6 @@ export type Handler<T> = ((req: Request, ctx: { params: Promise<Record<string, s
  * A handler that returns nothing sends { ok: true }.
  */
 export type ApiData<H> = H extends { __out?: infer T }
-  ? Jsonify<Exclude<T, Response | undefined | void>> | ([Extract<T, undefined | void>] extends [never] ? never : { ok: true })
+  ? | Jsonify<Exclude<T, Response | undefined | void>>
+    | ([Extract<T, undefined | void>] extends [never] ? never : { ok: true })
   : never;

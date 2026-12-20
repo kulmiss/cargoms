@@ -15,16 +15,34 @@ export const GET = route({ perm: "messages.view", feature: "messages" }, async (
   const s = q.get("q")?.trim();
   if (s) {
     // Speed: find the items by code first (small, indexed), instead of joining every message to its item.
-    const codes = await db.shipment.findMany({ where: { code: { contains: s.toUpperCase() } }, select: { id: true }, take: 500 });
+    const codes = await db.shipment.findMany({
+      where: { code: { contains: s.toUpperCase() } },
+      select: { id: true },
+      take: 500,
+    });
     const digits = searchDigits(s);
-    where.OR = [...(digits.length >= 3 ? [{ to: { contains: digits } }] : []), { shipmentId: { in: codes.map((c) => c.id) } }];
+    where.OR = [
+      ...(digits.length >= 3 ? [{ to: { contains: digits } }] : []),
+      { shipmentId: { in: codes.map((c) => c.id) } },
+    ];
   }
   where.AND = and;
   const page = Math.min(1_000_000, Math.max(1, Math.floor(Number(q.get("page"))) || 1)); // a giant page number must not crash
   const take = Math.min(100, Math.max(1, Math.floor(Number(q.get("take"))) || 50));
   const [rows, total] = await Promise.all([
-    db.messageLog.findMany({ where, orderBy: { createdAt: "desc" }, skip: (page - 1) * take, take, include: { shipment: { select: { id: true, code: true } } } }),
+    db.messageLog.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * take,
+      take,
+      include: { shipment: { select: { id: true, code: true } } },
+    }),
     db.messageLog.count({ where }),
   ]);
-  return { messages: rows.map((m) => ({ ...m, cost: m.cost == null ? null : toNum(m.cost) })), total, pages: Math.ceil(total / take), page };
+  return {
+    messages: rows.map((m) => ({ ...m, cost: m.cost == null ? null : toNum(m.cost) })),
+    total,
+    pages: Math.ceil(total / take),
+    page,
+  };
 });

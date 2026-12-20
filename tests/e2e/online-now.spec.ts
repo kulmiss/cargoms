@@ -13,7 +13,13 @@ async function newWorker(name: string) {
   const sa = await login(PHONES.superAdmin);
   const roleId = (await call(sa, "GET", "/roles")).data.roles.find((r: Role) => r.key === "counter_worker").id;
   const phone = "09" + String(Date.now()).slice(-8);
-  const r = await call(sa, "POST", "/users", { name: `${name} ${phone.slice(-4)}`, phone, password: "right-pass", roleId, branchId: (await branch("Bole")).id });
+  const r = await call(sa, "POST", "/users", {
+    name: `${name} ${phone.slice(-4)}`,
+    phone,
+    password: "right-pass",
+    roleId,
+    branchId: (await branch("Bole")).id,
+  });
   if (r.status !== 200) throw new Error(JSON.stringify(r.data));
   return { name: r.data.user.name as string, phone };
 }
@@ -30,7 +36,8 @@ test("owner sees who is online, and the list updates by itself without blinking 
   await owner.evaluate(() => {
     (window as unknown as Blinks).__blinks = 0;
     new MutationObserver(() => {
-      if (document.querySelector("main .animate-pulse") || document.body.innerText.includes("Nobody is logged in")) (window as unknown as Blinks).__blinks++;
+      if (document.querySelector("main .animate-pulse") || document.body.innerText.includes("Nobody is logged in"))
+        (window as unknown as Blinks).__blinks++;
     }).observe(document.body, { childList: true, subtree: true, characterData: true });
   });
   const scrollBefore = await owner.evaluate(() => window.scrollY);
@@ -54,7 +61,10 @@ test("owner logs a worker out of one device from Online now", async ({ browser }
   const worker = await loginAs(browser, w.phone, "right-pass");
   const owner = await loginAs(browser, "0911000001");
   await owner.goto("/workers/online");
-  const row = owner.locator("tr", { hasText: w.name }).filter({ has: owner.getByRole("button", { name: "Log out" }) }).first();
+  const row = owner
+    .locator("tr", { hasText: w.name })
+    .filter({ has: owner.getByRole("button", { name: "Log out" }) })
+    .first();
   await row.getByRole("button", { name: "Log out" }).click();
   await owner.getByRole("button", { name: "Yes, log out" }).click();
   await expect(owner.getByText("is logged out of this device")).toBeVisible();

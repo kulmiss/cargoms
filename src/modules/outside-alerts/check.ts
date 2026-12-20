@@ -36,11 +36,20 @@ async function collectFacts(): Promise<Facts> {
     const [sent, failed, stuck] = await Promise.all([
       db.messageLog.count({ where: { status: "SENT", sentAt: { gte: since } } }),
       db.messageLog.count({ where: { status: "FAILED", createdAt: { gte: since } } }),
-      db.messageLog.count({ where: { status: { in: ["WAITING", "SENDING"] }, createdAt: { lt: new Date(Date.now() - 10 * 60_000), gte: new Date(Date.now() - 24 * 36e5) } } }),
+      db.messageLog.count({
+        where: {
+          status: { in: ["WAITING", "SENDING"] },
+          createdAt: { lt: new Date(Date.now() - 10 * 60_000), gte: new Date(Date.now() - 24 * 36e5) },
+        },
+      }),
     ]);
     f.messages = { sent, failed, stuck };
   }
-  const last = await db.healthCheck.findFirst({ where: { at: { gte: new Date(Date.now() - 10 * 60_000) } }, orderBy: { at: "desc" }, select: { errors: true } });
+  const last = await db.healthCheck.findFirst({
+    where: { at: { gte: new Date(Date.now() - 10 * 60_000) } },
+    orderBy: { at: "desc" },
+    select: { errors: true },
+  });
   f.errors = last?.errors ?? 0;
   return f;
 }
@@ -68,7 +77,16 @@ export async function outsideCheck(facts?: Facts) {
     // The bell alert also stops repeats (it is saved, so it works after a restart too).
     // When the database is down the bell cannot be saved, so we use the memory only.
     const isNew = f.dbOk
-      ? await addAlert({ type: "health", level: "danger", permission: "watchdog.view", key: `outside:${p.key}`, onceHours: REPEAT_HOURS, title: p.title, body: p.help, link: "/watchdog" })
+      ? await addAlert({
+          type: "health",
+          level: "danger",
+          permission: "watchdog.view",
+          key: `outside:${p.key}`,
+          onceHours: REPEAT_HOURS,
+          title: p.title,
+          body: p.help,
+          link: "/watchdog",
+        })
       : !open.has(p.key);
     open.set(p.key, p);
     if (isNew && telegramReady()) {
@@ -88,12 +106,15 @@ export async function outsideCheck(facts?: Facts) {
   }
   // Heartbeat: only when the app AND the database work. If it stops, the outside checker warns you.
   const hb = process.env.HEARTBEAT_URL;
-  if (hb && f.dbOk) await fetch(hb, { signal: AbortSignal.timeout(10_000) }).catch(() => console.error("Heartbeat could not be sent"));
+  if (hb && f.dbOk)
+    await fetch(hb, { signal: AbortSignal.timeout(10_000) }).catch(() => console.error("Heartbeat could not be sent"));
   return problems.length ? `${problems.map((p) => p.key).join(", ")}${sent ? `, ${sent} Telegram` : ""}` : "all good";
 }
 
 /** Owner presses "Send a test alert" on the Watchdog page. */
 export async function sendTestAlert() {
   const name = await siteName();
-  return sendTelegram(`✅ ${name}: this is a test. Alerts work. You will get a message here when the server, the database, SMS or the backup stops working.`);
+  return sendTelegram(
+    `✅ ${name}: this is a test. Alerts work. You will get a message here when the server, the database, SMS or the backup stops working.`,
+  );
 }

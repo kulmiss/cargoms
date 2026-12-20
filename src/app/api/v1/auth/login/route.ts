@@ -13,14 +13,18 @@ import { countWrong, finishLogin, knownPlace, needsTwoStep, startTicket, WRONG_L
 let dummyHash: Promise<string> | null = null;
 const getDummyHash = () => (dummyHash ??= hashPassword(randomBytes(16).toString("hex")));
 
-const Schema = z.object({ phone: z.string().min(4, "Please type your phone number."), password: z.string().min(1, "Please type your password.") });
+const Schema = z.object({
+  phone: z.string().min(4, "Please type your phone number."),
+  password: z.string().min(1, "Please type your password."),
+});
 
 export const POST = route({ public: true }, async ({ req }) => {
   const { phone, password } = await body(req, Schema);
   const ip = clientIp(req);
   const user = await findUserByPhone(phone);
   // A place that is guessing many phone numbers: new people there wait. Workers who logged in here before still get in.
-  if (ipBlocked(ip) && !(user && (await knownPlace(user.id, ip)))) fail(429, `Too many wrong passwords from this place. Please wait ${PLACE_MINUTES} minutes and try again.`);
+  if (ipBlocked(ip) && !(user && (await knownPlace(user.id, ip))))
+    fail(429, `Too many wrong passwords from this place. Please wait ${PLACE_MINUTES} minutes and try again.`);
   // Unknown phone or turned-off account: same answer and same time as a wrong password,
   // so nobody can find out which phone numbers have an account.
   if (!user || !user.active) {
@@ -32,7 +36,11 @@ export const POST = route({ public: true }, async ({ req }) => {
   const u = user!;
   const limits = (await getSettings()).loginLimits;
   const left = lockMinutesLeft(u.lockedAt, limits.lockMinutes);
-  if (left > 0) fail(423, `This account is locked after ${limits.wrongPasswords} wrong passwords. Try again in ${timeText(left)}, or ask your branch manager to unlock it.`);
+  if (left > 0)
+    fail(
+      423,
+      `This account is locked after ${limits.wrongPasswords} wrong passwords. Try again in ${timeText(left)}, or ask your branch manager to unlock it.`,
+    );
   // An old lock is over: start counting again.
   if (u.lockedAt) await db.user.update({ where: { id: u.id }, data: { lockedAt: null, failedLogins: 0 } });
   const ok = await checkPassword(password, u.passwordHash);

@@ -35,7 +35,10 @@ export default function ReportsPage() {
 
   const pickRange = (v: string) => {
     setRange(v);
-    if (v !== "custom") { setFrom(ymd(new Date(Date.now() - (Number(v) - 1) * 864e5))); setTo(ymd(new Date())); }
+    if (v !== "custom") {
+      setFrom(ymd(new Date(Date.now() - (Number(v) - 1) * 864e5)));
+      setTo(ymd(new Date()));
+    }
   };
   const qs = new URLSearchParams({ from, to, ...(branchId ? { branchId } : {}) }).toString();
   const tabs = [
@@ -49,19 +52,51 @@ export default function ReportsPage() {
       <div className="card mb-4 grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
         <Field label="Dates">
           <Select value={range} onChange={(e) => pickRange(e.target.value)}>
-            {RANGES.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
+            {RANGES.map((r) => (
+              <option key={r.key} value={r.key}>
+                {r.label}
+              </option>
+            ))}
           </Select>
         </Field>
-        <Field label="From"><Input type="date" value={from} max={to} onChange={(e) => { setRange("custom"); setFrom(e.target.value); }} /></Field>
-        <Field label="To"><Input type="date" value={to} min={from} onChange={(e) => { setRange("custom"); setTo(e.target.value); }} /></Field>
+        <Field label="From">
+          <Input
+            type="date"
+            value={from}
+            max={to}
+            onChange={(e) => {
+              setRange("custom");
+              setFrom(e.target.value);
+            }}
+          />
+        </Field>
+        <Field label="To">
+          <Input
+            type="date"
+            value={to}
+            min={from}
+            onChange={(e) => {
+              setRange("custom");
+              setTo(e.target.value);
+            }}
+          />
+        </Field>
         {user.allBranches ? (
           <Field label="Branch">
             <Select value={branchId} onChange={(e) => setBranchId(e.target.value)}>
               <option value="">All branches</option>
-              {(br?.branches ?? []).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+              {(br?.branches ?? []).map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
             </Select>
           </Field>
-        ) : <Field label="Branch"><Input value={user.branchName ?? ""} disabled /></Field>}
+        ) : (
+          <Field label="Branch">
+            <Input value={user.branchName ?? ""} disabled />
+          </Field>
+        )}
       </div>
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
       {tab === "smart" ? <Smart qs={qs} /> : <Table type={tab} qs={qs} canExport={can("reports.export")} />}
@@ -70,33 +105,75 @@ export default function ReportsPage() {
 }
 
 function Table({ type, qs, canExport }: { type: string; qs: string; canExport: boolean }) {
-  const { data, isLoading } = useSWR<ApiData<typeof ReportsOneGet>>(`/reports/${type}?${qs}`, fetcher, { keepPreviousData: true });
+  const { data, isLoading } = useSWR<ApiData<typeof ReportsOneGet>>(`/reports/${type}?${qs}`, fetcher, {
+    keepPreviousData: true,
+  });
   const url = (f: string) => `/api/v1/reports/${type}?${qs}&format=${f}`;
-  const fmt = (v: ReportValue, t?: string) => (v == null || v === "" ? "" : t === "money" ? Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : t === "number" ? Number(v).toLocaleString("en-US") : String(v));
-  if (!data && isLoading) return <div className="card"><Skeleton rows={8} /></div>;
+  const fmt = (v: ReportValue, t?: string) =>
+    v == null || v === ""
+      ? ""
+      : t === "money"
+        ? Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+        : t === "number"
+          ? Number(v).toLocaleString("en-US")
+          : String(v);
+  if (!data && isLoading)
+    return (
+      <div className="card">
+        <Skeleton rows={8} />
+      </div>
+    );
   if (!data) return null;
   return (
     <div className="card overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 p-3 dark:border-slate-800">
-        <div className="text-sm text-slate-500">{data.note} <span className="whitespace-nowrap">({data.from} to {data.to})</span></div>
+        <div className="text-sm text-slate-500">
+          {data.note}{" "}
+          <span className="whitespace-nowrap">
+            ({data.from} to {data.to})
+          </span>
+        </div>
         {canExport && (
           <div className="flex gap-2">
-            <a href={url("xlsx")}><Button variant="secondary" size="sm" icon={<FileSpreadsheet className="h-4 w-4" />}>Excel</Button></a>
-            <a href={url("pdf")}><Button variant="secondary" size="sm" icon={<Download className="h-4 w-4" />}>PDF</Button></a>
+            <a href={url("xlsx")}>
+              <Button variant="secondary" size="sm" icon={<FileSpreadsheet className="h-4 w-4" />}>
+                Excel
+              </Button>
+            </a>
+            <a href={url("pdf")}>
+              <Button variant="secondary" size="sm" icon={<Download className="h-4 w-4" />}>
+                PDF
+              </Button>
+            </a>
           </div>
         )}
       </div>
-      {!data.rows.length ? <Empty title="No data" text="There is nothing for these dates. Try other dates." /> : (
+      {!data.rows.length ? (
+        <Empty title="No data" text="There is nothing for these dates. Try other dates." />
+      ) : (
         <div className="max-h-[65vh] overflow-auto">
           <table className="w-full">
             <thead className="sticky top-0 bg-slate-50 dark:bg-slate-900">
-              <tr>{data.columns.map((c) => <th key={c.key} className={clsx("th whitespace-nowrap", c.type && "text-right")}>{c.label}</th>)}</tr>
+              <tr>
+                {data.columns.map((c) => (
+                  <th key={c.key} className={clsx("th whitespace-nowrap", c.type && "text-right")}>
+                    {c.label}
+                  </th>
+                ))}
+              </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {data.rows.map((r, i: number) => (
                 <tr key={i} className={clsx(r._total && "bg-slate-50 font-semibold dark:bg-slate-800/60")}>
                   {data.columns.map((c, j: number) => (
-                    <td key={c.key} className={clsx("td whitespace-nowrap", c.type && "text-right tabular-nums", c.key === "profit" && Number(r[c.key]) < 0 && "text-red-600")}>
+                    <td
+                      key={c.key}
+                      className={clsx(
+                        "td whitespace-nowrap",
+                        c.type && "text-right tabular-nums",
+                        c.key === "profit" && Number(r[c.key]) < 0 && "text-red-600",
+                      )}
+                    >
                       {r._total && j === 0 ? "Total" : fmt(r[c.key], c.type)}
                     </td>
                   ))}
@@ -112,21 +189,41 @@ function Table({ type, qs, canExport }: { type: string; qs: string; canExport: b
 
 function Smart({ qs }: { qs: string }) {
   const { data } = useSWR<ApiData<typeof ReportsSmartGet>>(`/reports/smart?${qs}`, fetcher, { keepPreviousData: true });
-  if (!data) return <div className="card"><Skeleton rows={8} /></div>;
+  if (!data)
+    return (
+      <div className="card">
+        <Skeleton rows={8} />
+      </div>
+    );
   const maxRoute = Math.max(1, ...data.routes.map((r) => r.count));
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <div className="card p-4 lg:col-span-2">
-        <h3 className="mb-2 flex items-center gap-2 font-semibold"><Lightbulb className="h-4 w-4 text-amber-500" /> What we see</h3>
-        {data.tips.length ? <ul className="list-disc space-y-1 pl-5 text-sm">{data.tips.map((t: string) => <li key={t}>{t}</li>)}</ul> : <p className="text-sm text-slate-500">Not enough data yet.</p>}
+        <h3 className="mb-2 flex items-center gap-2 font-semibold">
+          <Lightbulb className="h-4 w-4 text-amber-500" /> What we see
+        </h3>
+        {data.tips.length ? (
+          <ul className="list-disc space-y-1 pl-5 text-sm">
+            {data.tips.map((t: string) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-slate-500">Not enough data yet.</p>
+        )}
       </div>
       <div className="card p-4">
         <h3 className="mb-3 font-semibold">Busiest routes</h3>
         <div className="space-y-2">
           {data.routes.map((r) => (
             <div key={r.route} className="text-sm">
-              <div className="flex justify-between"><span>{r.route}</span><span className="tabular-nums text-slate-500">{r.count} items</span></div>
-              <div className="mt-1 h-2 rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-2 rounded-full bg-brand" style={{ width: `${(r.count / maxRoute) * 100}%` }} /></div>
+              <div className="flex justify-between">
+                <span>{r.route}</span>
+                <span className="tabular-nums text-slate-500">{r.count} items</span>
+              </div>
+              <div className="mt-1 h-2 rounded-full bg-slate-100 dark:bg-slate-800">
+                <div className="h-2 rounded-full bg-brand" style={{ width: `${(r.count / maxRoute) * 100}%` }} />
+              </div>
             </div>
           ))}
           {!data.routes.length && <p className="text-sm text-slate-500">No items in these dates.</p>}
@@ -140,7 +237,14 @@ function Smart({ qs }: { qs: string }) {
             {data.slow.map((s, i: number) => (
               <tr key={s.branch}>
                 <td className="py-1.5">{s.branch}</td>
-                <td className={clsx("py-1.5 text-right tabular-nums", i === 0 && "font-semibold text-amber-700 dark:text-amber-500")}>{s.hours < 48 ? `${Math.round(s.hours)} hours` : `${Math.round(s.hours / 24)} days`}</td>
+                <td
+                  className={clsx(
+                    "py-1.5 text-right tabular-nums",
+                    i === 0 && "font-semibold text-amber-700 dark:text-amber-500",
+                  )}
+                >
+                  {s.hours < 48 ? `${Math.round(s.hours)} hours` : `${Math.round(s.hours / 24)} days`}
+                </td>
                 <td className="py-1.5 text-right text-xs text-slate-500">{s.count} items</td>
               </tr>
             ))}

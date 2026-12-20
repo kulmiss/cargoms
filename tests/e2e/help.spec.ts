@@ -4,9 +4,24 @@ import { loginAs } from "./helpers";
 test.setTimeout(90_000);
 
 const CASES = [
-  { who: "counter worker", phone: "0911000011", sees: ["Save a new shipment", "Give the boxes to the receiver"], notSees: ["Prices", "Daily money check", "My trips"] },
-  { who: "branch manager", phone: "0911000010", sees: ["Make a flight batch", "Daily money check"], notSees: ["Prices", "Settings", "My trips"] },
-  { who: "driver", phone: "0911000060", sees: ["My trips", "Scanning at the airport"], notSees: ["Save a new shipment", "Daily money check", "Prices"] },
+  {
+    who: "counter worker",
+    phone: "0911000011",
+    sees: ["Save a new shipment", "Give the boxes to the receiver"],
+    notSees: ["Prices", "Daily money check", "My trips"],
+  },
+  {
+    who: "branch manager",
+    phone: "0911000010",
+    sees: ["Make a flight batch", "Daily money check"],
+    notSees: ["Prices", "Settings", "My trips"],
+  },
+  {
+    who: "driver",
+    phone: "0911000060",
+    sees: ["My trips", "Scanning at the airport"],
+    notSees: ["Save a new shipment", "Daily money check", "Prices"],
+  },
 ];
 
 for (const c of CASES) {

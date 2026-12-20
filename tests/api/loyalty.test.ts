@@ -15,10 +15,21 @@ async function setLoyalty(v: unknown) {
   const o = await login(PHONES.owner);
   return call(o, "PATCH", "/settings", { loyalty: v });
 }
-const lookup = async (token: string, phone: string) => (await call(token, "GET", `/customers/lookup?role=sender&phone=${encodeURIComponent(phone)}&branchId=${(await branch("Bole")).id}`)).data;
+const lookup = async (token: string, phone: string) =>
+  (
+    await call(
+      token,
+      "GET",
+      `/customers/lookup?role=sender&phone=${encodeURIComponent(phone)}&branchId=${(await branch("Bole")).id}`,
+    )
+  ).data;
 const send = (token: string, phone: string, loyalty?: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
   saveItem(token, { extra: { sender: { phone, name: "Loyal Customer" }, ...(loyalty ? { loyalty } : {}), ...extra } });
-const customerOf = (phone: string) => testDb.customer.findFirst({ where: { phone: { endsWith: phone.slice(1) } }, select: { loyaltyCount: true, loyaltyUsed: true } });
+const customerOf = (phone: string) =>
+  testDb.customer.findFirst({
+    where: { phone: { endsWith: phone.slice(1) } },
+    select: { loyaltyCount: true, loyaltyUsed: true },
+  });
 
 describe("loyalty rewards", () => {
   beforeAll(async () => {
@@ -54,7 +65,10 @@ describe("loyalty rewards", () => {
     // Levels are kept sorted.
     expect((await setLoyalty({ ...ON, levels: [LEVELS[1], LEVELS[0]] })).status).toBe(200);
     const o = await login(PHONES.owner);
-    expect((await call(o, "GET", "/settings")).data.settings.loyalty.levels.map((l: LoyaltyLevel) => l.name)).toEqual(["Bronze", "Silver"]);
+    expect((await call(o, "GET", "/settings")).data.settings.loyalty.levels.map((l: LoyaltyLevel) => l.name)).toEqual([
+      "Bronze",
+      "Silver",
+    ]);
   });
 
   it("every 3rd shipment gets the discount; the worker sees the count and the next reward", async () => {
@@ -68,7 +82,13 @@ describe("loyalty rewards", () => {
       expect(r.data.loyalty).toMatchObject({ no: i, percent: 0, discount: 0 });
     }
     info = (await lookup(c, phone)).loyalty;
-    expect(info).toMatchObject({ count: 2, no: 3, ready: true, percent: 10, level: { name: "Bronze", color: "bronze" } });
+    expect(info).toMatchObject({
+      count: 2,
+      no: 3,
+      ready: true,
+      percent: 10,
+      level: { name: "Bronze", color: "bronze" },
+    });
     // The customers list shows the green "10% off" badge too.
     const o = await login(PHONES.owner);
     const row = (await call(o, "GET", `/customers?q=${phone.slice(1)}`)).data.customers[0];
@@ -103,14 +123,21 @@ describe("loyalty rewards", () => {
     const phone = randomPhone();
     await send(c, phone, { expectPercent: 0 });
     await send(c, phone, { expectPercent: 0 });
-    expect((await send(c, phone, { expectPercent: 10, remove: true, removeReason: "customer said no" })).status).toBe(403);
+    expect((await send(c, phone, { expectPercent: 10, remove: true, removeReason: "customer said no" })).status).toBe(
+      403,
+    );
     expect((await send(m, phone, { expectPercent: 10, remove: true })).status).toBe(400);
     expect((await send(m, phone, { expectPercent: 10, remove: true, removeReason: "x" })).status).toBe(400);
     expect(await customerOf(phone)).toEqual({ loyaltyCount: 2, loyaltyUsed: 0 }); // refused saves do not count
     const r = await send(m, phone, { expectPercent: 10, remove: true, removeReason: "Paid by company" });
     expect(r.status).toBe(200);
     const sh = await shipment(r.data.shipment.id);
-    expect(sh).toMatchObject({ loyaltyNo: 3, loyaltyDiscount: 0, loyaltyUsed: false, loyaltyRemoved: "Paid by company" });
+    expect(sh).toMatchObject({
+      loyaltyNo: 3,
+      loyaltyDiscount: 0,
+      loyaltyUsed: false,
+      loyaltyRemoved: "Paid by company",
+    });
     expect(sh.total).toBe(sh.subtotal);
     // The 4th gets it now.
     expect((await lookup(c, phone)).loyalty).toMatchObject({ no: 4, ready: true, percent: 10 });
@@ -131,16 +158,23 @@ describe("loyalty rewards", () => {
     await send(c, phone, { expectPercent: 0 });
     const third = await send(c, phone, { expectPercent: 10 });
     expect(await customerOf(phone)).toEqual({ loyaltyCount: 3, loyaltyUsed: 1 });
-    expect((await call(m, "POST", `/shipments/${third.data.shipment.id}/cancel`, { reason: "customer changed mind" })).status).toBe(200);
+    expect(
+      (await call(m, "POST", `/shipments/${third.data.shipment.id}/cancel`, { reason: "customer changed mind" }))
+        .status,
+    ).toBe(200);
     expect(await customerOf(phone)).toEqual({ loyaltyCount: 2, loyaltyUsed: 0 });
     // Cancel again: nothing changes.
-    expect((await call(m, "POST", `/shipments/${third.data.shipment.id}/cancel`, { reason: "again" })).status).not.toBe(200);
+    expect((await call(m, "POST", `/shipments/${third.data.shipment.id}/cancel`, { reason: "again" })).status).not.toBe(
+      200,
+    );
     expect(await customerOf(phone)).toEqual({ loyaltyCount: 2, loyaltyUsed: 0 });
     // The next one is the 3rd again and gets the reward.
     expect((await send(c, phone, { expectPercent: 10 })).data.loyalty).toMatchObject({ no: 3, percent: 10 });
     // Cancel a normal (old) one: no second reward for the same 3rd.
     const fourth = await send(c, phone, { expectPercent: 0 });
-    expect((await call(m, "POST", `/shipments/${fourth.data.shipment.id}/cancel`, { reason: "wrong item" })).status).toBe(200);
+    expect(
+      (await call(m, "POST", `/shipments/${fourth.data.shipment.id}/cancel`, { reason: "wrong item" })).status,
+    ).toBe(200);
     expect(await customerOf(phone)).toEqual({ loyaltyCount: 3, loyaltyUsed: 1 });
     expect((await lookup(c, phone)).loyalty).toMatchObject({ no: 4, ready: false });
   });
@@ -169,7 +203,12 @@ describe("loyalty rewards", () => {
     await send(c, phone, { expectPercent: 0 });
     await send(c, phone, { expectPercent: 0 });
     // 6th: 20% off. A discount of 90% of the price is too much now.
-    const tooMuch = await send(m, phone, { expectPercent: 20 }, { discount: Math.round(price * 0.9), discountReason: "friend" });
+    const tooMuch = await send(
+      m,
+      phone,
+      { expectPercent: 20 },
+      { discount: Math.round(price * 0.9), discountReason: "friend" },
+    );
     expect(tooMuch.status).toBe(400);
     expect(tooMuch.data.error).toMatch(/together/);
     expect(await customerOf(phone)).toEqual({ loyaltyCount: 5, loyaltyUsed: 1 });
@@ -184,7 +223,10 @@ describe("loyalty rewards", () => {
     const phone = randomPhone();
     await send(c, phone, { expectPercent: 0 });
     await send(c, phone, { expectPercent: 0 });
-    const r = await saveItem(c, { payer: "RECEIVER", extra: { sender: { phone, name: "Loyal Customer" }, loyalty: { expectPercent: 10 } } });
+    const r = await saveItem(c, {
+      payer: "RECEIVER",
+      extra: { sender: { phone, name: "Loyal Customer" }, loyalty: { expectPercent: 10 } },
+    });
     expect(r.status).toBe(200);
     const sh = await shipment(r.data.shipment.id);
     expect(sh.loyaltyDiscount).toBeGreaterThan(0);
@@ -196,12 +238,20 @@ describe("loyalty rewards", () => {
     const o = await login(PHONES.owner);
     const rep = await call(o, "GET", "/reports/loyalty");
     expect(rep.status).toBe(200);
-    expect(rep.data.rows.some((r: ReportRow) => r.percent === "0% (removed)" && /Paid by company/.test(String(r.why)))).toBe(true);
+    expect(
+      rep.data.rows.some((r: ReportRow) => r.percent === "0% (removed)" && /Paid by company/.test(String(r.why))),
+    ).toBe(true);
     expect(rep.data.rows.some((r: ReportRow) => !r._total && Number(r.discount) > 0)).toBe(true);
     expect(rep.data.rows.filter((r: ReportRow) => r._total).length).toBeGreaterThan(0);
-    const xlsx = await fetch(`${process.env.TEST_BASE_URL ?? "http://localhost:3100"}/api/v1/reports/loyalty?format=xlsx`, { headers: { authorization: `Bearer ${o}` } });
+    const xlsx = await fetch(
+      `${process.env.TEST_BASE_URL ?? "http://localhost:3100"}/api/v1/reports/loyalty?format=xlsx`,
+      { headers: { authorization: `Bearer ${o}` } },
+    );
     expect(xlsx.status).toBe(200);
-    const pdf = await fetch(`${process.env.TEST_BASE_URL ?? "http://localhost:3100"}/api/v1/reports/loyalty?format=pdf`, { headers: { authorization: `Bearer ${o}` } });
+    const pdf = await fetch(
+      `${process.env.TEST_BASE_URL ?? "http://localhost:3100"}/api/v1/reports/loyalty?format=pdf`,
+      { headers: { authorization: `Bearer ${o}` } },
+    );
     expect(pdf.status).toBe(200);
     // A branch manager sees only their branch.
     const m = await login(PHONES.direManager);
@@ -235,7 +285,9 @@ describe("loyalty rewards", () => {
       expect(await customerOf(phone)).toEqual({ loyaltyCount: 2, loyaltyUsed: 0 });
       // Cancelling a shipment that was not counted changes nothing.
       const m = await login(PHONES.boleManager);
-      expect((await call(m, "POST", `/shipments/${r.data.shipment.id}/cancel`, { reason: "not counted" })).status).toBe(200);
+      expect((await call(m, "POST", `/shipments/${r.data.shipment.id}/cancel`, { reason: "not counted" })).status).toBe(
+        200,
+      );
       expect(await customerOf(phone)).toEqual({ loyaltyCount: 2, loyaltyUsed: 0 });
     } finally {
       expect((await setLoyalty(ON)).status).toBe(200);

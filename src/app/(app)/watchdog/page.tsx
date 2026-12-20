@@ -2,13 +2,34 @@
 import { useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
-import { Activity, AlertTriangle, BellRing, Clock, Database, HardDrive, MessageSquareWarning, ShieldAlert, Timer } from "lucide-react";
+import {
+  Activity,
+  AlertTriangle,
+  BellRing,
+  Clock,
+  Database,
+  HardDrive,
+  MessageSquareWarning,
+  ShieldAlert,
+  Timer,
+} from "lucide-react";
 import { api, fetcher, errorText } from "@/lib/client";
 import type { ApiData } from "@/lib/api-types";
 import type { GET } from "@/app/api/v1/watchdog/route";
 import { useApp } from "@/components/app-context";
 import { BarChart } from "@/components/charts";
-import { Badge, Button, Empty, PageHeader, Skeleton, Stat, Tabs, clsx, useToast, type BadgeColor } from "@/components/ui";
+import {
+  Badge,
+  Button,
+  Empty,
+  PageHeader,
+  Skeleton,
+  Stat,
+  Tabs,
+  clsx,
+  useToast,
+  type BadgeColor,
+} from "@/components/ui";
 
 const TYPES: Record<string, { label: string; color: BadgeColor }> = {
   watchdog: { label: "Strange activity", color: "amber" },
@@ -35,32 +56,76 @@ export default function WatchdogPage() {
   const [tab, setTab] = useState<"activity" | "health">("activity");
   const [type, setType] = useState("");
   const { data } = useSWR<ApiData<typeof GET>>("/watchdog", fetcher, { refreshInterval: 30000 });
-  if (!data) return <div><PageHeader title="Watchdog" /><div className="card"><Skeleton rows={8} /></div></div>;
+  if (!data)
+    return (
+      <div>
+        <PageHeader title="Watchdog" />
+        <div className="card">
+          <Skeleton rows={8} />
+        </div>
+      </div>
+    );
   const h = data.health;
   const alerts = data.alerts.filter((a) => !type || a.type === type);
   const counts = data.alerts.reduce((m: Record<string, number>, a) => ((m[a.type] = (m[a.type] ?? 0) + 1), m), {});
 
   return (
     <div>
-      <PageHeader title="Watchdog" sub="It watches the system for you: strange activity, money problems, late items and system health." />
-      <Tabs tabs={[{ key: "activity", label: `Strange activity (${data.alerts.length})` }, { key: "health", label: "System health" }]} value={tab} onChange={setTab} />
+      <PageHeader
+        title="Watchdog"
+        sub="It watches the system for you: strange activity, money problems, late items and system health."
+      />
+      <Tabs
+        tabs={[
+          { key: "activity", label: `Strange activity (${data.alerts.length})` },
+          { key: "health", label: "System health" },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
 
       {tab === "activity" ? (
         <div>
           <div className="mb-3 flex flex-wrap gap-2">
-            <button onClick={() => setType("")} className={clsx("rounded-full border px-3 py-1 text-sm", !type ? "border-brand bg-brand text-white" : "border-slate-200 dark:border-slate-700")}>All</button>
+            <button
+              onClick={() => setType("")}
+              className={clsx(
+                "rounded-full border px-3 py-1 text-sm",
+                !type ? "border-brand bg-brand text-white" : "border-slate-200 dark:border-slate-700",
+              )}
+            >
+              All
+            </button>
             {Object.entries(TYPES).map(([k, v]) => (
-              <button key={k} onClick={() => setType(k)} className={clsx("rounded-full border px-3 py-1 text-sm", type === k ? "border-brand bg-brand text-white" : "border-slate-200 dark:border-slate-700")}>
+              <button
+                key={k}
+                onClick={() => setType(k)}
+                className={clsx(
+                  "rounded-full border px-3 py-1 text-sm",
+                  type === k ? "border-brand bg-brand text-white" : "border-slate-200 dark:border-slate-700",
+                )}
+              >
                 {v.label} ({counts[k] ?? 0})
               </button>
             ))}
           </div>
           <div className="card divide-y divide-slate-100 dark:divide-slate-800">
-            {!alerts.length && <Empty icon={<ShieldAlert className="h-6 w-6" />} title="All good" text="Nothing strange in the last 30 days." />}
+            {!alerts.length && (
+              <Empty
+                icon={<ShieldAlert className="h-6 w-6" />}
+                title="All good"
+                text="Nothing strange in the last 30 days."
+              />
+            )}
             {alerts.map((a) => {
               const inner = (
                 <div className="flex items-start gap-3 p-3">
-                  <AlertTriangle className={clsx("mt-0.5 h-4 w-4 shrink-0", a.level === "danger" ? "text-red-500" : a.level === "warn" ? "text-amber-500" : "text-slate-400")} />
+                  <AlertTriangle
+                    className={clsx(
+                      "mt-0.5 h-4 w-4 shrink-0",
+                      a.level === "danger" ? "text-red-500" : a.level === "warn" ? "text-amber-500" : "text-slate-400",
+                    )}
+                  />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">{a.title}</span>
@@ -71,45 +136,120 @@ export default function WatchdogPage() {
                   <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">{date(a.createdAt, true)}</span>
                 </div>
               );
-              return a.link ? <Link key={a.id} href={a.link} className="block hover:bg-slate-50 dark:hover:bg-slate-800/50">{inner}</Link> : <div key={a.id}>{inner}</div>;
+              return a.link ? (
+                <Link key={a.id} href={a.link} className="block hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                  {inner}
+                </Link>
+              ) : (
+                <div key={a.id}>{inner}</div>
+              );
             })}
           </div>
         </div>
       ) : (
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Stat label="Database answer time" value={`${h.dbMs} ms`} sub={h.dbMs < 100 ? "Fast" : h.dbMs < 500 ? "OK" : "Slow"} icon={<Database className="h-4 w-4" />} />
-            <Stat label="Average page time" value={`${h.avgMs} ms`} sub={`${h.requests} requests in the last minutes`} icon={<Timer className="h-4 w-4" />} />
-            <Stat label="Errors (last minutes)" value={<span className={h.errors ? "text-red-600" : ""}>{h.errors}</span>} icon={<AlertTriangle className="h-4 w-4" />} />
-            <Stat label="Running for" value={h.uptimeHours < 48 ? `${h.uptimeHours} hours` : `${Math.round(h.uptimeHours / 24)} days`} sub={`Memory: ${h.memoryMb} MB`} icon={<Clock className="h-4 w-4" />} />
+            <Stat
+              label="Database answer time"
+              value={`${h.dbMs} ms`}
+              sub={h.dbMs < 100 ? "Fast" : h.dbMs < 500 ? "OK" : "Slow"}
+              icon={<Database className="h-4 w-4" />}
+            />
+            <Stat
+              label="Average page time"
+              value={`${h.avgMs} ms`}
+              sub={`${h.requests} requests in the last minutes`}
+              icon={<Timer className="h-4 w-4" />}
+            />
+            <Stat
+              label="Errors (last minutes)"
+              value={<span className={h.errors ? "text-red-600" : ""}>{h.errors}</span>}
+              icon={<AlertTriangle className="h-4 w-4" />}
+            />
+            <Stat
+              label="Running for"
+              value={h.uptimeHours < 48 ? `${h.uptimeHours} hours` : `${Math.round(h.uptimeHours / 24)} days`}
+              sub={`Memory: ${h.memoryMb} MB`}
+              icon={<Clock className="h-4 w-4" />}
+            />
             <Stat label="Database size" value={h.dbSize} icon={<HardDrive className="h-4 w-4" />} />
-            {h.failedMessages !== null && <Stat label="Messages failed (24 hours)" value={<span className={h.failedMessages ? "text-amber-600" : ""}>{h.failedMessages}</span>} icon={<MessageSquareWarning className="h-4 w-4" />} />}
-            {h.messages && <Stat label="WhatsApp / SMS" value={<span className="text-base">{h.messages.WHATSAPP ? "WhatsApp ready" : "WhatsApp not set"} · {h.messages.SMS ? "SMS ready" : "SMS not set"}</span>} icon={<Activity className="h-4 w-4" />} />}
+            {h.failedMessages !== null && (
+              <Stat
+                label="Messages failed (24 hours)"
+                value={<span className={h.failedMessages ? "text-amber-600" : ""}>{h.failedMessages}</span>}
+                icon={<MessageSquareWarning className="h-4 w-4" />}
+              />
+            )}
+            {h.messages && (
+              <Stat
+                label="WhatsApp / SMS"
+                value={
+                  <span className="text-base">
+                    {h.messages.WHATSAPP ? "WhatsApp ready" : "WhatsApp not set"} ·{" "}
+                    {h.messages.SMS ? "SMS ready" : "SMS not set"}
+                  </span>
+                }
+                icon={<Activity className="h-4 w-4" />}
+              />
+            )}
           </div>
           <div className="card p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h3 className="mb-1 flex items-center gap-2 font-semibold"><BellRing className="h-4 w-4" /> Phone alerts</h3>
-                <p className="text-sm text-slate-500">You get a Telegram message when the database, SMS, the backup or the disk stops working, and again when it is fixed.</p>
+                <h3 className="mb-1 flex items-center gap-2 font-semibold">
+                  <BellRing className="h-4 w-4" /> Phone alerts
+                </h3>
+                <p className="text-sm text-slate-500">
+                  You get a Telegram message when the database, SMS, the backup or the disk stops working, and again
+                  when it is fixed.
+                </p>
                 <div className="mt-2 flex flex-wrap gap-2 text-sm">
-                  <Badge color={h.phoneAlerts?.telegram ? "green" : "amber"}>{h.phoneAlerts?.telegram ? "Telegram is set up" : "Telegram is not set up"}</Badge>
-                  <Badge color={h.phoneAlerts?.heartbeat ? "green" : "amber"}>{h.phoneAlerts?.heartbeat ? "Outside checker is set up" : "Outside checker is not set up"}</Badge>
+                  <Badge color={h.phoneAlerts?.telegram ? "green" : "amber"}>
+                    {h.phoneAlerts?.telegram ? "Telegram is set up" : "Telegram is not set up"}
+                  </Badge>
+                  <Badge color={h.phoneAlerts?.heartbeat ? "green" : "amber"}>
+                    {h.phoneAlerts?.heartbeat ? "Outside checker is set up" : "Outside checker is not set up"}
+                  </Badge>
                 </div>
-                {!(h.phoneAlerts?.telegram && h.phoneAlerts?.heartbeat) && <p className="mt-2 text-xs text-slate-500">Your IT person can set this up in 10 minutes. The steps are in docs/ALERTS.md.</p>}
+                {!(h.phoneAlerts?.telegram && h.phoneAlerts?.heartbeat) && (
+                  <p className="mt-2 text-xs text-slate-500">
+                    Your IT person can set this up in 10 minutes. The steps are in docs/ALERTS.md.
+                  </p>
+                )}
               </div>
               {can("settings.manage") && h.phoneAlerts?.telegram && (
-                <Button variant="secondary" loading={testing} onClick={async () => {
-                  setTesting(true);
-                  try { await api("/watchdog/test-alert", { method: "POST" }); toast.ok("Test alert sent. Look at Telegram on your phone."); } catch (e) { toast.error(errorText(e)); }
-                  setTesting(false);
-                }}>Send a test alert</Button>
+                <Button
+                  variant="secondary"
+                  loading={testing}
+                  onClick={async () => {
+                    setTesting(true);
+                    try {
+                      await api("/watchdog/test-alert", { method: "POST" });
+                      toast.ok("Test alert sent. Look at Telegram on your phone.");
+                    } catch (e) {
+                      toast.error(errorText(e));
+                    }
+                    setTesting(false);
+                  }}
+                >
+                  Send a test alert
+                </Button>
               )}
             </div>
           </div>
           <div className="card p-4">
             <h3 className="mb-1 font-semibold">Database answer time (last 24 hours)</h3>
             <p className="mb-3 text-xs text-slate-500">Checked every 5 minutes. Lower is better.</p>
-            {h.checks.length ? <BarChart labels={h.checks.map((c) => date(c.at, true))} values={h.checks.map((c) => c.dbMs)} format={(v) => `${v} ms`} height={120} /> : <p className="text-sm text-slate-500">No checks yet. The first check runs a few minutes after start.</p>}
+            {h.checks.length ? (
+              <BarChart
+                labels={h.checks.map((c) => date(c.at, true))}
+                values={h.checks.map((c) => c.dbMs)}
+                format={(v) => `${v} ms`}
+                height={120}
+              />
+            ) : (
+              <p className="text-sm text-slate-500">No checks yet. The first check runs a few minutes after start.</p>
+            )}
           </div>
           <div className="grid gap-4 lg:grid-cols-2">
             <div className="card">
@@ -120,20 +260,30 @@ export default function WatchdogPage() {
                     <span>{JOB_NAMES[j.name] ?? j.name}</span>
                     <span className="flex items-center gap-2 text-xs text-slate-500">
                       {date(j.at, true)}
-                      <Badge color={j.out.startsWith("ok") ? "green" : "red"}>{j.out.startsWith("ok") ? "OK" : "Problem"}</Badge>
+                      <Badge color={j.out.startsWith("ok") ? "green" : "red"}>
+                        {j.out.startsWith("ok") ? "OK" : "Problem"}
+                      </Badge>
                     </span>
                   </div>
                 ))}
-                {!h.jobs.length && <p className="p-3 text-sm text-slate-500">Background work starts 20 seconds after the system starts.</p>}
+                {!h.jobs.length && (
+                  <p className="p-3 text-sm text-slate-500">
+                    Background work starts 20 seconds after the system starts.
+                  </p>
+                )}
               </div>
             </div>
             <div className="card">
-              <h3 className="border-b border-slate-200 p-3 font-semibold dark:border-slate-800">Slowest pages (7 days)</h3>
+              <h3 className="border-b border-slate-200 p-3 font-semibold dark:border-slate-800">
+                Slowest pages (7 days)
+              </h3>
               <div className="divide-y divide-slate-100 dark:divide-slate-800">
                 {h.slow.map((s) => (
                   <div key={s.id} className="flex items-center justify-between gap-2 p-3 text-sm">
                     <span className="truncate font-mono text-xs">{s.path}</span>
-                    <span className="shrink-0 text-xs text-slate-500">{(s.ms / 1000).toFixed(1)} s · {date(s.at, true)}</span>
+                    <span className="shrink-0 text-xs text-slate-500">
+                      {(s.ms / 1000).toFixed(1)} s · {date(s.at, true)}
+                    </span>
                   </div>
                 ))}
                 {!h.slow.length && <p className="p-3 text-sm text-slate-500">No slow pages. Good.</p>}

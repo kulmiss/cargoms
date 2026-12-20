@@ -2,12 +2,18 @@
 // Small helpers for talking to our API from the browser.
 
 export class ClientError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
     super(message);
   }
 }
 
-export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown; form?: FormData } = {}): Promise<T> {
+export async function api<T = unknown>(
+  path: string,
+  opts: { method?: string; body?: unknown; form?: FormData } = {},
+): Promise<T> {
   const res = await fetch(path.startsWith("/api") ? path : `/api/v1${path}`, {
     method: opts.method ?? (opts.body || opts.form ? "POST" : "GET"),
     headers: opts.body !== undefined ? { "Content-Type": "application/json" } : undefined,
@@ -33,7 +39,7 @@ export function errorStatus(e: unknown): number | undefined {
   return e instanceof ClientError ? e.status : undefined;
 }
 
-export const fetcher = <T,>(url: string) => api<T>(url);
+export const fetcher = <T>(url: string) => api<T>(url);
 
 export async function upload(file: File, folder: "proof" | "items" | "branding" | "damage") {
   const small = await shrinkImage(file);

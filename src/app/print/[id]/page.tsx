@@ -15,7 +15,13 @@ export const metadata = { title: "Print" };
 
 // Receipt for the sender, and one QR sticker for each box.
 // Two sizes: label printer (100 x 150 mm) and A4 paper.
-export default async function PrintPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ doc?: string; size?: string }> }) {
+export default async function PrintPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ doc?: string; size?: string }>;
+}) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   // The receipt shows names, phones and money: only people who may see shipments (not drivers).
@@ -34,7 +40,11 @@ export default async function PrintPage({ params, searchParams }: { params: Prom
   const tz = s.originBranch.city.country.timeZone;
   const when = formatDate(s.createdAt, { timeZone: tz, calendar: st.calendar, time: true });
   const paid = s.payments.reduce((t, p) => t + toNum(p.amount), 0);
-  const qrs = await Promise.all(s.boxes.map((bx) => QRCode.toDataURL(`${trackLink(s.code)}?b=${bx.number}`, { margin: 0, width: 300, errorCorrectionLevel: "M" })));
+  const qrs = await Promise.all(
+    s.boxes.map((bx) =>
+      QRCode.toDataURL(`${trackLink(s.code)}?b=${bx.number}`, { margin: 0, width: 300, errorCorrectionLevel: "M" }),
+    ),
+  );
   const receiptQr = await QRCode.toDataURL(trackLink(s.code), { margin: 0, width: 240 });
 
   const pageCss = size === "label" ? "@page { size: 100mm 150mm; margin: 4mm; }" : "@page { size: A4; margin: 12mm; }";
@@ -45,46 +55,104 @@ export default async function PrintPage({ params, searchParams }: { params: Prom
       <PrintBar id={s.id} doc={doc} size={size} code={s.code} />
       <div className="print-area mx-auto" style={{ width: size === "label" ? "100mm" : "210mm" }}>
         {doc === "receipt" ? (
-          <div className="sheet mx-auto p-[5mm] text-[11px] leading-snug shadow print:shadow-none" style={{ width: size === "label" ? "100mm" : "190mm", minHeight: size === "label" ? "150mm" : undefined, fontSize: size === "a4" ? 13 : 11 }}>
+          <div
+            className="sheet mx-auto p-[5mm] text-[11px] leading-snug shadow print:shadow-none"
+            style={{
+              width: size === "label" ? "100mm" : "190mm",
+              minHeight: size === "label" ? "150mm" : undefined,
+              fontSize: size === "a4" ? 13 : 11,
+            }}
+          >
             <div className="flex items-center gap-2 border-b border-black pb-2">
               {b.logoUrl && <img src={b.logoUrl} alt="" className="h-10 w-10 object-contain" />}
               <div className="min-w-0 flex-1">
                 <div className="text-base font-bold">{b.name}</div>
-                <div className="text-[10px]">{s.originBranch.name}, {s.originBranch.city.name} · {s.originBranch.phone}</div>
+                <div className="text-[10px]">
+                  {s.originBranch.name}, {s.originBranch.city.name} · {s.originBranch.phone}
+                </div>
               </div>
-              <div className="text-right text-[10px]">RECEIPT<br />{when}</div>
+              <div className="text-right text-[10px]">
+                RECEIPT
+                <br />
+                {when}
+              </div>
             </div>
             <div className="mt-2 flex items-center gap-3">
               <img src={receiptQr} alt="" className="h-20 w-20" />
               <div>
                 <div className="text-[10px]">Tracking and pickup code</div>
                 <div className="font-mono text-2xl font-bold tracking-wider">{s.code}</div>
-                <div className="text-[10px]">Pick up at: <b>{s.destBranch.name}, {s.destBranch.city.name}</b></div>
-                <div className="text-[10px]">{s.destBranch.address} {s.destBranch.phone}</div>
+                <div className="text-[10px]">
+                  Pick up at:{" "}
+                  <b>
+                    {s.destBranch.name}, {s.destBranch.city.name}
+                  </b>
+                </div>
+                <div className="text-[10px]">
+                  {s.destBranch.address} {s.destBranch.phone}
+                </div>
               </div>
             </div>
             <table className="mt-2 w-full">
               <tbody>
-                <tr><td className="pr-2 align-top text-[10px]">Sender</td><td className="[overflow-wrap:anywhere]"><b>{s.sender.name}</b> · <span className="whitespace-nowrap">{s.sender.phone}</span></td></tr>
-                <tr><td className="pr-2 align-top text-[10px]">Receiver</td><td className="[overflow-wrap:anywhere]"><b>{s.receiver.name}</b> · <span className="whitespace-nowrap">{s.receiver.phone}</span></td></tr>
+                <tr>
+                  <td className="pr-2 align-top text-[10px]">Sender</td>
+                  <td className="[overflow-wrap:anywhere]">
+                    <b>{s.sender.name}</b> · <span className="whitespace-nowrap">{s.sender.phone}</span>
+                  </td>
+                </tr>
+                <tr>
+                  <td className="pr-2 align-top text-[10px]">Receiver</td>
+                  <td className="[overflow-wrap:anywhere]">
+                    <b>{s.receiver.name}</b> · <span className="whitespace-nowrap">{s.receiver.phone}</span>
+                  </td>
+                </tr>
               </tbody>
             </table>
             <table className="mt-2 w-full border-t border-black">
-              <thead><tr className="text-left text-[10px]"><th>#</th><th>Item</th><th>kg</th><th className="text-right">Price</th></tr></thead>
+              <thead>
+                <tr className="text-left text-[10px]">
+                  <th>#</th>
+                  <th>Item</th>
+                  <th>kg</th>
+                  <th className="text-right">Price</th>
+                </tr>
+              </thead>
               <tbody>
                 {s.boxes.map((bx) => (
                   <tr key={bx.id} className="border-t border-dotted border-gray-400">
-                    <td>{bx.number}</td><td className="[overflow-wrap:anywhere]">{bx.description}</td><td>{bx.weightKg ? toNum(bx.weightKg) : ""}</td><td className="whitespace-nowrap text-right">{formatMoney(bx.price, s.currency)}</td>
+                    <td>{bx.number}</td>
+                    <td className="[overflow-wrap:anywhere]">{bx.description}</td>
+                    <td>{bx.weightKg ? toNum(bx.weightKg) : ""}</td>
+                    <td className="whitespace-nowrap text-right">{formatMoney(bx.price, s.currency)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
             <div className="mt-2 border-t border-black pt-1">
-              {toNum(s.loyaltyDiscount) > 0 && <div className="flex justify-between"><span>Loyalty discount ({s.loyaltyPercent}%)</span><span>− {formatMoney(s.loyaltyDiscount, s.currency)}</span></div>}
-              {toNum(s.discount) > 0 && <div className="flex justify-between"><span>Discount</span><span>− {formatMoney(s.discount, s.currency)}</span></div>}
-              <div className="flex justify-between text-sm font-bold"><span>TOTAL</span><span>{formatMoney(s.total, s.currency)}</span></div>
-              <div className="flex justify-between"><span>{s.payer === "SENDER" ? "Paid by sender" : "Receiver pays at pickup"}</span><span>{paid > 0 ? `Paid: ${formatMoney(paid, s.currency)}` : "NOT PAID"}</span></div>
-              {s.payments[0] && <div className="text-[10px]">Paid with: {s.payments.map((p) => p.paymentType.name).join(", ")}</div>}
+              {toNum(s.loyaltyDiscount) > 0 && (
+                <div className="flex justify-between">
+                  <span>Loyalty discount ({s.loyaltyPercent}%)</span>
+                  <span>− {formatMoney(s.loyaltyDiscount, s.currency)}</span>
+                </div>
+              )}
+              {toNum(s.discount) > 0 && (
+                <div className="flex justify-between">
+                  <span>Discount</span>
+                  <span>− {formatMoney(s.discount, s.currency)}</span>
+                </div>
+              )}
+              <div className="flex justify-between text-sm font-bold">
+                <span>TOTAL</span>
+                <span>{formatMoney(s.total, s.currency)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>{s.payer === "SENDER" ? "Paid by sender" : "Receiver pays at pickup"}</span>
+                <span>{paid > 0 ? `Paid: ${formatMoney(paid, s.currency)}` : "NOT PAID"}</span>
+              </div>
+              {s.payments[0] && (
+                <div className="text-[10px]">Paid with: {s.payments.map((p) => p.paymentType.name).join(", ")}</div>
+              )}
             </div>
             <div className="mt-2 border-t border-black pt-1 text-[10px]">
               <p>The receiver must bring this code and an ID card to pick up.</p>
@@ -93,20 +161,50 @@ export default async function PrintPage({ params, searchParams }: { params: Prom
             </div>
           </div>
         ) : (
-          <div className={size === "a4" ? "sheet grid grid-cols-2 gap-[4mm] p-[2mm] shadow print:shadow-none" : "space-y-4 print:space-y-0"}>
+          <div
+            className={
+              size === "a4"
+                ? "sheet grid grid-cols-2 gap-[4mm] p-[2mm] shadow print:shadow-none"
+                : "space-y-4 print:space-y-0"
+            }
+          >
             {s.boxes.map((bx, i) => (
-              <div key={bx.id} className={size === "label" ? "sheet mx-auto flex flex-col items-center justify-between p-[4mm] shadow print:shadow-none" : "flex flex-col items-center border border-dashed border-gray-400 p-[4mm]"} style={size === "label" ? { width: "100mm", height: "142mm", breakAfter: "page" } : { height: "64mm" }}>
+              <div
+                key={bx.id}
+                className={
+                  size === "label"
+                    ? "sheet mx-auto flex flex-col items-center justify-between p-[4mm] shadow print:shadow-none"
+                    : "flex flex-col items-center border border-dashed border-gray-400 p-[4mm]"
+                }
+                style={size === "label" ? { width: "100mm", height: "142mm", breakAfter: "page" } : { height: "64mm" }}
+              >
                 <div className="w-full text-center">
                   <div className="text-xs font-bold">{b.name}</div>
                 </div>
-                <img src={qrs[i]} alt="" style={{ width: size === "label" ? "62mm" : "34mm", height: size === "label" ? "62mm" : "34mm" }} />
+                <img
+                  src={qrs[i]}
+                  alt=""
+                  style={{ width: size === "label" ? "62mm" : "34mm", height: size === "label" ? "62mm" : "34mm" }}
+                />
                 <div className="text-center">
-                  <div className="font-mono font-bold tracking-wider" style={{ fontSize: size === "label" ? 30 : 18 }}>{s.code}</div>
-                  <div style={{ fontSize: size === "label" ? 18 : 12 }}>Box <b>{bx.number}</b> of {s.boxes.length} · <span className="font-mono">{s.code}-{bx.number}</span></div>
+                  <div className="font-mono font-bold tracking-wider" style={{ fontSize: size === "label" ? 30 : 18 }}>
+                    {s.code}
+                  </div>
+                  <div style={{ fontSize: size === "label" ? 18 : 12 }}>
+                    Box <b>{bx.number}</b> of {s.boxes.length} ·{" "}
+                    <span className="font-mono">
+                      {s.code}-{bx.number}
+                    </span>
+                  </div>
                 </div>
-                <div className="w-full border-t border-black pt-1 text-center" style={{ fontSize: size === "label" ? 16 : 11 }}>
+                <div
+                  className="w-full border-t border-black pt-1 text-center"
+                  style={{ fontSize: size === "label" ? 16 : 11 }}
+                >
                   <b>{s.destBranch.city.code}</b> · {s.destBranch.name}
-                  <div style={{ fontSize: size === "label" ? 12 : 9 }}>From {s.originBranch.city.code} · {formatDate(s.createdAt, { timeZone: tz })}</div>
+                  <div style={{ fontSize: size === "label" ? 12 : 9 }}>
+                    From {s.originBranch.city.code} · {formatDate(s.createdAt, { timeZone: tz })}
+                  </div>
                 </div>
               </div>
             ))}

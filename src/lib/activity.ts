@@ -15,7 +15,11 @@ type LogInput = {
 
 function clean(v: unknown) {
   if (v === undefined) return undefined;
-  return JSON.parse(JSON.stringify(v, (k, val) => (k === "passwordHash" || k === "tokenHash" ? undefined : typeof val === "bigint" ? String(val) : val)));
+  return JSON.parse(
+    JSON.stringify(v, (k, val) =>
+      k === "passwordHash" || k === "tokenHash" ? undefined : typeof val === "bigint" ? String(val) : val,
+    ),
+  );
 }
 
 /** Save one line in the Activity Log. Never throws. */
@@ -25,7 +29,7 @@ export async function logActivity(i: LogInput) {
       data: {
         userId: i.user?.id ?? null,
         userName: i.user?.name ?? "System",
-        branchId: i.branchId !== undefined ? i.branchId : i.user?.branchId ?? null,
+        branchId: i.branchId !== undefined ? i.branchId : (i.user?.branchId ?? null),
         action: i.action,
         entity: i.entity ?? "",
         entityId: i.entityId ?? "",

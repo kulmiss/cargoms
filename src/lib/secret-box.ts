@@ -32,7 +32,10 @@ export function openSecret(locked: string): string | null {
   const k = key();
   if (!k || !locked.startsWith(PREFIX)) return null;
   try {
-    const [iv, tag, data] = locked.slice(PREFIX.length).split(".").map((s) => Buffer.from(s, "base64"));
+    const [iv, tag, data] = locked
+      .slice(PREFIX.length)
+      .split(".")
+      .map((s) => Buffer.from(s, "base64"));
     const d = createDecipheriv("aes-256-gcm", k, iv);
     d.setAuthTag(tag);
     return Buffer.concat([d.update(data), d.final()]).toString("utf8");

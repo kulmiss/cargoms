@@ -30,7 +30,9 @@ describe("R7-2 forbidden items are checked when a box is changed", () => {
     const c = await login(PHONES.boleCounter);
     const s = await mustSave(c);
     const sh = await shipment(s.id);
-    const r = await call(c, "PATCH", `/shipments/${s.id}`, { boxes: [{ id: sh.boxes[0].id, description: "Weapons and clothes", declaredValue: 100 }] });
+    const r = await call(c, "PATCH", `/shipments/${s.id}`, {
+      boxes: [{ id: sh.boxes[0].id, description: "Weapons and clothes", declaredValue: 100 }],
+    });
     expect(r.status).toBe(200);
     expect((await shipment(s.id)).warnings.join(" ")).toMatch(/forbidden/i);
   });
@@ -41,7 +43,8 @@ describe("R7-3 public tracking page with a broken code in the address", () => {
     const res = await fetch(`${BASE}/t/%E0%A4%A`, { headers: { "x-forwarded-for": "10.7.3.1" } });
     expect(res.status).toBeLessThan(500);
     // Also other pages and the API
-    for (const p of ["/print/%E0%A4%A", "/api/v1/shipments/%E0%A4%A"]) expect((await fetch(`${BASE}${p}`, { redirect: "manual" })).status, p).toBeLessThan(500);
+    for (const p of ["/print/%E0%A4%A", "/api/v1/shipments/%E0%A4%A"])
+      expect((await fetch(`${BASE}${p}`, { redirect: "manual" })).status, p).toBeLessThan(500);
   });
 });
 
@@ -55,7 +58,8 @@ function captchaOf(html: string) {
 describe("R7-4 the small sum on the tracking page cannot be used again", () => {
   it("an answer that was already used does not open the page again", async () => {
     const ip = `10.7.4.${Math.floor(Math.random() * 200) + 1}`;
-    const get = (code: string, extra = "") => fetch(`${BASE}/t/${code}${extra}`, { headers: { "x-forwarded-for": ip } }).then((r) => r.text());
+    const get = (code: string, extra = "") =>
+      fetch(`${BASE}/t/${code}${extra}`, { headers: { "x-forwarded-for": ip } }).then((r) => r.text());
     for (let i = 0; i < 5; i++) await get(`ZZZ-0000${i}`);
     const first = captchaOf(await get("ZZZ-00010"));
     expect(first).not.toBeNull();
@@ -70,7 +74,8 @@ describe("R7-4 the small sum on the tracking page cannot be used again", () => {
 
   it("many wrong answers stop the guessing for a while", async () => {
     const ip = `10.7.5.${Math.floor(Math.random() * 200) + 1}`;
-    const get = (code: string, extra = "") => fetch(`${BASE}/t/${code}${extra}`, { headers: { "x-forwarded-for": ip } }).then((r) => r.text());
+    const get = (code: string, extra = "") =>
+      fetch(`${BASE}/t/${code}${extra}`, { headers: { "x-forwarded-for": ip } }).then((r) => r.text());
     for (let i = 0; i < 5; i++) await get(`ZZZ-0100${i}`);
     for (let i = 0; i < 5; i++) {
       const c = captchaOf(await get("ZZZ-01010"))!;
@@ -131,7 +136,12 @@ describe("R8-2 picking a thing that does not exist (city, country)", () => {
   it("gives a clear 400, not a crash (500)", async () => {
     const o = await login(PHONES.owner);
     const sa = await login(PHONES.superAdmin);
-    const b = await call(o, "POST", "/branches", { name: "R8 Branch", cityId: "doesnotexist123", address: "Somewhere", phone: "0911000000" });
+    const b = await call(o, "POST", "/branches", {
+      name: "R8 Branch",
+      cityId: "doesnotexist123",
+      address: "Somewhere",
+      phone: "0911000000",
+    });
     expect(b.status).toBe(400);
     const c = await call(sa, "POST", "/cities", { name: "R8 City", code: "RQZ", countryId: "doesnotexist123" });
     expect(c.status).toBe(400);
@@ -146,10 +156,17 @@ describe("R8-4 cancel and take payment at the same moment", () => {
     const cash = await payType("Cash");
     for (let i = 0; i < 10; i++) {
       const s = await mustSave(c, { payer: "RECEIVER" });
-      await Promise.all([call(m, "POST", `/shipments/${s.id}/cancel`, { reason: "same moment" }), call(c, "POST", `/shipments/${s.id}/pay`, { paymentTypeId: cash.id })]);
+      await Promise.all([
+        call(m, "POST", `/shipments/${s.id}/cancel`, { reason: "same moment" }),
+        call(c, "POST", `/shipments/${s.id}/pay`, { paymentTypeId: cash.id }),
+      ]);
       const sh = await shipment(s.id);
       const paid = sh.payments.reduce((t: number, p: { amount: number }) => t + p.amount, 0);
-      if (sh.status === "CANCELLED" && paid > 0) expect(sh.requests.some((r: { type: string }) => r.type === "REFUND"), sh.code).toBe(true);
+      if (sh.status === "CANCELLED" && paid > 0)
+        expect(
+          sh.requests.some((r: { type: string }) => r.type === "REFUND"),
+          sh.code,
+        ).toBe(true);
     }
   });
 });
@@ -173,7 +190,10 @@ describe("R8-6 two branches or payment types with the same name", () => {
     const { branch } = await import("./helpers");
     const o = await login(PHONES.owner);
     const bole = await branch("Bole");
-    expect((await call(o, "POST", "/branches", { name: "bole", cityId: bole.cityId, address: "x", phone: "0911000000" })).status).toBe(400);
+    expect(
+      (await call(o, "POST", "/branches", { name: "bole", cityId: bole.cityId, address: "x", phone: "0911000000" }))
+        .status,
+    ).toBe(400);
     expect((await call(o, "POST", "/payment-types", { name: "cash", kind: "CASH" })).status).toBe(400);
     expect((await call(o, "POST", "/branches", { name: "B".repeat(500), cityId: bole.cityId })).status).toBe(400);
   });
@@ -197,9 +217,26 @@ describe("R9-2 unlock and 'log out everywhere' follow the same wall as passwords
     const bole = await branch("Bole");
     const roles = (await call(sa, "GET", "/roles")).data.roles;
     const mgrRole = roles.find((r: { key: string }) => r.key === "branch_manager");
-    const adminRole = await call(sa, "POST", "/roles", { name: `Unlock admin ${Date.now()}`, description: "test", permissions: ["users.view", "users.unlock", "users.logoutAll"], allBranches: false });
-    const admin = await call(sa, "POST", "/users", { name: "Unlock Admin", phone: randomPhone(), password: "demo1234", roleId: adminRole.data.role.id, branchId: bole.id });
-    const mgr = await call(sa, "POST", "/users", { name: "Third Manager", phone: randomPhone(), password: "demo1234", roleId: mgrRole.id, branchId: bole.id });
+    const adminRole = await call(sa, "POST", "/roles", {
+      name: `Unlock admin ${Date.now()}`,
+      description: "test",
+      permissions: ["users.view", "users.unlock", "users.logoutAll"],
+      allBranches: false,
+    });
+    const admin = await call(sa, "POST", "/users", {
+      name: "Unlock Admin",
+      phone: randomPhone(),
+      password: "demo1234",
+      roleId: adminRole.data.role.id,
+      branchId: bole.id,
+    });
+    const mgr = await call(sa, "POST", "/users", {
+      name: "Third Manager",
+      phone: randomPhone(),
+      password: "demo1234",
+      roleId: mgrRole.id,
+      branchId: bole.id,
+    });
     const t = await login(admin.data.user.phone);
     expect((await call(t, "POST", `/users/${mgr.data.user.id}/unlock`)).status).toBe(403);
     expect((await call(t, "POST", `/users/${mgr.data.user.id}/logout-all`)).status).toBe(403);
@@ -218,12 +255,24 @@ describe("R10-1 money check confirmed by two clicks at the same moment", () => {
     await mustSave(await login(PHONES.piassaCounter));
     const g = (await call(m, "GET", "/money-check")).data;
     await testDb.moneyCheck.deleteMany({ where: { branchId: g.branch.id, dayKey: g.day } });
-    const logsBefore = await testDb.activityLog.count({ where: { action: "moneycheck.confirm", branchId: g.branch.id } }); // the log can never be deleted
+    const logsBefore = await testDb.activityLog.count({
+      where: { action: "moneycheck.confirm", branchId: g.branch.id },
+    }); // the log can never be deleted
     const g2 = (await call(m, "GET", "/money-check")).data;
-    await call(m, "PUT", "/money-check", { day: g2.day, lines: g2.lines.map((l: { userId: string; paymentTypeId: string; currency: string; expected: number }) => ({ userId: l.userId, paymentTypeId: l.paymentTypeId, currency: l.currency, counted: l.expected + 5 })) });
+    await call(m, "PUT", "/money-check", {
+      day: g2.day,
+      lines: g2.lines.map((l: { userId: string; paymentTypeId: string; currency: string; expected: number }) => ({
+        userId: l.userId,
+        paymentTypeId: l.paymentTypeId,
+        currency: l.currency,
+        counted: l.expected + 5,
+      })),
+    });
     const rs = await Promise.all([1, 2, 3].map(() => call(m, "POST", "/money-check/confirm", { day: g2.day })));
     expect(rs.filter((r) => r.status === 200)).toHaveLength(1);
-    expect(await testDb.activityLog.count({ where: { action: "moneycheck.confirm", branchId: g.branch.id } })).toBe(logsBefore + 1);
+    expect(await testDb.activityLog.count({ where: { action: "moneycheck.confirm", branchId: g.branch.id } })).toBe(
+      logsBefore + 1,
+    );
   });
 });
 
@@ -234,10 +283,16 @@ describe("R10-2 the same new thing saved 3 times at the same moment (fast clicks
     const sa = await login(PHONES.superAdmin);
     const bole = await branch("Bole");
     const roles = (await call(sa, "GET", "/roles")).data.roles;
-    const counterRole = roles.find((r: { key: string }) => r.key === "counter_clerk") ?? roles.find((r: { name: string }) => /counter/i.test(r.name));
+    const counterRole =
+      roles.find((r: { key: string }) => r.key === "counter_clerk") ??
+      roles.find((r: { name: string }) => /counter/i.test(r.name));
     const t = Date.now();
     const sets: [string, string, unknown][] = [
-      ["/users", o, { name: "Twin Worker", phone: randomPhone(), password: "demo12345", roleId: counterRole.id, branchId: bole.id }],
+      [
+        "/users",
+        o,
+        { name: "Twin Worker", phone: randomPhone(), password: "demo12345", roleId: counterRole.id, branchId: bole.id },
+      ],
       ["/categories", o, { name: `Twin cat ${t}`, mode: "ITEM" }],
       ["/roles", sa, { name: `Twin role ${t}`, permissions: [] }],
       ["/branches", o, { name: `Twin ${t}`, cityId: bole.cityId }],
@@ -245,7 +300,10 @@ describe("R10-2 the same new thing saved 3 times at the same moment (fast clicks
     ].map(([p, tok, b]) => [p as string, tok as string, b]);
     for (const [p, tok, b] of sets) {
       const rs = await Promise.all([1, 2, 3].map(() => call(tok, "POST", p, b)));
-      expect(rs.filter((r) => r.status === 200), p).toHaveLength(1);
+      expect(
+        rs.filter((r) => r.status === 200),
+        p,
+      ).toHaveLength(1);
       for (const r of rs) expect(r.status, p).toBeLessThan(500);
     }
   });
@@ -272,12 +330,22 @@ describe("R11-2 changing my own password", () => {
     const { randomPhone, branch } = await import("./helpers");
     const sa = await login(PHONES.superAdmin);
     const roles = (await call(sa, "GET", "/roles")).data.roles;
-    const counterRole = roles.find((r: { key: string }) => r.key === "counter_clerk") ?? roles.find((r: { name: string }) => /counter/i.test(r.name));
+    const counterRole =
+      roles.find((r: { key: string }) => r.key === "counter_clerk") ??
+      roles.find((r: { name: string }) => /counter/i.test(r.name));
     const phone = randomPhone();
-    await call(sa, "POST", "/users", { name: "Pass Changer", phone, password: "demo12345", roleId: counterRole.id, branchId: (await branch("Bole")).id });
+    await call(sa, "POST", "/users", {
+      name: "Pass Changer",
+      phone,
+      password: "demo12345",
+      roleId: counterRole.id,
+      branchId: (await branch("Bole")).id,
+    });
     const a = (await call(null, "POST", "/auth/login", { phone, password: "demo12345" })).data.token;
     const b = (await call(null, "POST", "/auth/login", { phone, password: "demo12345" })).data.token;
-    expect((await call(a, "POST", "/auth/password", { current: "demo12345", password: "newpass123" })).status).toBe(200);
+    expect((await call(a, "POST", "/auth/password", { current: "demo12345", password: "newpass123" })).status).toBe(
+      200,
+    );
     expect((await call(a, "GET", "/auth/me")).status).toBe(200);
     expect((await call(b, "GET", "/auth/me")).status).toBe(401);
   });
@@ -288,7 +356,8 @@ describe("R12-1 copying prices to a route inside one city", () => {
   it("is refused, like typing prices for it", async () => {
     const { branch } = await import("./helpers");
     const o = await login(PHONES.owner);
-    const add = (await branch("Bole")).cityId, dir = (await branch("Dire Dawa Center")).cityId;
+    const add = (await branch("Bole")).cityId,
+      dir = (await branch("Dire Dawa Center")).cityId;
     const r = await call(o, "POST", "/prices/copy", { fromCityId: add, toCityId: add, sourceFrom: add, sourceTo: dir });
     expect(r.status).toBe(400);
   });
@@ -301,7 +370,11 @@ describe("RULE-1 a refund comes out of the branch that took the money", () => {
     const c = await login(PHONES.boleCounter);
     const s = await mustSave(c, { to: "Mogadishu KM4" }); // sender pays in ETB at Bole
     const km4Manager = await login("+252610000010");
-    const ask = await call(km4Manager, "POST", "/requests", { type: "REFUND", shipmentId: s.id, reason: "Customer asked" });
+    const ask = await call(km4Manager, "POST", "/requests", {
+      type: "REFUND",
+      shipmentId: s.id,
+      reason: "Customer asked",
+    });
     expect(ask.status).toBe(200);
     const o = await login(PHONES.owner);
     expect((await call(o, "POST", `/requests/${ask.data.request.id}`, { answer: "YES" })).status).toBe(200);
@@ -342,7 +415,8 @@ describe("R15-1 the 'not picked up' job running twice at the same moment", () =>
   it("asks the owner only once about an item", async () => {
     const { testDb } = await import("./db");
     const { readyItem } = await import("./helpers");
-    process.env.DATABASE_URL ??= process.env.TEST_DATABASE_URL ?? "postgresql://postgres:postgres@localhost:5432/cargoms_test";
+    process.env.DATABASE_URL ??=
+      process.env.TEST_DATABASE_URL ?? "postgresql://postgres:postgres@localhost:5432/cargoms_test";
     const { markNotPickedUp } = await import("../../src/modules/pickup-jobs");
     const s = await readyItem();
     await testDb.shipment.update({ where: { id: s.id }, data: { readyAt: new Date(Date.now() - 400 * 864e5) } });
@@ -356,10 +430,17 @@ describe("R19-1 report PDF with an Amharic branch name", () => {
     const o = await login(PHONES.owner);
     const list = (await call(o, "GET", "/branches")).data;
     const first = (list.branches ?? list)[0];
-    const b = await call(o, "POST", "/branches", { name: `ቦሌ ቅርንጫፍ ${Date.now() % 100000}`, cityId: first.cityId, address: "ቦሌ", phone: "0911000000" });
+    const b = await call(o, "POST", "/branches", {
+      name: `ቦሌ ቅርንጫፍ ${Date.now() % 100000}`,
+      cityId: first.cityId,
+      address: "ቦሌ",
+      phone: "0911000000",
+    });
     expect(b.status).toBe(200);
     const id = b.data.branch?.id ?? b.data.id;
-    const res = await fetch(`${BASE}/api/v1/reports/money?format=pdf&branchId=${id}`, { headers: { authorization: `Bearer ${o}` } });
+    const res = await fetch(`${BASE}/api/v1/reports/money?format=pdf&branchId=${id}`, {
+      headers: { authorization: `Bearer ${o}` },
+    });
     expect(res.status).toBe(200);
     const pdf = Buffer.from(await res.arrayBuffer()).toString("latin1");
     expect(pdf.startsWith("%PDF")).toBe(true);
@@ -379,9 +460,14 @@ describe("R20 settings and features: odd names and very long texts", () => {
     const o = await login(PHONES.owner);
     const s = (await call(o, "GET", "/settings")).data;
     const texts = s.settings?.messageTexts ?? s.messageTexts;
-    const r = await call(o, "PATCH", "/settings", { messageTexts: { ...texts, ready: "Your item {code} is ready. " + "x".repeat(10_000) } });
+    const r = await call(o, "PATCH", "/settings", {
+      messageTexts: { ...texts, ready: "Your item {code} is ready. " + "x".repeat(10_000) },
+    });
     expect(r.status).toBe(400);
-    expect((await call(o, "PATCH", "/settings", { forbiddenItems: Array.from({ length: 500 }, (_, i) => `thing ${i}`) })).status).toBe(400);
+    expect(
+      (await call(o, "PATCH", "/settings", { forbiddenItems: Array.from({ length: 500 }, (_, i) => `thing ${i}`) }))
+        .status,
+    ).toBe(400);
     expect((await call(o, "PATCH", "/settings", { forbiddenItems: ["y".repeat(500)] })).status).toBe(400);
   });
 });
@@ -392,7 +478,11 @@ describe("R22-1 upload with an odd folder name", () => {
     for (const f of ["constructor", "__proto__", "toString"]) {
       const fd = new FormData();
       fd.append("file", new Blob([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0])], { type: "image/jpeg" }), "a.jpg");
-      const r = await fetch(`${BASE}/api/v1/uploads?folder=${f}`, { method: "POST", headers: { authorization: `Bearer ${c}` }, body: fd });
+      const r = await fetch(`${BASE}/api/v1/uploads?folder=${f}`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${c}` },
+        body: fd,
+      });
       expect(r.status, f).toBe(400);
     }
   });

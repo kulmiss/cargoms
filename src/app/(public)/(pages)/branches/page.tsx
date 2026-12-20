@@ -16,7 +16,15 @@ export default async function PublicBranches() {
   const branches = await db.branch.findMany({
     where: { active: true },
     orderBy: [{ city: { name: "asc" } }, { name: "asc" }],
-    select: { id: true, name: true, address: true, phone: true, lat: true, lng: true, city: { select: { name: true, code: true, country: { select: { name: true } } } } },
+    select: {
+      id: true,
+      name: true,
+      address: true,
+      phone: true,
+      lat: true,
+      lng: true,
+      city: { select: { name: true, code: true, country: { select: { name: true } } } },
+    },
   });
   const groups = new Map<string, { id: string; list: typeof branches }>();
   for (const b of branches) {
@@ -36,8 +44,13 @@ export default async function PublicBranches() {
         {groups.size > 1 && (
           <nav aria-label="Cities" className="mt-5 flex flex-wrap justify-center gap-2">
             {[...groups.entries()].map(([city, g]) => (
-              <a key={g.id} href={`#${g.id}`} className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-sm font-medium hover:bg-brand-50 hover:text-brand">
-                <MapPin className="h-3.5 w-3.5" />{city.split(",")[0]}
+              <a
+                key={g.id}
+                href={`#${g.id}`}
+                className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-sm font-medium hover:bg-brand-50 hover:text-brand"
+              >
+                <MapPin className="h-3.5 w-3.5" />
+                {city.split(",")[0]}
               </a>
             ))}
           </nav>
@@ -48,7 +61,8 @@ export default async function PublicBranches() {
         {[...groups.entries()].map(([city, g]) => (
           <section key={g.id} id={g.id} className="scroll-mt-4">
             <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-500">
-              {city}<span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs text-slate-600">{g.list.length}</span>
+              {city}
+              <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs text-slate-600">{g.list.length}</span>
             </h2>
             <div className="grid gap-3 sm:grid-cols-2">
               {g.list.map((b) => {
@@ -58,14 +72,24 @@ export default async function PublicBranches() {
                     <div className="text-lg font-semibold">{b.name}</div>
                     {b.address && (
                       <div className="mt-1 flex items-start gap-2 text-sm text-slate-600">
-                        <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />{b.address}
+                        <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+                        {b.address}
                       </div>
                     )}
-                    {b.phone && <div className="mt-1 flex items-center gap-2 text-sm text-slate-600"><Phone className="h-4 w-4 shrink-0 text-slate-400" />{b.phone}</div>}
+                    {b.phone && (
+                      <div className="mt-1 flex items-center gap-2 text-sm text-slate-600">
+                        <Phone className="h-4 w-4 shrink-0 text-slate-400" />
+                        {b.phone}
+                      </div>
+                    )}
                     <div className="mt-auto grid grid-cols-2 gap-2 pt-4">
                       {phone && (
-                        <a href={`tel:${phone}`} className="flex h-11 items-center justify-center gap-2 rounded-xl bg-brand font-semibold text-white hover:bg-brand-600">
-                          <Phone className="h-4 w-4" />Call
+                        <a
+                          href={`tel:${phone}`}
+                          className="flex h-11 items-center justify-center gap-2 rounded-xl bg-brand font-semibold text-white hover:bg-brand-600"
+                        >
+                          <Phone className="h-4 w-4" />
+                          Call
                         </a>
                       )}
                       <a
@@ -74,7 +98,8 @@ export default async function PublicBranches() {
                         rel="noopener noreferrer"
                         className={`flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 font-semibold hover:bg-slate-50 ${phone ? "" : "col-span-2"}`}
                       >
-                        <Navigation className="h-4 w-4" />Open map
+                        <Navigation className="h-4 w-4" />
+                        Open map
                       </a>
                     </div>
                   </div>

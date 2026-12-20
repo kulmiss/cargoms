@@ -5,7 +5,11 @@ import { getSettings, companyName } from "@/lib/settings";
 export async function generateMetadata(): Promise<Metadata> {
   const s = await getSettings().catch(() => null);
   const name = companyName(s?.branding.name);
-  return { title: { default: name, template: `%s · ${name}` }, description: s?.branding.slogan, icons: s?.branding.logoUrl ? [{ url: s.branding.logoUrl }] : undefined };
+  return {
+    title: { default: name, template: `%s · ${name}` },
+    description: s?.branding.slogan,
+    icons: s?.branding.logoUrl ? [{ url: s.branding.logoUrl }] : undefined,
+  };
 }
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#0b1220" };

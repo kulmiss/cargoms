@@ -6,7 +6,8 @@ import { call, login, PHONES } from "../api/helpers";
 import type { CountItem } from "../api/types";
 
 /** The pop-up window with this title. */
-const popup = (p: Page, title: string | RegExp) => p.locator("div.card").filter({ has: p.getByRole("heading", { name: title }) });
+const popup = (p: Page, title: string | RegExp) =>
+  p.locator("div.card").filter({ has: p.getByRole("heading", { name: title }) });
 
 test("owner sends bags, counter uses them in a shipment, manager uses tape by hand", async ({ browser }) => {
   const name = `Big bag ${Date.now()}`;
@@ -45,7 +46,9 @@ test("owner sends bags, counter uses them in a shipment, manager uses tape by ha
   const counter = await loginAs(browser, "0911000011");
   await counter.goto("/shipments/new");
   await counter.getByRole("combobox", { name: "Pickup city" }).selectOption({ label: "Dire Dawa (DIR)" });
-  await counter.getByRole("combobox", { name: "Pickup branch" }).selectOption({ label: "Dire Dawa Center — Kezira, main street" });
+  await counter
+    .getByRole("combobox", { name: "Pickup branch" })
+    .selectOption({ label: "Dire Dawa Center — Kezira, main street" });
   const phones = counter.getByRole("textbox", { name: /^Phone/ });
   const names = counter.getByRole("textbox", { name: "Full name" });
   await phones.nth(0).fill(uniquePhone("0912"));
@@ -56,7 +59,8 @@ test("owner sends bags, counter uses them in a shipment, manager uses tape by ha
   await expect(counter.getByText("Bags and supplies used")).toBeVisible();
   // The form fills in the bags this worker used last time. Take them off, then add ours.
   const part = counter.locator("section").filter({ hasText: "Bags and supplies used" });
-  while (await part.getByRole("button", { name: "Remove" }).count()) await part.getByRole("button", { name: "Remove" }).first().click();
+  while (await part.getByRole("button", { name: "Remove" }).count())
+    await part.getByRole("button", { name: "Remove" }).first().click();
   await part.getByRole("button", { name: "Add", exact: true }).click();
   await part.getByRole("combobox", { name: "What" }).selectOption({ label: name });
   await part.getByRole("textbox", { name: "How many" }).fill("2");

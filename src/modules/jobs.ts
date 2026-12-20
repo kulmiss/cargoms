@@ -3,7 +3,11 @@
 
 type Job = { name: string; everyMin: number; run: () => Promise<unknown> };
 
-const g = globalThis as unknown as { __cmsJobs?: boolean; __cmsLast?: Record<string, number>; __cmsResult?: Record<string, { at: number; out: string }> };
+const g = globalThis as unknown as {
+  __cmsJobs?: boolean;
+  __cmsLast?: Record<string, number>;
+  __cmsResult?: Record<string, { at: number; out: string }>;
+};
 
 /** Last result of each job (for the Watchdog page). */
 export function jobResults() {

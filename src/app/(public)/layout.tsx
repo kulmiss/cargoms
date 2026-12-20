@@ -17,9 +17,13 @@ export default async function PublicLayout({ children }: { children: React.React
     { href: "/track", label: "Track", icon: Search, on: track },
     { href: "/branches", label: "Branches", icon: MapPin, on: list },
   ].filter((l) => l.on);
-  const logo = b.logoUrl
-    ? <img src={b.logoUrl} alt="" className="h-9 w-9 rounded object-contain" />
-    : <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand font-bold text-white">{b.name.slice(0, 1)}</div>;
+  const logo = b.logoUrl ? (
+    <img src={b.logoUrl} alt="" className="h-9 w-9 rounded object-contain" />
+  ) : (
+    <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand font-bold text-white">
+      {b.name.slice(0, 1)}
+    </div>
+  );
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
@@ -37,12 +41,21 @@ export default async function PublicLayout({ children }: { children: React.React
           </Link>
           <nav className="ml-auto flex items-center gap-1 text-sm">
             {links.map((l) => (
-              <Link key={l.href} href={l.href} aria-label={l.label} className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 font-medium text-slate-700 hover:bg-slate-100 sm:px-3">
+              <Link
+                key={l.href}
+                href={l.href}
+                aria-label={l.label}
+                className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 font-medium text-slate-700 hover:bg-slate-100 sm:px-3"
+              >
                 <l.icon className="h-4 w-4" />
                 <span className="hidden sm:inline">{l.label}</span>
               </Link>
             ))}
-            <Link href="/login" aria-label="Staff log in" className="ml-1 flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-2 font-medium text-slate-700 hover:bg-slate-50 sm:px-3">
+            <Link
+              href="/login"
+              aria-label="Staff log in"
+              className="ml-1 flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-2 font-medium text-slate-700 hover:bg-slate-50 sm:px-3"
+            >
               <LogIn className="h-4 w-4" />
               <span className="hidden sm:inline">Log in</span>
             </Link>
@@ -61,15 +74,31 @@ export default async function PublicLayout({ children }: { children: React.React
             </div>
             <p className="mt-3 text-sm text-slate-400">{b.slogan}</p>
           </div>
-          <FooterList title="Quick links" items={[...links.map((l) => ({ href: l.href, label: l.label })), { href: "/login", label: "Staff log in" }]} />
-          <FooterList title="What we do" items={[{ label: "Air cargo" }, { label: "Tracking and SMS" }, { label: "Pick up at a branch" }]} />
+          <FooterList
+            title="Quick links"
+            items={[...links.map((l) => ({ href: l.href, label: l.label })), { href: "/login", label: "Staff log in" }]}
+          />
+          <FooterList
+            title="What we do"
+            items={[{ label: "Air cargo" }, { label: "Tracking and SMS" }, { label: "Pick up at a branch" }]}
+          />
           <div>
             <h3 className="font-semibold text-white">Contact us</h3>
             <p className="mt-3 text-sm text-slate-400">Call or visit your nearest branch. We are happy to help.</p>
-            {list && <Link href="/branches" className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-white hover:underline"><MapPin className="h-4 w-4" />Find a branch</Link>}
+            {list && (
+              <Link
+                href="/branches"
+                className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-white hover:underline"
+              >
+                <MapPin className="h-4 w-4" />
+                Find a branch
+              </Link>
+            )}
           </div>
         </div>
-        <div className="border-t border-white/10 py-5 text-center text-xs text-slate-400">© {new Date().getFullYear()} {b.name}. All rights reserved.</div>
+        <div className="border-t border-white/10 py-5 text-center text-xs text-slate-400">
+          © {new Date().getFullYear()} {b.name}. All rights reserved.
+        </div>
       </footer>
     </div>
   );
@@ -81,7 +110,15 @@ function FooterList({ title, items }: { title: string; items: { href?: string; l
       <h3 className="font-semibold text-white">{title}</h3>
       <ul className="mt-3 space-y-2 text-sm">
         {items.map((i) => (
-          <li key={i.label}>{i.href ? <Link href={i.href} className="text-slate-400 hover:text-white">{i.label}</Link> : <span className="text-slate-400">{i.label}</span>}</li>
+          <li key={i.label}>
+            {i.href ? (
+              <Link href={i.href} className="text-slate-400 hover:text-white">
+                {i.label}
+              </Link>
+            ) : (
+              <span className="text-slate-400">{i.label}</span>
+            )}
+          </li>
         ))}
       </ul>
     </div>

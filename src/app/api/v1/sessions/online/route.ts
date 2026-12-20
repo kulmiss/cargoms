@@ -21,8 +21,20 @@ export const GET = route({ perm: "users.online" }, async ({ user }) => {
       },
     },
     select: {
-      id: true, createdAt: true, lastSeenAt: true, userAgent: true, ip: true,
-      user: { select: { id: true, name: true, phone: true, role: { select: { name: true, isSuperAdmin: true, allBranches: true, permissions: true } }, branch: { select: { name: true, city: { select: { name: true } } } } } },
+      id: true,
+      createdAt: true,
+      lastSeenAt: true,
+      userAgent: true,
+      ip: true,
+      user: {
+        select: {
+          id: true,
+          name: true,
+          phone: true,
+          role: { select: { name: true, isSuperAdmin: true, allBranches: true, permissions: true } },
+          branch: { select: { name: true, city: { select: { name: true } } } },
+        },
+      },
     },
     orderBy: { lastSeenAt: "desc" },
     take: 1000,
@@ -41,7 +53,13 @@ export const GET = route({ perm: "users.online" }, async ({ user }) => {
       ip: s.ip,
       me: s.id === user.sessionId,
       canLogOut: s.id !== user.sessionId && canLogOut(s.user),
-      user: { id: s.user.id, name: s.user.name, phone: s.user.phone, role: s.user.role.name, branch: s.user.branch ? `${s.user.branch.name}, ${s.user.branch.city.name}` : null },
+      user: {
+        id: s.user.id,
+        name: s.user.name,
+        phone: s.user.phone,
+        role: s.user.role.name,
+        branch: s.user.branch ? `${s.user.branch.name}, ${s.user.branch.city.name}` : null,
+      },
     })),
   };
 });

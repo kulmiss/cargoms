@@ -21,8 +21,16 @@ export default defineConfig({
     { name: "desktop", use: { ...devices["Desktop Chrome"], ...chrome } },
     { name: "phone", use: { ...devices["Pixel 7"], ...chrome }, grep: /@phone/ },
     // Small phone and tablet screens (Chrome engine, so they also run on a computer without other browsers).
-    { name: "small-phone", use: { ...devices["iPhone SE"], browserName: "chromium", defaultBrowserType: "chromium", ...chrome }, grep: /@phone/ },
-    { name: "tablet", use: { ...devices["iPad Mini"], browserName: "chromium", defaultBrowserType: "chromium", ...chrome }, grep: /@phone/ },
+    {
+      name: "small-phone",
+      use: { ...devices["iPhone SE"], browserName: "chromium", defaultBrowserType: "chromium", ...chrome },
+      grep: /@phone/,
+    },
+    {
+      name: "tablet",
+      use: { ...devices["iPad Mini"], browserName: "chromium", defaultBrowserType: "chromium", ...chrome },
+      grep: /@phone/,
+    },
     // Firefox and Safari's engine (WebKit). GitHub runs them (PW_ALL_BROWSERS=1). On a computer, install them first:
     //   npx playwright install firefox webkit
     ...(process.env.PW_ALL_BROWSERS

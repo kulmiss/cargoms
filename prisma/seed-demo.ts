@@ -16,8 +16,22 @@ if (process.env.DEMO_MODE !== "true") {
 }
 
 const COUNTRIES = [
-  { code: "ET", name: "Ethiopia", phoneCode: "+251", phoneLength: 9, currencies: ["ETB"], timeZone: "Africa/Addis_Ababa" },
-  { code: "SO", name: "Somalia", phoneCode: "+252", phoneLength: 9, currencies: ["USD", "SOS"], timeZone: "Africa/Mogadishu" },
+  {
+    code: "ET",
+    name: "Ethiopia",
+    phoneCode: "+251",
+    phoneLength: 9,
+    currencies: ["ETB"],
+    timeZone: "Africa/Addis_Ababa",
+  },
+  {
+    code: "SO",
+    name: "Somalia",
+    phoneCode: "+252",
+    phoneLength: 9,
+    currencies: ["USD", "SOS"],
+    timeZone: "Africa/Mogadishu",
+  },
   { code: "KE", name: "Kenya", phoneCode: "+254", phoneLength: 9, currencies: ["KES"], timeZone: "Africa/Nairobi" },
 ];
 
@@ -34,13 +48,41 @@ const CITIES = [
 const BRANCHES = [
   { name: "Bole", city: "ADD", address: "Bole road, near Edna Mall", phone: "+251116610001", lat: 8.995, lng: 38.79 },
   { name: "Piassa", city: "ADD", address: "Piassa, Churchill road", phone: "+251116610002", lat: 9.035, lng: 38.75 },
-  { name: "Merkato", city: "ADD", address: "Merkato, Anwar mosque area", phone: "+251116610003", lat: 9.03, lng: 38.735 },
-  { name: "Dire Dawa Center", city: "DIR", address: "Kezira, main street", phone: "+251251110001", lat: 9.6, lng: 41.86 },
+  {
+    name: "Merkato",
+    city: "ADD",
+    address: "Merkato, Anwar mosque area",
+    phone: "+251116610003",
+    lat: 9.03,
+    lng: 38.735,
+  },
+  {
+    name: "Dire Dawa Center",
+    city: "DIR",
+    address: "Kezira, main street",
+    phone: "+251251110001",
+    lat: 9.6,
+    lng: 41.86,
+  },
   { name: "Mekelle Center", city: "MQX", address: "Romanat square", phone: "+251344410001", lat: 13.49, lng: 39.47 },
-  { name: "Bahir Dar Center", city: "BJR", address: "Near the lake front", phone: "+251582210001", lat: 11.59, lng: 37.39 },
+  {
+    name: "Bahir Dar Center",
+    city: "BJR",
+    address: "Near the lake front",
+    phone: "+251582210001",
+    lat: 11.59,
+    lng: 37.39,
+  },
   { name: "Jimma Center", city: "JIM", address: "Merkato area, Jimma", phone: "+251471110001", lat: 7.67, lng: 36.83 },
   { name: "Mogadishu KM4", city: "MGQ", address: "KM4 junction", phone: "+252610000001", lat: 2.03, lng: 45.32 },
-  { name: "Nairobi Eastleigh", city: "NBO", address: "Eastleigh, 1st Avenue", phone: "+254700000001", lat: -1.27, lng: 36.85 },
+  {
+    name: "Nairobi Eastleigh",
+    city: "NBO",
+    address: "Eastleigh, 1st Avenue",
+    phone: "+254700000001",
+    lat: -1.27,
+    lng: 36.85,
+  },
 ];
 
 const WORKERS = [
@@ -65,13 +107,26 @@ const WORKERS = [
 
 export async function seedPlaces() {
   const countries: Record<string, string> = {};
-  for (const c of COUNTRIES) countries[c.code] = (await db.country.upsert({ where: { code: c.code }, create: c, update: {} })).id;
+  for (const c of COUNTRIES)
+    countries[c.code] = (await db.country.upsert({ where: { code: c.code }, create: c, update: {} })).id;
   const cities: Record<string, string> = {};
-  for (const c of CITIES) cities[c.code] = (await db.city.upsert({ where: { code: c.code }, create: { code: c.code, name: c.name, countryId: countries[c.country] }, update: {} })).id;
+  for (const c of CITIES)
+    cities[c.code] = (
+      await db.city.upsert({
+        where: { code: c.code },
+        create: { code: c.code, name: c.name, countryId: countries[c.country] },
+        update: {},
+      })
+    ).id;
   const branches: Record<string, string> = {};
   for (const b of BRANCHES) {
     const found = await db.branch.findFirst({ where: { name: b.name } });
-    branches[b.name] = (found ?? (await db.branch.create({ data: { name: b.name, cityId: cities[b.city], address: b.address, phone: b.phone, lat: b.lat, lng: b.lng } }))).id;
+    branches[b.name] = (
+      found ??
+      (await db.branch.create({
+        data: { name: b.name, cityId: cities[b.city], address: b.address, phone: b.phone, lat: b.lat, lng: b.lng },
+      }))
+    ).id;
   }
   // Payment types
   const types = [
@@ -82,7 +137,10 @@ export async function seedPlaces() {
     { name: "M-Pesa", kind: "MOBILE", country: "KE" },
   ];
   for (const t of types) {
-    if (!(await db.paymentType.findFirst({ where: { name: t.name } }))) await db.paymentType.create({ data: { name: t.name, kind: t.kind, countryId: countries[t.country], needsPhoto: true } });
+    if (!(await db.paymentType.findFirst({ where: { name: t.name } })))
+      await db.paymentType.create({
+        data: { name: t.name, kind: t.kind, countryId: countries[t.country], needsPhoto: true },
+      });
   }
   return { countries, cities, branches };
 }
@@ -93,7 +151,13 @@ export async function seedWorkers(branches: Record<string, string>) {
   for (const w of WORKERS) {
     await db.user.upsert({
       where: { phone: w.phone },
-      create: { name: w.name, phone: w.phone, passwordHash: hash, roleId: roles[w.role]!, branchId: w.branch ? branches[w.branch] : null },
+      create: {
+        name: w.name,
+        phone: w.phone,
+        passwordHash: hash,
+        roleId: roles[w.role]!,
+        branchId: w.branch ? branches[w.branch] : null,
+      },
       update: {},
     });
   }
@@ -101,12 +165,21 @@ export async function seedWorkers(branches: Record<string, string>) {
 
 /** Give the demo drivers the open batches of their city (only where no driver is set yet). */
 async function assignDemoDrivers() {
-  const drivers = await db.user.findMany({ where: { role: { key: "driver" }, phone: { in: ["+251911000060", "+251911000061"] } }, select: { id: true, branch: { select: { cityId: true } } } });
+  const drivers = await db.user.findMany({
+    where: { role: { key: "driver" }, phone: { in: ["+251911000060", "+251911000061"] } },
+    select: { id: true, branch: { select: { cityId: true } } },
+  });
   for (const d of drivers) {
     const cityId = d.branch?.cityId;
     if (!cityId) continue;
-    await db.batch.updateMany({ where: { driverOutId: null, status: { in: ["AT_BRANCH", "AT_AIRPORT"] }, branch: { cityId } }, data: { driverOutId: d.id } });
-    await db.batch.updateMany({ where: { driverInId: null, status: { in: ["AT_BRANCH", "AT_AIRPORT", "ARRIVED"] }, toCityId: cityId }, data: { driverInId: d.id } });
+    await db.batch.updateMany({
+      where: { driverOutId: null, status: { in: ["AT_BRANCH", "AT_AIRPORT"] }, branch: { cityId } },
+      data: { driverOutId: d.id },
+    });
+    await db.batch.updateMany({
+      where: { driverInId: null, status: { in: ["AT_BRANCH", "AT_AIRPORT", "ARRIVED"] }, toCityId: cityId },
+      data: { driverInId: d.id },
+    });
   }
 }
 
@@ -123,7 +196,11 @@ async function seedSupplies(branches: Record<string, string>) {
     const item = await db.supplyItem.upsert({ where: { name: it.name }, create: it, update: {} });
     for (const [i, branchId] of ids.entries()) {
       const count = (i + n) % 4 === 0 ? 3 : 40 + i * 5; // some branches are low
-      await db.supplyStock.upsert({ where: { itemId_branchId: { itemId: item.id, branchId } }, create: { itemId: item.id, branchId, count }, update: {} });
+      await db.supplyStock.upsert({
+        where: { itemId_branchId: { itemId: item.id, branchId } },
+        create: { itemId: item.id, branchId, count },
+        update: {},
+      });
     }
   }
 }
@@ -133,8 +210,16 @@ async function seedSupplies(branches: Record<string, string>) {
 // Note: the base setup (prisma/seed.ts) runs first and saves the starting numbers with "off", so we can not
 // look for "no setting yet". We look in the Activity Log: a person's save is always written there.
 async function seedLoyalty() {
-  const ownerSaved = await db.activityLog.findFirst({ where: { action: "settings.update", entityId: "loyalty" }, select: { id: true } });
-  if (!ownerSaved) await db.setting.upsert({ where: { key: "loyalty" }, create: { key: "loyalty", value: { ...DEFAULT_LOYALTY, on: true } as never }, update: { value: { ...DEFAULT_LOYALTY, on: true } as never } });
+  const ownerSaved = await db.activityLog.findFirst({
+    where: { action: "settings.update", entityId: "loyalty" },
+    select: { id: true },
+  });
+  if (!ownerSaved)
+    await db.setting.upsert({
+      where: { key: "loyalty" },
+      create: { key: "loyalty", value: { ...DEFAULT_LOYALTY, on: true } as never },
+      update: { value: { ...DEFAULT_LOYALTY, on: true } as never },
+    });
   // Number each sender's items (not cancelled) 1, 2, 3... Only items not counted yet, only senders with no count yet.
   await db.$executeRaw`UPDATE "Shipment" s SET "loyaltyNo" = x.rn FROM (
       SELECT sh.id, row_number() OVER (PARTITION BY sh."senderId" ORDER BY sh."createdAt", sh.id) AS rn

@@ -9,6 +9,15 @@ export const PATCH = route({ perm: "supplies.items", feature: "supplies" }, asyn
   const old = await db.supplyItem.findUnique({ where: { id: params.id } });
   if (!old) fail(404, "Not found.");
   const item = await db.supplyItem.update({ where: { id: params.id }, data: d });
-  await logActivity({ user, action: "supply.item_change", entity: "supply", entityId: item.id, summary: `Changed supply "${item.name}"`, before: old, after: d, branchId: null });
+  await logActivity({
+    user,
+    action: "supply.item_change",
+    entity: "supply",
+    entityId: item.id,
+    summary: `Changed supply "${item.name}"`,
+    before: old,
+    after: d,
+    branchId: null,
+  });
   return { item };
 });

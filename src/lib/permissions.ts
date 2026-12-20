@@ -97,16 +97,36 @@ export const PERMISSION_GROUPS: PermGroup[] = [
 export const ALL_PERMISSIONS = PERMISSION_GROUPS.flatMap((g) => g.perms.map((p) => p.key));
 
 const COUNTER = [
-  "shipments.view", "shipments.create", "shipments.edit", "payments.take",
-  "customers.view", "batches.view", "scan.do", "pickup.do", "messages.resend", "damage.report",
+  "shipments.view",
+  "shipments.create",
+  "shipments.edit",
+  "payments.take",
+  "customers.view",
+  "batches.view",
+  "scan.do",
+  "pickup.do",
+  "messages.resend",
+  "damage.report",
 ];
 
 const MANAGER = [
   ...COUNTER,
-  "shipments.cancel", "shipments.discount", "loyalty.remove", "batches.manage", "moneycheck.do",
-  "moneycheck.view", "requests.ask", "users.view", "users.unlock", "activity.view",
-  "reports.view", "customers.edit",
-  "supplies.view", "supplies.ask", "supplies.change", "supplies.alerts",
+  "shipments.cancel",
+  "shipments.discount",
+  "loyalty.remove",
+  "batches.manage",
+  "moneycheck.do",
+  "moneycheck.view",
+  "requests.ask",
+  "users.view",
+  "users.unlock",
+  "activity.view",
+  "reports.view",
+  "customers.edit",
+  "supplies.view",
+  "supplies.ask",
+  "supplies.change",
+  "supplies.alerts",
 ];
 
 const OWNER = ALL_PERMISSIONS.filter((p) => p !== "features.manage" && p !== "countries.manage" && p !== "trips.drive");
@@ -115,11 +135,46 @@ const OWNER = ALL_PERMISSIONS.filter((p) => p !== "features.manage" && p !== "co
 const DRIVER = ["trips.drive"];
 
 export const READY_ROLES = [
-  { key: "super_admin", name: "Super admin", description: "Builds and runs the system. Can do everything.", permissions: ALL_PERMISSIONS, isSuperAdmin: true, allBranches: true },
-  { key: "owner", name: "Owner", description: "Sees all branches. Sets prices, workers and settings.", permissions: OWNER, isSuperAdmin: false, allBranches: true },
-  { key: "branch_manager", name: "Branch manager", description: "Runs one branch. Makes flight batches and checks money.", permissions: MANAGER, isSuperAdmin: false, allBranches: false },
-  { key: "counter_worker", name: "Counter worker", description: "Works at the counter of one branch.", permissions: COUNTER, isSuperAdmin: false, allBranches: false },
-  { key: "driver", name: "Driver", description: "Takes flight batches to the airport and brings them back. Works for all branches in his city.", permissions: DRIVER, isSuperAdmin: false, allBranches: false },
+  {
+    key: "super_admin",
+    name: "Super admin",
+    description: "Builds and runs the system. Can do everything.",
+    permissions: ALL_PERMISSIONS,
+    isSuperAdmin: true,
+    allBranches: true,
+  },
+  {
+    key: "owner",
+    name: "Owner",
+    description: "Sees all branches. Sets prices, workers and settings.",
+    permissions: OWNER,
+    isSuperAdmin: false,
+    allBranches: true,
+  },
+  {
+    key: "branch_manager",
+    name: "Branch manager",
+    description: "Runs one branch. Makes flight batches and checks money.",
+    permissions: MANAGER,
+    isSuperAdmin: false,
+    allBranches: false,
+  },
+  {
+    key: "counter_worker",
+    name: "Counter worker",
+    description: "Works at the counter of one branch.",
+    permissions: COUNTER,
+    isSuperAdmin: false,
+    allBranches: false,
+  },
+  {
+    key: "driver",
+    name: "Driver",
+    description: "Takes flight batches to the airport and brings them back. Works for all branches in his city.",
+    permissions: DRIVER,
+    isSuperAdmin: false,
+    allBranches: false,
+  },
 ];
 
 // Some permissions cannot be used without another one (the page or list is hidden without it).
@@ -152,7 +207,11 @@ export function withNeeds(perms: string[]): string[] {
   const out = new Set(perms);
   const todo = [...perms];
   while (todo.length) {
-    for (const n of NEEDS[todo.pop()!] ?? []) if (!out.has(n)) { out.add(n); todo.push(n); }
+    for (const n of NEEDS[todo.pop()!] ?? [])
+      if (!out.has(n)) {
+        out.add(n);
+        todo.push(n);
+      }
   }
   return [...out];
 }
@@ -162,7 +221,18 @@ export const missingFrom = (perms: string[], mine: string[]) => perms.filter((p)
 
 // Company-wide rights: they change things for every branch (branches, prices, settings, roles, feature switches)
 // or decide money of every branch (refunds). Only a role that sees all branches can have them.
-export const COMPANY_PERMS = ["branches.manage", "countries.manage", "prices.manage", "settings.manage", "roles.manage", "features.manage", "requests.decide", "damage.decide", "supplies.send", "supplies.items"];
+export const COMPANY_PERMS = [
+  "branches.manage",
+  "countries.manage",
+  "prices.manage",
+  "settings.manage",
+  "roles.manage",
+  "features.manage",
+  "requests.decide",
+  "damage.decide",
+  "supplies.send",
+  "supplies.items",
+];
 
 /** The rights a role really has. A one-branch role never gets company-wide rights (also old roles saved before this rule). */
 export function usablePermissions(role: { permissions: string[]; allBranches: boolean; isSuperAdmin: boolean }) {
@@ -184,7 +254,9 @@ export function canGiveAll(actor: { isSuperAdmin: boolean; permissions: string[]
 }
 
 /** Company-wide rights in a role that does not see all branches (not allowed). */
-export const companyPermsInBranchRole = (perms: string[], allBranches: boolean) => (allBranches ? [] : perms.filter((p) => COMPANY_PERMS.includes(p)));
+export const companyPermsInBranchRole = (perms: string[], allBranches: boolean) =>
+  allBranches ? [] : perms.filter((p) => COMPANY_PERMS.includes(p));
 
 /** The easy name of a permission, like "Add and change branches". */
-export const permLabel = (key: string) => PERMISSION_GROUPS.flatMap((g) => g.perms).find((p) => p.key === key)?.label ?? key;
+export const permLabel = (key: string) =>
+  PERMISSION_GROUPS.flatMap((g) => g.perms).find((p) => p.key === key)?.label ?? key;

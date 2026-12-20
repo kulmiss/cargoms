@@ -52,7 +52,9 @@ describe("item journey", () => {
   it("ID not checked: pickup is refused", async () => {
     const s = await readyItem();
     const w = await login(PHONES.direCounter);
-    expect((await call(w, "POST", `/shipments/${s.id}/pickup`, { idChecked: false, who: "receiver" })).status).toBe(400);
+    expect((await call(w, "POST", `/shipments/${s.id}/pickup`, { idChecked: false, who: "receiver" })).status).toBe(
+      400,
+    );
     expect((await call(w, "POST", `/shipments/${s.id}/pickup`, { who: "receiver" })).status).toBe(400);
     expect((await shipment(s.id)).status).toBe("READY");
   });
@@ -61,8 +63,19 @@ describe("item journey", () => {
     const s = await readyItem();
     const w = await login(PHONES.direCounter);
     expect((await call(w, "POST", `/shipments/${s.id}/pickup`, { idChecked: true, who: "other" })).status).toBe(400);
-    expect((await call(w, "POST", `/shipments/${s.id}/pickup`, { idChecked: true, who: "other", otherName: "Abdi" })).status).toBe(400);
-    expect((await call(w, "POST", `/shipments/${s.id}/pickup`, { idChecked: true, who: "other", otherName: "Abdi", approvedHow: "CALL" })).status).toBe(200);
+    expect(
+      (await call(w, "POST", `/shipments/${s.id}/pickup`, { idChecked: true, who: "other", otherName: "Abdi" })).status,
+    ).toBe(400);
+    expect(
+      (
+        await call(w, "POST", `/shipments/${s.id}/pickup`, {
+          idChecked: true,
+          who: "other",
+          otherName: "Abdi",
+          approvedHow: "CALL",
+        })
+      ).status,
+    ).toBe(200);
   });
 
   it("wrong branch: another branch cannot hand it out", async () => {
@@ -122,7 +135,9 @@ describe("item journey", () => {
     const s = await mustSave(c);
     await sendToAirport([s.id]);
     const w = await login(PHONES.direCounter);
-    const rs = await Promise.all([1, 2, 3, 4].map(() => call(w, "POST", "/scan", { text: `${s.code}-1`, step: "BRANCH_IN" })));
+    const rs = await Promise.all(
+      [1, 2, 3, 4].map(() => call(w, "POST", "/scan", { text: `${s.code}-1`, step: "BRANCH_IN" })),
+    );
     expect(rs.every((r) => r.status === 200)).toBe(true);
     expect(rs.filter((r) => r.data.ready)).toHaveLength(1);
     const sh = await shipment(s.id);
@@ -134,8 +149,14 @@ describe("item journey", () => {
     const c = await login(PHONES.boleCounter);
     const phone = "0912" + String(Date.now()).slice(-6);
     const name = `Searchable Sender ${Date.now()}`;
-    const s = await mustSave(c, { extra: { sender: { phone: "0913" + String(Date.now()).slice(-6), name }, receiver: { phone, name: "Receiver X" } } });
-    const codes = async (q: string) => (await call(c, "GET", `/search?q=${encodeURIComponent(q)}`)).data.shipments.map((x: ShipmentRow) => x.code);
+    const s = await mustSave(c, {
+      extra: {
+        sender: { phone: "0913" + String(Date.now()).slice(-6), name },
+        receiver: { phone, name: "Receiver X" },
+      },
+    });
+    const codes = async (q: string) =>
+      (await call(c, "GET", `/search?q=${encodeURIComponent(q)}`)).data.shipments.map((x: ShipmentRow) => x.code);
     expect(await codes(s.code)).toContain(s.code);
     expect(await codes(phone.slice(1))).toContain(s.code);
     expect(await codes(name)).toContain(s.code);

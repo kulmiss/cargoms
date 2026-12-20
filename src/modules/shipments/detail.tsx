@@ -6,7 +6,20 @@ import { api, fetcher, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { formatMoney } from "@/lib/money";
 import { SHIPMENT_STATUS } from "@/lib/status";
-import { Alert, Badge, Button, Field, Input, Modal, Select, SidePanel, Skeleton, Textarea, clsx, useToast } from "@/components/ui";
+import {
+  Alert,
+  Badge,
+  Button,
+  Field,
+  Input,
+  Modal,
+  Select,
+  SidePanel,
+  Skeleton,
+  Textarea,
+  clsx,
+  useToast,
+} from "@/components/ui";
 import { LoyaltyBadge } from "@/components/loyalty-badge";
 import { PhotoPick } from "./new-form";
 import { ReportDamage, DamageOnShipment, DAMAGE_CLOSED } from "@/modules/damage/ui";
@@ -21,15 +34,49 @@ type Shipment = ApiData<typeof ShipmentsOneGet>["shipment"];
 
 export function StatusBadge({ status, late, notPickedUp }: { status: string; late?: boolean; notPickedUp?: boolean }) {
   const s = SHIPMENT_STATUS[status] ?? { label: status, color: "gray" as const };
-  if (notPickedUp && status === "READY") return <Badge color="red" dot>Not picked up</Badge>;
-  if (late && ["AT_AIRPORT", "FLYING", "ARRIVED", "IN_BATCH", "SAVED"].includes(status)) return <Badge color="red" dot>Late · {s.label}</Badge>;
-  return <Badge color={s.color} dot>{s.label}</Badge>;
+  if (notPickedUp && status === "READY")
+    return (
+      <Badge color="red" dot>
+        Not picked up
+      </Badge>
+    );
+  if (late && ["AT_AIRPORT", "FLYING", "ARRIVED", "IN_BATCH", "SAVED"].includes(status))
+    return (
+      <Badge color="red" dot>
+        Late · {s.label}
+      </Badge>
+    );
+  return (
+    <Badge color={s.color} dot>
+      {s.label}
+    </Badge>
+  );
 }
 
-const STEP_LABEL: Record<string, string> = { AIRPORT_OUT: "Given to airline", AIRPORT_IN: "Collected at airport", BRANCH_IN: "Scanned in at pickup branch", PICKED_UP: "Picked up" };
-const MSG_LABEL: Record<string, string> = { SAVED_SENDER: "Saved → sender", SAVED_RECEIVER: "Saved → receiver", READY: "Ready → receiver", PICKED_UP: "Picked up → sender" };
+const STEP_LABEL: Record<string, string> = {
+  AIRPORT_OUT: "Given to airline",
+  AIRPORT_IN: "Collected at airport",
+  BRANCH_IN: "Scanned in at pickup branch",
+  PICKED_UP: "Picked up",
+};
+const MSG_LABEL: Record<string, string> = {
+  SAVED_SENDER: "Saved → sender",
+  SAVED_RECEIVER: "Saved → receiver",
+  READY: "Ready → receiver",
+  PICKED_UP: "Picked up → sender",
+};
 
-export function ShipmentPanel({ id, onClose, onChanged, actions }: { id: string; onClose: () => void; onChanged?: () => void; actions?: (s: Shipment, reload: () => void) => React.ReactNode }) {
+export function ShipmentPanel({
+  id,
+  onClose,
+  onChanged,
+  actions,
+}: {
+  id: string;
+  onClose: () => void;
+  onChanged?: () => void;
+  actions?: (s: Shipment, reload: () => void) => React.ReactNode;
+}) {
   const { data, mutate } = useSWR<ApiData<typeof ShipmentsOneGet>>(`/shipments/${id}`, fetcher);
   const { can, on, date } = useApp();
   const toast = useToast();
@@ -40,62 +87,205 @@ export function ShipmentPanel({ id, onClose, onChanged, actions }: { id: string;
   const [ask, setAsk] = useState(false);
   const [damage, setDamage] = useState(false);
   const s = data?.shipment;
-  const reload = () => { mutate(); onChanged?.(); };
+  const reload = () => {
+    mutate();
+    onChanged?.();
+  };
   const editable = s && (s.status === "SAVED" || s.status === "IN_BATCH");
   const due = s ? Math.max(0, s.total - s.paidAmount) : 0;
   const { user } = useApp();
   // Same rule as the server: a branch takes money only in its own country's money type.
-  const payBranch = s && (user.branchId === s.destBranchId ? s.destBranch : user.branchId === s.originBranchId ? s.originBranch : s.payer === "RECEIVER" ? s.destBranch : s.originBranch);
+  const payBranch =
+    s &&
+    (user.branchId === s.destBranchId
+      ? s.destBranch
+      : user.branchId === s.originBranchId
+        ? s.originBranch
+        : s.payer === "RECEIVER"
+          ? s.destBranch
+          : s.originBranch);
   const payHere = !!s && !!payBranch?.city?.country?.currencies?.includes(s.currency);
 
   const resend = async (m: { id: string }) => {
-    try { await api(`/messages/${m.id}/resend`, { method: "POST" }); toast.ok("Message sent again."); mutate(); } catch (e) { toast.error(errorText(e)); }
+    try {
+      await api(`/messages/${m.id}/resend`, { method: "POST" });
+      toast.ok("Message sent again.");
+      mutate();
+    } catch (e) {
+      toast.error(errorText(e));
+    }
   };
 
   return (
-    <SidePanel open onClose={onClose} width="max-w-2xl" title={s ? <div className="flex items-center gap-2"><span className="font-mono text-lg">{s.code}</span><StatusBadge status={s.status} late={!!s.lateAlertAt} notPickedUp={!!s.notPickedUpAt} /></div> : "Shipment"}
-      footer={s && (
-        <>
-          {actions?.(s, reload)}
-          {on("printing") && <a href={`/print/${s.id}?doc=receipt`} target="_blank" rel="noreferrer"><Button variant="secondary" size="sm" icon={<Printer className="h-4 w-4" />}>Receipt</Button></a>}
-          {on("printing") && <a href={`/print/${s.id}?doc=stickers`} target="_blank" rel="noreferrer"><Button variant="secondary" size="sm" icon={<Printer className="h-4 w-4" />}>Stickers</Button></a>}
-          {editable && can("shipments.edit") && <Button variant="secondary" size="sm" icon={<Pencil className="h-4 w-4" />} onClick={() => setEdit(true)}>Change</Button>}
-          {due > 0 && can("payments.take") && payHere && !["CANCELLED", "RETURNED"].includes(s.status) && <Button size="sm" icon={<Wallet className="h-4 w-4" />} onClick={() => setPay(true)}>Take payment</Button>}
-          {editable && can("shipments.cancel") && <Button variant="danger" size="sm" icon={<XCircle className="h-4 w-4" />} onClick={() => setCancel(true)}>Cancel</Button>}
-          {on("requests") && can("requests.ask") && !["CANCELLED", "RETURNED", "PICKED_UP"].includes(s.status) && <Button variant="secondary" size="sm" onClick={() => setAsk(true)}>Ask for refund or return</Button>}
-          {on("damage") && can("damage.report") && !DAMAGE_CLOSED.includes(s.status) && <Button variant="secondary" size="sm" icon={<AlertTriangle className="h-4 w-4" />} onClick={() => setDamage(true)}>Report damage</Button>}
-        </>
-      )}>
-      {!s ? <Skeleton rows={6} /> : (
+    <SidePanel
+      open
+      onClose={onClose}
+      width="max-w-2xl"
+      title={
+        s ? (
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-lg">{s.code}</span>
+            <StatusBadge status={s.status} late={!!s.lateAlertAt} notPickedUp={!!s.notPickedUpAt} />
+          </div>
+        ) : (
+          "Shipment"
+        )
+      }
+      footer={
+        s && (
+          <>
+            {actions?.(s, reload)}
+            {on("printing") && (
+              <a href={`/print/${s.id}?doc=receipt`} target="_blank" rel="noreferrer">
+                <Button variant="secondary" size="sm" icon={<Printer className="h-4 w-4" />}>
+                  Receipt
+                </Button>
+              </a>
+            )}
+            {on("printing") && (
+              <a href={`/print/${s.id}?doc=stickers`} target="_blank" rel="noreferrer">
+                <Button variant="secondary" size="sm" icon={<Printer className="h-4 w-4" />}>
+                  Stickers
+                </Button>
+              </a>
+            )}
+            {editable && can("shipments.edit") && (
+              <Button variant="secondary" size="sm" icon={<Pencil className="h-4 w-4" />} onClick={() => setEdit(true)}>
+                Change
+              </Button>
+            )}
+            {due > 0 && can("payments.take") && payHere && !["CANCELLED", "RETURNED"].includes(s.status) && (
+              <Button size="sm" icon={<Wallet className="h-4 w-4" />} onClick={() => setPay(true)}>
+                Take payment
+              </Button>
+            )}
+            {editable && can("shipments.cancel") && (
+              <Button variant="danger" size="sm" icon={<XCircle className="h-4 w-4" />} onClick={() => setCancel(true)}>
+                Cancel
+              </Button>
+            )}
+            {on("requests") && can("requests.ask") && !["CANCELLED", "RETURNED", "PICKED_UP"].includes(s.status) && (
+              <Button variant="secondary" size="sm" onClick={() => setAsk(true)}>
+                Ask for refund or return
+              </Button>
+            )}
+            {on("damage") && can("damage.report") && !DAMAGE_CLOSED.includes(s.status) && (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<AlertTriangle className="h-4 w-4" />}
+                onClick={() => setDamage(true)}
+              >
+                Report damage
+              </Button>
+            )}
+          </>
+        )
+      }
+    >
+      {!s ? (
+        <Skeleton rows={6} />
+      ) : (
         <div className="space-y-5 text-sm">
-          {s.warnings?.length > 0 && <Alert kind="warn">{s.warnings.map((w: string) => <div key={w}>{w}</div>)}</Alert>}
+          {s.warnings?.length > 0 && (
+            <Alert kind="warn">
+              {s.warnings.map((w: string) => (
+                <div key={w}>{w}</div>
+              ))}
+            </Alert>
+          )}
           {s.status === "CANCELLED" && <Alert kind="danger">Cancelled: {s.cancelReason}</Alert>}
-          {on("damage") && s.damages?.length > 0 && <Alert kind="danger">This item has a damage report. See &quot;Damage&quot; below.</Alert>}
+          {on("damage") && s.damages?.length > 0 && (
+            <Alert kind="danger">This item has a damage report. See &quot;Damage&quot; below.</Alert>
+          )}
           <div className="flex items-center gap-3 rounded-lg bg-slate-50 p-3 dark:bg-slate-800/50">
-            <div className="min-w-0 flex-1"><div className="text-xs text-slate-500">From</div><div className="truncate font-medium">{s.originBranch.name}</div><div className="text-xs text-slate-500">{s.originBranch.city.name}</div></div>
+            <div className="min-w-0 flex-1">
+              <div className="text-xs text-slate-500">From</div>
+              <div className="truncate font-medium">{s.originBranch.name}</div>
+              <div className="text-xs text-slate-500">{s.originBranch.city.name}</div>
+            </div>
             <ArrowRight className="h-5 w-5 shrink-0 text-slate-400" />
-            <div className="min-w-0 flex-1 text-right"><div className="text-xs text-slate-500">Pickup at</div><div className="truncate font-medium">{s.destBranch.name}</div><div className="text-xs text-slate-500">{s.destBranch.city.name}</div></div>
+            <div className="min-w-0 flex-1 text-right">
+              <div className="text-xs text-slate-500">Pickup at</div>
+              <div className="truncate font-medium">{s.destBranch.name}</div>
+              <div className="text-xs text-slate-500">{s.destBranch.city.name}</div>
+            </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Sender"><div className="flex flex-wrap items-center gap-1.5 font-medium">{s.sender.name}{s.senderLoyalty && <LoyaltyBadge count={s.senderLoyalty.count} color={s.senderLoyalty.color} level={s.senderLoyalty.level} />}</div><div className="text-slate-500">{s.sender.phone}</div></Field>
-            <Field label="Receiver"><div className="font-medium">{s.receiver.name}</div><div className="text-slate-500">{s.receiver.phone}</div></Field>
-            <Field label="Saved"><div>{date(s.createdAt, true)}</div><div className="text-slate-500">by {s.createdByName}</div></Field>
-            <Field label="Flight batch">{s.batch ? <div>{s.batch.code}{s.batch.flightNumber && ` · ${s.batch.flightNumber}`}</div> : <span className="text-slate-500 dark:text-slate-400">Not in a batch</span>}</Field>
+            <Field label="Sender">
+              <div className="flex flex-wrap items-center gap-1.5 font-medium">
+                {s.sender.name}
+                {s.senderLoyalty && (
+                  <LoyaltyBadge
+                    count={s.senderLoyalty.count}
+                    color={s.senderLoyalty.color}
+                    level={s.senderLoyalty.level}
+                  />
+                )}
+              </div>
+              <div className="text-slate-500">{s.sender.phone}</div>
+            </Field>
+            <Field label="Receiver">
+              <div className="font-medium">{s.receiver.name}</div>
+              <div className="text-slate-500">{s.receiver.phone}</div>
+            </Field>
+            <Field label="Saved">
+              <div>{date(s.createdAt, true)}</div>
+              <div className="text-slate-500">by {s.createdByName}</div>
+            </Field>
+            <Field label="Flight batch">
+              {s.batch ? (
+                <div>
+                  {s.batch.code}
+                  {s.batch.flightNumber && ` · ${s.batch.flightNumber}`}
+                </div>
+              ) : (
+                <span className="text-slate-500 dark:text-slate-400">Not in a batch</span>
+              )}
+            </Field>
           </div>
-          {s.note && <Field label="Note"><div className="whitespace-pre-wrap">{s.note}</div></Field>}
+          {s.note && (
+            <Field label="Note">
+              <div className="whitespace-pre-wrap">{s.note}</div>
+            </Field>
+          )}
 
           <div>
             <h3 className="mb-2 font-semibold">Boxes ({s.boxes.length})</h3>
             <div className="divide-y divide-slate-100 rounded-lg border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
               {s.boxes.map((b) => (
                 <div key={b.id} className="flex items-center gap-3 p-2.5">
-                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded bg-slate-100 text-xs font-bold dark:bg-slate-800">{b.number}</span>
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded bg-slate-100 text-xs font-bold dark:bg-slate-800">
+                    {b.number}
+                  </span>
                   <div className="min-w-0 flex-1">
-                    <div className="font-mono text-xs font-semibold" title="Box code. It is on the sticker of this box.">{s.code}-{b.number}</div>
+                    <div
+                      className="font-mono text-xs font-semibold"
+                      title="Box code. It is on the sticker of this box."
+                    >
+                      {s.code}-{b.number}
+                    </div>
                     <div className="truncate">{b.description}</div>
-                    <div className="text-xs text-slate-500">{b.weightKg ? `${b.weightKg} kg · ` : ""}Value {b.declaredValue} · {[b.airportOutAt && "given to airline", b.airportInAt && "collected at airport", b.branchInAt && "at branch"].filter(Boolean).join(" → ") || "not scanned yet"}</div>
+                    <div className="text-xs text-slate-500">
+                      {b.weightKg ? `${b.weightKg} kg · ` : ""}Value {b.declaredValue} ·{" "}
+                      {[
+                        b.airportOutAt && "given to airline",
+                        b.airportInAt && "collected at airport",
+                        b.branchInAt && "at branch",
+                      ]
+                        .filter(Boolean)
+                        .join(" → ") || "not scanned yet"}
+                    </div>
                   </div>
-                  {b.photoUrl && <button onClick={() => setPhoto(b.photoUrl)} className="text-slate-400 hover:text-brand" aria-label="See photo"><ImageIcon className="h-4 w-4" /></button>}
+                  {b.photoUrl && (
+                    <button
+                      onClick={() => setPhoto(b.photoUrl)}
+                      className="text-slate-400 hover:text-brand"
+                      aria-label="See photo"
+                    >
+                      <ImageIcon className="h-4 w-4" />
+                    </button>
+                  )}
                   <span className="font-medium">{formatMoney(b.price, s.currency)}</span>
                 </div>
               ))}
@@ -105,16 +295,55 @@ export function ShipmentPanel({ id, onClose, onChanged, actions }: { id: string;
           {on("damage") && <DamageOnShipment s={s} onPhoto={setPhoto} />}
 
           <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
-            <div className="flex justify-between"><span className="text-slate-500">Price</span><span>{formatMoney(s.subtotal, s.currency)}</span></div>
-            {s.loyaltyDiscount > 0 && <div className="flex justify-between text-emerald-600"><span>Loyalty ({s.loyaltyPercent}% off, shipment {s.loyaltyNo} of this sender)</span><span>− {formatMoney(s.loyaltyDiscount, s.currency)}</span></div>}
-            {s.loyaltyRemoved && <div className="text-xs text-slate-500">Loyalty discount removed by {s.loyaltyRemovedBy}: {s.loyaltyRemoved}. The sender's next shipment gets it.</div>}
-            {s.discount > 0 && <div className="flex justify-between text-emerald-600"><span>Discount ({s.discountReason})</span><span>− {formatMoney(s.discount, s.currency)}</span></div>}
-            <div className="mt-1 flex justify-between font-semibold"><span>Total</span><span>{formatMoney(s.total, s.currency)}</span></div>
-            <div className="mt-1 flex justify-between"><span className="text-slate-500">{s.payer === "SENDER" ? "Sender pays" : "Receiver pays"}</span>{due > 0 ? <Badge color="amber">Still to pay: {formatMoney(due, s.currency)}{!payHere && can("payments.take") ? ` (at ${s.destBranch.name})` : ""}</Badge> : <Badge color="green">Paid</Badge>}</div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">Price</span>
+              <span>{formatMoney(s.subtotal, s.currency)}</span>
+            </div>
+            {s.loyaltyDiscount > 0 && (
+              <div className="flex justify-between text-emerald-600">
+                <span>
+                  Loyalty ({s.loyaltyPercent}% off, shipment {s.loyaltyNo} of this sender)
+                </span>
+                <span>− {formatMoney(s.loyaltyDiscount, s.currency)}</span>
+              </div>
+            )}
+            {s.loyaltyRemoved && (
+              <div className="text-xs text-slate-500">
+                Loyalty discount removed by {s.loyaltyRemovedBy}: {s.loyaltyRemoved}. The sender's next shipment gets
+                it.
+              </div>
+            )}
+            {s.discount > 0 && (
+              <div className="flex justify-between text-emerald-600">
+                <span>Discount ({s.discountReason})</span>
+                <span>− {formatMoney(s.discount, s.currency)}</span>
+              </div>
+            )}
+            <div className="mt-1 flex justify-between font-semibold">
+              <span>Total</span>
+              <span>{formatMoney(s.total, s.currency)}</span>
+            </div>
+            <div className="mt-1 flex justify-between">
+              <span className="text-slate-500">{s.payer === "SENDER" ? "Sender pays" : "Receiver pays"}</span>
+              {due > 0 ? (
+                <Badge color="amber">
+                  Still to pay: {formatMoney(due, s.currency)}
+                  {!payHere && can("payments.take") ? ` (at ${s.destBranch.name})` : ""}
+                </Badge>
+              ) : (
+                <Badge color="green">Paid</Badge>
+              )}
+            </div>
             {s.payments.map((p) => (
               <div key={p.id} className="mt-1 flex items-center gap-2 text-xs text-slate-500">
-                <span>{date(p.at, true)} · {p.paymentType.name} · {p.userName}</span>
-                {p.proofUrl && <button onClick={() => setPhoto(p.proofUrl)} className="text-brand hover:underline">proof</button>}
+                <span>
+                  {date(p.at, true)} · {p.paymentType.name} · {p.userName}
+                </span>
+                {p.proofUrl && (
+                  <button onClick={() => setPhoto(p.proofUrl)} className="text-brand hover:underline">
+                    proof
+                  </button>
+                )}
                 <span className="ml-auto">{formatMoney(p.amount, p.currency)}</span>
               </div>
             ))}
@@ -123,26 +352,78 @@ export function ShipmentPanel({ id, onClose, onChanged, actions }: { id: string;
           <div>
             <h3 className="mb-2 font-semibold">History</h3>
             <ol className="relative ml-2 border-l border-slate-200 dark:border-slate-700">
-              <li className="mb-3 ml-4"><span className="absolute -left-1.5 mt-1 h-3 w-3 rounded-full bg-slate-400" /><div>Saved at {s.originBranch.name}</div><div className="text-xs text-slate-500">{date(s.createdAt, true)}</div></li>
+              <li className="mb-3 ml-4">
+                <span className="absolute -left-1.5 mt-1 h-3 w-3 rounded-full bg-slate-400" />
+                <div>Saved at {s.originBranch.name}</div>
+                <div className="text-xs text-slate-500">{date(s.createdAt, true)}</div>
+              </li>
               {s.scans.map((sc) => (
-                <li key={sc.id} className="mb-3 ml-4"><span className={clsx("absolute -left-1.5 mt-1 h-3 w-3 rounded-full", sc.step === "PICKED_UP" ? "bg-violet-500" : sc.step === "BRANCH_IN" ? "bg-emerald-500" : "bg-blue-500")} />
-                  <div>{STEP_LABEL[sc.step] ?? sc.step}{sc.boxNumber ? ` (box ${s.code}-${sc.boxNumber})` : ""}</div><div className="text-xs text-slate-500">{date(sc.at, true)} · {sc.userName}</div></li>
+                <li key={sc.id} className="mb-3 ml-4">
+                  <span
+                    className={clsx(
+                      "absolute -left-1.5 mt-1 h-3 w-3 rounded-full",
+                      sc.step === "PICKED_UP"
+                        ? "bg-violet-500"
+                        : sc.step === "BRANCH_IN"
+                          ? "bg-emerald-500"
+                          : "bg-blue-500",
+                    )}
+                  />
+                  <div>
+                    {STEP_LABEL[sc.step] ?? sc.step}
+                    {sc.boxNumber ? ` (box ${s.code}-${sc.boxNumber})` : ""}
+                  </div>
+                  <div className="text-xs text-slate-500">
+                    {date(sc.at, true)} · {sc.userName}
+                  </div>
+                </li>
               ))}
-              {s.pickedUpAt && <li className="ml-4"><span className="absolute -left-1.5 mt-1 h-3 w-3 rounded-full bg-violet-500" /><div>Given to {s.pickedUpBy === "receiver" ? "the receiver" : s.pickedUpBy}</div><div className="text-xs text-slate-500">{date(s.pickedUpAt, true)}</div></li>}
+              {s.pickedUpAt && (
+                <li className="ml-4">
+                  <span className="absolute -left-1.5 mt-1 h-3 w-3 rounded-full bg-violet-500" />
+                  <div>Given to {s.pickedUpBy === "receiver" ? "the receiver" : s.pickedUpBy}</div>
+                  <div className="text-xs text-slate-500">{date(s.pickedUpAt, true)}</div>
+                </li>
+              )}
             </ol>
           </div>
 
           {on("messages") && (
             <div>
               <h3 className="mb-2 font-semibold">Messages</h3>
-              {s.messages.length === 0 ? <p className="text-slate-500">No messages.</p> : (
+              {s.messages.length === 0 ? (
+                <p className="text-slate-500">No messages.</p>
+              ) : (
                 <div className="space-y-1">
                   {s.messages.map((m) => (
-                    <div key={m.id} className="flex items-center gap-2 rounded-lg border border-slate-200 p-2 text-xs dark:border-slate-700">
+                    <div
+                      key={m.id}
+                      className="flex items-center gap-2 rounded-lg border border-slate-200 p-2 text-xs dark:border-slate-700"
+                    >
                       <span className="font-medium">{MSG_LABEL[m.kind] ?? m.kind}</span>
-                      <Badge color={m.status === "SENT" ? "green" : m.status === "FAILED" ? "red" : "gray"}>{m.status === "SENT" ? `Sent (${m.channel === "WHATSAPP" ? "WhatsApp" : "SMS"})` : m.status === "FAILED" ? "Failed" : m.status === "OFF" ? "Not sent" : "Waiting"}</Badge>
-                      <span className="truncate text-slate-500" title={m.error ?? ""}>{m.error}</span>
-                      {can("messages.resend") && <Button size="sm" variant="ghost" className="ml-auto" icon={<Send className="h-3 w-3" />} onClick={() => resend(m)}>Resend</Button>}
+                      <Badge color={m.status === "SENT" ? "green" : m.status === "FAILED" ? "red" : "gray"}>
+                        {m.status === "SENT"
+                          ? `Sent (${m.channel === "WHATSAPP" ? "WhatsApp" : "SMS"})`
+                          : m.status === "FAILED"
+                            ? "Failed"
+                            : m.status === "OFF"
+                              ? "Not sent"
+                              : "Waiting"}
+                      </Badge>
+                      <span className="truncate text-slate-500" title={m.error ?? ""}>
+                        {m.error}
+                      </span>
+                      {can("messages.resend") && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="ml-auto"
+                          icon={<Send className="h-3 w-3" />}
+                          onClick={() => resend(m)}
+                        >
+                          Resend
+                        </Button>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -151,12 +432,60 @@ export function ShipmentPanel({ id, onClose, onChanged, actions }: { id: string;
           )}
         </div>
       )}
-      {edit && s && <EditShipment s={s} onClose={() => setEdit(false)} onSaved={() => { setEdit(false); reload(); }} />}
-      {cancel && s && <CancelShipment s={s} onClose={() => setCancel(false)} onDone={() => { setCancel(false); reload(); }} />}
-      {pay && s && <TakePayment s={s} due={due} onClose={() => setPay(false)} onDone={() => { setPay(false); reload(); }} />}
-      {damage && s && <ReportDamage s={s} onClose={() => setDamage(false)} onDone={() => { setDamage(false); reload(); }} />}
-      {ask && s && <AskOwner s={s} onClose={() => setAsk(false)} onDone={() => { setAsk(false); reload(); }} />}
-      <Modal open={!!photo} onClose={() => setPhoto(null)} title="Photo" wide>{photo && <img src={photo} alt="" className="mx-auto max-h-[70vh] rounded" />}</Modal>
+      {edit && s && (
+        <EditShipment
+          s={s}
+          onClose={() => setEdit(false)}
+          onSaved={() => {
+            setEdit(false);
+            reload();
+          }}
+        />
+      )}
+      {cancel && s && (
+        <CancelShipment
+          s={s}
+          onClose={() => setCancel(false)}
+          onDone={() => {
+            setCancel(false);
+            reload();
+          }}
+        />
+      )}
+      {pay && s && (
+        <TakePayment
+          s={s}
+          due={due}
+          onClose={() => setPay(false)}
+          onDone={() => {
+            setPay(false);
+            reload();
+          }}
+        />
+      )}
+      {damage && s && (
+        <ReportDamage
+          s={s}
+          onClose={() => setDamage(false)}
+          onDone={() => {
+            setDamage(false);
+            reload();
+          }}
+        />
+      )}
+      {ask && s && (
+        <AskOwner
+          s={s}
+          onClose={() => setAsk(false)}
+          onDone={() => {
+            setAsk(false);
+            reload();
+          }}
+        />
+      )}
+      <Modal open={!!photo} onClose={() => setPhoto(null)} title="Photo" wide>
+        {photo && <img src={photo} alt="" className="mx-auto max-h-[70vh] rounded" />}
+      </Modal>
     </SidePanel>
   );
 }
@@ -167,37 +496,102 @@ function EditShipment({ s, onClose, onSaved }: { s: Shipment; onClose: () => voi
   const [destBranchId, setDest] = useState(s.destBranchId);
   const [note, setNote] = useState(s.note);
   // declaredValue is a number at first, then text while the person types.
-  const [boxes, setBoxes] = useState<{ id: string; number: number; description: string; declaredValue: number | string; photoUrl: string | null }[]>(s.boxes.map((b) => ({ id: b.id, number: b.number, description: b.description, declaredValue: b.declaredValue, photoUrl: b.photoUrl })));
+  const [boxes, setBoxes] = useState<
+    { id: string; number: number; description: string; declaredValue: number | string; photoUrl: string | null }[]
+  >(
+    s.boxes.map((b) => ({
+      id: b.id,
+      number: b.number,
+      description: b.description,
+      declaredValue: b.declaredValue,
+      photoUrl: b.photoUrl,
+    })),
+  );
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const same = (br?.branches ?? []).filter((b) => b.cityId === s.toCityId && b.active);
   const save = async () => {
     setBusy(true);
     try {
-      const r = await api<ApiData<typeof ShipmentsOnePatch>>(`/shipments/${s.id}`, { method: "PATCH", body: { receiver, destBranchId, note, boxes: boxes.map((b) => ({ id: b.id, description: b.description, declaredValue: Number(b.declaredValue) || 0, photoUrl: b.photoUrl })) } });
+      const r = await api<ApiData<typeof ShipmentsOnePatch>>(`/shipments/${s.id}`, {
+        method: "PATCH",
+        body: {
+          receiver,
+          destBranchId,
+          note,
+          boxes: boxes.map((b) => ({
+            id: b.id,
+            description: b.description,
+            declaredValue: Number(b.declaredValue) || 0,
+            photoUrl: b.photoUrl,
+          })),
+        },
+      });
       if (r?.warnings?.length) toast.error(`Saved. Please check: ${r.warnings.join(" ")}`);
       else toast.ok("Changes saved.");
       onSaved();
-    } catch (e) { toast.error(errorText(e)); } finally { setBusy(false); }
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setBusy(false);
+    }
   };
   return (
-    <Modal open onClose={onClose} title={`Change ${s.code}`} wide footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button loading={busy} onClick={save}>Save changes</Button></>}>
-      <Alert className="mb-3">To change the city, category or weight (things that change the price), cancel this shipment and save a new one.</Alert>
+    <Modal
+      open
+      onClose={onClose}
+      title={`Change ${s.code}`}
+      wide
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button loading={busy} onClick={save}>
+            Save changes
+          </Button>
+        </>
+      }
+    >
+      <Alert className="mb-3">
+        To change the city, category or weight (things that change the price), cancel this shipment and save a new one.
+      </Alert>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Receiver phone"><Input value={receiver.phone} onChange={(e) => setReceiver({ ...receiver, phone: e.target.value })} /></Field>
-        <Field label="Receiver name"><Input value={receiver.name} onChange={(e) => setReceiver({ ...receiver, name: e.target.value })} /></Field>
-        <Field label="Pickup branch (same city)" className="sm:col-span-2"><Select value={destBranchId} onChange={(e) => setDest(e.target.value)}>{same.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select></Field>
+        <Field label="Receiver phone">
+          <Input value={receiver.phone} onChange={(e) => setReceiver({ ...receiver, phone: e.target.value })} />
+        </Field>
+        <Field label="Receiver name">
+          <Input value={receiver.name} onChange={(e) => setReceiver({ ...receiver, name: e.target.value })} />
+        </Field>
+        <Field label="Pickup branch (same city)" className="sm:col-span-2">
+          <Select value={destBranchId} onChange={(e) => setDest(e.target.value)}>
+            {same.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
       </div>
       <div className="mt-4 space-y-2">
         {boxes.map((b, i) => (
           <div key={b.id} className="grid grid-cols-[auto_1fr_120px] items-center gap-2">
             <span className="text-xs font-semibold text-slate-500">Box {b.number}</span>
-            <Input value={b.description} onChange={(e) => setBoxes(boxes.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)))} />
-            <Input value={b.declaredValue} onChange={(e) => setBoxes(boxes.map((x, j) => (j === i ? { ...x, declaredValue: e.target.value } : x)))} placeholder="Value" />
+            <Input
+              value={b.description}
+              onChange={(e) => setBoxes(boxes.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)))}
+            />
+            <Input
+              value={b.declaredValue}
+              onChange={(e) => setBoxes(boxes.map((x, j) => (j === i ? { ...x, declaredValue: e.target.value } : x)))}
+              placeholder="Value"
+            />
           </div>
         ))}
       </div>
-      <Field label="Note" className="mt-3"><Textarea value={note} onChange={(e) => setNote(e.target.value)} /></Field>
+      <Field label="Note" className="mt-3">
+        <Textarea value={note} onChange={(e) => setNote(e.target.value)} />
+      </Field>
     </Modal>
   );
 }
@@ -207,17 +601,66 @@ function CancelShipment({ s, onClose, onDone }: { s: Shipment; onClose: () => vo
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   return (
-    <Modal open onClose={onClose} title={`Cancel ${s.code}?`} footer={<><Button variant="secondary" onClick={onClose}>No, go back</Button><Button variant="danger" loading={busy} onClick={async () => { setBusy(true); try { const r = await api<ApiData<typeof ShipmentsOneCancelPost>>(`/shipments/${s.id}/cancel`, { body: { reason } }); toast.ok(r.refundAsked ? "Cancelled. The owner will decide about the refund." : "Cancelled."); onDone(); } catch (e) { toast.error(errorText(e)); } finally { setBusy(false); } }}>Yes, cancel</Button></>}>
-      {s.paidAmount > 0 && <Alert kind="warn" className="mb-3">The sender paid {formatMoney(s.paidAmount, s.currency)}. Do not give money back yet. Wait for a yes or no on the refund.</Alert>}
-      <Field label="Why do you cancel?"><Textarea value={reason} onChange={(e) => setReason(e.target.value)} autoFocus /></Field>
+    <Modal
+      open
+      onClose={onClose}
+      title={`Cancel ${s.code}?`}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            No, go back
+          </Button>
+          <Button
+            variant="danger"
+            loading={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                const r = await api<ApiData<typeof ShipmentsOneCancelPost>>(`/shipments/${s.id}/cancel`, {
+                  body: { reason },
+                });
+                toast.ok(r.refundAsked ? "Cancelled. The owner will decide about the refund." : "Cancelled.");
+                onDone();
+              } catch (e) {
+                toast.error(errorText(e));
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Yes, cancel
+          </Button>
+        </>
+      }
+    >
+      {s.paidAmount > 0 && (
+        <Alert kind="warn" className="mb-3">
+          The sender paid {formatMoney(s.paidAmount, s.currency)}. Do not give money back yet. Wait for a yes or no on
+          the refund.
+        </Alert>
+      )}
+      <Field label="Why do you cancel?">
+        <Textarea value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
+      </Field>
     </Modal>
   );
 }
 
-export function TakePayment({ s, due, onClose, onDone }: { s: Shipment; due: number; onClose: () => void; onDone: () => void }) {
+export function TakePayment({
+  s,
+  due,
+  onClose,
+  onDone,
+}: {
+  s: Shipment;
+  due: number;
+  onClose: () => void;
+  onDone: () => void;
+}) {
   const { user } = useApp();
   const { data } = useSWR<ApiData<typeof PaymentTypesGet>>("/payment-types", fetcher);
-  const countryId = user.countryId ?? (s.payer === "RECEIVER" ? s.destBranch.city.countryId : s.originBranch.city.countryId);
+  const countryId =
+    user.countryId ?? (s.payer === "RECEIVER" ? s.destBranch.city.countryId : s.originBranch.city.countryId);
   const types = (data?.types ?? []).filter((t) => t.active && (!t.countryId || t.countryId === countryId));
   const [typeId, setTypeId] = useState("");
   const [proof, setProof] = useState<string | null>(null);
@@ -225,11 +668,53 @@ export function TakePayment({ s, due, onClose, onDone }: { s: Shipment; due: num
   const toast = useToast();
   const t = types.find((x) => x.id === (typeId || types[0]?.id));
   return (
-    <Modal open onClose={onClose} title="Take payment" footer={<Button loading={busy} onClick={async () => { setBusy(true); try { await api(`/shipments/${s.id}/pay`, { body: { paymentTypeId: t?.id, proofUrl: proof } }); toast.ok("Payment saved."); onDone(); } catch (e) { toast.error(errorText(e)); } finally { setBusy(false); } }}>Save payment</Button>}>
+    <Modal
+      open
+      onClose={onClose}
+      title="Take payment"
+      footer={
+        <Button
+          loading={busy}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              await api(`/shipments/${s.id}/pay`, { body: { paymentTypeId: t?.id, proofUrl: proof } });
+              toast.ok("Payment saved.");
+              onDone();
+            } catch (e) {
+              toast.error(errorText(e));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          Save payment
+        </Button>
+      }
+    >
       <div className="space-y-3">
-        <div className="rounded-lg bg-slate-50 p-3 text-center dark:bg-slate-800"><div className="text-xs text-slate-500">Amount to take</div><div className="text-2xl font-bold">{formatMoney(due, s.currency)}</div></div>
-        <Field label="How does the customer pay?"><Select value={t?.id ?? ""} onChange={(e) => { setTypeId(e.target.value); setProof(null); }}>{types.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></Field>
-        {t?.needsPhoto && <PhotoPick label="Photo of payment proof (needed)" value={proof} onChange={setProof} folder="proof" />}
+        <div className="rounded-lg bg-slate-50 p-3 text-center dark:bg-slate-800">
+          <div className="text-xs text-slate-500">Amount to take</div>
+          <div className="text-2xl font-bold">{formatMoney(due, s.currency)}</div>
+        </div>
+        <Field label="How does the customer pay?">
+          <Select
+            value={t?.id ?? ""}
+            onChange={(e) => {
+              setTypeId(e.target.value);
+              setProof(null);
+            }}
+          >
+            {types.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        {t?.needsPhoto && (
+          <PhotoPick label="Photo of payment proof (needed)" value={proof} onChange={setProof} folder="proof" />
+        )}
       </div>
     </Modal>
   );
@@ -241,10 +726,40 @@ function AskOwner({ s, onClose, onDone }: { s: Shipment; onClose: () => void; on
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   return (
-    <Modal open onClose={onClose} title={`Ask for a refund or return: ${s.code}`} footer={<Button loading={busy} onClick={async () => { setBusy(true); try { await api("/requests", { body: { type, shipmentId: s.id, reason } }); toast.ok("Your question was sent."); onDone(); } catch (e) { toast.error(errorText(e)); } finally { setBusy(false); } }}>Send question</Button>}>
+    <Modal
+      open
+      onClose={onClose}
+      title={`Ask for a refund or return: ${s.code}`}
+      footer={
+        <Button
+          loading={busy}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              await api("/requests", { body: { type, shipmentId: s.id, reason } });
+              toast.ok("Your question was sent.");
+              onDone();
+            } catch (e) {
+              toast.error(errorText(e));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          Send question
+        </Button>
+      }
+    >
       <div className="space-y-3">
-        <Field label="What do you ask?"><Select value={type} onChange={(e) => setType(e.target.value as never)}><option value="REFUND">Give money back (refund)</option><option value="RETURN">Send the item back (return)</option></Select></Field>
-        <Field label="Why?"><Textarea value={reason} onChange={(e) => setReason(e.target.value)} autoFocus /></Field>
+        <Field label="What do you ask?">
+          <Select value={type} onChange={(e) => setType(e.target.value as never)}>
+            <option value="REFUND">Give money back (refund)</option>
+            <option value="RETURN">Send the item back (return)</option>
+          </Select>
+        </Field>
+        <Field label="Why?">
+          <Textarea value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
+        </Field>
       </div>
     </Modal>
   );

@@ -31,30 +31,78 @@ export default function ForgotPage() {
     <div>
       <h1 className="text-2xl font-semibold tracking-tight">Set a new password</h1>
       {step === 1 && (
-        <form className="mt-6 space-y-4" onSubmit={(e) => { e.preventDefault(); run(async () => { const r = await api<ApiData<typeof AuthForgotPost>>("/auth/forgot", { body: { phone } }); setDemoCode(r.demoCode ?? null); setStep(2); }); }}>
+        <form
+          className="mt-6 space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run(async () => {
+              const r = await api<ApiData<typeof AuthForgotPost>>("/auth/forgot", { body: { phone } });
+              setDemoCode(r.demoCode ?? null);
+              setStep(2);
+            });
+          }}
+        >
           <p className="text-sm text-slate-500">Type your phone number. We will send you a code by SMS.</p>
-          <Field label="Phone number"><Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} autoFocus /></Field>
+          <Field label="Phone number">
+            <Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} autoFocus />
+          </Field>
           {error && <Alert kind="danger">{error}</Alert>}
-          <Button type="submit" className="w-full" size="lg" loading={busy}>Send me a code</Button>
+          <Button type="submit" className="w-full" size="lg" loading={busy}>
+            Send me a code
+          </Button>
         </form>
       )}
       {step === 2 && (
-        <form className="mt-6 space-y-4" onSubmit={(e) => { e.preventDefault(); run(async () => { await api("/auth/reset", { body: { phone, code, password } }); setStep(3); }); }}>
-          <p className="text-sm text-slate-500">If this phone has an account, a code was sent by SMS. It works for 15 minutes.</p>
-          {demoCode && <Alert kind="warn">Demo site: there are no real SMS. Your code is <b>{demoCode}</b>.</Alert>}
-          <Field label="Code from SMS"><Input inputMode="numeric" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} autoFocus /></Field>
-          <Field label="New password" hint="At least 6 letters or numbers."><Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" /></Field>
+        <form
+          className="mt-6 space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run(async () => {
+              await api("/auth/reset", { body: { phone, code, password } });
+              setStep(3);
+            });
+          }}
+        >
+          <p className="text-sm text-slate-500">
+            If this phone has an account, a code was sent by SMS. It works for 15 minutes.
+          </p>
+          {demoCode && (
+            <Alert kind="warn">
+              Demo site: there are no real SMS. Your code is <b>{demoCode}</b>.
+            </Alert>
+          )}
+          <Field label="Code from SMS">
+            <Input inputMode="numeric" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} autoFocus />
+          </Field>
+          <Field label="New password" hint="At least 6 letters or numbers.">
+            <Input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="new-password"
+            />
+          </Field>
           {error && <Alert kind="danger">{error}</Alert>}
-          <Button type="submit" className="w-full" size="lg" loading={busy}>Save new password</Button>
+          <Button type="submit" className="w-full" size="lg" loading={busy}>
+            Save new password
+          </Button>
         </form>
       )}
       {step === 3 && (
         <div className="mt-6 space-y-4">
           <Alert kind="ok">Your new password is saved. Your account is also unlocked.</Alert>
-          <Link href="/login"><Button className="w-full" size="lg">Go to log in</Button></Link>
+          <Link href="/login">
+            <Button className="w-full" size="lg">
+              Go to log in
+            </Button>
+          </Link>
         </div>
       )}
-      <div className="mt-6 text-center"><Link href="/login" className="text-sm text-brand hover:underline">Back to log in</Link></div>
+      <div className="mt-6 text-center">
+        <Link href="/login" className="text-sm text-brand hover:underline">
+          Back to log in
+        </Link>
+      </div>
     </div>
   );
 }

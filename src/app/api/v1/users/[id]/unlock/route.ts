@@ -11,6 +11,13 @@ export const POST = route({ perm: "users.unlock" }, async ({ user, params }) => 
   if (u!.role.isSuperAdmin && !user.isSuperAdmin) fail(403, "Only the super admin can change this account.");
   checkTarget(user, u!.role);
   await db.user.update({ where: { id: u!.id }, data: { lockedAt: null, failedLogins: 0 } });
-  await logActivity({ user, action: "user.unlock", entity: "user", entityId: u!.id, summary: `Unlocked ${u!.name}`, branchId: u!.branchId });
+  await logActivity({
+    user,
+    action: "user.unlock",
+    entity: "user",
+    entityId: u!.id,
+    summary: `Unlocked ${u!.name}`,
+    branchId: u!.branchId,
+  });
   return { ok: true };
 });

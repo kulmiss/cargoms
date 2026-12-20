@@ -8,7 +8,20 @@ import { api, fetcher, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { formatMoney } from "@/lib/money";
 import { SHIPMENT_STATUS } from "@/lib/status";
-import { Badge, Button, Empty, Field, Input, Modal, PageHeader, Select, Tabs, clsx, useToast, type SortState } from "@/components/ui";
+import {
+  Badge,
+  Button,
+  Empty,
+  Field,
+  Input,
+  Modal,
+  PageHeader,
+  Select,
+  Tabs,
+  clsx,
+  useToast,
+  type SortState,
+} from "@/components/ui";
 import { DataTable, useTableState } from "@/components/data-table";
 import { ShipmentPanel, StatusBadge } from "@/modules/shipments/detail";
 import { ShipmentBoard } from "@/modules/shipments/board";
@@ -40,16 +53,46 @@ export default function ShipmentsPage() {
   const table = useTableState("shipments");
   const [openId, setOpenId] = useState<string | null>(sp.get("open"));
   useEffect(() => setOpenId(sp.get("open")), [sp]);
-  useEffect(() => { if (q === deb) return; const t = setTimeout(() => { setDeb(q); setPage(1); }, 200); return () => clearTimeout(t); }, [q, deb]);
+  useEffect(() => {
+    if (q === deb) return;
+    const t = setTimeout(() => {
+      setDeb(q);
+      setPage(1);
+    }, 200);
+    return () => clearTimeout(t);
+  }, [q, deb]);
   const { data: br } = useSWR<ApiData<typeof BranchesGet>>(user.allBranches ? "/branches" : null, fetcher);
-  const filters = { q: deb, ...(dir !== "all" ? { dir } : {}), ...(branchId ? { branchId } : {}), ...(unpaid ? { unpaid: "1" } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}) };
-  const params = new URLSearchParams({ ...filters, status, page: String(page), take: String(table.size), ...(sort ? { sort: sort.key, order: sort.dir } : {}) });
-  const { data, mutate } = useSWR<ApiData<typeof ShipmentsGet>>(view === "list" ? `/shipments?${params}` : null, fetcher, { keepPreviousData: true });
+  const filters = {
+    q: deb,
+    ...(dir !== "all" ? { dir } : {}),
+    ...(branchId ? { branchId } : {}),
+    ...(unpaid ? { unpaid: "1" } : {}),
+    ...(from ? { from } : {}),
+    ...(to ? { to } : {}),
+  };
+  const params = new URLSearchParams({
+    ...filters,
+    status,
+    page: String(page),
+    take: String(table.size),
+    ...(sort ? { sort: sort.key, order: sort.dir } : {}),
+  });
+  const { data, mutate } = useSWR<ApiData<typeof ShipmentsGet>>(
+    view === "list" ? `/shipments?${params}` : null,
+    fetcher,
+    { keepPreviousData: true },
+  );
   // Picked rows are for this list only. Clear them when the list changes.
   useEffect(() => setPicked(new Set()), [deb, dir, status, branchId, unpaid, from, to]);
 
-  const close = () => { setOpenId(null); if (sp.get("open")) router.replace("/shipments"); };
-  const reset = (fn: () => void) => { fn(); setPage(1); };
+  const close = () => {
+    setOpenId(null);
+    if (sp.get("open")) router.replace("/shipments");
+  };
+  const reset = (fn: () => void) => {
+    fn();
+    setPage(1);
+  };
   const canBatch = can("batches.manage") && on("batches");
   const activeFilters = (status ? 1 : 0) + (branchId ? 1 : 0) + (unpaid ? 1 : 0) + (from ? 1 : 0) + (to ? 1 : 0);
 
@@ -65,7 +108,11 @@ export default function ShipmentsPage() {
           <Select value={status} onChange={(e) => reset(() => setStatus(e.target.value))}>
             <option value="">All statuses</option>
             <option value="OPEN">Not finished</option>
-            {Object.entries(SHIPMENT_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+            {Object.entries(SHIPMENT_STATUS).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v.label}
+              </option>
+            ))}
             <option value="NOT_PICKED_UP">Not picked up (too long)</option>
             <option value="LATE">Late (slower than normal)</option>
           </Select>
@@ -75,42 +122,125 @@ export default function ShipmentsPage() {
         <Field label="Branch">
           <Select value={branchId} onChange={(e) => reset(() => setBranchId(e.target.value))}>
             <option value="">All branches</option>
-            {br?.branches?.map((b) => <option key={b.id} value={b.id}>{b.name}, {b.city.name}</option>)}
+            {br?.branches?.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}, {b.city.name}
+              </option>
+            ))}
           </Select>
         </Field>
       )}
-      <Field label="From date"><Input type="date" value={from} onChange={(e) => reset(() => setFrom(e.target.value))} /></Field>
-      <Field label="To date"><Input type="date" value={to} onChange={(e) => reset(() => setTo(e.target.value))} /></Field>
-      <label className="flex items-center gap-2 self-end pb-2.5 text-sm"><input type="checkbox" checked={unpaid} onChange={(e) => reset(() => setUnpaid(e.target.checked))} className="h-4 w-4 accent-[var(--brand)]" /> Not paid only</label>
+      <Field label="From date">
+        <Input type="date" value={from} onChange={(e) => reset(() => setFrom(e.target.value))} />
+      </Field>
+      <Field label="To date">
+        <Input type="date" value={to} onChange={(e) => reset(() => setTo(e.target.value))} />
+      </Field>
+      <label className="flex items-center gap-2 self-end pb-2.5 text-sm">
+        <input
+          type="checkbox"
+          checked={unpaid}
+          onChange={(e) => reset(() => setUnpaid(e.target.checked))}
+          className="h-4 w-4 accent-[var(--brand)]"
+        />{" "}
+        Not paid only
+      </label>
     </>
   );
-  const clearFilters = () => reset(() => { setStatus(""); setBranchId(""); setUnpaid(false); setFrom(""); setTo(""); });
+  const clearFilters = () =>
+    reset(() => {
+      setStatus("");
+      setBranchId("");
+      setUnpaid(false);
+      setFrom("");
+      setTo("");
+    });
 
   return (
     <div>
       <PageHeader
-        title={<span className="flex items-center gap-2">Shipments{data && view === "list" && <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{data.total}</span>}</span>}
+        title={
+          <span className="flex items-center gap-2">
+            Shipments
+            {data && view === "list" && (
+              <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                {data.total}
+              </span>
+            )}
+          </span>
+        }
         sub={view === "board" ? "Items that are not finished, by step." : "All items you can see, newest first."}
-        actions={<>
-          <div className="flex rounded-lg border border-slate-200 bg-white p-0.5 dark:border-slate-700 dark:bg-slate-900" role="group" aria-label="View">
-            {([["list", "List", List], ["board", "Board", Columns3]] as const).map(([k, label, Icon]) => (
-              <button key={k} onClick={() => switchView(k)} aria-pressed={view === k} className={clsx("flex h-8 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition", view === k ? "bg-brand text-white shadow-sm" : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white")}>
-                <Icon className="h-4 w-4" />{label}
-              </button>
-            ))}
-          </div>
-          {can("shipments.create") && <Link href="/shipments/new"><Button icon={<PackagePlus className="h-4 w-4" />}>New shipment</Button></Link>}
-        </>}
+        actions={
+          <>
+            <div
+              className="flex rounded-lg border border-slate-200 bg-white p-0.5 dark:border-slate-700 dark:bg-slate-900"
+              role="group"
+              aria-label="View"
+            >
+              {(
+                [
+                  ["list", "List", List],
+                  ["board", "Board", Columns3],
+                ] as const
+              ).map(([k, label, Icon]) => (
+                <button
+                  key={k}
+                  onClick={() => switchView(k)}
+                  aria-pressed={view === k}
+                  className={clsx(
+                    "flex h-8 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition",
+                    view === k
+                      ? "bg-brand text-white shadow-sm"
+                      : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white",
+                  )}
+                >
+                  <Icon className="h-4 w-4" />
+                  {label}
+                </button>
+              ))}
+            </div>
+            {can("shipments.create") && (
+              <Link href="/shipments/new">
+                <Button icon={<PackagePlus className="h-4 w-4" />}>New shipment</Button>
+              </Link>
+            )}
+          </>
+        }
       />
-      <Tabs<Dir> tabs={[...(user.allBranches ? [{ key: "all" as Dir, label: "All" }] : []), { key: "out", label: "Sent from my branch" }, { key: "in", label: "Coming to my branch" }]} value={dir} onChange={(d) => reset(() => setDir(d))} />
+      <Tabs<Dir>
+        tabs={[
+          ...(user.allBranches ? [{ key: "all" as Dir, label: "All" }] : []),
+          { key: "out", label: "Sent from my branch" },
+          { key: "in", label: "Coming to my branch" },
+        ]}
+        value={dir}
+        onChange={(d) => reset(() => setDir(d))}
+      />
       {view === "board" ? (
-        <ShipmentBoard filters={filters} search={q} onSearch={setQ} filterFields={filterFields} activeFilters={activeFilters - (status ? 1 : 0)} onClearFilters={clearFilters} onOpen={setOpenId} />
+        <ShipmentBoard
+          filters={filters}
+          search={q}
+          onSearch={setQ}
+          filterFields={filterFields}
+          activeFilters={activeFilters - (status ? 1 : 0)}
+          onClearFilters={clearFilters}
+          onOpen={setOpenId}
+        />
       ) : (
         <DataTable
           id="shipments"
           state={table}
           rows={data?.shipments}
-          server={{ total: data?.total ?? 0, page, onPage: setPage, sort, onSort: (s) => { setSort(s); setPage(1); } }}
+          server={{
+            total: data?.total ?? 0,
+            page,
+            onPage: setPage,
+            sort,
+            onSort: (s) => {
+              setSort(s);
+              setPage(1);
+            },
+          }}
           search={{ value: q, onChange: setQ, placeholder: "Code, phone or name" }}
           filters={filterFields}
           activeFilters={activeFilters}
@@ -118,23 +248,76 @@ export default function ShipmentsPage() {
           selectedId={openId}
           onRowClick={(s) => setOpenId(s.id)}
           selection={canBatch ? { ids: picked, onChange: setPicked } : undefined}
-          bulkBar={canBatch && <Button size="sm" icon={<Plane className="h-4 w-4" />} onClick={() => setToBatch(true)}>Add to a batch</Button>}
+          bulkBar={
+            canBatch && (
+              <Button size="sm" icon={<Plane className="h-4 w-4" />} onClick={() => setToBatch(true)}>
+                Add to a batch
+              </Button>
+            )
+          }
           empty={<Empty icon={<Package className="h-8 w-8" />} title="No shipments found" />}
           columns={[
-            { key: "code", label: "Code", mobile: "title", canHide: false, sort: true, render: (s) => <span className="whitespace-nowrap font-mono font-semibold text-brand">{s.code}</span> },
-            { key: "route", label: "Route", render: (s) => <span className="inline-flex items-center gap-1">{s.originBranch.name}<ArrowRight className="h-3 w-3 text-slate-400" />{s.destBranch.name}</span> },
+            {
+              key: "code",
+              label: "Code",
+              mobile: "title",
+              canHide: false,
+              sort: true,
+              render: (s) => <span className="whitespace-nowrap font-mono font-semibold text-brand">{s.code}</span>,
+            },
+            {
+              key: "route",
+              label: "Route",
+              render: (s) => (
+                <span className="inline-flex items-center gap-1">
+                  {s.originBranch.name}
+                  <ArrowRight className="h-3 w-3 text-slate-400" />
+                  {s.destBranch.name}
+                </span>
+              ),
+            },
             { key: "sender", label: "Sender", sort: true, render: (s) => s.sender.name },
             { key: "receiver", label: "Receiver", sort: true, render: (s) => s.receiver.name },
             { key: "boxes", label: "Boxes", render: (s) => s._count.boxes },
-            { key: "total", label: "Total", sort: true, render: (s) => <span className="whitespace-nowrap font-medium">{formatMoney(s.total, s.currency)} {!s.paid && <Badge color="amber">not paid</Badge>}</span> },
+            {
+              key: "total",
+              label: "Total",
+              sort: true,
+              render: (s) => (
+                <span className="whitespace-nowrap font-medium">
+                  {formatMoney(s.total, s.currency)} {!s.paid && <Badge color="amber">not paid</Badge>}
+                </span>
+              ),
+            },
             { key: "batch", label: "Batch", hidden: true, render: (s) => s.batch?.code ?? "—" },
-            { key: "createdAt", label: "Saved", sort: true, render: (s) => <span className="whitespace-nowrap">{date(s.createdAt, true)}</span> },
-            { key: "status", label: "Status", mobile: "sub", sort: true, render: (s) => <StatusBadge status={s.status} late={!!s.lateAlertAt} notPickedUp={!!s.notPickedUpAt} /> },
+            {
+              key: "createdAt",
+              label: "Saved",
+              sort: true,
+              render: (s) => <span className="whitespace-nowrap">{date(s.createdAt, true)}</span>,
+            },
+            {
+              key: "status",
+              label: "Status",
+              mobile: "sub",
+              sort: true,
+              render: (s) => <StatusBadge status={s.status} late={!!s.lateAlertAt} notPickedUp={!!s.notPickedUpAt} />,
+            },
           ]}
         />
       )}
       {openId && <ShipmentPanel id={openId} onClose={close} onChanged={() => mutate()} />}
-      {toBatch && <AddToBatch ids={[...picked]} onClose={() => setToBatch(false)} onDone={() => { setToBatch(false); setPicked(new Set()); mutate(); }} />}
+      {toBatch && (
+        <AddToBatch
+          ids={[...picked]}
+          onClose={() => setToBatch(false)}
+          onDone={() => {
+            setToBatch(false);
+            setPicked(new Set());
+            mutate();
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -151,7 +334,10 @@ function AddToBatch({ ids, onClose, onDone }: { ids: string[]; onClose: () => vo
       const r = await api<{ added: number }>(`/batches/${batchId}/items`, { body: { add: ids } });
       const skipped = ids.length - r.added;
       if (r.added) toast.ok(`${r.added} item(s) added to the batch.`);
-      if (skipped) toast.error(`${skipped} item(s) were not added. Only "Saved" items from the same branch, going to the batch city, can be added.`);
+      if (skipped)
+        toast.error(
+          `${skipped} item(s) were not added. Only "Saved" items from the same branch, going to the batch city, can be added.`,
+        );
       onDone();
     } catch (e) {
       toast.error(errorText(e));
@@ -160,13 +346,32 @@ function AddToBatch({ ids, onClose, onDone }: { ids: string[]; onClose: () => vo
     }
   };
   return (
-    <Modal open onClose={onClose} title={`Add ${ids.length} item(s) to a batch`} footer={<Button loading={busy} disabled={!batchId} onClick={save}>Add to batch</Button>}>
+    <Modal
+      open
+      onClose={onClose}
+      title={`Add ${ids.length} item(s) to a batch`}
+      footer={
+        <Button loading={busy} disabled={!batchId} onClick={save}>
+          Add to batch
+        </Button>
+      }
+    >
       <div className="space-y-3">
-        <p className="text-sm text-slate-600 dark:text-slate-300">Only items with the step &quot;Saved&quot;, from the same branch, going to the batch city, are added. Other items are skipped.</p>
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          Only items with the step &quot;Saved&quot;, from the same branch, going to the batch city, are added. Other
+          items are skipped.
+        </p>
         <Field label="Batch">
           <Select value={batchId} onChange={(e) => setBatchId(e.target.value)}>
-            <option value="">{!data ? "Loading..." : data.batches.length ? "Pick a batch" : "No batch at the branch. Make one first."}</option>
-            {data?.batches.map((b) => <option key={b.id} value={b.id}>{b.code} · {b.branch.name} → {b.toCity?.name}{b.flightNumber ? ` · ${b.flightNumber}` : ""}</option>)}
+            <option value="">
+              {!data ? "Loading..." : data.batches.length ? "Pick a batch" : "No batch at the branch. Make one first."}
+            </option>
+            {data?.batches.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.code} · {b.branch.name} → {b.toCity?.name}
+                {b.flightNumber ? ` · ${b.flightNumber}` : ""}
+              </option>
+            ))}
           </Select>
         </Field>
       </div>

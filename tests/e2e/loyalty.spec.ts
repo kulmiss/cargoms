@@ -34,17 +34,24 @@ test("owner sets up loyalty; the counter sees the count, the discount and the ba
   // 2. A customer already sent 2 shipments.
   const c = await login(PHONES.boleCounter);
   const phone = uniquePhone("0916");
-  for (let i = 0; i < 2; i++) expect((await saveItem(c, { extra: { sender: { phone, name: "Loyal Lula" }, loyalty: { expectPercent: 0 } } })).status).toBe(200);
+  for (let i = 0; i < 2; i++)
+    expect(
+      (await saveItem(c, { extra: { sender: { phone, name: "Loyal Lula" }, loyalty: { expectPercent: 0 } } })).status,
+    ).toBe(200);
 
   // 3. The counter types the phone: the message, and the price goes down by itself.
   const page = await loginAs(browser, "0911000011");
   await page.goto("/shipments/new");
   await page.getByRole("combobox", { name: "Pickup city" }).selectOption({ label: "Dire Dawa (DIR)" });
-  await page.getByRole("combobox", { name: "Pickup branch" }).selectOption({ label: "Dire Dawa Center — Kezira, main street" });
+  await page
+    .getByRole("combobox", { name: "Pickup branch" })
+    .selectOption({ label: "Dire Dawa Center — Kezira, main street" });
   const phones = page.getByRole("textbox", { name: /^Phone/ });
   await phones.nth(0).fill(phone);
   await phones.nth(0).blur();
-  await expect(page.getByText("This customer has sent 2 shipments. This is number 3. This customer gets 10% off.")).toBeVisible();
+  await expect(
+    page.getByText("This customer has sent 2 shipments. This is number 3. This customer gets 10% off."),
+  ).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Full name" }).nth(0)).toHaveValue("Loyal Lula");
   await phones.nth(1).fill(uniquePhone("0917"));
   await page.getByRole("textbox", { name: "Full name" }).nth(1).fill("Browser Receiver");
@@ -61,8 +68,14 @@ test("owner sets up loyalty; the counter sees the count, the discount and the ba
 
   // 4. Next shipment: not ready yet, the worker sees how many more.
   await page.goto("/shipments/new");
-  await page.getByRole("textbox", { name: /^Phone/ }).nth(0).fill(phone);
-  await page.getByRole("textbox", { name: /^Phone/ }).nth(0).blur();
+  await page
+    .getByRole("textbox", { name: /^Phone/ })
+    .nth(0)
+    .fill(phone);
+  await page
+    .getByRole("textbox", { name: /^Phone/ })
+    .nth(0)
+    .blur();
   await expect(page.getByText("This customer has sent 3 shipments. This is number 4.")).toBeVisible();
   await expect(page.getByText("After this one, 2 more shipments to get 10% off.")).toBeVisible();
   await expect(page.getByText("Loyalty (10% off)")).toHaveCount(0);
@@ -80,15 +93,26 @@ test("owner sets up loyalty; the counter sees the count, the discount and the ba
 
 test("manager removes the discount with a reason; the save stops if the discount changed", async ({ browser }) => {
   const o = await login(PHONES.owner);
-  expect((await call(o, "PATCH", "/settings", { loyalty: { on: true, every: 3, levels: [{ name: "Gold", from: 1, percent: 20, color: "gold" }] } })).status).toBe(200);
+  expect(
+    (
+      await call(o, "PATCH", "/settings", {
+        loyalty: { on: true, every: 3, levels: [{ name: "Gold", from: 1, percent: 20, color: "gold" }] },
+      })
+    ).status,
+  ).toBe(200);
   const c = await login(PHONES.boleCounter);
   const phone = uniquePhone("0918");
-  for (let i = 0; i < 2; i++) expect((await saveItem(c, { extra: { sender: { phone, name: "Remove Me" }, loyalty: { expectPercent: 0 } } })).status).toBe(200);
+  for (let i = 0; i < 2; i++)
+    expect(
+      (await saveItem(c, { extra: { sender: { phone, name: "Remove Me" }, loyalty: { expectPercent: 0 } } })).status,
+    ).toBe(200);
 
   const m = await loginAs(browser, "0911000010");
   await m.goto("/shipments/new");
   await m.getByRole("combobox", { name: "Pickup city" }).selectOption({ label: "Dire Dawa (DIR)" });
-  await m.getByRole("combobox", { name: "Pickup branch" }).selectOption({ label: "Dire Dawa Center — Kezira, main street" });
+  await m
+    .getByRole("combobox", { name: "Pickup branch" })
+    .selectOption({ label: "Dire Dawa Center — Kezira, main street" });
   const phones = m.getByRole("textbox", { name: /^Phone/ });
   await phones.nth(0).fill(phone);
   await phones.nth(0).blur();
@@ -106,16 +130,27 @@ test("manager removes the discount with a reason; the save stops if the discount
   // The next one gets it. Another branch saves first (at the same moment): the screen price is old -> clear message.
   await m.getByRole("button", { name: /New shipment/ }).click();
   await expect(m.getByRole("textbox", { name: /^Phone/ }).nth(0)).toBeFocused(); // the form puts the cursor here
-  await m.getByRole("textbox", { name: /^Phone/ }).nth(1).fill(uniquePhone("0919"));
+  await m
+    .getByRole("textbox", { name: /^Phone/ })
+    .nth(1)
+    .fill(uniquePhone("0919"));
   await m.getByRole("textbox", { name: "Full name" }).nth(1).fill("Receiver");
   await m.getByPlaceholder(/What is inside/).fill("Books");
   await expect(m.getByPlaceholder(/What is inside/), "box text is kept").toHaveValue("Books");
-  await m.getByRole("textbox", { name: /^Phone/ }).nth(0).fill(phone);
+  await m
+    .getByRole("textbox", { name: /^Phone/ })
+    .nth(0)
+    .fill(phone);
   await expect(m.getByPlaceholder(/What is inside/), "box text is kept after the phone").toHaveValue("Books");
-  await m.getByRole("textbox", { name: /^Phone/ }).nth(0).blur();
+  await m
+    .getByRole("textbox", { name: /^Phone/ })
+    .nth(0)
+    .blur();
   await expect(m.getByText(/This is number 4. This customer gets 20% off/)).toBeVisible();
   await expect(m.getByPlaceholder(/What is inside/), "box text is kept after the lookup").toHaveValue("Books");
-  expect((await saveItem(c, { extra: { sender: { phone, name: "Remove Me" }, loyalty: { expectPercent: 20 } } })).status).toBe(200);
+  expect(
+    (await saveItem(c, { extra: { sender: { phone, name: "Remove Me" }, loyalty: { expectPercent: 20 } } })).status,
+  ).toBe(200);
   // Check the form is still full before Save (so a failure here says which field is empty).
   await expect(m.getByRole("textbox", { name: /^Phone/ }).nth(0)).toHaveValue(phone);
   await expect(m.getByPlaceholder(/What is inside/)).toHaveValue("Books");
@@ -127,30 +162,60 @@ test("manager removes the discount with a reason; the save stops if the discount
   await expect(m.getByRole("heading", { name: "Shipment saved" })).toBeVisible();
 });
 
-test("demo customer (counted by the demo seed) shows at the counter for the super admin; when off, only a note", async ({ browser }) => {
+test("demo customer (counted by the demo seed) shows at the counter for the super admin; when off, only a note", async ({
+  browser,
+}) => {
   const o = await login(PHONES.owner);
-  expect((await call(o, "PATCH", "/settings", { loyalty: { on: true, every: 10, levels: [{ name: "Bronze", from: 1, percent: 10, color: "bronze" }] } })).status).toBe(200);
+  expect(
+    (
+      await call(o, "PATCH", "/settings", {
+        loyalty: { on: true, every: 10, levels: [{ name: "Bronze", from: 1, percent: 10, color: "bronze" }] },
+      })
+    ).status,
+  ).toBe(200);
   // A demo sender with a loyalty count, and their phone as typed at the counter (0 + 9 numbers).
   const top = (await call(o, "GET", "/customers?sort=loyalty&order=desc&take=1")).data.customers[0];
   expect(top.loyalty.count).toBeGreaterThan(0);
   const typed = "0" + top.phone.slice(-9);
   const sa = await loginAs(browser, "0900000000");
   await sa.goto("/shipments/new");
-  await sa.getByRole("textbox", { name: /^Phone/ }).nth(0).fill(typed);
-  await sa.getByRole("textbox", { name: /^Phone/ }).nth(0).blur();
-  await expect(sa.getByText(`This customer has sent ${top.loyalty.count} shipment${top.loyalty.count === 1 ? "" : "s"}. This is number ${top.loyalty.count + 1}.`)).toBeVisible();
+  await sa
+    .getByRole("textbox", { name: /^Phone/ })
+    .nth(0)
+    .fill(typed);
+  await sa
+    .getByRole("textbox", { name: /^Phone/ })
+    .nth(0)
+    .blur();
+  await expect(
+    sa.getByText(
+      `This customer has sent ${top.loyalty.count} shipment${top.loyalty.count === 1 ? "" : "s"}. This is number ${top.loyalty.count + 1}.`,
+    ),
+  ).toBeVisible();
 
   // Off: no loyalty box, no badge; a person who can change settings sees where to turn it on.
   expect((await call(o, "PATCH", "/settings", { loyalty: OFF })).status).toBe(200);
   await sa.goto("/shipments/new");
-  await sa.getByRole("textbox", { name: /^Phone/ }).nth(0).fill(typed);
-  await sa.getByRole("textbox", { name: /^Phone/ }).nth(0).blur();
+  await sa
+    .getByRole("textbox", { name: /^Phone/ })
+    .nth(0)
+    .fill(typed);
+  await sa
+    .getByRole("textbox", { name: /^Phone/ })
+    .nth(0)
+    .blur();
   await expect(sa.getByText("Loyalty rewards are off. To use them, turn them on in Settings, Loyalty.")).toBeVisible();
   await expect(sa.getByText(/This customer has sent/)).toHaveCount(0);
   const counter = await loginAs(browser, "0911000011");
   await counter.goto("/shipments/new");
-  await counter.getByRole("textbox", { name: /^Phone/ }).nth(0).fill(typed);
-  await counter.getByRole("textbox", { name: /^Phone/ }).nth(0).blur();
+  await counter
+    .getByRole("textbox", { name: /^Phone/ })
+    .nth(0)
+    .fill(typed);
+  await counter
+    .getByRole("textbox", { name: /^Phone/ })
+    .nth(0)
+    .blur();
   await expect(counter.getByText(/Loyalty rewards are off/)).toHaveCount(0); // counter workers are not told
   await sa.goto("/customers");
   await sa.getByPlaceholder("Search by phone or name").fill(top.phone.slice(-9));

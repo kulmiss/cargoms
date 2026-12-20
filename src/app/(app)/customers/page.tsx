@@ -21,30 +21,92 @@ export default function CustomersPage() {
   const { data, mutate } = list;
   return (
     <div>
-      <PageHeader title="Customers" sub="Saved senders and receivers. Typing a phone at the counter fills in the name." />
+      <PageHeader
+        title="Customers"
+        sub="Saved senders and receivers. Typing a phone at the counter fills in the name."
+      />
       <DataTable
-            id="customers"
-            rows={data?.customers}
-            state={list.state}
-            server={list.server}
-            search={{ ...list.search, placeholder: "Search by phone or name" }}
-            empty={<Empty icon={<Users className="h-8 w-8" />} title="No customers found" />} columns={[
-            { key: "name", label: "Name", mobile: "title", canHide: false, sort: true, render: (c) => <span className="inline-flex flex-wrap items-center gap-1.5 font-medium">{c.name}{data?.loyaltyOn && <LoyaltyBadge count={c.loyalty.count} color={c.loyalty.color} level={c.loyalty.level} />}{data?.loyaltyOn && c.loyalty.ready && <LoyaltyBadge count={c.loyalty.count} ready percent={c.loyalty.percent} />}</span> },
-            { key: "phone", label: "Phone", sort: true, render: (c) => c.phone },
-            { key: "sent", label: "Sent", render: (c) => c._count.sent },
-            { key: "received", label: "Received", render: (c) => c._count.received },
-            // "Sent" counts every item (also cancelled ones). Loyalty counts only what earns rewards: not cancelled, saved while loyalty was on.
-            // While loyalty is on, the badge by the name already shows the count, so this column is hidden at first ("Columns" can show it).
-            { key: "loyalty", label: "Loyalty count", sort: true, hidden: !!data?.loyaltyOn, render: (c) => (c.loyalty.count ? <span title="Shipments that count for loyalty. Cancelled shipments, and shipments saved while loyalty was off, do not count.">{c.loyalty.count} counted{c.loyalty.level ? ` · ${c.loyalty.level}` : ""}</span> : <span className="text-slate-400">—</span>) },
-            { key: "since", label: "Since", sort: true, render: (c) => date(c.createdAt) },
-            { key: "act", label: "", className: "text-right", render: (c) => (
+        id="customers"
+        rows={data?.customers}
+        state={list.state}
+        server={list.server}
+        search={{ ...list.search, placeholder: "Search by phone or name" }}
+        empty={<Empty icon={<Users className="h-8 w-8" />} title="No customers found" />}
+        columns={[
+          {
+            key: "name",
+            label: "Name",
+            mobile: "title",
+            canHide: false,
+            sort: true,
+            render: (c) => (
+              <span className="inline-flex flex-wrap items-center gap-1.5 font-medium">
+                {c.name}
+                {data?.loyaltyOn && (
+                  <LoyaltyBadge count={c.loyalty.count} color={c.loyalty.color} level={c.loyalty.level} />
+                )}
+                {data?.loyaltyOn && c.loyalty.ready && (
+                  <LoyaltyBadge count={c.loyalty.count} ready percent={c.loyalty.percent} />
+                )}
+              </span>
+            ),
+          },
+          { key: "phone", label: "Phone", sort: true, render: (c) => c.phone },
+          { key: "sent", label: "Sent", render: (c) => c._count.sent },
+          { key: "received", label: "Received", render: (c) => c._count.received },
+          // "Sent" counts every item (also cancelled ones). Loyalty counts only what earns rewards: not cancelled, saved while loyalty was on.
+          // While loyalty is on, the badge by the name already shows the count, so this column is hidden at first ("Columns" can show it).
+          {
+            key: "loyalty",
+            label: "Loyalty count",
+            sort: true,
+            hidden: !!data?.loyaltyOn,
+            render: (c) =>
+              c.loyalty.count ? (
+                <span title="Shipments that count for loyalty. Cancelled shipments, and shipments saved while loyalty was off, do not count.">
+                  {c.loyalty.count} counted{c.loyalty.level ? ` · ${c.loyalty.level}` : ""}
+                </span>
+              ) : (
+                <span className="text-slate-400">—</span>
+              ),
+          },
+          { key: "since", label: "Since", sort: true, render: (c) => date(c.createdAt) },
+          {
+            key: "act",
+            label: "",
+            className: "text-right",
+            render: (c) => (
               <div className="flex justify-end gap-1">
-                <Link href={`/shipments?q=${encodeURIComponent(c.phone)}`}><Button size="sm" variant="ghost">Shipments</Button></Link>
-                {can("customers.edit") && <Button size="sm" variant="ghost" icon={<Pencil className="h-3.5 w-3.5" />} onClick={() => setEdit(c)}>Name</Button>}
+                <Link href={`/shipments?q=${encodeURIComponent(c.phone)}`}>
+                  <Button size="sm" variant="ghost">
+                    Shipments
+                  </Button>
+                </Link>
+                {can("customers.edit") && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    icon={<Pencil className="h-3.5 w-3.5" />}
+                    onClick={() => setEdit(c)}
+                  >
+                    Name
+                  </Button>
+                )}
               </div>
-            ) },
-          ]} />
-      {edit && <EditName c={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); mutate(); }} />}
+            ),
+          },
+        ]}
+      />
+      {edit && (
+        <EditName
+          c={edit}
+          onClose={() => setEdit(null)}
+          onSaved={() => {
+            setEdit(null);
+            mutate();
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -53,8 +115,29 @@ function EditName({ c, onClose, onSaved }: { c: Customer; onClose: () => void; o
   const [name, setName] = useState(c.name);
   const toast = useToast();
   return (
-    <Modal open onClose={onClose} title="Change customer name" footer={<Button onClick={async () => { try { await api(`/customers/${c.id}`, { method: "PATCH", body: { name } }); toast.ok("Saved."); onSaved(); } catch (e) { toast.error(errorText(e)); } }}>Save</Button>}>
-      <Field label={c.phone}><Input value={name} onChange={(e) => setName(e.target.value)} autoFocus /></Field>
+    <Modal
+      open
+      onClose={onClose}
+      title="Change customer name"
+      footer={
+        <Button
+          onClick={async () => {
+            try {
+              await api(`/customers/${c.id}`, { method: "PATCH", body: { name } });
+              toast.ok("Saved.");
+              onSaved();
+            } catch (e) {
+              toast.error(errorText(e));
+            }
+          }}
+        >
+          Save
+        </Button>
+      }
+    >
+      <Field label={c.phone}>
+        <Input value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+      </Field>
     </Modal>
   );
 }

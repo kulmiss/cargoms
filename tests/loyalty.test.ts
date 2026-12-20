@@ -1,11 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_LOYALTY, levelFor, loyaltyDiscount, loyaltyProblem, nextReward, nextRewardAt, ordinal, rewardsEarned, type LoyaltySettings } from "../src/lib/loyalty";
+import {
+  DEFAULT_LOYALTY,
+  levelFor,
+  loyaltyDiscount,
+  loyaltyProblem,
+  nextReward,
+  nextRewardAt,
+  ordinal,
+  rewardsEarned,
+  type LoyaltySettings,
+} from "../src/lib/loyalty";
 
 const S: LoyaltySettings = { ...DEFAULT_LOYALTY, on: true }; // every 10: Bronze 1 (10%), Silver 50 (15%), Gold 100 (20%)
 
 /** Plays the server rules: save = count +1 and maybe use a reward; cancel = count -1 and give back the reward. */
 function customer(s = S) {
-  let count = 0, used = 0;
+  let count = 0,
+    used = 0;
   const saved: { no: number; used: boolean }[] = [];
   return {
     save(remove = false) {
@@ -22,8 +33,12 @@ function customer(s = S) {
       count--;
       if (it.used) used--;
     },
-    get count() { return count; },
-    get used() { return used; },
+    get count() {
+      return count;
+    },
+    get used() {
+      return used;
+    },
   };
 }
 
@@ -35,7 +50,10 @@ describe("loyalty rules", () => {
     expect(got).toEqual([10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120]);
     const c2 = customer();
     const pct: Record<number, number> = {};
-    for (let i = 1; i <= 120; i++) { const r = c2.save(); if (r.used) pct[i] = r.percent; }
+    for (let i = 1; i <= 120; i++) {
+      const r = c2.save();
+      if (r.used) pct[i] = r.percent;
+    }
     expect(pct[10]).toBe(10);
     expect(pct[40]).toBe(10);
     expect(pct[50]).toBe(15); // the 50th is already Silver
@@ -101,7 +119,11 @@ describe("loyalty rules", () => {
   });
 
   it("no level yet = no discount, and the reward waits for the first level", () => {
-    const s: LoyaltySettings = { on: true, every: 10, levels: [{ name: "Gold", from: 15, percent: 20, color: "gold" }] };
+    const s: LoyaltySettings = {
+      on: true,
+      every: 10,
+      levels: [{ name: "Gold", from: 15, percent: 20, color: "gold" }],
+    };
     const c = customer(s);
     const got: number[] = [];
     for (let i = 1; i <= 30; i++) if (c.save().used) got.push(i);
@@ -112,17 +134,28 @@ describe("loyalty rules", () => {
     const settings: LoyaltySettings[] = [
       S,
       { on: true, every: 3, levels: [{ name: "A", from: 1, percent: 5, color: "blue" }] },
-      { on: true, every: 7, levels: [{ name: "A", from: 12, percent: 5, color: "blue" }, { name: "B", from: 30, percent: 50, color: "red" }] },
+      {
+        on: true,
+        every: 7,
+        levels: [
+          { name: "A", from: 12, percent: 5, color: "blue" },
+          { name: "B", from: 30, percent: 50, color: "red" },
+        ],
+      },
     ];
     for (const s of settings) {
       for (let count = 0; count < 70; count++) {
         for (let used = 0; used <= Math.floor((count + 1) / s.every) + 1; used++) {
           const at = nextRewardAt(s, count, used);
           // Play shipments with no reward used until one is ready.
-          let n = count, found: { no: number; percent: number } | null = null;
+          let n = count,
+            found: { no: number; percent: number } | null = null;
           for (let k = 0; k < 500; k++) {
             const r = nextReward(s, n, used);
-            if (r.ready) { found = { no: r.no, percent: r.percent }; break; }
+            if (r.ready) {
+              found = { no: r.no, percent: r.percent };
+              break;
+            }
             n++;
           }
           expect(at).toEqual(found);
@@ -140,7 +173,21 @@ describe("loyalty rules", () => {
     expect(loyaltyDiscount(1234.5, 15)).toBe(185.18); // 185.175 rounds up
     expect(loyaltyDiscount(100, 0)).toBe(0);
     expect(loyaltyDiscount(0, 10)).toBe(0);
-    expect([1, 2, 3, 4, 10, 11, 12, 13, 21, 22, 23, 101, 111].map(ordinal)).toEqual(["1st", "2nd", "3rd", "4th", "10th", "11th", "12th", "13th", "21st", "22nd", "23rd", "101st", "111th"]);
+    expect([1, 2, 3, 4, 10, 11, 12, 13, 21, 22, 23, 101, 111].map(ordinal)).toEqual([
+      "1st",
+      "2nd",
+      "3rd",
+      "4th",
+      "10th",
+      "11th",
+      "12th",
+      "13th",
+      "21st",
+      "22nd",
+      "23rd",
+      "101st",
+      "111th",
+    ]);
   });
 
   it("checks the owner's settings", () => {
@@ -153,10 +200,38 @@ describe("loyalty rules", () => {
     expect(loyaltyProblem({ ...S, levels: [{ name: "A", from: 1, percent: 51, color: "gold" }] })).toMatch(/50%/);
     expect(loyaltyProblem({ ...S, levels: [{ name: "A", from: 1, percent: 99, color: "gold" }] })).toMatch(/50%/);
     expect(loyaltyProblem({ ...S, levels: [{ name: "A", from: 1, percent: 0, color: "gold" }] })).toMatch(/1%/);
-    expect(loyaltyProblem({ ...S, levels: [{ name: "A", from: 1, percent: 10, color: "gold" }, { name: "a", from: 5, percent: 10, color: "gold" }] })).toMatch(/same name/);
-    expect(loyaltyProblem({ ...S, levels: [{ name: "A", from: 5, percent: 10, color: "gold" }, { name: "B", from: 5, percent: 10, color: "gold" }] })).toMatch(/same shipment/);
+    expect(
+      loyaltyProblem({
+        ...S,
+        levels: [
+          { name: "A", from: 1, percent: 10, color: "gold" },
+          { name: "a", from: 5, percent: 10, color: "gold" },
+        ],
+      }),
+    ).toMatch(/same name/);
+    expect(
+      loyaltyProblem({
+        ...S,
+        levels: [
+          { name: "A", from: 5, percent: 10, color: "gold" },
+          { name: "B", from: 5, percent: 10, color: "gold" },
+        ],
+      }),
+    ).toMatch(/same shipment/);
     expect(loyaltyProblem({ ...S, levels: [{ name: "A", from: 0, percent: 10, color: "gold" }] })).toMatch(/1 or more/);
-    expect(loyaltyProblem({ ...S, levels: [{ name: "A", from: 1, percent: 10, color: "orange" as never }] })).toMatch(/color/);
-    expect(loyaltyProblem({ ...S, levels: Array.from({ length: 11 }, (_, i) => ({ name: `L${i}`, from: i + 1, percent: 5, color: "gold" as const })) })).toMatch(/10 levels/);
+    expect(loyaltyProblem({ ...S, levels: [{ name: "A", from: 1, percent: 10, color: "orange" as never }] })).toMatch(
+      /color/,
+    );
+    expect(
+      loyaltyProblem({
+        ...S,
+        levels: Array.from({ length: 11 }, (_, i) => ({
+          name: `L${i}`,
+          from: i + 1,
+          percent: 5,
+          color: "gold" as const,
+        })),
+      }),
+    ).toMatch(/10 levels/);
   });
 });

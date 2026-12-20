@@ -45,7 +45,8 @@ describe("pages keep the branch wall and the filters", () => {
     const first = (await call(t, "GET", "/batches?status=&page=1&take=10")).data;
     expect(first.total).toBeGreaterThan(0);
     for (let p = 1; p <= Math.ceil(first.total / 10); p++) {
-      for (const b of (await call(t, "GET", `/batches?status=&page=${p}&take=10`)).data.batches) expect(b.branch.name).toBe("Bole");
+      for (const b of (await call(t, "GET", `/batches?status=&page=${p}&take=10`)).data.batches)
+        expect(b.branch.name).toBe("Bole");
     }
   });
 
@@ -78,7 +79,15 @@ describe("pages keep the branch wall and the filters", () => {
 describe.each(LISTS)("strange values for $path", ({ path, who }) => {
   it("a giant page number, a strange size or an unknown filter does not crash", async () => {
     const t = await login(who);
-    for (const more of ["page=1e309", "page=99999999999999999999", "page=Infinity&take=Infinity", "page=1&status=NOPE", "page=1&type=NOPE", "page=1&level=NOPE", "page=1&step=NOPE"]) {
+    for (const more of [
+      "page=1e309",
+      "page=99999999999999999999",
+      "page=Infinity&take=Infinity",
+      "page=1&status=NOPE",
+      "page=1&type=NOPE",
+      "page=1&level=NOPE",
+      "page=1&step=NOPE",
+    ]) {
       const r = await call(t, "GET", join(path, more));
       expect(r.status, more).toBeLessThan(500);
     }

@@ -20,12 +20,19 @@ export function uploadDir() {
 /** What kind of picture is this? We read the first bytes of the file. Returns null if it is not a picture we accept. */
 export function sniffImage(data: Buffer, allowSvg = false): string | null {
   if (data.length >= 3 && data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff) return "image/jpeg";
-  if (data.length >= 8 && data.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "image/png";
-  if (data.length >= 12 && data.subarray(0, 4).toString("latin1") === "RIFF" && data.subarray(8, 12).toString("latin1") === "WEBP") return "image/webp";
+  if (data.length >= 8 && data.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])))
+    return "image/png";
+  if (
+    data.length >= 12 &&
+    data.subarray(0, 4).toString("latin1") === "RIFF" &&
+    data.subarray(8, 12).toString("latin1") === "WEBP"
+  )
+    return "image/webp";
   if (allowSvg) {
     const t = data.toString("utf8").slice(0, 200_000).toLowerCase();
     const looksSvg = startsWithSvgTag(t);
-    const unsafe = /<script|<foreignobject|javascript:|\son[a-z]+\s*=|<iframe|<embed|<object|xlink:href\s*=\s*["']?(?!#)/.test(t);
+    const unsafe =
+      /<script|<foreignobject|javascript:|\son[a-z]+\s*=|<iframe|<embed|<object|xlink:href\s*=\s*["']?(?!#)/.test(t);
     if (looksSvg && !unsafe) return "image/svg+xml";
   }
   return null;
@@ -130,11 +137,21 @@ async function s3Request(method: "PUT" | "GET", key: string, type?: string, data
   const hdrs: Record<string, string> = { host: url.host, "x-amz-content-sha256": payloadHash, "x-amz-date": amzDate };
   if (type) hdrs["content-type"] = type;
   const signed = Object.keys(hdrs).sort();
-  const canonical = [method, url.pathname, "", ...signed.map((k) => `${k}:${hdrs[k]}`), "", signed.join(";"), payloadHash].join("\n");
+  const canonical = [
+    method,
+    url.pathname,
+    "",
+    ...signed.map((k) => `${k}:${hdrs[k]}`),
+    "",
+    signed.join(";"),
+    payloadHash,
+  ].join("\n");
   const scope = `${date}/${region}/s3/aws4_request`;
   const toSign = ["AWS4-HMAC-SHA256", amzDate, scope, sha(canonical)].join("\n");
   const kDate = hmac("AWS4" + process.env.S3_SECRET_KEY, date);
-  const sig = createHmac("sha256", hmac(hmac(hmac(kDate, region), "s3"), "aws4_request")).update(toSign).digest("hex");
+  const sig = createHmac("sha256", hmac(hmac(hmac(kDate, region), "s3"), "aws4_request"))
+    .update(toSign)
+    .digest("hex");
   hdrs.authorization = `AWS4-HMAC-SHA256 Credential=${process.env.S3_ACCESS_KEY}/${scope}, SignedHeaders=${signed.join(";")}, Signature=${sig}`;
   delete hdrs.host;
   const res = await fetch(url, { method, headers: hdrs, body: data ? new Uint8Array(data) : undefined });

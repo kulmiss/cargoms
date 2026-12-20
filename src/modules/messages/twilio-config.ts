@@ -23,7 +23,14 @@ export type TwilioConfig = {
 };
 
 /** What we keep in the database (Setting "twilio"). */
-type Saved = { on?: boolean; accountSid?: string; authTokenLocked?: string; smsFrom?: string; whatsappFrom?: string; templates?: Partial<Record<TemplateKind, string>> };
+type Saved = {
+  on?: boolean;
+  accountSid?: string;
+  authTokenLocked?: string;
+  smsFrom?: string;
+  whatsappFrom?: string;
+  templates?: Partial<Record<TemplateKind, string>>;
+};
 
 const ROW_KEY = "twilio";
 const store = globalThis as unknown as { __cargomsTwilio?: { at: number; value: TwilioConfig } | null };
@@ -35,7 +42,10 @@ function fromEnv(): Omit<TwilioConfig, "on" | "source" | "tokenUnreadable"> {
     authToken: e.TWILIO_AUTH_TOKEN ?? "",
     smsFrom: e.TWILIO_SMS_FROM ?? "",
     whatsappFrom: e.TWILIO_WHATSAPP_FROM ?? "",
-    templates: Object.fromEntries(TEMPLATE_KINDS.map((k) => [k, e[`TWILIO_CONTENT_${k}`] ?? ""])) as Record<TemplateKind, string>,
+    templates: Object.fromEntries(TEMPLATE_KINDS.map((k) => [k, e[`TWILIO_CONTENT_${k}`] ?? ""])) as Record<
+      TemplateKind,
+      string
+    >,
   };
 }
 
@@ -59,7 +69,10 @@ export async function getTwilioConfig(): Promise<TwilioConfig> {
       authToken: token ?? "",
       smsFrom: saved.smsFrom ?? "",
       whatsappFrom: saved.whatsappFrom ?? "",
-      templates: Object.fromEntries(TEMPLATE_KINDS.map((k) => [k, saved.templates?.[k] ?? ""])) as Record<TemplateKind, string>,
+      templates: Object.fromEntries(TEMPLATE_KINDS.map((k) => [k, saved.templates?.[k] ?? ""])) as Record<
+        TemplateKind,
+        string
+      >,
       tokenUnreadable: !!saved.authTokenLocked && token === null,
     };
   } else {
@@ -74,12 +87,26 @@ export function clearTwilioCache() {
   store.__cargomsTwilio = null;
 }
 
-export type TwilioInput = { on: boolean; accountSid: string; authToken: string; smsFrom: string; whatsappFrom: string; templates: Record<TemplateKind, string> };
+export type TwilioInput = {
+  on: boolean;
+  accountSid: string;
+  authToken: string;
+  smsFrom: string;
+  whatsappFrom: string;
+  templates: Record<TemplateKind, string>;
+};
 
 /** Save the keys typed in Settings. Empty Account SID = use the .env file again. */
 export async function saveTwilioConfig(input: TwilioInput) {
   const value: Saved = input.accountSid
-    ? { on: input.on, accountSid: input.accountSid, authTokenLocked: lockSecret(input.authToken), smsFrom: input.smsFrom, whatsappFrom: input.whatsappFrom, templates: input.templates }
+    ? {
+        on: input.on,
+        accountSid: input.accountSid,
+        authTokenLocked: lockSecret(input.authToken),
+        smsFrom: input.smsFrom,
+        whatsappFrom: input.whatsappFrom,
+        templates: input.templates,
+      }
     : { on: input.on };
   await db.setting.upsert({ where: { key: ROW_KEY }, create: { key: ROW_KEY, value }, update: { value } });
   clearTwilioCache();

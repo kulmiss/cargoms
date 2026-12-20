@@ -6,7 +6,10 @@ import { loginAs } from "./helpers";
 import { call, login, PHONES } from "../api/helpers";
 import type { Branch } from "../api/types";
 
-const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
 
 test("the owner's live map shows the map squares, every branch with a place, and the routes", async ({ browser }) => {
   const asked: string[] = [];
@@ -24,7 +27,9 @@ test("the owner's live map shows the map squares, every branch with a place, and
   await expect.poll(() => page.locator(".leaflet-tile-loaded").count()).toBeGreaterThan(3);
   // One dot for each branch that has a place on the map.
   const o = await login(PHONES.owner);
-  const branches = (await call(o, "GET", "/branches")).data.branches.filter((b: Branch) => b.lat != null && b.lng != null);
+  const branches = (await call(o, "GET", "/branches")).data.branches.filter(
+    (b: Branch) => b.lat != null && b.lng != null,
+  );
   const dash = (await call(o, "GET", "/dashboard")).data;
   const routes = (dash.map?.routes ?? dash.routes ?? []).length;
   await expect.poll(() => map.locator("path.leaflet-interactive").count()).toBe(branches.length + routes);
@@ -34,9 +39,13 @@ test("the owner's live map shows the map squares, every branch with a place, and
 
 // What the owner saw in a screen video: when the page scrolled, the map went OVER the dark top bar,
 // and the top bar covered the top of the side menu (the "New shipment" button was cut).
-test("the top bar stays on top of the map, and the side menu starts below the top bar, also after scrolling", async ({ browser }) => {
+test("the top bar stays on top of the map, and the side menu starts below the top bar, also after scrolling", async ({
+  browser,
+}) => {
   const page = await loginAs(browser, "0911000001");
-  await page.context().route(/tile\.openstreetmap\.org/, (r) => r.fulfill({ status: 200, contentType: "image/png", body: PNG }));
+  await page
+    .context()
+    .route(/tile\.openstreetmap\.org/, (r) => r.fulfill({ status: 200, contentType: "image/png", body: PNG }));
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/");
   const map = page.locator(".leaflet-container");
@@ -50,10 +59,20 @@ test("the top bar stays on top of the map, and the side menu starts below the to
   const cta = menu.getByRole("link", { name: "New shipment" });
 
   // What is drawn at a point: the element on top there.
-  const topAt = (x: number, y: number) => page.evaluate(([x, y]) => {
-    const el = document.elementFromPoint(x, y);
-    return el?.closest("header") ? "header" : el?.closest(".leaflet-container") ? "map" : el?.closest("aside") ? "menu" : el?.tagName ?? "none";
-  }, [x, y] as const);
+  const topAt = (x: number, y: number) =>
+    page.evaluate(
+      ([x, y]) => {
+        const el = document.elementFromPoint(x, y);
+        return el?.closest("header")
+          ? "header"
+          : el?.closest(".leaflet-container")
+            ? "map"
+            : el?.closest("aside")
+              ? "menu"
+              : (el?.tagName ?? "none");
+      },
+      [x, y] as const,
+    );
 
   for (const scroll of [0, 150, 300, 600]) {
     await page.evaluate((y) => window.scrollTo(0, y), scroll);
@@ -89,19 +108,25 @@ test("the top bar stays on top of the map, and the side menu starts below the to
 // the new space (before, a gray strip was left on the right).
 test("the map fills its box after the side menu changes size", async ({ browser }) => {
   const page = await loginAs(browser, "0911000001");
-  await page.context().route(/tile\.openstreetmap\.org/, (r) => r.fulfill({ status: 200, contentType: "image/png", body: PNG }));
+  await page
+    .context()
+    .route(/tile\.openstreetmap\.org/, (r) => r.fulfill({ status: 200, contentType: "image/png", body: PNG }));
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/");
   const map = page.locator(".leaflet-container");
   await expect(map).toBeVisible();
   await expect.poll(() => page.locator(".leaflet-tile-loaded").count()).toBeGreaterThan(3);
-  const toggle = page.locator("aside").first().getByTitle(/Show icons only|Show full menu/);
+  const toggle = page
+    .locator("aside")
+    .first()
+    .getByTitle(/Show icons only|Show full menu/);
   // The map draws its lines on a picture that is 1.2 times the size the map THINKS it has.
   // So: picture width / 1.2 = the width the map knows. It must be the same as the real box width.
-  const sizes = () => map.evaluate((el) => {
-    const svg = el.querySelector("svg");
-    return Math.abs(Number(svg?.getAttribute("width") ?? 0) / 1.2 - el.clientWidth);
-  });
+  const sizes = () =>
+    map.evaluate((el) => {
+      const svg = el.querySelector("svg");
+      return Math.abs(Number(svg?.getAttribute("width") ?? 0) / 1.2 - el.clientWidth);
+    });
   expect(await sizes()).toBeLessThanOrEqual(2);
   for (let i = 0; i < 2; i++) {
     const before = await map.evaluate((el) => el.clientWidth);

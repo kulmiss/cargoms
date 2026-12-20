@@ -19,7 +19,8 @@ export const LOGIN_LIMITS_RANGE = { wrongPasswords: { min: 3, max: 20 }, lockMin
 
 /** Minutes in easy words: "1 hour", "45 minutes", "1 hour and 30 minutes". */
 export function timeText(minutes: number) {
-  const h = Math.floor(minutes / 60), m = minutes % 60;
+  const h = Math.floor(minutes / 60),
+    m = minutes % 60;
   const hs = h ? `${h} hour${h === 1 ? "" : "s"}` : "";
   const ms = m ? `${m} minute${m === 1 ? "" : "s"}` : "";
   return hs && ms ? `${hs} and ${ms}` : hs || ms || "0 minutes";
@@ -32,7 +33,11 @@ export const KNOWN_PLACE_DAYS = 30;
 const WINDOW_MS = PLACE_MINUTES * 60_000;
 
 /** Minutes left on an account lock. 0 = not locked (or the lock is over). */
-export function lockMinutesLeft(lockedAt: Date | null | undefined, lockMinutes = LOCK_MINUTES, now = Date.now()): number {
+export function lockMinutesLeft(
+  lockedAt: Date | null | undefined,
+  lockMinutes = LOCK_MINUTES,
+  now = Date.now(),
+): number {
   if (!lockedAt) return 0;
   const left = lockedAt.getTime() + lockMinutes * 60_000 - now;
   return left > 0 ? Math.ceil(left / 60_000) : 0;

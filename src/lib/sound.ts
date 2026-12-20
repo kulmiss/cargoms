@@ -4,7 +4,9 @@ let ctx: AudioContext | null = null;
 export function beep(kind: "ok" | "error" | "alert" = "ok") {
   try {
     // Old Safari only has the "webkit" name.
-    ctx ??= new (window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext!)();
+    ctx ??= new (
+      window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext!
+    )();
     const notes = kind === "ok" ? [880] : kind === "error" ? [220, 180] : [660, 880, 1100];
     notes.forEach((f, i) => {
       const o = ctx!.createOscillator();

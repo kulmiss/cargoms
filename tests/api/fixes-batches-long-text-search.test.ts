@@ -10,7 +10,11 @@ describe("R4-1 flight batches made at the same moment", () => {
     const s = await mustSave(c);
     const m = await login(PHONES.boleManager);
     const dest = await branch("Dire Dawa Center");
-    const rs = await Promise.all([1, 2].map(() => call(m, "POST", "/batches", { toCityId: dest.cityId, flightNumber: "ET200", shipmentIds: [s.id] })));
+    const rs = await Promise.all(
+      [1, 2].map(() =>
+        call(m, "POST", "/batches", { toCityId: dest.cityId, flightNumber: "ET200", shipmentIds: [s.id] }),
+      ),
+    );
     for (const r of rs) expect(r.status).toBeLessThan(500);
     const ok = rs.filter((r) => r.status === 200);
     // Only one batch may say it took the item.
@@ -23,7 +27,11 @@ describe("R4-1 flight batches made at the same moment", () => {
   it("five batches made at the same moment in one city all get their own code, no crash", async () => {
     const m = await login(PHONES.boleManager);
     const dest = await branch("Dire Dawa Center");
-    const rs = await Promise.all([1, 2, 3, 4, 5].map(() => call(m, "POST", "/batches", { toCityId: dest.cityId, flightNumber: "ET300", shipmentIds: [] })));
+    const rs = await Promise.all(
+      [1, 2, 3, 4, 5].map(() =>
+        call(m, "POST", "/batches", { toCityId: dest.cityId, flightNumber: "ET300", shipmentIds: [] }),
+      ),
+    );
     expect(rs.map((r) => r.status)).toEqual([200, 200, 200, 200, 200]);
     expect(new Set(rs.map((r) => r.data.batch.code)).size).toBe(5);
   });
@@ -31,7 +39,11 @@ describe("R4-1 flight batches made at the same moment", () => {
   it("a very long flight number is refused with a clear message", async () => {
     const m = await login(PHONES.boleManager);
     const dest = await branch("Dire Dawa Center");
-    const r = await call(m, "POST", "/batches", { toCityId: dest.cityId, flightNumber: "X".repeat(5000), shipmentIds: [] });
+    const r = await call(m, "POST", "/batches", {
+      toCityId: dest.cityId,
+      flightNumber: "X".repeat(5000),
+      shipmentIds: [],
+    });
     expect(r.status).toBe(400);
   });
 });
@@ -42,10 +54,27 @@ describe("R4-2 a worker who manages workers cannot take over a stronger account"
     const bole = await branch("Bole");
     const roles = (await call(sa, "GET", "/roles")).data.roles;
     const mgrRole = roles.find((r: Role) => r.key === "branch_manager");
-    const adminRole = await call(sa, "POST", "/roles", { name: `Worker admin ${Date.now()}`, description: "test", permissions: ["users.view", "users.manage"], allBranches: false });
+    const adminRole = await call(sa, "POST", "/roles", {
+      name: `Worker admin ${Date.now()}`,
+      description: "test",
+      permissions: ["users.view", "users.manage"],
+      allBranches: false,
+    });
     expect(adminRole.status).toBe(200);
-    const admin = await call(sa, "POST", "/users", { name: "Worker Admin", phone: randomPhone(), password: "demo1234", roleId: adminRole.data.role.id, branchId: bole.id });
-    const mgr = await call(sa, "POST", "/users", { name: "Second Manager", phone: randomPhone(), password: "demo1234", roleId: mgrRole.id, branchId: bole.id });
+    const admin = await call(sa, "POST", "/users", {
+      name: "Worker Admin",
+      phone: randomPhone(),
+      password: "demo1234",
+      roleId: adminRole.data.role.id,
+      branchId: bole.id,
+    });
+    const mgr = await call(sa, "POST", "/users", {
+      name: "Second Manager",
+      phone: randomPhone(),
+      password: "demo1234",
+      roleId: mgrRole.id,
+      branchId: bole.id,
+    });
     expect(admin.status).toBe(200);
     expect(mgr.status).toBe(200);
     const t = await login(admin.data.user.phone);
@@ -53,7 +82,9 @@ describe("R4-2 a worker who manages workers cannot take over a stronger account"
     expect((await call(t, "PATCH", `/users/${mgr.data.user.id}`, { phone: randomPhone() })).status).toBe(403);
     expect((await call(t, "PATCH", `/users/${mgr.data.user.id}`, { active: false })).status).toBe(403);
     // The manager can still log in with the old password.
-    expect((await call(null, "POST", "/auth/login", { phone: mgr.data.user.phone, password: "demo1234" })).status).toBe(200);
+    expect((await call(null, "POST", "/auth/login", { phone: mgr.data.user.phone, password: "demo1234" })).status).toBe(
+      200,
+    );
   });
 });
 
@@ -81,14 +112,30 @@ describe("R4-4 long text is refused with a clear message (no giant rows in the d
     const bole = await branch("Bole");
     const roles = (await call(sa, "GET", "/roles")).data.roles;
     const counter = roles.find((r: Role) => r.key === "counter_worker");
-    expect((await call(sa, "POST", "/users", { name: long, phone: randomPhone(), password: "demo1234", roleId: counter.id, branchId: bole.id })).status).toBe(400);
+    expect(
+      (
+        await call(sa, "POST", "/users", {
+          name: long,
+          phone: randomPhone(),
+          password: "demo1234",
+          roleId: counter.id,
+          branchId: bole.id,
+        })
+      ).status,
+    ).toBe(400);
   });
   it("a password longer than 72 letters is refused (only the first 72 would count)", async () => {
     const sa = await login(PHONES.superAdmin);
     const bole = await branch("Bole");
     const roles = (await call(sa, "GET", "/roles")).data.roles;
     const counter = roles.find((r: Role) => r.key === "counter_worker");
-    const r = await call(sa, "POST", "/users", { name: "Long Pass", phone: randomPhone(), password: "a".repeat(80), roleId: counter.id, branchId: bole.id });
+    const r = await call(sa, "POST", "/users", {
+      name: "Long Pass",
+      phone: randomPhone(),
+      password: "a".repeat(80),
+      roleId: counter.id,
+      branchId: bole.id,
+    });
     expect(r.status).toBe(400);
   });
 });
@@ -111,8 +158,12 @@ describe("R4-6 searching a phone the way workers type it (0912...)", () => {
     const c = await login(PHONES.boleCounter);
     const phone = "0912" + String(Date.now()).slice(-6);
     const s = await mustSave(c, { extra: { receiver: { phone, name: "Local Phone Receiver" } } });
-    expect((await call(c, "GET", `/search?q=${phone}`)).data.shipments.map((x: ShipmentRow) => x.code)).toContain(s.code);
-    expect((await call(c, "GET", `/shipments?q=${phone}`)).data.shipments.map((x: ShipmentRow) => x.code)).toContain(s.code);
+    expect((await call(c, "GET", `/search?q=${phone}`)).data.shipments.map((x: ShipmentRow) => x.code)).toContain(
+      s.code,
+    );
+    expect((await call(c, "GET", `/shipments?q=${phone}`)).data.shipments.map((x: ShipmentRow) => x.code)).toContain(
+      s.code,
+    );
     expect((await call(c, "GET", `/customers?q=${phone}`)).data.customers.length).toBeGreaterThan(0);
     const o = await login(PHONES.owner);
     // The "saved" message to the receiver

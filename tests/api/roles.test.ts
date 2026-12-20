@@ -61,7 +61,9 @@ describe("no one can give themselves more power", () => {
     expect((await call(c, "PUT", "/prices", { prices: [] })).status).toBe(403);
     expect((await call(c, "POST", "/roles", { name: "Hacker", permissions: ["prices.manage"] })).status).toBe(403);
     expect((await call(c, "PATCH", "/settings", { branding: { name: "x" } })).status).toBe(403);
-    expect((await call(c, "POST", "/users", { name: "X", phone: randomPhone(), password: "123456", roleId: "x" })).status).toBe(403);
+    expect(
+      (await call(c, "POST", "/users", { name: "X", phone: randomPhone(), password: "123456", roleId: "x" })).status,
+    ).toBe(403);
   });
 
   it("driver cannot see money, customers or shipments", async () => {
@@ -77,17 +79,37 @@ describe("no one can give themselves more power", () => {
     const o = tokens.owner;
     const roles = (await call(tokens.superAdmin, "GET", "/roles")).data.roles;
     const sa = roles.find((r: Role) => r.isSuperAdmin);
-    expect((await call(o, "POST", "/users", { name: "Evil", phone: "+251" + randomPhone("9").slice(1, 10), password: "123456", roleId: sa.id })).status).toBe(403);
+    expect(
+      (
+        await call(o, "POST", "/users", {
+          name: "Evil",
+          phone: "+251" + randomPhone("9").slice(1, 10),
+          password: "123456",
+          roleId: sa.id,
+        })
+      ).status,
+    ).toBe(403);
     expect((await call(o, "PATCH", `/roles/${sa.id}`, { permissions: [] })).status).toBe(403);
   });
 
   it("a worker who manages workers of ONE branch cannot change workers of another branch", async () => {
     const sa = tokens.superAdmin;
-    const role = await call(sa, "POST", "/roles", { name: `Branch admin ${Date.now()}`, description: "test", permissions: ["users.view", "users.manage"], allBranches: false });
+    const role = await call(sa, "POST", "/roles", {
+      name: `Branch admin ${Date.now()}`,
+      description: "test",
+      permissions: ["users.view", "users.manage"],
+      allBranches: false,
+    });
     expect(role.status).toBe(200);
     const bole = await branch("Bole");
     const phone = randomPhone();
-    const u = await call(sa, "POST", "/users", { name: "Branch Admin", phone, password: "demo1234", roleId: role.data.role.id, branchId: bole.id });
+    const u = await call(sa, "POST", "/users", {
+      name: "Branch Admin",
+      phone,
+      password: "demo1234",
+      roleId: role.data.role.id,
+      branchId: bole.id,
+    });
     expect(u.status).toBe(200);
     const t = await login(u.data.user.phone);
     const allRoles = (await call(sa, "GET", "/roles")).data.roles;
@@ -104,9 +126,21 @@ describe("no one can give themselves more power", () => {
     expect((await call(t, "PATCH", `/users/${me.id}`, { branchId: dd.id })).status).toBe(403);
     // give a new worker (or themselves) the Owner role = power over all branches
     const owner = roles().find((r: Role) => r.key === "owner");
-    expect((await call(t, "POST", "/users", { name: "New Boss", phone: randomPhone(), password: "demo1234", roleId: owner.id, branchId: bole.id })).status).toBe(403);
+    expect(
+      (
+        await call(t, "POST", "/users", {
+          name: "New Boss",
+          phone: randomPhone(),
+          password: "demo1234",
+          roleId: owner.id,
+          branchId: bole.id,
+        })
+      ).status,
+    ).toBe(403);
     expect((await call(t, "PATCH", `/users/${me.id}`, { roleId: owner.id })).status).toBe(403);
     // the Dire Dawa worker can still log in with the old password
-    expect((await call(null, "POST", "/auth/login", { phone: PHONES.direCounter, password: "demo1234" })).status).toBe(200);
+    expect((await call(null, "POST", "/auth/login", { phone: PHONES.direCounter, password: "demo1234" })).status).toBe(
+      200,
+    );
   });
 });
