@@ -42,8 +42,10 @@ export async function countNewShipment(
   senderId: string,
   subtotal: number,
   ask: LoyaltyAsk,
+  /** Read BEFORE the transaction (getLoyalty()). Reading it inside would need a second database connection
+   * while this one is held: with many saves at once, every connection waited for another one (error after 10 s). */
+  s: LoyaltySettings,
 ) {
-  const s = await getLoyalty();
   if (!s.on) {
     if (ask.expectPercent) fail(409, "Loyalty rewards were just turned off. Please check the price and save again.");
     if (ask.remove) fail(400, "Loyalty rewards are turned off. There is no loyalty discount to remove.");

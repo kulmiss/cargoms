@@ -14,7 +14,7 @@ import type { ShipmentInput } from "./schema";
 import { forbiddenHits } from "@/lib/rules";
 import { MAX_MONEY } from "@/lib/limits";
 import { takeForShipment } from "../supplies/service";
-import { countNewShipment, type LoyaltyResult } from "../loyalty/service";
+import { countNewShipment, getLoyalty, type LoyaltyResult } from "../loyalty/service";
 
 export const shipmentInclude = {
   originBranch: { include: { city: { include: { country: true } } } },
@@ -169,9 +169,12 @@ export async function createShipment(user: CurrentUser, input: ShipmentInput) {
     saved.set(p.phone, await db.customer.upsert({ where: { phone: p.phone }, create: p, update: { name: p.name } }));
   const sender = saved.get(senderPhone!)!,
     receiver = saved.get(receiverPhone!)!;
+  // Everything the save needs from outside is read here, before the transaction. Inside it, only "tx" is used
+  // (one database connection), so busy moments cannot use up all connections and wait for ever.
+  const loyaltySettings = await getLoyalty();
   const shipment = await db.$transaction(async (tx) => {
     // Loyalty: count this shipment for the sender, and take the reward off when it is ready.
-    loyalty = await countNewShipment(tx, user, sender.id, subtotal, input.loyalty);
+    loyalty = await countNewShipment(tx, user, sender.id, subtotal, input.loyalty, loyaltySettings);
     const loyaltyOff = loyalty?.loyaltyDiscount ?? 0;
     if (discount > round2(subtotal - loyaltyOff))
       fail(400, "The discount and the loyalty discount together cannot be more than the price.");

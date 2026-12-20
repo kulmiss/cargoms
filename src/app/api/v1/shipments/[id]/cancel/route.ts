@@ -27,6 +27,8 @@ export const POST = route({ perm: "shipments.cancel" }, async ({ req, user, para
   if (sh.boxes.some((b) => b.airportOutAt))
     fail(400, "A box of this item is already with the airline. It cannot be cancelled now.");
   let paid = 0;
+  // Read before the transaction: inside it, only "tx" may use the database (see createShipment).
+  const requestsOn = await isOn("requests");
   await db.$transaction(async (tx) => {
     // Only one click can cancel (no second refund request).
     // Not when a box was just given to the airline.
@@ -45,7 +47,7 @@ export const POST = route({ perm: "shipments.cancel" }, async ({ req, user, para
       where: { shipmentId: sh.id, type: "REFUND", status: "WAITING" },
       select: { id: true },
     });
-    if (paid > 0 && !waiting && (await isOn("requests"))) {
+    if (paid > 0 && !waiting && requestsOn) {
       await tx.ownerRequest.create({
         data: {
           type: "REFUND",
