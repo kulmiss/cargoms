@@ -3,6 +3,7 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { call, login, PHONES, branch, mustSave, sendToAirport, loginWithCode, BASE, TEST_TOTP_SECRET } from "./helpers";
 import { testDb } from "./db";
+import type { Branch, Role } from "./types";
 
 const newPhone = () => "+251911" + String(Math.floor(Math.random() * 1e6)).padStart(6, "0");
 // Start at a random address: the app remembers wrong tries per address for 15 minutes, also between test runs.
@@ -46,7 +47,7 @@ describe("R24-1 company-wide rights are only for roles that see all branches", (
     const t = await login(w.phone, "pass12345");
     const pb = await branch("Piassa");
     expect((await call(t, "PATCH", `/branches/${pb.id}`, { active: false })).status).toBe(403);
-    expect((await call(owner, "GET", `/branches`)).data.branches.find((b: any) => b.id === pb.id).active).toBe(true);
+    expect((await call(owner, "GET", `/branches`)).data.branches.find((b: Branch) => b.id === pb.id).active).toBe(true);
   });
 });
 
@@ -82,8 +83,8 @@ describe("R24-3 the second login code is for every strong account, not only the 
 describe("R24-4 getting a strong role logs out the old sessions (so the code is asked)", () => {
   it("a counter worker made owner must log in again with the code", async () => {
     const roles = (await call(owner, "GET", "/roles")).data.roles;
-    const counterRole = roles.find((r: any) => r.key === "counter_worker");
-    const ownerRole = roles.find((r: any) => r.key === "owner");
+    const counterRole = roles.find((r: Role) => r.key === "counter_worker");
+    const ownerRole = roles.find((r: Role) => r.key === "owner");
     const w = await worker(owner, counterRole.id);
     const t = await login(w.phone, "pass12345");
     expect((await call(owner, "PATCH", `/users/${w.id}`, { roleId: ownerRole.id, branchId: null })).status).toBe(200);

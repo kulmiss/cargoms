@@ -32,7 +32,7 @@ export const GET = route({ perm: "trips.drive", feature: "drivers" }, async ({ u
     const isIn = (user.allBranches ? !!b.driverInId : b.driverInId === user.id) && b.status !== "AT_BRANCH";
     if (isOut) {
       const scanned = boxes.filter((x) => x.airportOutAt).length;
-      trips.push({ ...base, kind: "OUT", scanned, done: b.status !== "AT_BRANCH" });
+      trips.push({ ...base, kind: "OUT" as const, scanned, done: b.status !== "AT_BRANCH" });
     }
     if (isIn) {
       const scanned = boxes.filter((x) => x.airportInAt).length;
@@ -42,7 +42,7 @@ export const GET = route({ perm: "trips.drive", feature: "drivers" }, async ({ u
         x.boxes += s.boxes.length;
         stops.set(s.destBranch.id, x);
       }
-      trips.push({ ...base, kind: "IN", scanned, done: scanned >= boxes.length, stops: [...stops.values()] });
+      trips.push({ ...base, kind: "IN" as const, scanned, done: scanned >= boxes.length, stops: [...stops.values()] });
     }
   }
   trips.sort((a, b) => Number(a.done) - Number(b.done));

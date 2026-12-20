@@ -2,18 +2,22 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Users, Pencil } from "lucide-react";
-import { api } from "@/lib/client";
+import { api, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { Button, Empty, Field, Input, Modal, PageHeader, useToast } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
 import { useServerTable } from "@/lib/use-server-table";
 import { LoyaltyBadge } from "@/components/loyalty-badge";
+import type { ApiData } from "@/lib/api-types";
+import type { GET as CustomersGet } from "@/app/api/v1/customers/route";
+
+type Customer = ApiData<typeof CustomersGet>["customers"][number];
 
 export default function CustomersPage() {
   const { can, date } = useApp();
-  const [edit, setEdit] = useState<any>(null);
+  const [edit, setEdit] = useState<Customer | null>(null);
   // One page at a time from the server, so every customer can be reached with Next and Previous.
-  const list = useServerTable("customers", "/customers");
+  const list = useServerTable<ApiData<typeof CustomersGet>>("customers", "/customers");
   const { data, mutate } = list;
   return (
     <div>
@@ -25,15 +29,15 @@ export default function CustomersPage() {
             server={list.server}
             search={{ ...list.search, placeholder: "Search by phone or name" }}
             empty={<Empty icon={<Users className="h-8 w-8" />} title="No customers found" />} columns={[
-            { key: "name", label: "Name", mobile: "title", canHide: false, sort: true, render: (c: any) => <span className="inline-flex flex-wrap items-center gap-1.5 font-medium">{c.name}{data?.loyaltyOn && <LoyaltyBadge count={c.loyalty.count} color={c.loyalty.color} level={c.loyalty.level} />}{data?.loyaltyOn && c.loyalty.ready && <LoyaltyBadge count={c.loyalty.count} ready percent={c.loyalty.percent} />}</span> },
-            { key: "phone", label: "Phone", sort: true, render: (c: any) => c.phone },
-            { key: "sent", label: "Sent", render: (c: any) => c._count.sent },
-            { key: "received", label: "Received", render: (c: any) => c._count.received },
+            { key: "name", label: "Name", mobile: "title", canHide: false, sort: true, render: (c) => <span className="inline-flex flex-wrap items-center gap-1.5 font-medium">{c.name}{data?.loyaltyOn && <LoyaltyBadge count={c.loyalty.count} color={c.loyalty.color} level={c.loyalty.level} />}{data?.loyaltyOn && c.loyalty.ready && <LoyaltyBadge count={c.loyalty.count} ready percent={c.loyalty.percent} />}</span> },
+            { key: "phone", label: "Phone", sort: true, render: (c) => c.phone },
+            { key: "sent", label: "Sent", render: (c) => c._count.sent },
+            { key: "received", label: "Received", render: (c) => c._count.received },
             // "Sent" counts every item (also cancelled ones). Loyalty counts only what earns rewards: not cancelled, saved while loyalty was on.
             // While loyalty is on, the badge by the name already shows the count, so this column is hidden at first ("Columns" can show it).
-            { key: "loyalty", label: "Loyalty count", sort: true, hidden: !!data?.loyaltyOn, render: (c: any) => (c.loyalty.count ? <span title="Shipments that count for loyalty. Cancelled shipments, and shipments saved while loyalty was off, do not count.">{c.loyalty.count} counted{c.loyalty.level ? ` · ${c.loyalty.level}` : ""}</span> : <span className="text-slate-400">—</span>) },
-            { key: "since", label: "Since", sort: true, render: (c: any) => date(c.createdAt) },
-            { key: "act", label: "", className: "text-right", render: (c: any) => (
+            { key: "loyalty", label: "Loyalty count", sort: true, hidden: !!data?.loyaltyOn, render: (c) => (c.loyalty.count ? <span title="Shipments that count for loyalty. Cancelled shipments, and shipments saved while loyalty was off, do not count.">{c.loyalty.count} counted{c.loyalty.level ? ` · ${c.loyalty.level}` : ""}</span> : <span className="text-slate-400">—</span>) },
+            { key: "since", label: "Since", sort: true, render: (c) => date(c.createdAt) },
+            { key: "act", label: "", className: "text-right", render: (c) => (
               <div className="flex justify-end gap-1">
                 <Link href={`/shipments?q=${encodeURIComponent(c.phone)}`}><Button size="sm" variant="ghost">Shipments</Button></Link>
                 {can("customers.edit") && <Button size="sm" variant="ghost" icon={<Pencil className="h-3.5 w-3.5" />} onClick={() => setEdit(c)}>Name</Button>}
@@ -45,11 +49,11 @@ export default function CustomersPage() {
   );
 }
 
-function EditName({ c, onClose, onSaved }: { c: any; onClose: () => void; onSaved: () => void }) {
+function EditName({ c, onClose, onSaved }: { c: Customer; onClose: () => void; onSaved: () => void }) {
   const [name, setName] = useState(c.name);
   const toast = useToast();
   return (
-    <Modal open onClose={onClose} title="Change customer name" footer={<Button onClick={async () => { try { await api(`/customers/${c.id}`, { method: "PATCH", body: { name } }); toast.ok("Saved."); onSaved(); } catch (e: any) { toast.error(e.message); } }}>Save</Button>}>
+    <Modal open onClose={onClose} title="Change customer name" footer={<Button onClick={async () => { try { await api(`/customers/${c.id}`, { method: "PATCH", body: { name } }); toast.ok("Saved."); onSaved(); } catch (e) { toast.error(errorText(e)); } }}>Save</Button>}>
       <Field label={c.phone}><Input value={name} onChange={(e) => setName(e.target.value)} autoFocus /></Field>
     </Modal>
   );

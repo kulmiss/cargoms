@@ -2,6 +2,7 @@
 // Setup: an item Piassa (Addis) -> Mekelle, with new customers. Bole and Dire Dawa have nothing to do with it.
 import { describe, it, expect, beforeAll } from "vitest";
 import { call, login, PHONES, mustSave, branch, randomPhone, sendToAirport } from "./helpers";
+import type { User } from "./types";
 
 let item: { id: string; code: string };
 let custName: string;
@@ -96,7 +97,7 @@ describe("branch walls", () => {
     const m = await login(PHONES.boleManager);
     const dd = await branch("Dire Dawa Center");
     const r = await call(m, "GET", `/users?branchId=${dd.id}`);
-    expect(r.data.users.map((u: any) => u.phone)).not.toContain(PHONES.direCounter);
+    expect(r.data.users.map((u: User) => u.phone)).not.toContain(PHONES.direCounter);
   });
 
   it("a scanner CHECK of another branch's item says nothing", async () => {

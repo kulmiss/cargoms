@@ -5,6 +5,7 @@ import { getCurrentUser, can, type CurrentUser } from "./auth";
 import { isOn } from "./features";
 import { recordRequest } from "./health";
 import { tzOffsetMinutes } from "./dates";
+import type { Handler } from "./api-types";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -25,9 +26,9 @@ function json(data: unknown, status = 200) {
   return NextResponse.json(data, { status, headers: { "Cache-Control": "no-store" } });
 }
 
-export function route(opts: Opts & { public: true }, h: (c: PublicCtx) => Promise<unknown>): (req: Request, ctx: { params: Promise<Record<string, string>> }) => Promise<Response>;
-export function route(opts: Opts, h: (c: Ctx) => Promise<unknown>): (req: Request, ctx: { params: Promise<Record<string, string>> }) => Promise<Response>;
-export function route(opts: Opts, h: (c: any) => Promise<unknown>) {
+export function route<T>(opts: Opts & { public: true }, h: (c: PublicCtx) => Promise<T>): Handler<T>;
+export function route<T>(opts: Opts, h: (c: Ctx) => Promise<T>): Handler<T>;
+export function route<T>(opts: Opts, h: (c: Ctx) => Promise<T>): Handler<T> {
   return async (req: Request, ctx: { params: Promise<Record<string, string>> }) => {
     const t0 = Date.now();
     let status = 200;
@@ -43,7 +44,8 @@ export function route(opts: Opts, h: (c: any) => Promise<unknown>) {
         const perms = [opts.perm].flat();
         if (!perms.some((p) => can(user, p))) fail(403, "You are not allowed to do this.");
       }
-      const out = await h({ req, user, params });
+      // For a public route, user can be null here: the public overload above says so to its handler.
+      const out = await h({ req, user: user as CurrentUser, params });
       if (out instanceof Response) {
         status = out.status;
         return out;

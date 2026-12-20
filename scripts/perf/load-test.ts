@@ -3,6 +3,7 @@
 // Each worker has its own address 10.77.x.x (not 10.9.x.x: the login-lock tests use those and may block them).
 // Use only on a TEST copy:  TEST_BASE_URL=http://localhost:3200 USERS=50 SECONDS=60 npx tsx scripts/perf/load-test.ts
 import { call, login, PHONES, branch, category, payType, randomPhone } from "../../tests/api/helpers";
+import type { Role } from "../../tests/api/types";
 
 const USERS = Number(process.env.USERS ?? 50);
 const SECONDS = Number(process.env.SECONDS ?? 60);
@@ -10,7 +11,7 @@ const BRANCHES = ["Bole", "Piassa", "Merkato", "Dire Dawa Center", "Mekelle Cent
 
 type Sample = { action: string; ms: number; status: number };
 const samples: Sample[] = [];
-async function timed(action: string, fn: () => Promise<{ status: number; data: any }>) {
+async function timed<R extends { status: number }>(action: string, fn: () => Promise<R>): Promise<R> {
   const t0 = performance.now();
   const r = await fn();
   samples.push({ action, ms: performance.now() - t0, status: r.status });
@@ -21,12 +22,12 @@ const pct = (a: number[], p: number) => (a.length ? [...a].sort((x, y) => x - y)
 (async () => {
   const sa = await login(PHONES.superAdmin);
   const roles = (await call(sa, "GET", "/roles")).data.roles;
-  const counter = roles.find((r: any) => r.key === "counter_worker");
+  const counter = roles.find((r: Role) => r.key === "counter_worker");
   const small = await category("Small box");
   const cash = await payType("Cash");
   const branches = await Promise.all(BRANCHES.map((b) => branch(b)));
   // Make the workers (each with its own address, like real phones).
-  const workers: { token: string; home: any; dest: any }[] = [];
+  const workers: { token: string; home: (typeof branches)[number]; dest: (typeof branches)[number] }[] = [];
   for (let i = 0; i < USERS; i++) {
     const home = branches[i % branches.length];
     const dest = branches.find((b) => b.cityId !== home.cityId)!;

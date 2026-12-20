@@ -1,6 +1,7 @@
 // Part A.8: security basics (OWASP top ones). We test, we do not guess.
 import { describe, it, expect } from "vitest";
 import { BASE, call, login, PHONES, mustSave, saveItem } from "./helpers";
+import type { PaymentType } from "./types";
 
 // A tiny real PNG (1x1 pixel)
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
@@ -135,7 +136,7 @@ describe("file uploads", () => {
   it("a payment proof link must be one of our uploaded files", async () => {
     const c = await login(PHONES.boleCounter);
     const types = (await call(c, "GET", "/shipments/form-data")).data.paymentTypes;
-    const telebirr = types.find((t: any) => t.name === "telebirr");
+    const telebirr = types.find((t: PaymentType) => t.name === "telebirr");
     const r = await saveItem(c, { extra: { payment: { paymentTypeId: telebirr.id, proofUrl: "javascript:alert(1)" } } });
     expect(r.status).toBe(400);
   });

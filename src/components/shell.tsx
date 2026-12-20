@@ -6,8 +6,14 @@ import useSWR from "swr";
 import { Bell, ChevronDown, ChevronsLeft, ChevronsRight, LogOut, Menu, Moon, PanelLeft, Search, Sun, KeyRound, X, Package, User as UserIcon, UserCog } from "lucide-react";
 import { AppProvider, useApp, type AppData } from "./app-context";
 import { NAV } from "./nav";
-import { api, fetcher } from "@/lib/client";
+import { api, fetcher, errorText } from "@/lib/client";
+import type { ApiData } from "@/lib/api-types";
+import type { GET as AlertsGet } from "@/app/api/v1/alerts/route";
+import type { GET as SearchGet } from "@/app/api/v1/search/route";
+
+type Alerts = ApiData<typeof AlertsGet>;
 import { Badge, Button, Field, Input, Modal, ToastProvider, clsx, useToast } from "./ui";
+
 
 export function AppShell({ value, children }: { value: AppData; children: ReactNode }) {
   return (
@@ -251,7 +257,7 @@ export function ThemeSwitch({ className }: { className?: string }) {
 }
 
 function BellButton({ className }: { className: string }) {
-  const { data, mutate } = useSWR("/alerts?count=1", fetcher, { refreshInterval: 30_000 });
+  const { data, mutate } = useSWR<Alerts>("/alerts?count=1", fetcher, { refreshInterval: 30_000 });
   const [open, setOpen] = useState(false);
   const unread = data?.unread ?? 0;
   return (
@@ -266,7 +272,7 @@ function BellButton({ className }: { className: string }) {
 }
 
 function AlertsPopover({ onClose }: { onClose: () => void }) {
-  const { data, mutate } = useSWR("/alerts", fetcher);
+  const { data, mutate } = useSWR<Extract<Alerts, { alerts: unknown }>>("/alerts", fetcher);
   const { date } = useApp();
   const router = useRouter();
   const ref = useRef<HTMLDivElement>(null);
@@ -287,7 +293,7 @@ function AlertsPopover({ onClose }: { onClose: () => void }) {
         <button className="text-xs text-brand hover:underline" onClick={async () => { await api("/alerts", { method: "POST" }); mutate(); }}>Mark all as read</button>
       </div>
       <div className="max-h-96 overflow-y-auto">
-        {!data ? <div className="p-4 text-sm text-slate-500">Loading...</div> : data.alerts.length === 0 ? <div className="p-6 text-center text-sm text-slate-500">No alerts. All is good.</div> : data.alerts.slice(0, 20).map((a: any) => (
+        {!data ? <div className="p-4 text-sm text-slate-500">Loading...</div> : data.alerts.length === 0 ? <div className="p-6 text-center text-sm text-slate-500">No alerts. All is good.</div> : data.alerts.slice(0, 20).map((a) => (
           <button key={a.id} onClick={() => open(a)} className={clsx("block w-full border-b border-slate-100 px-3 py-2 text-left hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800", !a.read && "bg-brand-50/60 dark:bg-slate-800/60")}>
             <div className="flex items-center gap-2 text-sm font-medium">
               <span className={clsx("h-2 w-2 shrink-0 rounded-full", a.level === "danger" ? "bg-red-500" : a.level === "warn" ? "bg-amber-500" : "bg-blue-500")} />
@@ -348,8 +354,8 @@ function ChangePassword({ open, onClose }: { open: boolean; onClose: () => void 
       onClose();
       setCurrent("");
       setPassword("");
-    } catch (e: any) {
-      toast.error(e.message);
+    } catch (e) {
+      toast.error(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -374,7 +380,7 @@ function QuickSearch({ open, onClose }: { open: boolean; onClose: () => void }) 
     return () => clearTimeout(t);
   }, [q]);
   useEffect(() => { if (!open) setQ(""); }, [open]);
-  const { data, isLoading } = useSWR(open && deb.length >= 2 ? `/search?q=${encodeURIComponent(deb)}` : null, fetcher, { keepPreviousData: true });
+  const { data, isLoading } = useSWR<ApiData<typeof SearchGet>>(open && deb.length >= 2 ? `/search?q=${encodeURIComponent(deb)}` : null, fetcher<ApiData<typeof SearchGet>>, { keepPreviousData: true });
   const nav = useNav();
   const results = useMemo(() => {
     const out: { key: string; href: string; icon: ReactNode; title: string; sub: string; badge?: string }[] = [];

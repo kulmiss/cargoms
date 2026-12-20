@@ -4,6 +4,7 @@
 import { test, expect } from "@playwright/test";
 import { loginAs } from "./helpers";
 import { call, login, PHONES } from "../api/helpers";
+import type { Branch } from "../api/types";
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 
@@ -23,7 +24,7 @@ test("the owner's live map shows the map squares, every branch with a place, and
   await expect.poll(() => page.locator(".leaflet-tile-loaded").count()).toBeGreaterThan(3);
   // One dot for each branch that has a place on the map.
   const o = await login(PHONES.owner);
-  const branches = (await call(o, "GET", "/branches")).data.branches.filter((b: any) => b.lat != null && b.lng != null);
+  const branches = (await call(o, "GET", "/branches")).data.branches.filter((b: Branch) => b.lat != null && b.lng != null);
   const dash = (await call(o, "GET", "/dashboard")).data;
   const routes = (dash.map?.routes ?? dash.routes ?? []).length;
   await expect.poll(() => map.locator("path.leaflet-interactive").count()).toBe(branches.length + routes);

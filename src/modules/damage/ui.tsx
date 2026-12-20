@@ -1,10 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Camera, X, AlertTriangle } from "lucide-react";
-import { api, upload } from "@/lib/client";
+import { api, upload, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { formatMoney } from "@/lib/money";
 import { Alert, Badge, Button, Checkbox, Field, Modal, Select, Textarea, useToast } from "@/components/ui";
+import type { ApiData } from "@/lib/api-types";
+import type { GET as ShipmentsOneGet } from "@/app/api/v1/shipments/[id]/route";
+import type { GET as DamageItemGet } from "@/app/api/v1/damage/item/route";
 
 // Damage reports: the "Report damage" window, and the list of reports on one shipment.
 
@@ -18,10 +21,10 @@ export const DECISION: Record<string, { label: string; color: "amber" | "blue" |
 };
 
 /** The owner's answer, in easy words, like "Pay the customer 500 ETB". */
-export function DecisionBadge({ r }: { r: any }) {
+export function DecisionBadge({ r }: { r: { status: string; decision: string | null; amount: number | string | null; currency: string | null } }) {
   if (r.status === "WAITING") return <Badge dot color="amber">Waiting for an answer</Badge>;
-  const d = DECISION[r.decision] ?? { label: r.decision, color: "gray" as const };
-  return <Badge color={d.color}>{d.label}{r.decision === "PAY" && r.amount != null ? ` ${formatMoney(r.amount, r.currency)}` : ""}</Badge>;
+  const d = DECISION[r.decision ?? ""] ?? { label: r.decision, color: "gray" as const };
+  return <Badge color={d.color}>{d.label}{r.decision === "PAY" && r.amount != null ? ` ${formatMoney(r.amount, r.currency ?? "")}` : ""}</Badge>;
 }
 
 /** 1 to 4 photos. Each one is uploaded at once. */
@@ -45,7 +48,7 @@ export function PhotoList({ value, onChange }: { value: string[]; onChange: (v: 
             e.target.value = "";
             if (!f) return;
             setBusy(true);
-            try { const url = await upload(f, "damage"); onChange([...value, url].slice(0, MAX_DAMAGE_PHOTOS)); } catch (err: any) { toast.error(err.message); } finally { setBusy(false); }
+            try { const url = await upload(f, "damage"); onChange([...value, url].slice(0, MAX_DAMAGE_PHOTOS)); } catch (err) { toast.error(errorText(err)); } finally { setBusy(false); }
           }} />
         </label>
       )}
@@ -53,9 +56,10 @@ export function PhotoList({ value, onChange }: { value: string[]; onChange: (v: 
   );
 }
 
-export function ReportDamage({ s, onClose, onDone }: { s: any; onClose: () => void; onDone: () => void }) {
+/** s: the item. box: the box that was scanned, if any. */
+export function ReportDamage({ s, onClose, onDone }: { s: { id: string; code: string; boxes: { id: string; number: number; description: string }[]; box?: number | null }; onClose: () => void; onDone: () => void }) {
   // One box: it is chosen already. Many boxes: the worker ticks the broken ones.
-  const [boxes, setBoxes] = useState<number[]>(s.boxes.length === 1 ? [s.boxes[0].number] : s.box && s.boxes.some((b: any) => b.number === s.box) ? [s.box] : []);
+  const [boxes, setBoxes] = useState<number[]>(s.boxes.length === 1 ? [s.boxes[0].number] : s.box && s.boxes.some((b) => b.number === s.box) ? [s.box] : []);
   const [note, setNote] = useState("");
   const [photos, setPhotos] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -65,7 +69,7 @@ export function ReportDamage({ s, onClose, onDone }: { s: any; onClose: () => vo
     if (note.trim().length < 3) return toast.error("Please write what is damaged.");
     if (!photos.length) return toast.error("Please add at least 1 photo.");
     setBusy(true);
-    try { await api("/damage", { body: { shipmentId: s.id, boxNumbers: boxes, note, photos } }); toast.ok("Damage reported. It will be checked."); onDone(); } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
+    try { await api("/damage", { body: { shipmentId: s.id, boxNumbers: boxes, note, photos } }); toast.ok("Damage reported. It will be checked."); onDone(); } catch (e) { toast.error(errorText(e)); } finally { setBusy(false); }
   };
   return (
     <Modal open onClose={onClose} title={`Report damage: ${s.code}`} footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button variant="danger" loading={busy} onClick={send}>Send report</Button></>}>
@@ -73,7 +77,7 @@ export function ReportDamage({ s, onClose, onDone }: { s: any; onClose: () => vo
         <div role="group" aria-label="Which box is damaged?">
           <span className="label">Which box is damaged?</span>
           <div className="space-y-1.5">
-            {s.boxes.map((b: any) => (
+            {s.boxes.map((b) => (
               <Checkbox key={b.id} checked={boxes.includes(b.number)} onChange={(v) => setBoxes(v ? [...boxes, b.number] : boxes.filter((n) => n !== b.number))} label={<span><span className="font-mono font-semibold">{s.code}-{b.number}</span>{b.description && <span className="text-slate-500"> {b.description}</span>}</span>} />
             ))}
           </div>
@@ -87,14 +91,14 @@ export function ReportDamage({ s, onClose, onDone }: { s: any; onClose: () => vo
 }
 
 /** Damage reports on one shipment (inside the shipment panel). */
-export function DamageOnShipment({ s, onPhoto }: { s: any; onPhoto: (url: string) => void }) {
+export function DamageOnShipment({ s, onPhoto }: { s: ApiData<typeof ShipmentsOneGet>["shipment"]; onPhoto: (url: string) => void }) {
   const { date } = useApp();
   if (!s.damages?.length) return null;
   return (
     <div>
       <h3 className="mb-2 flex items-center gap-1.5 font-semibold text-red-600 dark:text-red-400"><AlertTriangle className="h-4 w-4" />Damage ({s.damages.length})</h3>
       <div className="space-y-2">
-        {s.damages.map((r: any) => (
+        {s.damages.map((r) => (
           <div key={r.id} className="rounded-lg border border-red-200 bg-red-50/50 p-3 dark:border-red-900/60 dark:bg-red-950/20">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-xs font-semibold">Box {r.boxNumbers.map((n: number) => `${s.code}-${n}`).join(", ")}</span>
@@ -119,12 +123,12 @@ export function DamageOnShipment({ s, onPhoto }: { s: any; onPhoto: (url: string
  */
 export function ReportDamageByCode({ codes, code, onClose, onDone }: { codes?: string[]; code?: string; onClose: () => void; onDone?: () => void }) {
   const [pick, setPick] = useState(code ?? (codes?.length === 1 ? codes[0] : ""));
-  const [item, setItem] = useState<any>(null);
+  const [item, setItem] = useState<ApiData<typeof DamageItemGet>["shipment"] | null>(null);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const load = async (c: string) => {
     setBusy(true);
-    try { setItem((await api(`/damage/item?code=${encodeURIComponent(c)}`)).shipment); } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
+    try { setItem((await api<ApiData<typeof DamageItemGet>>(`/damage/item?code=${encodeURIComponent(c)}`)).shipment); } catch (e) { toast.error(errorText(e)); } finally { setBusy(false); }
   };
   // A known code opens the report at once.
   useEffect(() => { if (code) load(code); }, [code]); // eslint-disable-line react-hooks/exhaustive-deps

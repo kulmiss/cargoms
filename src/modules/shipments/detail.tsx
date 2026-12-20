@@ -2,7 +2,7 @@
 import { useState } from "react";
 import useSWR from "swr";
 import { Printer, Pencil, XCircle, Wallet, Send, ArrowRight, AlertTriangle, Image as ImageIcon } from "lucide-react";
-import { api, fetcher } from "@/lib/client";
+import { api, fetcher, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { formatMoney } from "@/lib/money";
 import { SHIPMENT_STATUS } from "@/lib/status";
@@ -10,6 +10,14 @@ import { Alert, Badge, Button, Field, Input, Modal, Select, SidePanel, Skeleton,
 import { LoyaltyBadge } from "@/components/loyalty-badge";
 import { PhotoPick } from "./new-form";
 import { ReportDamage, DamageOnShipment, DAMAGE_CLOSED } from "@/modules/damage/ui";
+import type { ApiData } from "@/lib/api-types";
+import type { GET as BranchesGet } from "@/app/api/v1/branches/route";
+import type { GET as PaymentTypesGet } from "@/app/api/v1/payment-types/route";
+import type { GET as ShipmentsOneGet } from "@/app/api/v1/shipments/[id]/route";
+import type { POST as ShipmentsOneCancelPost } from "@/app/api/v1/shipments/[id]/cancel/route";
+import type { PATCH as ShipmentsOnePatch } from "@/app/api/v1/shipments/[id]/route";
+
+type Shipment = ApiData<typeof ShipmentsOneGet>["shipment"];
 
 export function StatusBadge({ status, late, notPickedUp }: { status: string; late?: boolean; notPickedUp?: boolean }) {
   const s = SHIPMENT_STATUS[status] ?? { label: status, color: "gray" as const };
@@ -21,8 +29,8 @@ export function StatusBadge({ status, late, notPickedUp }: { status: string; lat
 const STEP_LABEL: Record<string, string> = { AIRPORT_OUT: "Given to airline", AIRPORT_IN: "Collected at airport", BRANCH_IN: "Scanned in at pickup branch", PICKED_UP: "Picked up" };
 const MSG_LABEL: Record<string, string> = { SAVED_SENDER: "Saved → sender", SAVED_RECEIVER: "Saved → receiver", READY: "Ready → receiver", PICKED_UP: "Picked up → sender" };
 
-export function ShipmentPanel({ id, onClose, onChanged, actions }: { id: string; onClose: () => void; onChanged?: () => void; actions?: (s: any, reload: () => void) => React.ReactNode }) {
-  const { data, mutate } = useSWR(`/shipments/${id}`, fetcher);
+export function ShipmentPanel({ id, onClose, onChanged, actions }: { id: string; onClose: () => void; onChanged?: () => void; actions?: (s: Shipment, reload: () => void) => React.ReactNode }) {
+  const { data, mutate } = useSWR<ApiData<typeof ShipmentsOneGet>>(`/shipments/${id}`, fetcher);
   const { can, on, date } = useApp();
   const toast = useToast();
   const [edit, setEdit] = useState(false);
@@ -38,10 +46,10 @@ export function ShipmentPanel({ id, onClose, onChanged, actions }: { id: string;
   const { user } = useApp();
   // Same rule as the server: a branch takes money only in its own country's money type.
   const payBranch = s && (user.branchId === s.destBranchId ? s.destBranch : user.branchId === s.originBranchId ? s.originBranch : s.payer === "RECEIVER" ? s.destBranch : s.originBranch);
-  const payHere = !!payBranch?.city?.country?.currencies?.includes(s?.currency);
+  const payHere = !!s && !!payBranch?.city?.country?.currencies?.includes(s.currency);
 
-  const resend = async (m: any) => {
-    try { await api(`/messages/${m.id}/resend`, { method: "POST" }); toast.ok("Message sent again."); mutate(); } catch (e: any) { toast.error(e.message); }
+  const resend = async (m: { id: string }) => {
+    try { await api(`/messages/${m.id}/resend`, { method: "POST" }); toast.ok("Message sent again."); mutate(); } catch (e) { toast.error(errorText(e)); }
   };
 
   return (
@@ -79,7 +87,7 @@ export function ShipmentPanel({ id, onClose, onChanged, actions }: { id: string;
           <div>
             <h3 className="mb-2 font-semibold">Boxes ({s.boxes.length})</h3>
             <div className="divide-y divide-slate-100 rounded-lg border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
-              {s.boxes.map((b: any) => (
+              {s.boxes.map((b) => (
                 <div key={b.id} className="flex items-center gap-3 p-2.5">
                   <span className="grid h-7 w-7 shrink-0 place-items-center rounded bg-slate-100 text-xs font-bold dark:bg-slate-800">{b.number}</span>
                   <div className="min-w-0 flex-1">
@@ -103,7 +111,7 @@ export function ShipmentPanel({ id, onClose, onChanged, actions }: { id: string;
             {s.discount > 0 && <div className="flex justify-between text-emerald-600"><span>Discount ({s.discountReason})</span><span>− {formatMoney(s.discount, s.currency)}</span></div>}
             <div className="mt-1 flex justify-between font-semibold"><span>Total</span><span>{formatMoney(s.total, s.currency)}</span></div>
             <div className="mt-1 flex justify-between"><span className="text-slate-500">{s.payer === "SENDER" ? "Sender pays" : "Receiver pays"}</span>{due > 0 ? <Badge color="amber">Still to pay: {formatMoney(due, s.currency)}{!payHere && can("payments.take") ? ` (at ${s.destBranch.name})` : ""}</Badge> : <Badge color="green">Paid</Badge>}</div>
-            {s.payments.map((p: any) => (
+            {s.payments.map((p) => (
               <div key={p.id} className="mt-1 flex items-center gap-2 text-xs text-slate-500">
                 <span>{date(p.at, true)} · {p.paymentType.name} · {p.userName}</span>
                 {p.proofUrl && <button onClick={() => setPhoto(p.proofUrl)} className="text-brand hover:underline">proof</button>}
@@ -116,7 +124,7 @@ export function ShipmentPanel({ id, onClose, onChanged, actions }: { id: string;
             <h3 className="mb-2 font-semibold">History</h3>
             <ol className="relative ml-2 border-l border-slate-200 dark:border-slate-700">
               <li className="mb-3 ml-4"><span className="absolute -left-1.5 mt-1 h-3 w-3 rounded-full bg-slate-400" /><div>Saved at {s.originBranch.name}</div><div className="text-xs text-slate-500">{date(s.createdAt, true)}</div></li>
-              {s.scans.map((sc: any) => (
+              {s.scans.map((sc) => (
                 <li key={sc.id} className="mb-3 ml-4"><span className={clsx("absolute -left-1.5 mt-1 h-3 w-3 rounded-full", sc.step === "PICKED_UP" ? "bg-violet-500" : sc.step === "BRANCH_IN" ? "bg-emerald-500" : "bg-blue-500")} />
                   <div>{STEP_LABEL[sc.step] ?? sc.step}{sc.boxNumber ? ` (box ${s.code}-${sc.boxNumber})` : ""}</div><div className="text-xs text-slate-500">{date(sc.at, true)} · {sc.userName}</div></li>
               ))}
@@ -129,7 +137,7 @@ export function ShipmentPanel({ id, onClose, onChanged, actions }: { id: string;
               <h3 className="mb-2 font-semibold">Messages</h3>
               {s.messages.length === 0 ? <p className="text-slate-500">No messages.</p> : (
                 <div className="space-y-1">
-                  {s.messages.map((m: any) => (
+                  {s.messages.map((m) => (
                     <div key={m.id} className="flex items-center gap-2 rounded-lg border border-slate-200 p-2 text-xs dark:border-slate-700">
                       <span className="font-medium">{MSG_LABEL[m.kind] ?? m.kind}</span>
                       <Badge color={m.status === "SENT" ? "green" : m.status === "FAILED" ? "red" : "gray"}>{m.status === "SENT" ? `Sent (${m.channel === "WHATSAPP" ? "WhatsApp" : "SMS"})` : m.status === "FAILED" ? "Failed" : m.status === "OFF" ? "Not sent" : "Waiting"}</Badge>
@@ -153,23 +161,24 @@ export function ShipmentPanel({ id, onClose, onChanged, actions }: { id: string;
   );
 }
 
-function EditShipment({ s, onClose, onSaved }: { s: any; onClose: () => void; onSaved: () => void }) {
-  const { data: br } = useSWR("/branches", fetcher);
+function EditShipment({ s, onClose, onSaved }: { s: Shipment; onClose: () => void; onSaved: () => void }) {
+  const { data: br } = useSWR<ApiData<typeof BranchesGet>>("/branches", fetcher);
   const [receiver, setReceiver] = useState({ phone: s.receiver.phone, name: s.receiver.name });
   const [destBranchId, setDest] = useState(s.destBranchId);
   const [note, setNote] = useState(s.note);
-  const [boxes, setBoxes] = useState(s.boxes.map((b: any) => ({ id: b.id, number: b.number, description: b.description, declaredValue: b.declaredValue, photoUrl: b.photoUrl })));
+  // declaredValue is a number at first, then text while the person types.
+  const [boxes, setBoxes] = useState<{ id: string; number: number; description: string; declaredValue: number | string; photoUrl: string | null }[]>(s.boxes.map((b) => ({ id: b.id, number: b.number, description: b.description, declaredValue: b.declaredValue, photoUrl: b.photoUrl })));
   const [busy, setBusy] = useState(false);
   const toast = useToast();
-  const same = (br?.branches ?? []).filter((b: any) => b.cityId === s.toCityId && b.active);
+  const same = (br?.branches ?? []).filter((b) => b.cityId === s.toCityId && b.active);
   const save = async () => {
     setBusy(true);
     try {
-      const r: any = await api(`/shipments/${s.id}`, { method: "PATCH", body: { receiver, destBranchId, note, boxes: boxes.map((b: any) => ({ id: b.id, description: b.description, declaredValue: Number(b.declaredValue) || 0, photoUrl: b.photoUrl })) } });
+      const r = await api<ApiData<typeof ShipmentsOnePatch>>(`/shipments/${s.id}`, { method: "PATCH", body: { receiver, destBranchId, note, boxes: boxes.map((b) => ({ id: b.id, description: b.description, declaredValue: Number(b.declaredValue) || 0, photoUrl: b.photoUrl })) } });
       if (r?.warnings?.length) toast.error(`Saved. Please check: ${r.warnings.join(" ")}`);
       else toast.ok("Changes saved.");
       onSaved();
-    } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
+    } catch (e) { toast.error(errorText(e)); } finally { setBusy(false); }
   };
   return (
     <Modal open onClose={onClose} title={`Change ${s.code}`} wide footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button loading={busy} onClick={save}>Save changes</Button></>}>
@@ -177,14 +186,14 @@ function EditShipment({ s, onClose, onSaved }: { s: any; onClose: () => void; on
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Receiver phone"><Input value={receiver.phone} onChange={(e) => setReceiver({ ...receiver, phone: e.target.value })} /></Field>
         <Field label="Receiver name"><Input value={receiver.name} onChange={(e) => setReceiver({ ...receiver, name: e.target.value })} /></Field>
-        <Field label="Pickup branch (same city)" className="sm:col-span-2"><Select value={destBranchId} onChange={(e) => setDest(e.target.value)}>{same.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select></Field>
+        <Field label="Pickup branch (same city)" className="sm:col-span-2"><Select value={destBranchId} onChange={(e) => setDest(e.target.value)}>{same.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select></Field>
       </div>
       <div className="mt-4 space-y-2">
-        {boxes.map((b: any, i: number) => (
+        {boxes.map((b, i) => (
           <div key={b.id} className="grid grid-cols-[auto_1fr_120px] items-center gap-2">
             <span className="text-xs font-semibold text-slate-500">Box {b.number}</span>
-            <Input value={b.description} onChange={(e) => setBoxes(boxes.map((x: any, j: number) => (j === i ? { ...x, description: e.target.value } : x)))} />
-            <Input value={b.declaredValue} onChange={(e) => setBoxes(boxes.map((x: any, j: number) => (j === i ? { ...x, declaredValue: e.target.value } : x)))} placeholder="Value" />
+            <Input value={b.description} onChange={(e) => setBoxes(boxes.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)))} />
+            <Input value={b.declaredValue} onChange={(e) => setBoxes(boxes.map((x, j) => (j === i ? { ...x, declaredValue: e.target.value } : x)))} placeholder="Value" />
           </div>
         ))}
       </div>
@@ -193,46 +202,46 @@ function EditShipment({ s, onClose, onSaved }: { s: any; onClose: () => void; on
   );
 }
 
-function CancelShipment({ s, onClose, onDone }: { s: any; onClose: () => void; onDone: () => void }) {
+function CancelShipment({ s, onClose, onDone }: { s: Shipment; onClose: () => void; onDone: () => void }) {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   return (
-    <Modal open onClose={onClose} title={`Cancel ${s.code}?`} footer={<><Button variant="secondary" onClick={onClose}>No, go back</Button><Button variant="danger" loading={busy} onClick={async () => { setBusy(true); try { const r = await api(`/shipments/${s.id}/cancel`, { body: { reason } }); toast.ok(r.refundAsked ? "Cancelled. The owner will decide about the refund." : "Cancelled."); onDone(); } catch (e: any) { toast.error(e.message); } finally { setBusy(false); } }}>Yes, cancel</Button></>}>
+    <Modal open onClose={onClose} title={`Cancel ${s.code}?`} footer={<><Button variant="secondary" onClick={onClose}>No, go back</Button><Button variant="danger" loading={busy} onClick={async () => { setBusy(true); try { const r = await api<ApiData<typeof ShipmentsOneCancelPost>>(`/shipments/${s.id}/cancel`, { body: { reason } }); toast.ok(r.refundAsked ? "Cancelled. The owner will decide about the refund." : "Cancelled."); onDone(); } catch (e) { toast.error(errorText(e)); } finally { setBusy(false); } }}>Yes, cancel</Button></>}>
       {s.paidAmount > 0 && <Alert kind="warn" className="mb-3">The sender paid {formatMoney(s.paidAmount, s.currency)}. Do not give money back yet. Wait for a yes or no on the refund.</Alert>}
       <Field label="Why do you cancel?"><Textarea value={reason} onChange={(e) => setReason(e.target.value)} autoFocus /></Field>
     </Modal>
   );
 }
 
-export function TakePayment({ s, due, onClose, onDone }: { s: any; due: number; onClose: () => void; onDone: () => void }) {
+export function TakePayment({ s, due, onClose, onDone }: { s: Shipment; due: number; onClose: () => void; onDone: () => void }) {
   const { user } = useApp();
-  const { data } = useSWR("/payment-types", fetcher);
+  const { data } = useSWR<ApiData<typeof PaymentTypesGet>>("/payment-types", fetcher);
   const countryId = user.countryId ?? (s.payer === "RECEIVER" ? s.destBranch.city.countryId : s.originBranch.city.countryId);
-  const types = (data?.types ?? []).filter((t: any) => t.active && (!t.countryId || t.countryId === countryId));
+  const types = (data?.types ?? []).filter((t) => t.active && (!t.countryId || t.countryId === countryId));
   const [typeId, setTypeId] = useState("");
   const [proof, setProof] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
-  const t = types.find((x: any) => x.id === (typeId || types[0]?.id));
+  const t = types.find((x) => x.id === (typeId || types[0]?.id));
   return (
-    <Modal open onClose={onClose} title="Take payment" footer={<Button loading={busy} onClick={async () => { setBusy(true); try { await api(`/shipments/${s.id}/pay`, { body: { paymentTypeId: t?.id, proofUrl: proof } }); toast.ok("Payment saved."); onDone(); } catch (e: any) { toast.error(e.message); } finally { setBusy(false); } }}>Save payment</Button>}>
+    <Modal open onClose={onClose} title="Take payment" footer={<Button loading={busy} onClick={async () => { setBusy(true); try { await api(`/shipments/${s.id}/pay`, { body: { paymentTypeId: t?.id, proofUrl: proof } }); toast.ok("Payment saved."); onDone(); } catch (e) { toast.error(errorText(e)); } finally { setBusy(false); } }}>Save payment</Button>}>
       <div className="space-y-3">
         <div className="rounded-lg bg-slate-50 p-3 text-center dark:bg-slate-800"><div className="text-xs text-slate-500">Amount to take</div><div className="text-2xl font-bold">{formatMoney(due, s.currency)}</div></div>
-        <Field label="How does the customer pay?"><Select value={t?.id ?? ""} onChange={(e) => { setTypeId(e.target.value); setProof(null); }}>{types.map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></Field>
+        <Field label="How does the customer pay?"><Select value={t?.id ?? ""} onChange={(e) => { setTypeId(e.target.value); setProof(null); }}>{types.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></Field>
         {t?.needsPhoto && <PhotoPick label="Photo of payment proof (needed)" value={proof} onChange={setProof} folder="proof" />}
       </div>
     </Modal>
   );
 }
 
-function AskOwner({ s, onClose, onDone }: { s: any; onClose: () => void; onDone: () => void }) {
+function AskOwner({ s, onClose, onDone }: { s: Shipment; onClose: () => void; onDone: () => void }) {
   const [type, setType] = useState<"REFUND" | "RETURN">(s.paidAmount > 0 ? "REFUND" : "RETURN");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   return (
-    <Modal open onClose={onClose} title={`Ask for a refund or return: ${s.code}`} footer={<Button loading={busy} onClick={async () => { setBusy(true); try { await api("/requests", { body: { type, shipmentId: s.id, reason } }); toast.ok("Your question was sent."); onDone(); } catch (e: any) { toast.error(e.message); } finally { setBusy(false); } }}>Send question</Button>}>
+    <Modal open onClose={onClose} title={`Ask for a refund or return: ${s.code}`} footer={<Button loading={busy} onClick={async () => { setBusy(true); try { await api("/requests", { body: { type, shipmentId: s.id, reason } }); toast.ok("Your question was sent."); onDone(); } catch (e) { toast.error(errorText(e)); } finally { setBusy(false); } }}>Send question</Button>}>
       <div className="space-y-3">
         <Field label="What do you ask?"><Select value={type} onChange={(e) => setType(e.target.value as never)}><option value="REFUND">Give money back (refund)</option><option value="RETURN">Send the item back (return)</option></Select></Field>
         <Field label="Why?"><Textarea value={reason} onChange={(e) => setReason(e.target.value)} autoFocus /></Field>

@@ -10,7 +10,7 @@ afterAll(() => stopFakeTwilio());
 async function settled(id: string) {
   for (let i = 0; i < 40; i++) {
     const sh = await shipment(id);
-    if (sh.messages.length && sh.messages.every((m: any) => !["WAITING", "SENDING"].includes(m.status))) return sh;
+    if (sh.messages.length && sh.messages.every((m) => !["WAITING", "SENDING"].includes(m.status))) return sh;
     await sleep(250);
   }
   return shipment(id);
@@ -22,8 +22,8 @@ describe("messages", () => {
     const c = await login(PHONES.boleCounter);
     const s = await mustSave(c);
     const sh = await settled(s.id);
-    expect(sh.messages.map((m: any) => m.kind).sort()).toEqual(["SAVED_RECEIVER", "SAVED_SENDER"]);
-    expect(sh.messages.every((m: any) => m.status === "SENT")).toBe(true);
+    expect(sh.messages.map((m) => m.kind).sort()).toEqual(["SAVED_RECEIVER", "SAVED_SENDER"]);
+    expect(sh.messages.every((m) => m.status === "SENT")).toBe(true);
   });
 
   for (const mode of ["fail", "badphone", "down"] as const) {
@@ -63,7 +63,7 @@ describe("messages", () => {
     const r = await call(c, "POST", `/messages/${sh.messages[0].id}/resend`);
     expect(r.status).toBe(200);
     const after = await settled(s.id);
-    expect(after.messages.some((m: any) => m.status === "SENT")).toBe(true);
+    expect(after.messages.some((m) => m.status === "SENT")).toBe(true);
   });
 
   it("bad phone numbers are refused with a clear message (no crash)", async () => {

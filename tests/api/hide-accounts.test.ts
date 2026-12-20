@@ -2,6 +2,7 @@
 // (Asked by the owner after security round 2.) An attacker should learn nothing from the answers.
 import { describe, it, expect, beforeAll } from "vitest";
 import { call, login, PHONES, branch } from "./helpers";
+import type { Role } from "./types";
 
 // Start at a random address: the app remembers wrong tries per address for 15 minutes, also between test runs.
 let ipN = Math.floor(Math.random() * 50_000);
@@ -20,7 +21,7 @@ async function newWorker(active = true) {
 const loginTry = (phone: string, password = "wrong-pass") => call(null, "POST", "/auth/login", { phone, password }, ip());
 
 beforeAll(async () => {
-  roleId = (await call(await login(PHONES.owner), "GET", "/roles")).data.roles.find((r: any) => r.key === "counter_worker").id;
+  roleId = (await call(await login(PHONES.owner), "GET", "/roles")).data.roles.find((r: Role) => r.key === "counter_worker").id;
   await call(await login(PHONES.superAdmin), "POST", "/features", { key: "reset_sms", enabled: true, confirm: true });
 });
 

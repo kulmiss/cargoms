@@ -2,6 +2,7 @@
 // All names and phones here are made up.
 import type { PrismaClient } from "@prisma/client";
 import { companyName } from "../src/lib/company";
+import type { Line as MoneyLine } from "../src/modules/money-check/service";
 
 const FIRST = ["Abebe", "Almaz", "Bekele", "Chaltu", "Dawit", "Eden", "Fikru", "Genet", "Hirut", "Israel", "Kebede", "Lemlem", "Mekdes", "Nahom", "Rahel", "Selam", "Tsion", "Yared", "Zewdu", "Hamza", "Hodan", "Faisal", "Asha", "Mohamed", "Halima", "Kamau", "Wanjiku", "Otieno", "Amina", "Yusuf", "Liya", "Robel", "Saba", "Tewodros", "Meseret", "Biruk"];
 const LAST = ["Tadesse", "Haile", "Girma", "Alemu", "Bekele", "Tesfaye", "Mekonnen", "Wolde", "Abdi", "Hassan", "Farah", "Ali", "Omondi", "Mwangi", "Desta", "Assefa", "Negash", "Kassa"];
@@ -198,7 +199,7 @@ export async function seedDemoData(db: PrismaClient, ctx: { branches: Record<str
       const day = new Intl.DateTimeFormat("en-CA", { timeZone: bole.city.country.timeZone }).format(new Date(now - d * DAY));
       const pays = await db.payment.findMany({ where: { branchId: bole.id, dayKey: day }, include: { paymentType: true } });
       if (!pays.length) continue;
-      const m = new Map<string, any>();
+      const m = new Map<string, MoneyLine>();
       for (const p of pays) {
         const k = `${p.userId}|${p.paymentTypeId}|${p.currency}`;
         const l = m.get(k) ?? { userId: p.userId, userName: p.userName, paymentTypeId: p.paymentTypeId, typeName: p.paymentType.name, kind: p.paymentType.kind, currency: p.currency, expected: 0, count: 0, counted: 0, proofs: [] };
@@ -208,7 +209,7 @@ export async function seedDemoData(db: PrismaClient, ctx: { branches: Record<str
       }
       const lines = [...m.values()].map((l) => ({ ...l, counted: l.expected }));
       if (d === 3 && lines[0]) lines[0].counted = lines[0].expected - 200;
-      const totals = new Map<string, any>();
+      const totals = new Map<string, { typeName: string; kind: string; currency: string; expected: number; counted: number; diff: number }>();
       for (const l of lines) {
         const k = `${l.paymentTypeId}|${l.currency}`;
         const x = totals.get(k) ?? { typeName: l.typeName, kind: l.kind, currency: l.currency, expected: 0, counted: 0, diff: 0 };

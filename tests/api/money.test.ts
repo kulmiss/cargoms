@@ -99,7 +99,7 @@ describe("money", () => {
     expect(rs.filter((r) => r.status === 200)).toHaveLength(1);
     const sh = await shipment(s.id);
     expect(sh.status).toBe("CANCELLED");
-    const refunds = sh.requests.filter((r: any) => r.type === "REFUND");
+    const refunds = sh.requests.filter((r) => r.type === "REFUND");
     expect(refunds).toHaveLength(1);
     expect(refunds[0].amount).toBe(sh.total);
   });
@@ -113,7 +113,7 @@ describe("money", () => {
     const o = await login(PHONES.owner);
     const rs = await Promise.all([1, 2].map(() => call(o, "POST", `/requests/${req.id}`, { answer: "YES" })));
     const sh = await shipment(s.id);
-    const neg = sh.payments.filter((p: any) => p.amount < 0);
+    const neg = sh.payments.filter((p) => p.amount < 0);
     expect(rs.filter((r) => r.status === 200)).toHaveLength(1);
     expect(neg).toHaveLength(1);
     expect(neg[0].amount).toBe(-sh.total);

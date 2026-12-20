@@ -4,11 +4,16 @@ import { useSearchParams } from "next/navigation";
 import useSWR from "swr";
 import Link from "next/link";
 import { Plus, Lock, Unlock, LogOut, KeyRound, UserX, UserCheck, ShieldOff } from "lucide-react";
-import { api, fetcher } from "@/lib/client";
+import { api, fetcher, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { Badge, Button, Empty, Field, Input, Modal, PageHeader, Select, SidePanel, Skeleton, useToast, Confirm } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
 import { needsTwoStepRole } from "@/lib/permissions";
+import type { ApiData } from "@/lib/api-types";
+import type { GET as BranchesGet } from "@/app/api/v1/branches/route";
+import type { GET as RolesGet } from "@/app/api/v1/roles/route";
+import type { GET as UsersGet } from "@/app/api/v1/users/route";
+import type { GET as UsersOneGet } from "@/app/api/v1/users/[id]/route";
 
 export default function WorkersPage() {
   const { can, date } = useApp();
@@ -16,13 +21,13 @@ export default function WorkersPage() {
   const [q, setQ] = useState("");
   const [deb, setDeb] = useState("");
   useEffect(() => { const t = setTimeout(() => setDeb(q), 200); return () => clearTimeout(t); }, [q]);
-  const { data, mutate } = useSWR(`/users?q=${encodeURIComponent(deb)}`, fetcher, { keepPreviousData: true });
+  const { data, mutate } = useSWR<ApiData<typeof UsersGet>>(`/users?q=${encodeURIComponent(deb)}`, fetcher, { keepPreviousData: true });
   const [adding, setAdding] = useState(false);
   const [openId, setOpenId] = useState<string | null>(sp.get("open"));
   const [role, setRole] = useState("");
   const [status, setStatus] = useState("");
-  const roles = [...new Set<string>((data?.users ?? []).map((u: any) => u.role.name))].sort();
-  const rows = data?.users.filter((u: any) => (!role || u.role.name === role) && (!status || workerStatus(u) === status));
+  const roles = [...new Set<string>((data?.users ?? []).map((u) => u.role.name))].sort();
+  const rows = data?.users.filter((u) => (!role || u.role.name === role) && (!status || workerStatus(u) === status));
 
   return (
     <div>
@@ -40,16 +45,16 @@ export default function WorkersPage() {
         </>}
         activeFilters={(role ? 1 : 0) + (status ? 1 : 0)}
         onClearFilters={() => { setRole(""); setStatus(""); }}
-        onRowClick={(u: any) => setOpenId(u.id)}
+        onRowClick={(u) => setOpenId(u.id)}
         selectedId={openId}
         empty={<Empty title="No workers found" />}
         columns={[
-          { key: "name", label: "Name", mobile: "title", canHide: false, sort: (u: any) => u.name, render: (u: any) => <span className="inline-flex items-center gap-1.5 font-medium">{u.name}{u.online && <span className="h-2 w-2 shrink-0 rounded-full bg-green-500" title="Online now" aria-label="Online now" role="img" />}</span> },
-          { key: "phone", label: "Phone", sort: (u: any) => u.phone, render: (u: any) => u.phone },
-          { key: "role", label: "Role", sort: (u: any) => u.role.name, render: (u: any) => u.role.name },
-          { key: "branch", label: "Branch", sort: (u: any) => (u.branch ? `${u.branch.name}, ${u.branch.city.name}` : ""), render: (u: any) => (u.branch ? `${u.branch.name}, ${u.branch.city.name}` : "All branches") },
-          { key: "last", label: "Last login", sort: (u: any) => (u.lastLoginAt ? new Date(u.lastLoginAt).getTime() : null), render: (u: any) => (u.lastLoginAt ? date(u.lastLoginAt, true) : "Never") },
-          { key: "st", label: "Status", mobile: "sub", sort: (u: any) => workerStatus(u), render: (u: any) => (!u.active ? <Badge color="gray" dot>Turned off</Badge> : u.lockedAt ? <Badge color="red"><Lock className="h-3 w-3" /> Locked</Badge> : <Badge color="green" dot>Active</Badge>) },
+          { key: "name", label: "Name", mobile: "title", canHide: false, sort: (u) => u.name, render: (u) => <span className="inline-flex items-center gap-1.5 font-medium">{u.name}{u.online && <span className="h-2 w-2 shrink-0 rounded-full bg-green-500" title="Online now" aria-label="Online now" role="img" />}</span> },
+          { key: "phone", label: "Phone", sort: (u) => u.phone, render: (u) => u.phone },
+          { key: "role", label: "Role", sort: (u) => u.role.name, render: (u) => u.role.name },
+          { key: "branch", label: "Branch", sort: (u) => (u.branch ? `${u.branch.name}, ${u.branch.city.name}` : ""), render: (u) => (u.branch ? `${u.branch.name}, ${u.branch.city.name}` : "All branches") },
+          { key: "last", label: "Last login", sort: (u) => (u.lastLoginAt ? new Date(u.lastLoginAt).getTime() : null), render: (u) => (u.lastLoginAt ? date(u.lastLoginAt, true) : "Never") },
+          { key: "st", label: "Status", mobile: "sub", sort: (u) => workerStatus(u), render: (u) => (!u.active ? <Badge color="gray" dot>Turned off</Badge> : u.lockedAt ? <Badge color="red"><Lock className="h-3 w-3" /> Locked</Badge> : <Badge color="green" dot>Active</Badge>) },
         ]}
       />
       {adding && <WorkerForm onClose={() => setAdding(false)} onSaved={() => { setAdding(false); mutate(); }} />}
@@ -58,22 +63,22 @@ export default function WorkersPage() {
   );
 }
 
-function workerStatus(u: any) {
+function workerStatus(u: { active: boolean; lockedAt: string | null }) {
   return !u.active ? "off" : u.lockedAt ? "locked" : "active";
 }
 
 function useRolesBranches() {
-  const { data: r } = useSWR("/roles", fetcher);
-  const { data: b } = useSWR("/branches", fetcher);
+  const { data: r } = useSWR<ApiData<typeof RolesGet>>("/roles", fetcher);
+  const { data: b } = useSWR<ApiData<typeof BranchesGet>>("/branches", fetcher);
   return { roles: r?.roles ?? [], branches: b?.branches ?? [] };
 }
 
-function WorkerForm({ worker, onClose, onSaved }: { worker?: any; onClose: () => void; onSaved: () => void }) {
+function WorkerForm({ worker, onClose, onSaved }: { worker?: ApiData<typeof UsersOneGet>["user"]; onClose: () => void; onSaved: () => void }) {
   const { roles, branches } = useRolesBranches();
   const [f, setF] = useState({ name: worker?.name ?? "", phone: worker?.phone ?? "", password: "", roleId: worker?.roleId ?? "", branchId: worker?.branchId ?? "" });
   const [busy, setBusy] = useState(false);
   const toast = useToast();
-  const role = roles.find((r: any) => r.id === f.roleId);
+  const role = roles.find((r) => r.id === f.roleId);
   const save = async () => {
     setBusy(true);
     try {
@@ -82,8 +87,8 @@ function WorkerForm({ worker, onClose, onSaved }: { worker?: any; onClose: () =>
       else await api("/users", { body });
       toast.ok("Worker saved.");
       onSaved();
-    } catch (e: any) {
-      toast.error(e.message);
+    } catch (e) {
+      toast.error(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -97,13 +102,13 @@ function WorkerForm({ worker, onClose, onSaved }: { worker?: any; onClose: () =>
         <Field label="Role">
           <Select value={f.roleId} onChange={(e) => setF({ ...f, roleId: e.target.value })}>
             <option value="">— Pick a role —</option>
-            {roles.map((r: any) => <option key={r.id} value={r.id}>{r.name}</option>)}
+            {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
           </Select>
         </Field>
         <Field label="Branch" hint={role?.allBranches ? "This role sees all branches. A branch is not needed." : "Each worker belongs to one branch only."}>
           <Select value={f.branchId} onChange={(e) => setF({ ...f, branchId: e.target.value })}>
             <option value="">{role?.allBranches ? "— No branch (all) —" : "— Pick a branch —"}</option>
-            {branches.map((b: any) => <option key={b.id} value={b.id}>{b.name}, {b.city.name}</option>)}
+            {branches.map((b) => <option key={b.id} value={b.id}>{b.name}, {b.city.name}</option>)}
           </Select>
         </Field>
       </div>
@@ -112,7 +117,7 @@ function WorkerForm({ worker, onClose, onSaved }: { worker?: any; onClose: () =>
 }
 
 function WorkerPanel({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged: () => void }) {
-  const { data, mutate } = useSWR(`/users/${id}`, fetcher);
+  const { data, mutate } = useSWR<ApiData<typeof UsersOneGet>>(`/users/${id}`, fetcher);
   const { can, date, user: me } = useApp();
   const toast = useToast();
   const [edit, setEdit] = useState(false);
@@ -128,8 +133,8 @@ function WorkerPanel({ id, onClose, onChanged }: { id: string; onClose: () => vo
       mutate();
       onChanged();
       setConfirm(null);
-    } catch (e: any) {
-      toast.error(e.message);
+    } catch (e) {
+      toast.error(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -159,7 +164,7 @@ function WorkerPanel({ id, onClose, onChanged }: { id: string; onClose: () => vo
           <div>
             <h3 className="mb-2 text-sm font-semibold">Logged in on {u.sessions.length} device(s)</h3>
             <div className="space-y-1">
-              {u.sessions.map((s: any) => (
+              {u.sessions.map((s) => (
                 <div key={s.id} className="rounded-lg border border-slate-200 p-2 text-xs dark:border-slate-800">
                   <div className="truncate">{s.userAgent || "Unknown device"}</div>
                   <div className="text-slate-500">Last used {date(s.lastSeenAt, true)} {s.ip && `· ${s.ip}`}</div>
@@ -183,7 +188,7 @@ function SetPassword({ id, onClose }: { id: string; onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   return (
-    <Modal open onClose={onClose} title="Set a new password" footer={<Button loading={busy} onClick={async () => { setBusy(true); try { await api(`/users/${id}/password`, { body: { password } }); toast.ok("New password saved. The worker must log in again."); onClose(); } catch (e: any) { toast.error(e.message); } finally { setBusy(false); } }}>Save</Button>}>
+    <Modal open onClose={onClose} title="Set a new password" footer={<Button loading={busy} onClick={async () => { setBusy(true); try { await api(`/users/${id}/password`, { body: { password } }); toast.ok("New password saved. The worker must log in again."); onClose(); } catch (e) { toast.error(errorText(e)); } finally { setBusy(false); } }}>Save</Button>}>
       <Field label="New password" hint="At least 6 letters or numbers. Tell it to the worker."><Input value={password} onChange={(e) => setPassword(e.target.value)} autoFocus /></Field>
     </Modal>
   );

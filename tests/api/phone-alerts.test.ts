@@ -3,6 +3,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { BASE, call, login, PHONES } from "./helpers";
 import { fake, startFakeTwilio, stopFakeTwilio } from "./fake-twilio";
 import { testDb } from "./db";
+import type { Alert } from "./types";
 
 beforeAll(() => startFakeTwilio());
 afterAll(async () => {
@@ -61,7 +62,7 @@ describe("phone alerts (Telegram)", () => {
     // The bell in the app shows it too.
     const o = await login(PHONES.owner);
     const w = (await call(o, "GET", "/watchdog")).data;
-    expect(w.alerts.some((a: any) => a.title === "SMS and WhatsApp are not working")).toBe(true);
+    expect(w.alerts.some((a: Alert) => a.title === "SMS and WhatsApp are not working")).toBe(true);
     // One message is sent again: SMS works.
     await testDb.messageLog.create({ data: { to: "+251900111222", body: "test", kind: "TEST", status: "SENT", sentAt: new Date(), channel: "SMS" } });
     fake.telegram.length = 0;

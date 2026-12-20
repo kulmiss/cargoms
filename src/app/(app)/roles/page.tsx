@@ -2,20 +2,26 @@
 import { useState } from "react";
 import useSWR from "swr";
 import { Plus, Lock, Trash2 } from "lucide-react";
-import { api, fetcher } from "@/lib/client";
+import { api, fetcher, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { NEEDS, withNeeds, ALWAYS_GIVABLE, COMPANY_PERMS } from "@/lib/permissions";
 import { Badge, Button, Checkbox, Field, Input, PageHeader, Skeleton, SidePanel, Textarea, useToast, Confirm, Alert } from "@/components/ui";
+import type { ApiData } from "@/lib/api-types";
+import type { GET as RolesGet } from "@/app/api/v1/roles/route";
+
+type Roles = ApiData<typeof RolesGet>;
+/** A role from the list, or a new role (only the ticked permissions are known). */
+type RoleDraft = Partial<Roles["roles"][number]> & { permissions: string[] };
 
 export default function RolesPage() {
-  const { data, mutate } = useSWR("/roles", fetcher);
-  const [open, setOpen] = useState<any | null>(null);
+  const { data, mutate } = useSWR<ApiData<typeof RolesGet>>("/roles", fetcher);
+  const [open, setOpen] = useState<RoleDraft | null>(null);
   return (
     <div>
       <PageHeader title="Roles" sub="A role is a list of things a worker may do. Tick what each role may do." actions={<Button icon={<Plus className="h-4 w-4" />} onClick={() => setOpen({ permissions: [] })}>Make a role</Button>} />
       {!data ? <Skeleton /> : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {data.roles.map((r: any) => (
+          {data.roles.map((r) => (
             <button key={r.id} onClick={() => setOpen(r)} className="card p-4 text-left transition hover:border-brand">
               <div className="flex items-center gap-2">
                 <span className="font-semibold">{r.name}</span>
@@ -32,12 +38,12 @@ export default function RolesPage() {
           ))}
         </div>
       )}
-      {open && <RoleEditor role={open} groups={data.groups} onClose={() => setOpen(null)} onSaved={() => { setOpen(null); mutate(); }} />}
+      {open && data && <RoleEditor role={open} groups={data.groups} onClose={() => setOpen(null)} onSaved={() => { setOpen(null); mutate(); }} />}
     </div>
   );
 }
 
-function RoleEditor({ role, groups, onClose, onSaved }: { role: any; groups: any[]; onClose: () => void; onSaved: () => void }) {
+function RoleEditor({ role, groups, onClose, onSaved }: { role: RoleDraft; groups: Roles["groups"]; onClose: () => void; onSaved: () => void }) {
   const { user } = useApp();
   const [f, setF] = useState({ name: role.name ?? "", description: role.description ?? "", permissions: new Set<string>(role.permissions), allBranches: !!role.allBranches });
   const [busy, setBusy] = useState(false);
@@ -45,7 +51,7 @@ function RoleEditor({ role, groups, onClose, onSaved }: { role: any; groups: any
   const toast = useToast();
   const mine = (p: string) => user.isSuperAdmin || user.permissions.includes(p) || ALWAYS_GIVABLE.includes(p);
   // A role that can do more than my own role is only for the super admin to change.
-  const stronger = !user.isSuperAdmin && !!role.id && ((role.permissions ?? []).some((p: string) => !mine(p)) || (role.allBranches && !user.allBranches));
+  const stronger = !user.isSuperAdmin && !!role.id && ((role.permissions ?? []).some((p) => !mine(p)) || (role.allBranches && !user.allBranches));
   const locked = role.isSuperAdmin || (role.key === "owner" && !user.isSuperAdmin) || stronger;
   // Ticking a permission also ticks what it needs. Taking one away also takes away what needs it.
   const flip = (p: string, v: boolean) => {
@@ -69,8 +75,8 @@ function RoleEditor({ role, groups, onClose, onSaved }: { role: any; groups: any
       else await api("/roles", { body });
       toast.ok("Role saved.");
       onSaved();
-    } catch (e: any) {
-      toast.error(e.message);
+    } catch (e) {
+      toast.error(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -81,8 +87,8 @@ function RoleEditor({ role, groups, onClose, onSaved }: { role: any; groups: any
       await api(`/roles/${role.id}`, { method: "DELETE" });
       toast.ok("Role removed.");
       onSaved();
-    } catch (e: any) {
-      toast.error(e.message);
+    } catch (e) {
+      toast.error(errorText(e));
       setDel(false);
     } finally {
       setBusy(false);
@@ -102,7 +108,7 @@ function RoleEditor({ role, groups, onClose, onSaved }: { role: any; groups: any
           <div key={g.group}>
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{g.group}</h3>
             <div className="grid gap-2">
-              {g.perms.map((p: any) => (
+              {g.perms.map((p) => (
                 <Checkbox key={p.key} label={<>{p.label}{COMPANY_PERMS.includes(p.key) && !f.allBranches && <span className="block text-xs text-slate-500">Whole company: tick "Sees all branches" first.</span>}</>} checked={role.isSuperAdmin || f.permissions.has(p.key)} disabled={locked || (!mine(p.key) && !f.permissions.has(p.key)) || (COMPANY_PERMS.includes(p.key) && !f.allBranches && !f.permissions.has(p.key))} onChange={(v) => flip(p.key, v)} />
               ))}
             </div>

@@ -7,7 +7,10 @@ import { round2, toNum } from "@/lib/money";
 import { getSettings } from "@/lib/settings";
 
 export type ReportColumn = { key: string; label: string; type?: "text" | "number" | "money" };
-export type Report = { type: string; title: string; note: string; columns: ReportColumn[]; rows: Record<string, any>[]; from: string; to: string; branchName: string };
+/** One cell of a report: text, a number, or empty. "_total" rows are the total lines at the end. */
+export type ReportValue = string | number | boolean | null | undefined;
+export type ReportRow = Record<string, ReportValue>;
+export type Report = { type: string; title: string; note: string; columns: ReportColumn[]; rows: ReportRow[]; from: string; to: string; branchName: string };
 
 export const REPORT_TYPES = [
   { key: "money", label: "Money per branch", note: "Money taken in each branch. Refunds are taken away." },
@@ -119,7 +122,7 @@ export async function buildReport(user: CurrentUser, input: ReportInput): Promis
       db.user.findMany({ select: { id: true, name: true, branchId: true } }),
     ]);
     const ids = new Set([...items.map((i) => i.createdById), ...money.map((m) => m.userId)]);
-    const out: Record<string, any>[] = [];
+    const out: { worker: string; branch: string; items: number; currency: string; payments: number; money: number | null }[] = [];
     for (const id of ids) {
       const u = users.find((x) => x.id === id);
       const ms = money.filter((m) => m.userId === id);
@@ -213,7 +216,7 @@ export async function buildReport(user: CurrentUser, input: ReportInput): Promis
     db.shipment.groupBy({ by: ["fromCityId", "toCityId", "currency"], where: { createdAt: inRange, status: { notIn: ["CANCELLED"] }, ...(r.branchId ? { originBranchId: r.branchId } : {}) }, _sum: { total: true }, _count: true }),
     db.batch.findMany({ where: { createdAt: inRange, airlineCost: { not: null }, ...(r.branchId ? { branchId: r.branchId } : {}) }, select: { branchId: true, toCityId: true, airlineCost: true, costCurrency: true } }),
   ]);
-  const map = new Map<string, Record<string, any>>();
+  const map = new Map<string, { route: string; currency: string; items: number; income: number; cost: number; batches: number }>();
   const key = (f: string, t: string, c: string) => `${f}|${t}|${c}`;
   for (const i of income) map.set(key(i.fromCityId, i.toCityId, i.currency), { route: `${cName(i.fromCityId)} → ${cName(i.toCityId)}`, currency: i.currency, items: i._count, income: round2(toNum(i._sum.total)), cost: 0, batches: 0 });
   for (const b of batches) {
@@ -232,11 +235,11 @@ export async function buildReport(user: CurrentUser, input: ReportInput): Promis
 }
 
 /** Adds total rows at the end (one per currency when split). */
-function withTotals(rows: Record<string, any>[], sumKeys: string[], splitBy?: string) {
+function withTotals(rows: ReportRow[], sumKeys: string[], splitBy?: string) {
   if (!rows.length) return rows;
   const groups = splitBy ? [...new Set(rows.map((r) => r[splitBy]))] : [null];
   const totals = groups.map((g) => {
-    const t: Record<string, any> = { _total: true };
+    const t: ReportRow = { _total: true };
     for (const k of sumKeys) t[k] = round2(rows.filter((r) => !splitBy || r[splitBy] === g).reduce((s, r) => s + (Number(r[k]) || 0), 0));
     if (splitBy) t[splitBy] = g;
     return t;

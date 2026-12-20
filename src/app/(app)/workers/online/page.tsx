@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import Link from "next/link";
 import { LogOut } from "lucide-react";
-import { api, fetcher } from "@/lib/client";
+import { api, fetcher, errorText } from "@/lib/client";
 import { ago } from "@/lib/ago";
 import { useApp } from "@/components/app-context";
 import { Badge, Button, Confirm, Empty, PageHeader, Select, useToast } from "@/components/ui";
@@ -41,8 +41,8 @@ export default function OnlineNowPage() {
       toast.ok(`${out.user.name} is logged out of this device.`);
       setOut(null);
       mutate();
-    } catch (e: any) {
-      toast.error(e.message);
+    } catch (e) {
+      toast.error(errorText(e));
     } finally {
       setBusy(false);
     }

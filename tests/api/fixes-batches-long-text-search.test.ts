@@ -2,6 +2,7 @@
 // Each test failed BEFORE its fix. The code in each test name (like R23-1) is the bug-hunt round and bug number (evidence: bug-hunt/evidence/R4-*).
 import { describe, it, expect } from "vitest";
 import { call, login, PHONES, mustSave, branch, shipment, randomPhone } from "./helpers";
+import type { Role, ShipmentRow, User } from "./types";
 
 describe("R4-1 flight batches made at the same moment", () => {
   it("two batches made at the same moment with the same item: the item is in only ONE batch, no crash", async () => {
@@ -40,7 +41,7 @@ describe("R4-2 a worker who manages workers cannot take over a stronger account"
     const sa = await login(PHONES.superAdmin);
     const bole = await branch("Bole");
     const roles = (await call(sa, "GET", "/roles")).data.roles;
-    const mgrRole = roles.find((r: any) => r.key === "branch_manager");
+    const mgrRole = roles.find((r: Role) => r.key === "branch_manager");
     const adminRole = await call(sa, "POST", "/roles", { name: `Worker admin ${Date.now()}`, description: "test", permissions: ["users.view", "users.manage"], allBranches: false });
     expect(adminRole.status).toBe(200);
     const admin = await call(sa, "POST", "/users", { name: "Worker Admin", phone: randomPhone(), password: "demo1234", roleId: adminRole.data.role.id, branchId: bole.id });
@@ -79,14 +80,14 @@ describe("R4-4 long text is refused with a clear message (no giant rows in the d
     const sa = await login(PHONES.superAdmin);
     const bole = await branch("Bole");
     const roles = (await call(sa, "GET", "/roles")).data.roles;
-    const counter = roles.find((r: any) => r.key === "counter_worker");
+    const counter = roles.find((r: Role) => r.key === "counter_worker");
     expect((await call(sa, "POST", "/users", { name: long, phone: randomPhone(), password: "demo1234", roleId: counter.id, branchId: bole.id })).status).toBe(400);
   });
   it("a password longer than 72 letters is refused (only the first 72 would count)", async () => {
     const sa = await login(PHONES.superAdmin);
     const bole = await branch("Bole");
     const roles = (await call(sa, "GET", "/roles")).data.roles;
-    const counter = roles.find((r: any) => r.key === "counter_worker");
+    const counter = roles.find((r: Role) => r.key === "counter_worker");
     const r = await call(sa, "POST", "/users", { name: "Long Pass", phone: randomPhone(), password: "a".repeat(80), roleId: counter.id, branchId: bole.id });
     expect(r.status).toBe(400);
   });
@@ -110,8 +111,8 @@ describe("R4-6 searching a phone the way workers type it (0912...)", () => {
     const c = await login(PHONES.boleCounter);
     const phone = "0912" + String(Date.now()).slice(-6);
     const s = await mustSave(c, { extra: { receiver: { phone, name: "Local Phone Receiver" } } });
-    expect((await call(c, "GET", `/search?q=${phone}`)).data.shipments.map((x: any) => x.code)).toContain(s.code);
-    expect((await call(c, "GET", `/shipments?q=${phone}`)).data.shipments.map((x: any) => x.code)).toContain(s.code);
+    expect((await call(c, "GET", `/search?q=${phone}`)).data.shipments.map((x: ShipmentRow) => x.code)).toContain(s.code);
+    expect((await call(c, "GET", `/shipments?q=${phone}`)).data.shipments.map((x: ShipmentRow) => x.code)).toContain(s.code);
     expect((await call(c, "GET", `/customers?q=${phone}`)).data.customers.length).toBeGreaterThan(0);
     const o = await login(PHONES.owner);
     // The "saved" message to the receiver
@@ -124,9 +125,9 @@ describe("R4-7 searching workers by name", () => {
   it("shows only the workers with that name, not every worker", async () => {
     const o = await login(PHONES.owner);
     const all = (await call(o, "GET", "/users")).data.users;
-    const one = all.find((u: any) => u.phone === PHONES.boleCounter);
+    const one = all.find((u: User) => u.phone === PHONES.boleCounter);
     const found = (await call(o, "GET", `/users?q=${encodeURIComponent(one.name)}`)).data.users;
     expect(found.length).toBeLessThan(all.length);
-    expect(found.every((u: any) => u.name.toLowerCase().includes(one.name.toLowerCase()))).toBe(true);
+    expect(found.every((u: User) => u.name.toLowerCase().includes(one.name.toLowerCase()))).toBe(true);
   });
 });

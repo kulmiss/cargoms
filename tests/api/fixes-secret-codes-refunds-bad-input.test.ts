@@ -2,6 +2,7 @@
 // Each test failed BEFORE its fix. The code in each test name (like R23-1) is the bug-hunt round and bug number (evidence: bug-hunt/evidence/R3-*).
 import { describe, it, expect } from "vitest";
 import { call, login, PHONES, mustSave, readyItem, shipment, branch, sleep } from "./helpers";
+import type { Message } from "./types";
 
 describe("R3-1 password codes stay secret", () => {
   it("the Messages list never shows password reset codes, also when asked for them by name", async () => {
@@ -11,9 +12,9 @@ describe("R3-1 password codes stay secret", () => {
     const o = await login(PHONES.owner);
     const r = await call(o, "GET", "/messages?kind=RESET_CODE");
     expect(r.status).toBe(200);
-    expect(r.data.messages.filter((m: any) => m.kind === "RESET_CODE")).toHaveLength(0);
+    expect(r.data.messages.filter((m: Message) => m.kind === "RESET_CODE")).toHaveLength(0);
     const all = await call(o, "GET", "/messages?take=100");
-    expect(all.data.messages.filter((m: any) => m.kind === "RESET_CODE")).toHaveLength(0);
+    expect(all.data.messages.filter((m: Message) => m.kind === "RESET_CODE")).toHaveLength(0);
   });
 });
 
@@ -66,7 +67,7 @@ describe("R3-3 a box that is already with the airline", () => {
     expect(r.status).toBe(400);
     const sh = await shipment(s.id);
     expect(sh.status).toBe("IN_BATCH");
-    expect(sh.requests.filter((x: any) => x.type === "REFUND")).toHaveLength(0);
+    expect(sh.requests.filter((x) => x.type === "REFUND")).toHaveLength(0);
   });
   it("its item cannot be taken out of the batch", async () => {
     const { s, m, batchId } = await halfGivenToAirline();
@@ -86,10 +87,10 @@ describe("R3-4 money is given back only once", () => {
     expect(ask.status).toBe(200);
     expect((await call(m, "POST", `/shipments/${s.id}/cancel`, { reason: "customer changed mind" })).status).toBe(200);
     const o = await login(PHONES.owner);
-    const waiting = (await shipment(s.id)).requests.filter((x: any) => x.type === "REFUND" && x.status === "WAITING");
+    const waiting = (await shipment(s.id)).requests.filter((x) => x.type === "REFUND" && x.status === "WAITING");
     for (const w of waiting) await call(o, "POST", `/requests/${w.id}`, { answer: "YES" });
     const sh = await shipment(s.id);
-    const back = sh.payments.filter((p: any) => p.amount < 0).reduce((t: number, p: any) => t + p.amount, 0);
+    const back = sh.payments.filter((p) => p.amount < 0).reduce((t: number, p) => t + p.amount, 0);
     expect(back).toBe(-sh.total);
   });
 });

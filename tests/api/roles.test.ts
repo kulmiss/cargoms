@@ -1,6 +1,7 @@
 // Part A.3: each role can ONLY open its own pages and data.
 import { describe, it, expect, beforeAll } from "vitest";
 import { call, login, PHONES, branch, randomPhone, mustSave } from "./helpers";
+import type { Role, User } from "./types";
 
 type Who = "superAdmin" | "owner" | "manager" | "counter" | "driver" | "nobody";
 const WHO: Record<Exclude<Who, "nobody">, string> = {
@@ -75,7 +76,7 @@ describe("no one can give themselves more power", () => {
   it("owner cannot make a super admin, or change the super admin role", async () => {
     const o = tokens.owner;
     const roles = (await call(tokens.superAdmin, "GET", "/roles")).data.roles;
-    const sa = roles.find((r: any) => r.isSuperAdmin);
+    const sa = roles.find((r: Role) => r.isSuperAdmin);
     expect((await call(o, "POST", "/users", { name: "Evil", phone: "+251" + randomPhone("9").slice(1, 10), password: "123456", roleId: sa.id })).status).toBe(403);
     expect((await call(o, "PATCH", `/roles/${sa.id}`, { permissions: [] })).status).toBe(403);
   });
@@ -92,7 +93,7 @@ describe("no one can give themselves more power", () => {
     const allRoles = (await call(sa, "GET", "/roles")).data.roles;
     const roles = () => allRoles;
     const users = (await call(sa, "GET", "/users")).data.users;
-    const dire = users.find((x: any) => x.phone === PHONES.direCounter);
+    const dire = users.find((x: User) => x.phone === PHONES.direCounter);
     // change the name of a Dire Dawa worker
     expect((await call(t, "PATCH", `/users/${dire.id}`, { name: "Hacked" })).status).toBe(404);
     // set a password for a Dire Dawa worker (would let them log in as that worker)
@@ -102,7 +103,7 @@ describe("no one can give themselves more power", () => {
     const dd = await branch("Dire Dawa Center");
     expect((await call(t, "PATCH", `/users/${me.id}`, { branchId: dd.id })).status).toBe(403);
     // give a new worker (or themselves) the Owner role = power over all branches
-    const owner = roles().find((r: any) => r.key === "owner");
+    const owner = roles().find((r: Role) => r.key === "owner");
     expect((await call(t, "POST", "/users", { name: "New Boss", phone: randomPhone(), password: "demo1234", roleId: owner.id, branchId: bole.id })).status).toBe(403);
     expect((await call(t, "PATCH", `/users/${me.id}`, { roleId: owner.id })).status).toBe(403);
     // the Dire Dawa worker can still log in with the old password

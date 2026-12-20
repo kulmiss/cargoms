@@ -1,8 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { api } from "@/lib/client";
+import { api, errorText } from "@/lib/client";
 import { Alert, Button, Field, Input } from "@/components/ui";
+import type { ApiData } from "@/lib/api-types";
+import type { POST as AuthForgotPost } from "@/app/api/v1/auth/forgot/route";
 
 export default function ForgotPage() {
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -18,8 +20,8 @@ export default function ForgotPage() {
     setError(null);
     try {
       await fn();
-    } catch (e: any) {
-      setError(e.message);
+    } catch (e) {
+      setError(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -29,7 +31,7 @@ export default function ForgotPage() {
     <div>
       <h1 className="text-2xl font-semibold tracking-tight">Set a new password</h1>
       {step === 1 && (
-        <form className="mt-6 space-y-4" onSubmit={(e) => { e.preventDefault(); run(async () => { const r = await api("/auth/forgot", { body: { phone } }); setDemoCode(r.demoCode ?? null); setStep(2); }); }}>
+        <form className="mt-6 space-y-4" onSubmit={(e) => { e.preventDefault(); run(async () => { const r = await api<ApiData<typeof AuthForgotPost>>("/auth/forgot", { body: { phone } }); setDemoCode(r.demoCode ?? null); setStep(2); }); }}>
           <p className="text-sm text-slate-500">Type your phone number. We will send you a code by SMS.</p>
           <Field label="Phone number"><Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} autoFocus /></Field>
           {error && <Alert kind="danger">{error}</Alert>}

@@ -2,37 +2,44 @@
 import { useState } from "react";
 import useSWR from "swr";
 import { Lock, History } from "lucide-react";
-import { api, fetcher } from "@/lib/client";
+import { api, fetcher, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { Alert, Badge, Button, Modal, PageHeader, Skeleton, Toggle, useToast } from "@/components/ui";
+import type { ApiData } from "@/lib/api-types";
+import type { GET as FeaturesGet } from "@/app/api/v1/features/route";
+import type { GET as FeaturesHistoryGet } from "@/app/api/v1/features/history/route";
+import type { POST as FeaturesPost } from "@/app/api/v1/features/route";
+
+type Feature = ApiData<typeof FeaturesGet>["features"][number];
 
 export default function FeaturesPage() {
   const { user, date } = useApp();
-  const { data, mutate } = useSWR("/features", fetcher);
+  const { data, mutate } = useSWR<ApiData<typeof FeaturesGet>>("/features", fetcher);
   const [plan, setPlan] = useState<null | { key: string; name: string; enabled: boolean; also: { key: string; name: string }[] }>(null);
   const [busy, setBusy] = useState(false);
   const [hist, setHist] = useState(false);
   const toast = useToast();
 
-  const ask = async (f: any, enabled: boolean) => {
+  const ask = async (f: Feature, enabled: boolean) => {
     try {
-      const r = await api("/features", { body: { key: f.key, enabled } });
+      // Without "confirm" the answer is the plan: which other features change too.
+      const r = await api<Extract<ApiData<typeof FeaturesPost>, { plan: unknown }>>("/features", { body: { key: f.key, enabled } });
       if (r.plan.also.length === 0) return apply(f.key, f.name, enabled);
       setPlan({ key: f.key, name: f.name, enabled, also: r.plan.also });
-    } catch (e: any) {
-      toast.error(e.message);
+    } catch (e) {
+      toast.error(errorText(e));
     }
   };
   const apply = async (key: string, name: string, enabled: boolean) => {
     setBusy(true);
     // Change the screen at once, then save.
-    mutate({ features: data.features.map((x: any) => (x.key === key ? { ...x, enabled } : x)) }, false);
+    mutate((d) => d && { features: d.features.map((x) => (x.key === key ? { ...x, enabled } : x)) }, false);
     try {
       await api("/features", { body: { key, enabled, confirm: true } });
       toast.ok(`${name} is ${enabled ? "ON" : "OFF"}.`);
       setPlan(null);
-    } catch (e: any) {
-      toast.error(e.message);
+    } catch (e) {
+      toast.error(errorText(e));
     } finally {
       setBusy(false);
       mutate();
@@ -45,7 +52,7 @@ export default function FeaturesPage() {
       <PageHeader title="Feature Switches" sub="Turn features ON or OFF for the whole company. Changes work at once." actions={<Button variant="secondary" icon={<History className="h-4 w-4" />} onClick={() => setHist(true)}>Change history</Button>} />
       {!data ? <Skeleton /> : (
         <div className="card divide-y divide-slate-100 dark:divide-slate-800">
-          {data.features.map((f: any) => (
+          {data.features.map((f) => (
             <div key={f.key} className="flex items-center gap-4 p-4">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2 font-medium">
@@ -53,7 +60,7 @@ export default function FeaturesPage() {
                   {f.core && <Badge color="blue"><Lock className="h-3 w-3" /> Always ON</Badge>}
                 </div>
                 <div className="text-sm text-slate-500">{f.description}</div>
-                {f.needs?.length > 0 && <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">Needs: {f.needs.map((n: string) => data.features.find((x: any) => x.key === n)?.name).join(", ")}</div>}
+                {!!f.needs?.length && <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">Needs: {f.needs.map((n: string) => data.features.find((x) => x.key === n)?.name).join(", ")}</div>}
               </div>
               <Toggle checked={f.enabled} disabled={f.core || busy} onChange={(v) => ask(f, v)} label={f.name} />
             </div>
@@ -68,18 +75,18 @@ export default function FeaturesPage() {
           </div>
         )}
       </Modal>
-      {hist && <HistoryModal onClose={() => setHist(false)} date={date} names={Object.fromEntries((data?.features ?? []).map((f: any) => [f.key, f.name]))} />}
+      {hist && <HistoryModal onClose={() => setHist(false)} date={date} names={Object.fromEntries((data?.features ?? []).map((f) => [f.key, f.name]))} />}
     </div>
   );
 }
 
 function HistoryModal({ onClose, date, names }: { onClose: () => void; date: (d: string, t?: boolean) => string; names: Record<string, string> }) {
-  const { data } = useSWR("/features/history", fetcher);
+  const { data } = useSWR<ApiData<typeof FeaturesHistoryGet>>("/features/history", fetcher);
   return (
     <Modal open onClose={onClose} title="Change history" wide>
       {!data ? <Skeleton /> : data.history.length === 0 ? <p className="text-sm text-slate-500">No changes yet.</p> : (
         <div className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
-          {data.history.map((h: any) => (
+          {data.history.map((h) => (
             <div key={h.id} className="flex items-center gap-3 py-2">
               <Badge color={h.enabled ? "green" : "red"}>{h.enabled ? "ON" : "OFF"}</Badge>
               <span className="font-medium">{names[h.key] ?? h.key}</span>

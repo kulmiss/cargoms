@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import useSWR from "swr";
 import { Eye, EyeOff, Plus, Trash2, Upload, X } from "lucide-react";
-import { api, fetcher, upload } from "@/lib/client";
+import { api, fetcher, upload, errorText } from "@/lib/client";
 import { Alert, Badge, Button, Field, Input, Modal, PageHeader, Select, Skeleton, Tabs, Textarea, Toggle, useToast, Checkbox } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
 import { useApp } from "@/components/app-context";
@@ -10,11 +10,19 @@ import { LOGIN_LIMITS_RANGE as R } from "@/lib/login-guard";
 import { companyName, FALLBACK_COMPANY_NAME } from "@/lib/company";
 import { LOYALTY_COLORS, LOYALTY_COLOR_KEYS, LOYALTY_LIMITS as LL, loyaltyProblem, ordinal, sortLevels, type LoyaltyColor, type LoyaltySettings } from "@/lib/loyalty";
 import { LoyaltyBadge } from "@/components/loyalty-badge";
+import type { ApiData } from "@/lib/api-types";
+import type { GET as CountriesGet } from "@/app/api/v1/countries/route";
+import type { GET as PaymentTypesGet } from "@/app/api/v1/payment-types/route";
+import type { GET as SettingsGet } from "@/app/api/v1/settings/route";
+import type { GET as SettingsTwilioGet } from "@/app/api/v1/settings/twilio/route";
+import type { POST as MessagesTestPost } from "@/app/api/v1/messages/test/route";
+
+type Settings = ApiData<typeof SettingsGet>;
 
 type Tab = "branding" | "rules" | "loyalty" | "messages" | "payments" | "login" | "twilio";
 
 export default function SettingsPage() {
-  const { data, mutate } = useSWR("/settings", fetcher);
+  const { data, mutate } = useSWR<ApiData<typeof SettingsGet>>("/settings", fetcher);
   const [tab, setTab] = useState<Tab>("branding");
   const { user } = useApp();
   return (
@@ -46,8 +54,8 @@ function useSave(onSaved: () => void) {
       toast.ok("Saved.");
       onSaved();
       if (reload) setTimeout(() => location.reload(), 400);
-    } catch (e: any) {
-      toast.error(e.message);
+    } catch (e) {
+      toast.error(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -70,7 +78,7 @@ function ImagePick({ label, value, onChange, hint }: { label: string; value: str
             const f = e.target.files?.[0];
             if (!f) return;
             setBusy(true);
-            try { onChange(await upload(f, "branding")); } catch (err: any) { toast.error(err.message); } finally { setBusy(false); }
+            try { onChange(await upload(f, "branding")); } catch (err) { toast.error(errorText(err)); } finally { setBusy(false); }
           }} />
         </label>
         {value && <Button variant="ghost" size="sm" onClick={() => onChange("")} icon={<X className="h-4 w-4" />}>Remove</Button>}
@@ -79,7 +87,7 @@ function ImagePick({ label, value, onChange, hint }: { label: string; value: str
   );
 }
 
-function Branding({ s, onSaved }: { s: any; onSaved: () => void }) {
+function Branding({ s, onSaved }: { s: Settings["settings"]; onSaved: () => void }) {
   const [b, setB] = useState(s.branding);
   const { busy, save } = useSave(onSaved);
   return (
@@ -100,8 +108,9 @@ function Branding({ s, onSaved }: { s: any; onSaved: () => void }) {
   );
 }
 
-function Rules({ s, onSaved }: { s: any; onSaved: () => void }) {
-  const [f, setF] = useState({ maxWeightKg: s.maxWeightKg, notPickedUpDays: s.notPickedUpDays, idleLogoutMinutes: s.idleLogoutMinutes, calendar: s.calendar, lateFactor: s.lateFactor, forbidden: s.forbiddenItems.join("\n") });
+function Rules({ s, onSaved }: { s: Settings["settings"]; onSaved: () => void }) {
+  // The number fields hold text while the person types.
+  const [f, setF] = useState<{ maxWeightKg: number | string; notPickedUpDays: number | string; idleLogoutMinutes: number | string; calendar: string; lateFactor: number | string; forbidden: string }>({ maxWeightKg: s.maxWeightKg, notPickedUpDays: s.notPickedUpDays, idleLogoutMinutes: s.idleLogoutMinutes, calendar: s.calendar, lateFactor: s.lateFactor, forbidden: s.forbiddenItems.join("\n") });
   const { busy, save } = useSave(onSaved);
   return (
     <div className="card max-w-2xl space-y-4 p-5">
@@ -129,7 +138,7 @@ function Rules({ s, onSaved }: { s: any; onSaved: () => void }) {
 
 // Loyalty rewards: every Xth shipment of a customer gets a discount. The level (by the number of shipments) decides the %.
 type LevelRow = { key: number; name: string; from: string; percent: string; color: LoyaltyColor };
-function Loyalty({ s, onSaved }: { s: any; onSaved: () => void }) {
+function Loyalty({ s, onSaved }: { s: Settings["settings"]; onSaved: () => void }) {
   const l: LoyaltySettings = s.loyalty;
   const [on, setOn] = useState(l.on);
   const [every, setEvery] = useState(String(l.every));
@@ -210,8 +219,9 @@ const TEXT_LABELS: Record<string, string> = {
   resetCode: "Password reset code — to the worker",
 };
 
-function Texts({ s, defaults, onSaved }: { s: any; defaults: any; onSaved: () => void }) {
+function Texts({ s, defaults, onSaved }: { s: Settings["settings"]; defaults: Settings["defaults"]; onSaved: () => void }) {
   const [t, setT] = useState<Record<string, string>>(s.messageTexts);
+  const defaultTexts: Record<string, string> = defaults.messageTexts;
   const { busy, save } = useSave(onSaved);
   return (
     <div className="card max-w-3xl space-y-4 p-5">
@@ -222,7 +232,7 @@ function Texts({ s, defaults, onSaved }: { s: any; defaults: any; onSaved: () =>
           <Field key={k} label={TEXT_LABELS[k]} hint={<span className={len > 160 ? "text-red-600" : ""}>About {len} letters {len > 160 ? "— too long for one SMS" : ""}</span>}>
             <div className="flex gap-2">
               <Textarea rows={2} maxLength={500} value={t[k]} onChange={(e) => setT({ ...t, [k]: e.target.value })} />
-              <Button variant="ghost" size="sm" onClick={() => setT({ ...t, [k]: defaults.messageTexts[k] })}>Reset</Button>
+              <Button variant="ghost" size="sm" onClick={() => setT({ ...t, [k]: defaultTexts[k] })}>Reset</Button>
             </div>
           </Field>
         );
@@ -233,26 +243,26 @@ function Texts({ s, defaults, onSaved }: { s: any; defaults: any; onSaved: () =>
 }
 
 function PaymentTypes() {
-  const { data, mutate } = useSWR("/payment-types", fetcher);
-  const { data: c } = useSWR("/countries", fetcher);
+  const { data, mutate } = useSWR<ApiData<typeof PaymentTypesGet>>("/payment-types", fetcher);
+  const { data: c } = useSWR<ApiData<typeof CountriesGet>>("/countries", fetcher);
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ name: "", kind: "MOBILE", countryId: "", needsPhoto: true });
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const patch = async (id: string, body: any) => {
-    try { await api(`/payment-types/${id}`, { method: "PATCH", body }); mutate(); } catch (e: any) { toast.error(e.message); }
+  const patch = async (id: string, body: { needsPhoto?: boolean; active?: boolean }) => {
+    try { await api(`/payment-types/${id}`, { method: "PATCH", body }); mutate(); } catch (e) { toast.error(errorText(e)); }
   };
   return (
     <>
       <p className="mb-3 text-sm text-slate-500">Ways customers can pay. Mobile money and bank need a photo of the proof.</p>
         <DataTable id="payment-types" rows={data?.types} search={{ placeholder: "Search payment types" }} actions={<Button icon={<Plus className="h-4 w-4" />} onClick={() => setOpen(true)}>Add</Button>} columns={[
-          { key: "name", label: "Name", mobile: "title", canHide: false, sort: (t: any) => t.name, text: (t: any) => `${t.name} ${t.country?.name ?? ""}`, render: (t: any) => t.name },
-          { key: "kind", label: "Type", sort: (t: any) => t.kind, render: (t: any) => <Badge color={t.kind === "CASH" ? "green" : t.kind === "MOBILE" ? "blue" : "purple"}>{t.kind === "CASH" ? "Cash" : t.kind === "MOBILE" ? "Mobile money" : "Bank transfer"}</Badge> },
-          { key: "country", label: "Country", render: (t: any) => t.country?.name ?? "All countries" },
-          { key: "photo", label: "Needs photo", render: (t: any) => <Toggle checked={t.needsPhoto} onChange={(v) => patch(t.id, { needsPhoto: v })} /> },
-          { key: "on", label: "In use", render: (t: any) => <Toggle checked={t.active} onChange={(v) => patch(t.id, { active: v })} /> },
+          { key: "name", label: "Name", mobile: "title", canHide: false, sort: (t) => t.name, text: (t) => `${t.name} ${t.country?.name ?? ""}`, render: (t) => t.name },
+          { key: "kind", label: "Type", sort: (t) => t.kind, render: (t) => <Badge color={t.kind === "CASH" ? "green" : t.kind === "MOBILE" ? "blue" : "purple"}>{t.kind === "CASH" ? "Cash" : t.kind === "MOBILE" ? "Mobile money" : "Bank transfer"}</Badge> },
+          { key: "country", label: "Country", render: (t) => t.country?.name ?? "All countries" },
+          { key: "photo", label: "Needs photo", render: (t) => <Toggle checked={t.needsPhoto} onChange={(v) => patch(t.id, { needsPhoto: v })} /> },
+          { key: "on", label: "In use", render: (t) => <Toggle checked={t.active} onChange={(v) => patch(t.id, { active: v })} /> },
         ]} />
-      <Modal open={open} onClose={() => setOpen(false)} title="Add payment type" footer={<Button loading={busy} onClick={async () => { setBusy(true); try { await api("/payment-types", { body: { ...f, countryId: f.countryId || null } }); setOpen(false); setF({ name: "", kind: "MOBILE", countryId: "", needsPhoto: true }); mutate(); toast.ok("Saved."); } catch (e: any) { toast.error(e.message); } finally { setBusy(false); } }}>Save</Button>}>
+      <Modal open={open} onClose={() => setOpen(false)} title="Add payment type" footer={<Button loading={busy} onClick={async () => { setBusy(true); try { await api("/payment-types", { body: { ...f, countryId: f.countryId || null } }); setOpen(false); setF({ name: "", kind: "MOBILE", countryId: "", needsPhoto: true }); mutate(); toast.ok("Saved."); } catch (e) { toast.error(errorText(e)); } finally { setBusy(false); } }}>Save</Button>}>
         <div className="space-y-3">
           <Field label="Name"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="telebirr" autoFocus /></Field>
           <Field label="Type">
@@ -265,7 +275,7 @@ function PaymentTypes() {
           <Field label="Country">
             <Select value={f.countryId} onChange={(e) => setF({ ...f, countryId: e.target.value })}>
               <option value="">All countries</option>
-              {c?.countries?.map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              {c?.countries?.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
             </Select>
           </Field>
           <Checkbox label="Worker must take a photo of the payment proof" checked={f.needsPhoto} onChange={(v) => setF({ ...f, needsPhoto: v })} />
@@ -276,7 +286,7 @@ function PaymentTypes() {
 }
 
 // Login safety: how many wrong passwords lock an account, and for how long. Only the super admin can change it.
-function LoginSafety({ s, onSaved }: { s: any; onSaved: () => void }) {
+function LoginSafety({ s, onSaved }: { s: Settings["settings"]; onSaved: () => void }) {
   const { user } = useApp();
   const [f, setF] = useState({ wrongPasswords: String(s.loginLimits.wrongPasswords), lockMinutes: String(s.loginLimits.lockMinutes) });
   const { busy, save } = useSave(onSaved);
@@ -306,27 +316,28 @@ function LoginSafety({ s, onSaved }: { s: any; onSaved: () => void }) {
 const TEMPLATE_LABELS: Record<string, string> = { SAVED_SENDER: "Item saved (to the sender)", SAVED_RECEIVER: "Item saved (to the receiver)", READY: "Item is ready", PICKED_UP: "Item picked up" };
 
 function TwilioKeys() {
-  const { data, mutate } = useSWR("/settings/twilio", fetcher);
+  const { data, mutate } = useSWR<ApiData<typeof SettingsTwilioGet>>("/settings/twilio", fetcher);
   if (!data) return <Skeleton />;
   return <TwilioForm d={data} onSaved={mutate} />;
 }
 
-function TwilioForm({ d, onSaved }: { d: any; onSaved: () => void }) {
+function TwilioForm({ d, onSaved }: { d: ApiData<typeof SettingsTwilioGet>; onSaved: () => void }) {
   const toast = useToast();
-  const [f, setF] = useState({ on: d.on, accountSid: d.accountSid, authToken: d.authToken, smsFrom: d.smsFrom, whatsappFrom: d.whatsappFrom, templates: { ...d.templates } });
+  const templates: Record<string, string> = { ...d.templates };
+  const [f, setF] = useState({ on: d.on, accountSid: d.accountSid, authToken: d.authToken, smsFrom: d.smsFrom, whatsappFrom: d.whatsappFrom, templates });
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [to, setTo] = useState("");
   const [testing, setTesting] = useState(false);
-  const [res, setRes] = useState<any>(null);
+  const [res, setRes] = useState<ApiData<typeof MessagesTestPost> | { ok: false; error: string } | null>(null);
   const save = async () => {
     setBusy(true);
     try {
       await api("/settings/twilio", { method: "PUT", body: f });
       toast.ok("Saved.");
       onSaved();
-    } catch (e: any) {
-      toast.error(e.message);
+    } catch (e) {
+      toast.error(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -334,7 +345,7 @@ function TwilioForm({ d, onSaved }: { d: any; onSaved: () => void }) {
   const test = async () => {
     setTesting(true);
     setRes(null);
-    try { setRes(await api("/messages/test", { body: { to } })); } catch (e: any) { setRes({ ok: false, error: e.message }); } finally { setTesting(false); }
+    try { setRes(await api<ApiData<typeof MessagesTestPost>>("/messages/test", { body: { to } })); } catch (e) { setRes({ ok: false, error: errorText(e) }); } finally { setTesting(false); }
   };
   return (
     <div className="max-w-2xl space-y-4">

@@ -7,6 +7,11 @@ import { useApp } from "@/components/app-context";
 import { Badge, Button, Empty, Field, Input, PageHeader, Select, SidePanel } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
 import { useServerTable } from "@/lib/use-server-table";
+import type { ApiData } from "@/lib/api-types";
+import type { GET as ActivityGet } from "@/app/api/v1/activity/route";
+import type { GET as BranchesGet } from "@/app/api/v1/branches/route";
+
+type Entry = ApiData<typeof ActivityGet>["items"][number];
 
 const ACTIONS = [
   ["", "All actions"], ["login", "Logins"], ["shipment", "Shipments"], ["payment", "Payments"], ["batch", "Flight batches"], ["scan", "Scans"], ["pickup", "Pick ups"],
@@ -22,10 +27,10 @@ export default function ActivityPage() {
   const [branchId, setBranchId] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [open, setOpen] = useState<any>(null);
-  const { data: br } = useSWR(user.allBranches ? "/branches" : null, fetcher);
+  const [open, setOpen] = useState<Entry | null>(null);
+  const { data: br } = useSWR<ApiData<typeof BranchesGet>>(user.allBranches ? "/branches" : null, fetcher);
   // One page at a time from the server, with Next and Previous.
-  const list = useServerTable("activity", "/activity", { action, branchId, from, to, ...(only.userId ? { userId: only.userId } : {}), ...(only.entityId ? { entityId: only.entityId } : {}) });
+  const list = useServerTable<ApiData<typeof ActivityGet>>("activity", "/activity", { action, branchId, from, to, ...(only.userId ? { userId: only.userId } : {}), ...(only.entityId ? { entityId: only.entityId } : {}) });
 
   return (
     <div>
@@ -47,7 +52,7 @@ export default function ActivityPage() {
           {user.allBranches && (
             <Select value={branchId} onChange={(e) => setBranchId(e.target.value)} aria-label="Branch">
               <option value="">All branches</option>
-              {br?.branches?.map((b: any) => <option key={b.id} value={b.id}>{b.name}, {b.city.name}</option>)}
+              {br?.branches?.map((b) => <option key={b.id} value={b.id}>{b.name}, {b.city.name}</option>)}
             </Select>
           )}
           <Field label="From date"><Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
@@ -55,13 +60,13 @@ export default function ActivityPage() {
         </>}
         activeFilters={(action ? 1 : 0) + (branchId ? 1 : 0) + (from ? 1 : 0) + (to ? 1 : 0)}
         onClearFilters={() => { setAction(""); setBranchId(""); setFrom(""); setTo(""); }}
-        onRowClick={(a: any) => setOpen(a)}
+        onRowClick={(a) => setOpen(a)}
         empty={<Empty title="Nothing found" />}
         columns={[
-          { key: "at", label: "When", sort: true, render: (a: any) => <span className="whitespace-nowrap text-xs text-slate-500">{date(a.at, true)}</span> },
-          { key: "action", label: "Action", mobile: "sub", sort: true, render: (a: any) => <Badge color={a.action.includes("wrong") || a.action.includes("locked") || a.action.includes("cancel") ? "red" : "gray"}>{a.action}</Badge> },
-          { key: "who", label: "Who", mobile: "title", sort: true, render: (a: any) => <span className="whitespace-nowrap font-medium">{a.userName}</span> },
-          { key: "what", label: "What", canHide: false, render: (a: any) => <span className="line-clamp-2 text-slate-600 dark:text-slate-300">{a.summary}</span> },
+          { key: "at", label: "When", sort: true, render: (a) => <span className="whitespace-nowrap text-xs text-slate-500">{date(a.at, true)}</span> },
+          { key: "action", label: "Action", mobile: "sub", sort: true, render: (a) => <Badge color={a.action.includes("wrong") || a.action.includes("locked") || a.action.includes("cancel") ? "red" : "gray"}>{a.action}</Badge> },
+          { key: "who", label: "Who", mobile: "title", sort: true, render: (a) => <span className="whitespace-nowrap font-medium">{a.userName}</span> },
+          { key: "what", label: "What", canHide: false, render: (a) => <span className="line-clamp-2 text-slate-600 dark:text-slate-300">{a.summary}</span> },
         ]}
       />
       <SidePanel open={!!open} onClose={() => setOpen(null)} title="Activity details">

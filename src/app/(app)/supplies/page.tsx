@@ -3,26 +3,37 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import useSWR, { useSWRConfig } from "swr";
 import { Boxes, Plus, Trash2, Send, HandHelping } from "lucide-react";
-import { api, fetcher } from "@/lib/client";
+import { api, fetcher, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
-import { Alert, Badge, Button, Checkbox, Empty, Field, Input, Modal, PageHeader, Select, Tabs, Textarea, clsx, useToast } from "@/components/ui";
+import { Alert, Badge, Button, Checkbox, Empty, Field, Input, Modal, PageHeader, Select, Tabs, Textarea, clsx, useToast, type BadgeColor } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
+import type { ApiData } from "@/lib/api-types";
+import type { GET as BranchesGet } from "@/app/api/v1/branches/route";
+import type { GET as SuppliesAsksGet } from "@/app/api/v1/supplies/asks/route";
+import type { GET as SuppliesItemsGet } from "@/app/api/v1/supplies/items/route";
+import type { GET as SuppliesGet } from "@/app/api/v1/supplies/route";
+import type { GET as SuppliesMovesGet } from "@/app/api/v1/supplies/moves/route";
+
+type CountBranch = ApiData<typeof SuppliesGet>["branches"][number];
+type CountItem = ApiData<typeof SuppliesGet>["items"][number];
+type Ask = ApiData<typeof SuppliesAsksGet>["asks"][number];
+type SupplyItem = ApiData<typeof SuppliesItemsGet>["items"][number];
 
 type Tab = "counts" | "asks" | "history" | "list";
 type Line = { itemId: string; qty: number; name?: string; unit?: string };
 
-const MOVE: Record<string, { label: string; color: any }> = {
+const MOVE: Record<string, { label: string; color: BadgeColor }> = {
   GOT: { label: "Received", color: "green" },
   USED: { label: "Used for shipment", color: "blue" },
   USED_HAND: { label: "Used", color: "amber" },
   TAKEN_OUT: { label: "Taken out", color: "amber" },
   COUNTED: { label: "Counted again", color: "purple" },
 };
-const KIND: Record<string, { label: string; color: any; help: string }> = {
+const KIND: Record<string, { label: string; color: BadgeColor; help: string }> = {
   SHIPMENT: { label: "Per shipment", color: "blue", help: "Like bags. The worker picks it when saving a shipment. The count goes down by itself." },
   HAND: { label: "By hand", color: "purple", help: "Like tape, stickers, pens. Not on the shipment form. The manager presses \"Use 1\" when opening a new one, or counts again." },
 };
-const ASK: Record<string, { label: string; color: any }> = { WAITING: { label: "Waiting for an answer", color: "amber" }, SENT: { label: "Sent", color: "green" }, NO: { label: "Answer is no", color: "red" } };
+const ASK: Record<string, { label: string; color: BadgeColor }> = { WAITING: { label: "Waiting for an answer", color: "amber" }, SENT: { label: "Sent", color: "green" }, NO: { label: "Answer is no", color: "red" } };
 
 /** Load every supplies list again (counts, sends, asks, history) after a change. */
 function useRefresh() {
@@ -46,7 +57,7 @@ export default function SuppliesPage() {
     { key: "history", label: "History" },
     ...(can("supplies.items") ? [{ key: "list" as Tab, label: "Supply list" }] : []),
   ];
-  const { data: br } = useSWR(user.allBranches ? "/branches" : null, fetcher);
+  const { data: br } = useSWR<ApiData<typeof BranchesGet>>(user.allBranches ? "/branches" : null, fetcher);
   return (
     <div>
       <PageHeader
@@ -63,7 +74,7 @@ export default function SuppliesPage() {
           <Field label="Branch">
             <Select value={branchId} onChange={(e) => setBranchId(e.target.value)} aria-label="Branch">
               <option value="">All branches</option>
-              {(br?.branches ?? []).map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}
+              {(br?.branches ?? []).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </Select>
           </Field>
         </div>
@@ -82,20 +93,23 @@ export default function SuppliesPage() {
 
 function Counts({ branchId, onPick }: { branchId: string; onPick: (id: string) => void }) {
   const { user, can } = useApp();
-  const { data } = useSWR(`/supplies${branchId ? `?branchId=${branchId}` : ""}`, fetcher);
+  const { data } = useSWR<ApiData<typeof SuppliesGet>>(`/supplies${branchId ? `?branchId=${branchId}` : ""}`, fetcher);
   const mutate = useRefresh();
-  const [change, setChange] = useState<null | { item: any; count: number }>(null);
+  const [change, setChange] = useState<null | { item: CountItem; count: number }>(null);
   const [busy, setBusy] = useState("");
   const toast = useToast();
-  const useOne = async (r: any) => {
+  const useOne = async (r: CountItem & { count: number }) => {
+    const branch = data?.branches[0];
+    if (!branch) return; // the button shows only when the branch is loaded
     setBusy(r.id);
-    try { await api("/supplies/change", { body: { branchId: data.branches[0].id, itemId: r.id, kind: "USE", qty: 1 } }); toast.ok(`Saved. ${r.name}: ${r.count - 1} left.`); mutate(); } catch (e: any) { toast.error(e.message); } finally { setBusy(""); }
+    try { await api("/supplies/change", { body: { branchId: branch.id, itemId: r.id, kind: "USE", qty: 1 } }); toast.ok(`Saved. ${r.name}: ${r.count - 1} left.`); mutate(); } catch (e) { toast.error(errorText(e)); } finally { setBusy(""); }
   };
-  const items: any[] = data?.items ?? [];
+  const items = data?.items ?? [];
   const tone = (n: number, low: number) => (n < 0 ? "text-red-600 font-bold" : n < low ? "text-amber-600 font-semibold" : "");
   const empty = <Empty icon={<Boxes className="h-8 w-8" />} title="No supplies yet" text={can("supplies.items") ? "Open the Supply list tab and add bags, tape and other things." : "The supply list is not ready yet."} />;
   if (data && !items.length) return empty;
-  const waiting = data?.waitingAsks > 0 && <Alert kind="info" className="mb-3">{data.waitingAsks} ask(s) waiting for an answer. See the Asks tab.</Alert>;
+  const asks = data?.waitingAsks ?? 0;
+  const waiting = asks > 0 && <Alert kind="info" className="mb-3">{asks} ask(s) waiting for an answer. See the Asks tab.</Alert>;
 
   // All branches: one row per branch, one column per supply.
   if (user.allBranches && !branchId) {
@@ -108,8 +122,8 @@ function Counts({ branchId, onPick }: { branchId: string; onPick: (id: string) =
           search={{ placeholder: "Branch or city" }}
           empty={empty}
           columns={[
-            { key: "branch", label: "Branch", mobile: "title", canHide: false, sort: (r: any) => r.name, text: (r: any) => `${r.name} ${r.cityName}`, render: (r: any) => <button className="text-left font-semibold text-brand hover:underline" onClick={() => onPick(r.id)}>{r.name}<span className="block text-xs font-normal text-slate-500">{r.cityName}</span></button> },
-            ...items.map((i) => ({ key: i.id, label: i.name, sort: (r: any) => r.counts[i.id], render: (r: any) => <span className={tone(r.counts[i.id], i.lowAt)}>{r.counts[i.id]}</span> })),
+            { key: "branch", label: "Branch", mobile: "title", canHide: false, sort: (r) => r.name, text: (r) => `${r.name} ${r.cityName}`, render: (r) => <button className="text-left font-semibold text-brand hover:underline" onClick={() => onPick(r.id)}>{r.name}<span className="block text-xs font-normal text-slate-500">{r.cityName}</span></button> },
+            ...items.map((i) => ({ key: i.id, label: i.name, sort: (r: CountBranch) => r.counts[i.id], render: (r: CountBranch) => <span className={tone(r.counts[i.id], i.lowAt)}>{r.counts[i.id]}</span> })),
           ]}
         />
         <p className="mt-2 text-xs text-slate-500">Orange = low (under the alert number). Red = below 0, please count again. Click a branch to see more.</p>
@@ -128,12 +142,12 @@ function Counts({ branchId, onPick }: { branchId: string; onPick: (id: string) =
         search={{ placeholder: "Supply name" }}
         empty={empty}
         columns={[
-          { key: "name", label: "Supply", mobile: "title", canHide: false, sort: (r: any) => r.name, text: (r: any) => r.name, render: (r: any) => <span className="font-semibold">{r.name}</span> },
-          { key: "count", label: "We have", mobile: "sub", sort: (r: any) => r.count, render: (r: any) => <span className={clsx("text-lg", tone(r.count, r.lowAt))}>{r.count} <span className="text-xs font-normal text-slate-500">{r.unit}</span></span> },
-          { key: "kind", label: "Goes down", render: (r: any) => <Badge color={KIND[r.kind]?.color}>{KIND[r.kind]?.label}</Badge> },
-          { key: "low", label: "Alert under", sort: (r: any) => r.lowAt, render: (r: any) => r.lowAt },
-          { key: "state", label: "State", render: (r: any) => r.count < 0 ? <Badge color="red">Wrong count</Badge> : r.count < r.lowAt ? <Badge color="amber">Low</Badge> : <Badge color="green">OK</Badge> },
-          ...(can("supplies.change") ? [{ key: "do", label: "", render: (r: any) => (
+          { key: "name", label: "Supply", mobile: "title", canHide: false, sort: (r) => r.name, text: (r) => r.name, render: (r) => <span className="font-semibold">{r.name}</span> },
+          { key: "count", label: "We have", mobile: "sub", sort: (r) => r.count, render: (r) => <span className={clsx("text-lg", tone(r.count, r.lowAt))}>{r.count} <span className="text-xs font-normal text-slate-500">{r.unit}</span></span> },
+          { key: "kind", label: "Goes down", render: (r) => <Badge color={KIND[r.kind]?.color}>{KIND[r.kind]?.label}</Badge> },
+          { key: "low", label: "Alert under", sort: (r) => r.lowAt, render: (r) => r.lowAt },
+          { key: "state", label: "State", render: (r) => r.count < 0 ? <Badge color="red">Wrong count</Badge> : r.count < r.lowAt ? <Badge color="amber">Low</Badge> : <Badge color="green">OK</Badge> },
+          ...(can("supplies.change") ? [{ key: "do", label: "", render: (r: CountItem & { count: number }) => (
             <div className="flex justify-end gap-2">
               {r.kind === "HAND" && <Button size="sm" loading={busy === r.id} onClick={() => useOne(r)}>Use 1</Button>}
               <Button size="sm" variant="secondary" onClick={() => setChange({ item: r, count: r.count })}>Count again</Button>
@@ -146,7 +160,7 @@ function Counts({ branchId, onPick }: { branchId: string; onPick: (id: string) =
   );
 }
 
-function ChangeModal({ branchId, branchName, item, count, onClose, onDone }: { branchId: string; branchName: string; item: any; count: number; onClose: () => void; onDone: () => void }) {
+function ChangeModal({ branchId, branchName, item, count, onClose, onDone }: { branchId: string; branchName: string; item: CountItem; count: number; onClose: () => void; onDone: () => void }) {
   const [qty, setQty] = useState(String(Math.max(0, count)));
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -157,7 +171,7 @@ function ChangeModal({ branchId, branchName, item, count, onClose, onDone }: { b
       await api("/supplies/change", { body: { branchId, itemId: item.id, kind: "COUNTED", qty: Number(qty), reason } });
       toast.ok("Saved.");
       onDone();
-    } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
+    } catch (e) { toast.error(errorText(e)); } finally { setBusy(false); }
   };
   return (
     <Modal open onClose={onClose} title={`Count again: ${item.name}`} footer={<><Button variant="secondary" onClick={onClose}>Close</Button><Button loading={busy} onClick={save} disabled={qty === ""}>Save</Button></>}>
@@ -172,12 +186,12 @@ function ChangeModal({ branchId, branchName, item, count, onClose, onDone }: { b
 
 // ---------- Asks ----------
 
-function Asks({ branchId, onGive }: { branchId: string; onGive: (a: any) => void }) {
+function Asks({ branchId, onGive }: { branchId: string; onGive: (a: Ask) => void }) {
   const { date } = useApp();
   const [status, setStatus] = useState("WAITING");
   const mutate = useRefresh();
-  const { data } = useSWR(`/supplies/asks?${new URLSearchParams({ ...(branchId ? { branchId } : {}), ...(status ? { status } : {}) })}`, fetcher);
-  const [no, setNo] = useState<any>(null);
+  const { data } = useSWR<ApiData<typeof SuppliesAsksGet>>(`/supplies/asks?${new URLSearchParams({ ...(branchId ? { branchId } : {}), ...(status ? { status } : {}) })}`, fetcher);
+  const [no, setNo] = useState<Ask | null>(null);
   return (
     <>
       <DataTable
@@ -189,11 +203,11 @@ function Asks({ branchId, onGive }: { branchId: string; onGive: (a: any) => void
         onClearFilters={() => setStatus("")}
         empty={<Empty icon={<HandHelping className="h-8 w-8" />} title="No asks" />}
         columns={[
-          { key: "when", label: "Asked", mobile: "sub", sort: (r: any) => r.createdAt, render: (r: any) => <span className="whitespace-nowrap">{date(r.createdAt, true)}</span> },
-          { key: "branch", label: "Branch", mobile: "title", canHide: false, sort: (r: any) => r.branchName, text: (r: any) => `${r.branchName} ${linesText(r.lines)} ${r.askedByName} ${r.note}`, render: (r: any) => <span className="font-semibold">{r.branchName}<span className="block text-xs font-normal text-slate-500">{r.askedByName}</span></span> },
-          { key: "what", label: "What", render: (r: any) => <span className="block min-w-48 whitespace-normal">{linesText(r.lines)}{r.note && <span className="block text-xs text-slate-500">{r.note}</span>}</span> },
-          { key: "state", label: "State", sort: (r: any) => r.status, render: (r: any) => <span className="text-xs"><Badge color={ASK[r.status]?.color}>{ASK[r.status]?.label ?? r.status}</Badge>{r.answerNote && <span className="block text-slate-500">{r.answerNote}</span>}</span> },
-          { key: "do", label: "", render: (r: any) => r.status === "WAITING" && data.canAnswer ? (
+          { key: "when", label: "Asked", mobile: "sub", sort: (r) => r.createdAt, render: (r) => <span className="whitespace-nowrap">{date(r.createdAt, true)}</span> },
+          { key: "branch", label: "Branch", mobile: "title", canHide: false, sort: (r) => r.branchName, text: (r) => `${r.branchName} ${linesText(r.lines)} ${r.askedByName} ${r.note}`, render: (r) => <span className="font-semibold">{r.branchName}<span className="block text-xs font-normal text-slate-500">{r.askedByName}</span></span> },
+          { key: "what", label: "What", render: (r) => <span className="block min-w-48 whitespace-normal">{linesText(r.lines)}{r.note && <span className="block text-xs text-slate-500">{r.note}</span>}</span> },
+          { key: "state", label: "State", sort: (r) => r.status, render: (r) => <span className="text-xs"><Badge color={ASK[r.status]?.color}>{ASK[r.status]?.label ?? r.status}</Badge>{r.answerNote && <span className="block text-slate-500">{r.answerNote}</span>}</span> },
+          { key: "do", label: "", render: (r) => r.status === "WAITING" && data?.canAnswer ? (
             <div className="flex justify-end gap-2">
               <Button size="sm" onClick={() => onGive(r)}>Send these</Button>
               <Button size="sm" variant="secondary" onClick={() => setNo(r)}>Say no</Button>
@@ -206,13 +220,13 @@ function Asks({ branchId, onGive }: { branchId: string; onGive: (a: any) => void
   );
 }
 
-function NoModal({ ask, onClose, onDone }: { ask: any; onClose: () => void; onDone: () => void }) {
+function NoModal({ ask, onClose, onDone }: { ask: Ask; onClose: () => void; onDone: () => void }) {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const save = async () => {
     setBusy(true);
-    try { await api(`/supplies/asks/${ask.id}`, { body: { note } }); toast.ok("Saved. The branch was told."); onDone(); } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
+    try { await api(`/supplies/asks/${ask.id}`, { body: { note } }); toast.ok("Saved. The branch was told."); onDone(); } catch (e) { toast.error(errorText(e)); } finally { setBusy(false); }
   };
   return (
     <Modal open onClose={onClose} title={`Say no to ${ask.branchName}`} footer={<><Button variant="secondary" onClick={onClose}>Close</Button><Button variant="danger" loading={busy} onClick={save}>Say no</Button></>}>
@@ -224,7 +238,7 @@ function NoModal({ ask, onClose, onDone }: { ask: any; onClose: () => void; onDo
 
 // ---------- Give and ask (a list of supplies and numbers) ----------
 
-function LinesEditor({ lines, onChange, items }: { lines: { itemId: string; qty: string }[]; onChange: (l: { itemId: string; qty: string }[]) => void; items: any[] }) {
+function LinesEditor({ lines, onChange, items }: { lines: { itemId: string; qty: string }[]; onChange: (l: { itemId: string; qty: string }[]) => void; items: { id: string; name: string; unit: string }[] }) {
   return (
     <div className="space-y-2">
       {lines.map((l, i) => (
@@ -242,13 +256,13 @@ function LinesEditor({ lines, onChange, items }: { lines: { itemId: string; qty:
 }
 
 function useActiveItems() {
-  const { data } = useSWR("/supplies/items", fetcher);
-  return (data?.items ?? []).filter((i: any) => i.active);
+  const { data } = useSWR<ApiData<typeof SuppliesItemsGet>>("/supplies/items", fetcher);
+  return (data?.items ?? []).filter((i) => i.active);
 }
 
 function GiveModal({ start, onClose }: { start: { branchId?: string; askId?: string; lines?: Line[] }; onClose: () => void }) {
   const items = useActiveItems();
-  const { data: br } = useSWR("/branches", fetcher);
+  const { data: br } = useSWR<ApiData<typeof BranchesGet>>("/branches", fetcher);
   const [branchId, setBranchId] = useState(start.branchId ?? "");
   const [lines, setLines] = useState<{ itemId: string; qty: string }[]>(start.lines?.map((l) => ({ itemId: l.itemId, qty: String(l.qty) })) ?? []);
   const [note, setNote] = useState("");
@@ -263,7 +277,7 @@ function GiveModal({ start, onClose }: { start: { branchId?: string; askId?: str
       toast.ok("Sent. The branch count went up.");
       await mutate();
       onClose();
-    } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
+    } catch (e) { toast.error(errorText(e)); } finally { setBusy(false); }
   };
   return (
     <Modal open onClose={onClose} title={start.askId ? "Send what the branch asked for" : "Send supplies to a branch"} footer={<><Button variant="secondary" onClick={onClose}>Close</Button><Button loading={busy} onClick={save} disabled={!branchId}>Send</Button></>}>
@@ -272,7 +286,7 @@ function GiveModal({ start, onClose }: { start: { branchId?: string; askId?: str
           <Field label="To branch">
             <Select value={branchId} onChange={(e) => setBranchId(e.target.value)} disabled={!!start.askId}>
               <option value="">— Pick branch —</option>
-              {(br?.branches ?? []).map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}
+              {(br?.branches ?? []).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </Select>
           </Field>
           <LinesEditor lines={lines} onChange={setLines} items={items} />
@@ -299,7 +313,7 @@ function AskModal({ onClose }: { onClose: () => void }) {
       toast.ok("Your ask was sent.");
       await mutate();
       onClose();
-    } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
+    } catch (e) { toast.error(errorText(e)); } finally { setBusy(false); }
   };
   return (
     <Modal open onClose={onClose} title="Ask for supplies" footer={<><Button variant="secondary" onClick={onClose}>Close</Button><Button loading={busy} onClick={save}>Send ask</Button></>}>
@@ -317,7 +331,7 @@ function AskModal({ onClose }: { onClose: () => void }) {
 
 function History({ branchId }: { branchId: string }) {
   const { date } = useApp();
-  const { data } = useSWR(`/supplies/moves${branchId ? `?branchId=${branchId}` : ""}`, fetcher);
+  const { data } = useSWR<ApiData<typeof SuppliesMovesGet>>(`/supplies/moves${branchId ? `?branchId=${branchId}` : ""}`, fetcher);
   return (
     <DataTable
       id="supplies-history"
@@ -325,14 +339,14 @@ function History({ branchId }: { branchId: string }) {
       search={{ placeholder: "Supply, branch, person or code" }}
       empty={<Empty icon={<Boxes className="h-8 w-8" />} title="No changes yet" />}
       columns={[
-        { key: "when", label: "When", mobile: "sub", sort: (r: any) => r.at, render: (r: any) => <span className="whitespace-nowrap">{date(r.at, true)}</span> },
-        { key: "item", label: "Supply", mobile: "title", canHide: false, sort: (r: any) => r.item.name, text: (r: any) => `${r.item.name} ${r.branchName} ${r.userName} ${r.reason} ${r.shipmentCode ?? ""}`, render: (r: any) => <span className="font-semibold">{r.item.name}</span> },
-        { key: "branch", label: "Branch", sort: (r: any) => r.branchName, render: (r: any) => r.branchName },
-        { key: "kind", label: "What happened", render: (r: any) => <Badge color={MOVE[r.kind]?.color}>{MOVE[r.kind]?.label ?? r.kind}</Badge> },
-        { key: "qty", label: "Change", sort: (r: any) => r.qty, render: (r: any) => <span className={clsx("font-semibold", r.qty < 0 ? "text-red-600" : "text-emerald-600")}>{r.qty > 0 ? `+${r.qty}` : r.qty}</span> },
-        { key: "after", label: "Count after", render: (r: any) => r.countAfter },
-        { key: "why", label: "Why", render: (r: any) => <span className="text-xs">{r.shipmentCode ? <span className="font-mono">{r.shipmentCode}</span> : r.reason}</span> },
-        { key: "who", label: "Who", render: (r: any) => <span className="text-xs">{r.userName}</span> },
+        { key: "when", label: "When", mobile: "sub", sort: (r) => r.at, render: (r) => <span className="whitespace-nowrap">{date(r.at, true)}</span> },
+        { key: "item", label: "Supply", mobile: "title", canHide: false, sort: (r) => r.item.name, text: (r) => `${r.item.name} ${r.branchName} ${r.userName} ${r.reason} ${r.shipmentCode ?? ""}`, render: (r) => <span className="font-semibold">{r.item.name}</span> },
+        { key: "branch", label: "Branch", sort: (r) => r.branchName, render: (r) => r.branchName },
+        { key: "kind", label: "What happened", render: (r) => <Badge color={MOVE[r.kind]?.color}>{MOVE[r.kind]?.label ?? r.kind}</Badge> },
+        { key: "qty", label: "Change", sort: (r) => r.qty, render: (r) => <span className={clsx("font-semibold", r.qty < 0 ? "text-red-600" : "text-emerald-600")}>{r.qty > 0 ? `+${r.qty}` : r.qty}</span> },
+        { key: "after", label: "Count after", render: (r) => r.countAfter },
+        { key: "why", label: "Why", render: (r) => <span className="text-xs">{r.shipmentCode ? <span className="font-mono">{r.shipmentCode}</span> : r.reason}</span> },
+        { key: "who", label: "Who", render: (r) => <span className="text-xs">{r.userName}</span> },
       ]}
     />
   );
@@ -341,9 +355,9 @@ function History({ branchId }: { branchId: string }) {
 // ---------- Supply list (owner) ----------
 
 function SupplyList() {
-  const { data } = useSWR("/supplies/items", fetcher);
+  const { data } = useSWR<ApiData<typeof SuppliesItemsGet>>("/supplies/items", fetcher);
   const mutate = useRefresh();
-  const [edit, setEdit] = useState<any>(null);
+  const [edit, setEdit] = useState<Partial<SupplyItem> | null>(null);
   return (
     <>
       <DataTable
@@ -353,12 +367,12 @@ function SupplyList() {
         actions={<Button size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => setEdit({})}>Add supply</Button>}
         empty={<Empty icon={<Boxes className="h-8 w-8" />} title="No supplies yet" text="Add the things each branch needs, like big bags, small bags, tape." action={<Button onClick={() => setEdit({})}>Add supply</Button>} />}
         columns={[
-          { key: "name", label: "Name", mobile: "title", canHide: false, sort: (r: any) => r.name, text: (r: any) => r.name, render: (r: any) => <span className="font-semibold">{r.name}</span> },
-          { key: "kind", label: "Goes down", render: (r: any) => <Badge color={KIND[r.kind]?.color}>{KIND[r.kind]?.label}</Badge> },
-          { key: "unit", label: "Unit", render: (r: any) => r.unit },
-          { key: "low", label: "Alert when under", sort: (r: any) => r.lowAt, render: (r: any) => r.lowAt },
-          { key: "active", label: "In use", render: (r: any) => (r.active ? <Badge color="green">Yes</Badge> : <Badge>No</Badge>) },
-          { key: "do", label: "", render: (r: any) => <Button size="sm" variant="secondary" onClick={() => setEdit(r)}>Change</Button> },
+          { key: "name", label: "Name", mobile: "title", canHide: false, sort: (r) => r.name, text: (r) => r.name, render: (r) => <span className="font-semibold">{r.name}</span> },
+          { key: "kind", label: "Goes down", render: (r) => <Badge color={KIND[r.kind]?.color}>{KIND[r.kind]?.label}</Badge> },
+          { key: "unit", label: "Unit", render: (r) => r.unit },
+          { key: "low", label: "Alert when under", sort: (r) => r.lowAt, render: (r) => r.lowAt },
+          { key: "active", label: "In use", render: (r) => (r.active ? <Badge color="green">Yes</Badge> : <Badge>No</Badge>) },
+          { key: "do", label: "", render: (r) => <Button size="sm" variant="secondary" onClick={() => setEdit(r)}>Change</Button> },
         ]}
       />
       {edit && <ItemModal item={edit} onClose={() => setEdit(null)} onDone={() => { setEdit(null); mutate(); }} />}
@@ -366,7 +380,7 @@ function SupplyList() {
   );
 }
 
-function ItemModal({ item, onClose, onDone }: { item: any; onClose: () => void; onDone: () => void }) {
+function ItemModal({ item, onClose, onDone }: { item: Partial<SupplyItem>; onClose: () => void; onDone: () => void }) {
   const [name, setName] = useState(item.name ?? "");
   const [unit, setUnit] = useState(item.unit ?? "piece");
   const [kind, setKind] = useState<string>(item.kind ?? "");
@@ -383,7 +397,7 @@ function ItemModal({ item, onClose, onDone }: { item: any; onClose: () => void; 
       else await api("/supplies/items", { body });
       toast.ok("Saved.");
       onDone();
-    } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
+    } catch (e) { toast.error(errorText(e)); } finally { setBusy(false); }
   };
   return (
     <Modal open onClose={onClose} title={item.id ? `Change ${item.name}` : "Add supply"} footer={<><Button variant="secondary" onClick={onClose}>Close</Button><Button loading={busy} onClick={save}>Save</Button></>}>

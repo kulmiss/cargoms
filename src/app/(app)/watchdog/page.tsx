@@ -3,12 +3,14 @@ import { useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import { Activity, AlertTriangle, BellRing, Clock, Database, HardDrive, MessageSquareWarning, ShieldAlert, Timer } from "lucide-react";
-import { api, fetcher } from "@/lib/client";
+import { api, fetcher, errorText } from "@/lib/client";
+import type { ApiData } from "@/lib/api-types";
+import type { GET } from "@/app/api/v1/watchdog/route";
 import { useApp } from "@/components/app-context";
 import { BarChart } from "@/components/charts";
-import { Badge, Button, Empty, PageHeader, Skeleton, Stat, Tabs, clsx, useToast } from "@/components/ui";
+import { Badge, Button, Empty, PageHeader, Skeleton, Stat, Tabs, clsx, useToast, type BadgeColor } from "@/components/ui";
 
-const TYPES: Record<string, { label: string; color: any }> = {
+const TYPES: Record<string, { label: string; color: BadgeColor }> = {
   watchdog: { label: "Strange activity", color: "amber" },
   money_diff: { label: "Money difference", color: "red" },
   health: { label: "System", color: "red" },
@@ -32,11 +34,11 @@ export default function WatchdogPage() {
   const [testing, setTesting] = useState(false);
   const [tab, setTab] = useState<"activity" | "health">("activity");
   const [type, setType] = useState("");
-  const { data } = useSWR("/watchdog", fetcher, { refreshInterval: 30000 });
+  const { data } = useSWR<ApiData<typeof GET>>("/watchdog", fetcher, { refreshInterval: 30000 });
   if (!data) return <div><PageHeader title="Watchdog" /><div className="card"><Skeleton rows={8} /></div></div>;
   const h = data.health;
-  const alerts = (data.alerts as any[]).filter((a) => !type || a.type === type);
-  const counts = (data.alerts as any[]).reduce((m: Record<string, number>, a) => ((m[a.type] = (m[a.type] ?? 0) + 1), m), {});
+  const alerts = data.alerts.filter((a) => !type || a.type === type);
+  const counts = data.alerts.reduce((m: Record<string, number>, a) => ((m[a.type] = (m[a.type] ?? 0) + 1), m), {});
 
   return (
     <div>
@@ -98,7 +100,7 @@ export default function WatchdogPage() {
               {can("settings.manage") && h.phoneAlerts?.telegram && (
                 <Button variant="secondary" loading={testing} onClick={async () => {
                   setTesting(true);
-                  try { await api("/watchdog/test-alert", { method: "POST" }); toast.ok("Test alert sent. Look at Telegram on your phone."); } catch (e: any) { toast.error(e.message); }
+                  try { await api("/watchdog/test-alert", { method: "POST" }); toast.ok("Test alert sent. Look at Telegram on your phone."); } catch (e) { toast.error(errorText(e)); }
                   setTesting(false);
                 }}>Send a test alert</Button>
               )}
@@ -107,13 +109,13 @@ export default function WatchdogPage() {
           <div className="card p-4">
             <h3 className="mb-1 font-semibold">Database answer time (last 24 hours)</h3>
             <p className="mb-3 text-xs text-slate-500">Checked every 5 minutes. Lower is better.</p>
-            {h.checks.length ? <BarChart labels={h.checks.map((c: any) => date(c.at, true))} values={h.checks.map((c: any) => c.dbMs)} format={(v) => `${v} ms`} height={120} /> : <p className="text-sm text-slate-500">No checks yet. The first check runs a few minutes after start.</p>}
+            {h.checks.length ? <BarChart labels={h.checks.map((c) => date(c.at, true))} values={h.checks.map((c) => c.dbMs)} format={(v) => `${v} ms`} height={120} /> : <p className="text-sm text-slate-500">No checks yet. The first check runs a few minutes after start.</p>}
           </div>
           <div className="grid gap-4 lg:grid-cols-2">
             <div className="card">
               <h3 className="border-b border-slate-200 p-3 font-semibold dark:border-slate-800">Background work</h3>
               <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                {h.jobs.map((j: any) => (
+                {h.jobs.map((j) => (
                   <div key={j.name} className="flex items-center justify-between gap-2 p-3 text-sm">
                     <span>{JOB_NAMES[j.name] ?? j.name}</span>
                     <span className="flex items-center gap-2 text-xs text-slate-500">
@@ -128,7 +130,7 @@ export default function WatchdogPage() {
             <div className="card">
               <h3 className="border-b border-slate-200 p-3 font-semibold dark:border-slate-800">Slowest pages (7 days)</h3>
               <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                {h.slow.map((s: any) => (
+                {h.slow.map((s) => (
                   <div key={s.id} className="flex items-center justify-between gap-2 p-3 text-sm">
                     <span className="truncate font-mono text-xs">{s.path}</span>
                     <span className="shrink-0 text-xs text-slate-500">{(s.ms / 1000).toFixed(1)} s · {date(s.at, true)}</span>

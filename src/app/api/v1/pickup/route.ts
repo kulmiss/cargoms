@@ -1,4 +1,5 @@
 import { route, query } from "@/lib/api";
+import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { searchDigits } from "@/lib/phone";
 import { itemNames } from "@/modules/shipments/service";
@@ -9,7 +10,7 @@ import { boxCounts } from "@/modules/shipments/counts";
 // Find items to give out at my branch: by code, by scan, or by receiver phone.
 export const GET = route({ perm: "pickup.do", feature: "pickup" }, async ({ req, user }) => {
   const q = (query(req).get("q") ?? "").trim();
-  const where: any = { status: { in: ["READY", "ARRIVED"] } };
+  const where: Prisma.ShipmentWhereInput = { status: { in: ["READY", "ARRIVED"] } };
   if (!user.allBranches) where.destBranchId = user.branchId ?? "__none__";
   if (q) {
     const p = parseScan(q);

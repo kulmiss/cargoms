@@ -3,35 +3,39 @@ import { useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import { AlertTriangle, CheckCircle2, MapPin, Phone, PlaneLanding, PlaneTakeoff, ScanLine, Truck } from "lucide-react";
-import { api, fetcher } from "@/lib/client";
+import { api, fetcher, errorText } from "@/lib/client";
 import { PhotoPick } from "@/modules/shipments/new-form";
 import { useApp } from "@/components/app-context";
 import { ReportDamageByCode } from "@/modules/damage/ui";
 import { Badge, Button, Empty, Field, Input, PageHeader, Skeleton, clsx, useToast } from "@/components/ui";
+import type { ApiData } from "@/lib/api-types";
+import type { GET as TripsGet } from "@/app/api/v1/trips/route";
+
+type TripRow = ApiData<typeof TripsGet>["trips"][number];
 
 export default function TripsPage() {
-  const { data, mutate } = useSWR("/trips", fetcher, { refreshInterval: 30000 });
+  const { data, mutate } = useSWR<ApiData<typeof TripsGet>>("/trips", fetcher, { refreshInterval: 30000 });
   if (!data) return <div className="mx-auto max-w-2xl"><PageHeader title="My trips" /><div className="card"><Skeleton rows={6} /></div></div>;
-  const open = data.trips.filter((t: any) => !t.done);
-  const done = data.trips.filter((t: any) => t.done);
+  const open = data.trips.filter((t) => !t.done);
+  const done = data.trips.filter((t) => t.done);
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader title="My trips" sub="Batches you take to the airport or bring from the airport." />
       {!data.trips.length && <div className="card"><Empty icon={<Truck className="h-6 w-6" />} title="No trips now" text="When a branch manager gives you a batch, it shows here." /></div>}
       <div className="space-y-3">
-        {open.map((t: any) => <Trip key={t.kind + t.batchId} t={t} onChange={mutate} />)}
+        {open.map((t) => <Trip key={t.kind + t.batchId} t={t} onChange={mutate} />)}
       </div>
       {done.length > 0 && (
         <>
           <h2 className="mb-2 mt-6 text-sm font-semibold text-slate-500">Finished (last 2 days)</h2>
-          <div className="space-y-3">{done.map((t: any) => <Trip key={t.kind + t.batchId} t={t} onChange={mutate} />)}</div>
+          <div className="space-y-3">{done.map((t) => <Trip key={t.kind + t.batchId} t={t} onChange={mutate} />)}</div>
         </>
       )}
     </div>
   );
 }
 
-function Trip({ t, onChange }: { t: any; onChange: () => void }) {
+function Trip({ t, onChange }: { t: TripRow; onChange: () => void }) {
   const { on } = useApp();
   const [damage, setDamage] = useState(false);
   const out = t.kind === "OUT";
@@ -59,7 +63,7 @@ function Trip({ t, onChange }: { t: any; onChange: () => void }) {
             {t.awbNumber && <div className="mb-2 rounded-lg bg-slate-100 p-3 text-center dark:bg-slate-800"><div className="text-xs text-slate-500">Air waybill (show at the cargo office)</div><div className="font-mono text-xl font-bold">{t.awbNumber}</div></div>}
             <div className="font-medium">Bring the boxes to:</div>
             <ul className="mt-1 space-y-1">
-              {t.stops.map((s: any) => <li key={s.name} className="flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" /><span><b>{s.name}</b>{s.address ? `, ${s.address}` : ""} · {s.boxes} box(es)</span></li>)}
+              {t.stops.map((s) => <li key={s.name} className="flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" /><span><b>{s.name}</b>{s.address ? `, ${s.address}` : ""} · {s.boxes} box(es)</span></li>)}
             </ul>
           </div>
         )}
@@ -82,7 +86,7 @@ function Trip({ t, onChange }: { t: any; onChange: () => void }) {
   );
 }
 
-function Waybill({ t, onChange }: { t: any; onChange: () => void }) {
+function Waybill({ t, onChange }: { t: TripRow; onChange: () => void }) {
   const [edit, setEdit] = useState(false);
   const [num, setNum] = useState(t.awbNumber ?? "");
   const [photo, setPhoto] = useState<string | null>(t.awbPhotoUrl ?? null);
@@ -105,7 +109,7 @@ function Waybill({ t, onChange }: { t: any; onChange: () => void }) {
       toast.ok("Waybill saved.");
       setEdit(false);
       onChange();
-    } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
+    } catch (e) { toast.error(errorText(e)); } finally { setBusy(false); }
   };
   return (
     <div className="space-y-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700">

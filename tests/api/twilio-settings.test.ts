@@ -65,7 +65,7 @@ describe("Twilio keys in Settings", () => {
     expect(r.data).toMatchObject({ source: "settings", accountSid: SID, authToken: TOKEN, ready: { SMS: true, WHATSAPP: false } });
     const row = await testDb.setting.findUnique({ where: { key: "twilio" } });
     expect(JSON.stringify(row?.value)).not.toContain(TOKEN);
-    expect((row?.value as any).authTokenLocked).toMatch(/^v1:/);
+    expect((row?.value as { authTokenLocked?: string } | undefined)?.authTokenLocked).toMatch(/^v1:/);
     const logs = await testDb.activityLog.findMany({ where: { entityId: "twilio" } });
     expect(logs.length).toBeGreaterThan(0);
     expect(JSON.stringify(logs, (_k, v) => (typeof v === "bigint" ? String(v) : v))).not.toContain(TOKEN);

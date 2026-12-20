@@ -3,8 +3,9 @@
 import { describe, it, expect } from "vitest";
 import { inflateSync } from "zlib";
 import { reportToPdf } from "@/modules/reports/export";
+import type { ReportRow } from "@/modules/reports/service";
 
-const report = (rows: Record<string, any>[], branchName = "All branches") => ({
+const report = (rows: ReportRow[], branchName = "All branches") => ({
   type: "not_picked_up", title: "Not picked up", note: "Test.", from: "2026-01-01", to: "2026-01-02", branchName,
   columns: [{ key: "receiver", label: "Receiver" }, { key: "total", label: "Price", type: "money" as const }],
   rows,

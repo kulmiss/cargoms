@@ -30,7 +30,7 @@ async function timed(t: string, path: string) {
     ["Report not picked up", o, "/reports/not_picked_up"], ["Report profit", o, "/reports/profit"], ["Smart report", o, "/reports/smart"],
     ["Report items 1 year", o, "/reports/items?from=2026-01-01&to=2026-12-16"], ["Watchdog", o, "/watchdog"], ["Message stats", o, "/messages/stats"],
   ];
-  const out: any[] = [];
+  const out: { action: string; median_ms?: number; max_ms?: number; error?: string }[] = [];
   for (const [name, t, p] of A) {
     try { await timed(t, p); const ms: number[] = []; for (let i = 0; i < RUNS; i++) ms.push(await timed(t, p)); out.push({ action: name, median_ms: Math.round(median(ms)), max_ms: Math.round(Math.max(...ms)) }); }
     catch (e) { out.push({ action: name, error: String(e).slice(0, 150) }); }

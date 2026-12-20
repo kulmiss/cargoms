@@ -6,6 +6,12 @@ import { fetcher } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { BarChart } from "@/components/charts";
 import { Button, Empty, Field, Input, PageHeader, Select, Skeleton, Tabs, clsx } from "@/components/ui";
+import type { ApiData } from "@/lib/api-types";
+import type { GET as BranchesGet } from "@/app/api/v1/branches/route";
+import type { GET as ReportsGet } from "@/app/api/v1/reports/route";
+import type { GET as ReportsOneGet } from "@/app/api/v1/reports/[type]/route";
+import type { GET as ReportsSmartGet } from "@/app/api/v1/reports/smart/route";
+import type { ReportValue } from "@/modules/reports/service";
 
 const RANGES = [
   { key: "7", label: "Last 7 days" },
@@ -24,8 +30,8 @@ export default function ReportsPage() {
   const [from, setFrom] = useState(ymd(new Date(Date.now() - 29 * 864e5)));
   const [to, setTo] = useState(ymd(new Date()));
   const [branchId, setBranchId] = useState("");
-  const { data: types } = useSWR("/reports", fetcher);
-  const { data: br } = useSWR(user.allBranches ? "/branches" : null, fetcher);
+  const { data: types } = useSWR<ApiData<typeof ReportsGet>>("/reports", fetcher);
+  const { data: br } = useSWR<ApiData<typeof BranchesGet>>(user.allBranches ? "/branches" : null, fetcher);
 
   const pickRange = (v: string) => {
     setRange(v);
@@ -34,7 +40,7 @@ export default function ReportsPage() {
   const qs = new URLSearchParams({ from, to, ...(branchId ? { branchId } : {}) }).toString();
   const tabs = [
     ...(on("smart_reports") ? [{ key: "smart", label: "Smart report" }] : []),
-    ...((types?.types ?? []) as any[]).map((t) => ({ key: t.key, label: t.label })),
+    ...(types?.types ?? []).map((t) => ({ key: t.key, label: t.label })),
   ];
 
   return (
@@ -52,7 +58,7 @@ export default function ReportsPage() {
           <Field label="Branch">
             <Select value={branchId} onChange={(e) => setBranchId(e.target.value)}>
               <option value="">All branches</option>
-              {(br?.branches ?? []).map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}
+              {(br?.branches ?? []).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </Select>
           </Field>
         ) : <Field label="Branch"><Input value={user.branchName ?? ""} disabled /></Field>}
@@ -64,9 +70,9 @@ export default function ReportsPage() {
 }
 
 function Table({ type, qs, canExport }: { type: string; qs: string; canExport: boolean }) {
-  const { data, isLoading } = useSWR(`/reports/${type}?${qs}`, fetcher, { keepPreviousData: true });
+  const { data, isLoading } = useSWR<ApiData<typeof ReportsOneGet>>(`/reports/${type}?${qs}`, fetcher, { keepPreviousData: true });
   const url = (f: string) => `/api/v1/reports/${type}?${qs}&format=${f}`;
-  const fmt = (v: any, t?: string) => (v == null || v === "" ? "" : t === "money" ? Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : t === "number" ? Number(v).toLocaleString("en-US") : String(v));
+  const fmt = (v: ReportValue, t?: string) => (v == null || v === "" ? "" : t === "money" ? Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : t === "number" ? Number(v).toLocaleString("en-US") : String(v));
   if (!data && isLoading) return <div className="card"><Skeleton rows={8} /></div>;
   if (!data) return null;
   return (
@@ -84,12 +90,12 @@ function Table({ type, qs, canExport }: { type: string; qs: string; canExport: b
         <div className="max-h-[65vh] overflow-auto">
           <table className="w-full">
             <thead className="sticky top-0 bg-slate-50 dark:bg-slate-900">
-              <tr>{data.columns.map((c: any) => <th key={c.key} className={clsx("th whitespace-nowrap", c.type && "text-right")}>{c.label}</th>)}</tr>
+              <tr>{data.columns.map((c) => <th key={c.key} className={clsx("th whitespace-nowrap", c.type && "text-right")}>{c.label}</th>)}</tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {data.rows.map((r: any, i: number) => (
+              {data.rows.map((r, i: number) => (
                 <tr key={i} className={clsx(r._total && "bg-slate-50 font-semibold dark:bg-slate-800/60")}>
-                  {data.columns.map((c: any, j: number) => (
+                  {data.columns.map((c, j: number) => (
                     <td key={c.key} className={clsx("td whitespace-nowrap", c.type && "text-right tabular-nums", c.key === "profit" && Number(r[c.key]) < 0 && "text-red-600")}>
                       {r._total && j === 0 ? "Total" : fmt(r[c.key], c.type)}
                     </td>
@@ -105,9 +111,9 @@ function Table({ type, qs, canExport }: { type: string; qs: string; canExport: b
 }
 
 function Smart({ qs }: { qs: string }) {
-  const { data } = useSWR(`/reports/smart?${qs}`, fetcher, { keepPreviousData: true });
+  const { data } = useSWR<ApiData<typeof ReportsSmartGet>>(`/reports/smart?${qs}`, fetcher, { keepPreviousData: true });
   if (!data) return <div className="card"><Skeleton rows={8} /></div>;
-  const maxRoute = Math.max(1, ...data.routes.map((r: any) => r.count));
+  const maxRoute = Math.max(1, ...data.routes.map((r) => r.count));
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <div className="card p-4 lg:col-span-2">
@@ -117,7 +123,7 @@ function Smart({ qs }: { qs: string }) {
       <div className="card p-4">
         <h3 className="mb-3 font-semibold">Busiest routes</h3>
         <div className="space-y-2">
-          {data.routes.map((r: any) => (
+          {data.routes.map((r) => (
             <div key={r.route} className="text-sm">
               <div className="flex justify-between"><span>{r.route}</span><span className="tabular-nums text-slate-500">{r.count} items</span></div>
               <div className="mt-1 h-2 rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-2 rounded-full bg-brand" style={{ width: `${(r.count / maxRoute) * 100}%` }} /></div>
@@ -131,7 +137,7 @@ function Smart({ qs }: { qs: string }) {
         <p className="mb-3 text-xs text-slate-500">Average time from saving the item to "ready to pick up".</p>
         <table className="w-full text-sm">
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-            {data.slow.map((s: any, i: number) => (
+            {data.slow.map((s, i: number) => (
               <tr key={s.branch}>
                 <td className="py-1.5">{s.branch}</td>
                 <td className={clsx("py-1.5 text-right tabular-nums", i === 0 && "font-semibold text-amber-700 dark:text-amber-500")}>{s.hours < 48 ? `${Math.round(s.hours)} hours` : `${Math.round(s.hours / 24)} days`}</td>

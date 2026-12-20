@@ -2,8 +2,10 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Eye, EyeOff, ShieldCheck } from "lucide-react";
-import { api } from "@/lib/client";
+import { api, errorStatus, errorText } from "@/lib/client";
 import { Alert, Button, Field } from "@/components/ui";
+import type { ApiData } from "@/lib/api-types";
+import type { POST as Auth2faSetupPost } from "@/app/api/v1/auth/2fa/setup/route";
 
 const DEMO_USERS = [
   { label: "Super admin", phone: "+251900000000" },
@@ -48,11 +50,11 @@ export default function LoginForm({ next, idle, demo, empty }: { next?: string; 
         setStep("code");
       } else if (r.step === "setup") {
         setTicket(r.ticket!);
-        setSetup(await api("/auth/2fa/setup", { body: { ticket: r.ticket } }));
+        setSetup(await api<ApiData<typeof Auth2faSetupPost>>("/auth/2fa/setup", { body: { ticket: r.ticket } }));
         setStep("setup");
       } else return goIn();
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(errorText(err));
     }
     setBusy(false);
   };
@@ -75,10 +77,10 @@ export default function LoginForm({ next, idle, demo, empty }: { next?: string; 
         }
         return goIn();
       }
-    } catch (err: any) {
-      if (err.status === 401 && /too long/.test(err.message)) backToPassword(err.message);
-      else if (err.status === 423) backToPassword(err.message);
-      else setError(err.message);
+    } catch (err) {
+      if (errorStatus(err) === 401 && /too long/.test(errorText(err))) backToPassword(errorText(err));
+      else if (errorStatus(err) === 423) backToPassword(errorText(err));
+      else setError(errorText(err));
     }
     setBusy(false);
   };

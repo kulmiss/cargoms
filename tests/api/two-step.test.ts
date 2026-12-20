@@ -4,6 +4,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { call, login, loginWithCode, freshCode, PHONES, PASSWORD, TEST_TOTP_SECRET, branch } from "./helpers";
 import { totpCode } from "../../src/lib/totp";
 import { testDb } from "./db";
+import type { Role } from "./types";
 
 // Start at a random address: the app remembers wrong tries per address for 15 minutes, also between test runs.
 let ipN = Math.floor(Math.random() * 50_000);
@@ -30,7 +31,7 @@ async function setUp(o: { phone: string; password: string }) {
 
 beforeAll(async () => {
   const roles = (await call(await login(PHONES.superAdmin), "GET", "/roles")).data.roles;
-  ownerRoleId = roles.find((r: any) => r.key === "owner").id;
+  ownerRoleId = roles.find((r: Role) => r.key === "owner").id;
 });
 afterAll(() => testDb.$disconnect());
 

@@ -8,6 +8,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { call, login, PHONES, branch, randomPhone } from "./helpers";
 import { testDb } from "./db";
+import type { Role } from "./types";
 
 let roleId: string;
 async function newWorker() {
@@ -25,7 +26,7 @@ const tryLogin = (phone: string, password: string, from = ip()) => call(null, "P
 
 beforeAll(async () => {
   const roles = (await call(await login(PHONES.owner), "GET", "/roles")).data.roles;
-  roleId = roles.find((r: any) => r.key === "counter_worker").id;
+  roleId = roles.find((r: Role) => r.key === "counter_worker").id;
 });
 afterAll(() => testDb.$disconnect());
 

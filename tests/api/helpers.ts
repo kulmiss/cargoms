@@ -5,6 +5,9 @@ import { existsSync, readFileSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { totpCode, TOTP_PERIOD_MS } from "../../src/lib/totp";
+import type { ApiData } from "@/lib/api-types";
+import type { GET as FormDataGet } from "@/app/api/v1/shipments/form-data/route";
+import type { GET as ShipmentGet } from "@/app/api/v1/shipments/[id]/route";
 
 export const BASE = process.env.TEST_BASE_URL ?? "http://localhost:3100";
 export const PASSWORD = "demo1234";
@@ -24,8 +27,14 @@ export const PHONES = {
   direDriver: "+251911000061", // Dire Dawa driver
 };
 
+/**
+ * The answer of one API call. Tests read many different answers, also error answers, so by default
+ * `data` is not checked. To have it checked, give the answer type: call<ApiData<typeof GET>>(...).
+ */
+// any-ok: the one place where test answers are not checked (see above).
 export type Res<T = any> = { status: number; data: T };
 
+// any-ok: same as Res above.
 export async function call<T = any>(token: string | null, method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<Res<T>> {
   const res = await fetch(BASE + (path.startsWith("/api") ? path : `/api/v1${path}`), {
     method,
@@ -34,11 +43,11 @@ export async function call<T = any>(token: string | null, method: string, path: 
     redirect: "manual",
   });
   const text = await res.text();
-  let data: any = text;
+  let data: unknown = text;
   try {
     data = JSON.parse(text);
   } catch {}
-  return { status: res.status, data };
+  return { status: res.status, data: data as T };
 }
 
 // Owner and super admin need an authenticator code. scripts/test-server.sh gives them this
@@ -85,12 +94,12 @@ export async function login(phone: string, password = PASSWORD): Promise<string>
   return r.data.token;
 }
 
-type FormData = { branches: any[]; categories: any[]; paymentTypes: any[]; myBranchId: string };
+type FormData = ApiData<typeof FormDataGet>;
 let form: FormData | null = null;
 export async function formData(): Promise<FormData> {
   if (form) return form;
   const t = await login(PHONES.owner);
-  form = (await call(t, "GET", "/shipments/form-data")).data;
+  form = (await call<FormData>(t, "GET", "/shipments/form-data")).data;
   return form!;
 }
 export const branch = async (name: string) => (await formData()).branches.find((b) => b.name === name)!;
@@ -159,7 +168,7 @@ export async function readyItem(opts: Parameters<typeof saveItem>[1] = {}) {
 
 export async function shipment(id: string) {
   const t = await login(PHONES.owner);
-  return (await call(t, "GET", `/shipments/${id}`)).data.shipment;
+  return (await call<ApiData<typeof ShipmentGet>>(t, "GET", `/shipments/${id}`)).data.shipment;
 }
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

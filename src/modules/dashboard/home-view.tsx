@@ -8,13 +8,15 @@ import { useApp } from "@/components/app-context";
 import { formatMoney } from "@/lib/money";
 import { BarChart } from "@/components/charts";
 import { PageHeader, Skeleton, clsx } from "@/components/ui";
+import type { ApiData } from "@/lib/api-types";
+import type { GET as DashboardGet } from "@/app/api/v1/dashboard/route";
 
 const BranchMap = dynamic(() => import("@/components/branch-map"), { ssr: false, loading: () => <div className="h-80 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" /> });
 
 // Home page. Different for each role.
 export default function HomeView() {
   const { user, can, on, branding } = useApp();
-  const { data } = useSWR(can("shipments.view") ? "/dashboard" : null, fetcher, { refreshInterval: 60_000 });
+  const { data } = useSWR<ApiData<typeof DashboardGet>>(can("shipments.view") ? "/dashboard" : null, fetcher, { refreshInterval: 60_000 });
   const links = [
     can("shipments.create") && { href: "/shipments/new", label: "New shipment", icon: PackagePlus, key: "Alt N" },
     can("pickup.do") && on("pickup") && { href: "/pickup", label: "Pick up", icon: HandHelping, key: "Alt P" },
@@ -43,11 +45,11 @@ export default function HomeView() {
           </Link>
         ))}
       </div>
-      {can("shipments.view") && (!data ? <Skeleton rows={6} /> : (
+      {can("shipments.view") && (!data || !c ? <Skeleton rows={6} /> : (
         <div className="space-y-4">
           {/* Number cards (soft colors, like Fleetbase) */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-            <Tile tone="blue" icon={Package} value={data.role === "worker" ? c.mine : c.savedToday} label={data.role === "worker" ? "Items I saved today" : "Items saved today"} />
+            <Tile tone="blue" icon={Package} value={data.role === "worker" ? (c.mine ?? 0) : c.savedToday} label={data.role === "worker" ? "Items I saved today" : "Items saved today"} />
             <Tile tone="amber" icon={Clock} value={c.waitingBatch} label="Waiting for a batch" />
             <Tile tone="purple" icon={PlaneLanding} value={c.onTheWay} label={user.allBranches ? "On the way" : "Coming to my branch"} href="/incoming" />
             <Tile tone="green" icon={HandHelping} value={c.ready} label="Ready to pick up" href="/pickup" />
@@ -62,7 +64,7 @@ export default function HomeView() {
             </div>
             {data.moneyToday.length === 0 ? <div className="px-4 py-5 text-2xl font-bold text-slate-500 dark:text-slate-400">0</div> : (
               <div className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
-                {data.moneyToday.map((m: any) => (
+                {data.moneyToday.map((m) => (
                   <div key={m.currency} className="tint-green rounded-lg border px-4 py-3">
                     <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">{m.currency}</div>
                     <div className="mt-0.5 text-2xl font-bold tracking-tight">{formatMoney(m.amount, m.currency)}</div>
@@ -97,7 +99,7 @@ export default function HomeView() {
               <ChartCard title="Items per day (last 14 days)">
                 <BarChart labels={data.chart.days} values={data.chart.items} format={(v) => `${v} items`} />
               </ChartCard>
-              {data.chart.money.map((m: any, i: number) => (
+              {data.chart.money.map((m, i: number) => (
                 <ChartCard key={m.currency} title={`Money per day in ${m.currency}${i === 0 ? " (last 14 days)" : ""}`}>
                   <BarChart labels={data.chart.days} values={m.values} format={(v) => formatMoney(v, m.currency)} color="#10b981" height={i === 0 ? undefined : 110} />
                 </ChartCard>

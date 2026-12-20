@@ -10,8 +10,8 @@ describe("outside libraries", () => {
     let out = "";
     try {
       out = execFileSync("npm", ["audit", "--json"], { encoding: "utf8" });
-    } catch (e: any) {
-      out = e.stdout; // npm audit exits 1 when it finds problems
+    } catch (e) {
+      out = (e as { stdout: string }).stdout; // npm audit exits 1 when it finds problems
     }
     const report = JSON.parse(out);
     const names = Object.keys(report.vulnerabilities ?? {});

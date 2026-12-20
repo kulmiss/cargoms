@@ -7,7 +7,7 @@ export class ClientError extends Error {
   }
 }
 
-export async function api<T = any>(path: string, opts: { method?: string; body?: unknown; form?: FormData } = {}): Promise<T> {
+export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown; form?: FormData } = {}): Promise<T> {
   const res = await fetch(path.startsWith("/api") ? path : `/api/v1${path}`, {
     method: opts.method ?? (opts.body || opts.form ? "POST" : "GET"),
     headers: opts.body !== undefined ? { "Content-Type": "application/json" } : undefined,
@@ -22,7 +22,18 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
   return data as T;
 }
 
-export const fetcher = (url: string) => api(url);
+/** For useSWR. Give the answer type to useSWR: useSWR<ApiData<typeof GET>>(url, fetcher). */
+/** The message to show for a failed action (api() throws a ClientError with a clear message). */
+export function errorText(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
+/** The HTTP status of a failed api() call (for example 409), or undefined. */
+export function errorStatus(e: unknown): number | undefined {
+  return e instanceof ClientError ? e.status : undefined;
+}
+
+export const fetcher = <T,>(url: string) => api<T>(url);
 
 export async function upload(file: File, folder: "proof" | "items" | "branding" | "damage") {
   const small = await shrinkImage(file);

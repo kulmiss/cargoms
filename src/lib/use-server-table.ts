@@ -6,7 +6,8 @@ import { fetcher } from "./client";
 import { useTableState } from "@/components/data-table";
 import type { SortState } from "@/components/ui";
 
-export function useServerTable(id: string, path: string, filters: Record<string, string> = {}, opts: { search?: boolean } = {}) {
+/** T is the answer of the list address, for example ApiData<typeof GET> from its route file. */
+export function useServerTable<T extends { total?: number }>(id: string, path: string, filters: Record<string, string> = {}, opts: { search?: boolean } = {}) {
   const table = useTableState(id);
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState<SortState>(null);
@@ -18,7 +19,7 @@ export function useServerTable(id: string, path: string, filters: Record<string,
   const filterKey = JSON.stringify(filters);
   useEffect(() => setPage(1), [filterKey]);
   const params = new URLSearchParams({ ...filters, ...(opts.search === false ? {} : { q: deb.trim() }), page: String(page), take: String(table.size), ...(sort ? { sort: sort.key, order: sort.dir } : {}) });
-  const swr = useSWR(`${path}?${params}`, fetcher, { keepPreviousData: true });
+  const swr = useSWR<T>(`${path}?${params}`, fetcher, { keepPreviousData: true });
   return {
     ...swr,
     state: table,

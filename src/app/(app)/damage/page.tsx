@@ -2,13 +2,18 @@
 import { useState } from "react";
 import useSWR from "swr";
 import { AlertTriangle } from "lucide-react";
-import { api, fetcher } from "@/lib/client";
+import { api, fetcher, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { Button, Empty, Field, Input, Modal, PageHeader, Select, Tabs, Textarea, clsx, useToast } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
 import { useServerTable } from "@/lib/use-server-table";
 import { ShipmentPanel, StatusBadge } from "@/modules/shipments/detail";
 import { DECISION, DecisionBadge } from "@/modules/damage/ui";
+import type { ApiData } from "@/lib/api-types";
+import type { GET as BranchesGet } from "@/app/api/v1/branches/route";
+import type { GET as DamageGet } from "@/app/api/v1/damage/route";
+
+type Report = ApiData<typeof DamageGet>["reports"][number];
 
 // All damage reports. Workers see their branch. The owner sees all and decides.
 export default function DamagePage() {
@@ -18,10 +23,10 @@ export default function DamagePage() {
   const [decision, setDecision] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const { data: br } = useSWR(user.allBranches ? "/branches" : null, fetcher);
-  const list = useServerTable("damage", "/damage", { status: tab, branchId, decision, from, to });
+  const { data: br } = useSWR<ApiData<typeof BranchesGet>>(user.allBranches ? "/branches" : null, fetcher);
+  const list = useServerTable<ApiData<typeof DamageGet>>("damage", "/damage", { status: tab, branchId, decision, from, to });
   const { data, mutate } = list;
-  const [answer, setAnswer] = useState<any>(null);
+  const [answer, setAnswer] = useState<Report | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
   return (
@@ -38,7 +43,7 @@ export default function DamagePage() {
           {user.allBranches && (
             <Select value={branchId} onChange={(e) => setBranchId(e.target.value)} aria-label="Branch">
               <option value="">All branches</option>
-              {br?.branches?.map((b: any) => <option key={b.id} value={b.id}>{b.name}, {b.city.name}</option>)}
+              {br?.branches?.map((b) => <option key={b.id} value={b.id}>{b.name}, {b.city.name}</option>)}
             </Select>
           )}
           {tab === "" && (
@@ -54,16 +59,16 @@ export default function DamagePage() {
         onClearFilters={() => { setBranchId(""); setDecision(""); setFrom(""); setTo(""); }}
         empty={<Empty icon={<AlertTriangle className="h-8 w-8" />} title={tab === "WAITING" ? "Nothing waiting" : "No damage reports"} />}
         columns={[
-          { key: "code", label: "Code", mobile: "title", canHide: false, sort: true, text: (r: any) => `${r.shipment.code} ${r.note} ${r.branchName} ${r.reportedByName}`, render: (r: any) => <button onClick={() => setOpenId(r.shipment.id)} className="whitespace-nowrap font-mono font-semibold text-brand hover:underline">{r.shipment.code}</button> },
-          { key: "boxes", label: "Boxes", mobile: "sub", render: (r: any) => <span className="whitespace-nowrap text-sm">{r.boxNumbers.length === 1 ? "Box" : "Boxes"} {r.boxNumbers.join(", ")}</span> },
-          { key: "note", label: "What is damaged", render: (r: any) => <span className="block min-w-48 whitespace-normal">{r.note}</span> },
-          { key: "photos", label: "Photos", render: (r: any) => (
+          { key: "code", label: "Code", mobile: "title", canHide: false, sort: true, text: (r) => `${r.shipment.code} ${r.note} ${r.branchName} ${r.reportedByName}`, render: (r) => <button onClick={() => setOpenId(r.shipment.id)} className="whitespace-nowrap font-mono font-semibold text-brand hover:underline">{r.shipment.code}</button> },
+          { key: "boxes", label: "Boxes", mobile: "sub", render: (r) => <span className="whitespace-nowrap text-sm">{r.boxNumbers.length === 1 ? "Box" : "Boxes"} {r.boxNumbers.join(", ")}</span> },
+          { key: "note", label: "What is damaged", render: (r) => <span className="block min-w-48 whitespace-normal">{r.note}</span> },
+          { key: "photos", label: "Photos", render: (r) => (
             <div className="flex gap-1">{r.photos.map((u: string, i: number) => <button key={u} onClick={() => setPhoto(u)} aria-label={`See photo ${i + 1} of ${r.shipment.code}`}><img src={u} alt="" className="h-10 w-10 rounded object-cover" /></button>)}</div>
           ) },
-          { key: "step", label: "Item step now", hidden: true, render: (r: any) => <StatusBadge status={r.shipment.status} /> },
-          { key: "branch", label: "Reported by", render: (r: any) => <span className="text-xs"><span className="block">{r.branchName}</span><span className="text-slate-500">{r.reportedByName}</span></span> },
-          { key: "when", label: "When", sort: true, render: (r: any) => <span className="whitespace-nowrap">{date(r.createdAt, true)}</span> },
-          { key: "answer", label: "Answer", sort: true, render: (r: any) => r.status === "WAITING" && data?.canDecide ? <Button size="sm" onClick={() => setAnswer(r)}>Decide</Button> : (
+          { key: "step", label: "Item step now", hidden: true, render: (r) => <StatusBadge status={r.shipment.status} /> },
+          { key: "branch", label: "Reported by", render: (r) => <span className="text-xs"><span className="block">{r.branchName}</span><span className="text-slate-500">{r.reportedByName}</span></span> },
+          { key: "when", label: "When", sort: true, render: (r) => <span className="whitespace-nowrap">{date(r.createdAt, true)}</span> },
+          { key: "answer", label: "Answer", sort: true, render: (r) => r.status === "WAITING" && data?.canDecide ? <Button size="sm" onClick={() => setAnswer(r)}>Decide</Button> : (
             <span className="text-xs"><DecisionBadge r={r} />{r.status === "DONE" && <span className="block text-slate-500">by {r.answeredBy}{r.answerNote && ` — ${r.answerNote}`}</span>}</span>
           ) },
         ]}
@@ -75,7 +80,7 @@ export default function DamagePage() {
   );
 }
 
-function DecideModal({ r, onClose, onDone, onPhoto }: { r: any; onClose: () => void; onDone: () => void; onPhoto: (u: string) => void }) {
+function DecideModal({ r, onClose, onDone, onPhoto }: { r: Report; onClose: () => void; onDone: () => void; onPhoto: (u: string) => void }) {
   const [decision, setDecision] = useState("");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
@@ -85,7 +90,7 @@ function DecideModal({ r, onClose, onDone, onPhoto }: { r: any; onClose: () => v
     if (!decision) return toast.error("Please choose what to do.");
     if (decision === "PAY" && !(Number(amount) > 0)) return toast.error("Please type how much money to give the customer.");
     setBusy(true);
-    try { await api(`/damage/${r.id}`, { body: { decision, amount: decision === "PAY" ? Number(amount) : undefined, note } }); toast.ok("Answer saved. The branch was told."); onDone(); } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
+    try { await api(`/damage/${r.id}`, { body: { decision, amount: decision === "PAY" ? Number(amount) : undefined, note } }); toast.ok("Answer saved. The branch was told."); onDone(); } catch (e) { toast.error(errorText(e)); } finally { setBusy(false); }
   };
   return (
     <Modal open onClose={onClose} title={`Damage: ${r.shipment.code}`} footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button loading={busy} onClick={save}>Save answer</Button></>}>

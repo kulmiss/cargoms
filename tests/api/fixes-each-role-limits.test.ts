@@ -3,6 +3,7 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { call, login, PHONES, branch, saveItem, mustSave, sendToAirport, readyItem, payType } from "./helpers";
 import { testDb } from "./db";
+import type { Alert, BatchRow, Role } from "./types";
 
 const newPhone = () => "+251911" + String(Math.floor(Math.random() * 1e6)).padStart(6, "0");
 
@@ -39,10 +40,10 @@ describe("R23-1 a one-branch worker who may edit roles cannot reach all branches
   it("cannot change a role that can do more than their own (it is used in every branch)", async () => {
     const w = await oldRoleEditor();
     const t = await w.token();
-    const bm = (await call(owner, "GET", "/roles")).data.roles.find((r: any) => r.key === "branch_manager");
+    const bm = (await call(owner, "GET", "/roles")).data.roles.find((r: Role) => r.key === "branch_manager");
     const r = await call(t, "PATCH", `/roles/${bm.id}`, { permissions: bm.permissions.filter((p: string) => p !== "pickup.do") });
     expect(r.status).toBe(403);
-    expect((await call(owner, "GET", "/roles")).data.roles.find((x: any) => x.key === "branch_manager").permissions).toContain("pickup.do");
+    expect((await call(owner, "GET", "/roles")).data.roles.find((x: Role) => x.key === "branch_manager").permissions).toContain("pickup.do");
   });
 });
 
@@ -119,7 +120,7 @@ describe("R23-8 the airline cost is for managers and the owner", () => {
       const t = await login(phone);
       expect((await call(t, "GET", `/batches/${b.id}`)).data.batch.airlineCost).toBeNull();
       const list = (await call(t, "GET", "/batches")).data.batches;
-      expect(list.every((x: any) => x.airlineCost == null)).toBe(true);
+      expect(list.every((x: BatchRow) => x.airlineCost == null)).toBe(true);
     }
     expect((await call(m, "GET", `/batches/${b.id}`)).data.batch.airlineCost).toBe(5000);
     expect((await call(owner, "GET", `/batches/${b.id}`)).data.batch.airlineCost).toBe(5000);
@@ -149,7 +150,7 @@ describe("R23-10 the owner's answer to a refund goes only to people who ask for 
     const ask = await call(m, "POST", "/requests", { type: "REFUND", shipmentId: s.id, reason: "Customer changed mind" });
     expect(ask.status).toBe(200);
     expect((await call(owner, "POST", `/requests/${ask.data.request.id}`, { answer: "NO", note: "R23 test" })).status).toBe(200);
-    const titles = async (t: string) => (await call(t, "GET", `/alerts?q=${s.code}`)).data.alerts.map((a: any) => a.title);
+    const titles = async (t: string) => (await call(t, "GET", `/alerts?q=${s.code}`)).data.alerts.map((a: Alert) => a.title);
     expect(await titles(m)).toHaveLength(1);
     expect(await titles(await login(PHONES.boleDriver))).toHaveLength(0);
   });

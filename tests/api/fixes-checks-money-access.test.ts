@@ -305,9 +305,9 @@ describe("RULE-1 a refund comes out of the branch that took the money", () => {
     expect(ask.status).toBe(200);
     const o = await login(PHONES.owner);
     expect((await call(o, "POST", `/requests/${ask.data.request.id}`, { answer: "YES" })).status).toBe(200);
-    const back = (await shipment(s.id)).payments.find((p: { amount: number }) => p.amount < 0);
-    expect(back.branchId).toBe((await branch("Bole")).id);
-    expect(back.currency).toBe("ETB");
+    const back = (await shipment(s.id)).payments.find((p) => p.amount < 0);
+    expect(back?.branchId).toBe((await branch("Bole")).id);
+    expect(back?.currency).toBe("ETB");
   });
 });
 
@@ -355,8 +355,8 @@ describe("R19-1 report PDF with an Amharic branch name", () => {
   it("the downloaded PDF has a font with Amharic letters", async () => {
     const o = await login(PHONES.owner);
     const list = (await call(o, "GET", "/branches")).data;
-    const any = (list.branches ?? list)[0];
-    const b = await call(o, "POST", "/branches", { name: `ቦሌ ቅርንጫፍ ${Date.now() % 100000}`, cityId: any.cityId, address: "ቦሌ", phone: "0911000000" });
+    const first = (list.branches ?? list)[0];
+    const b = await call(o, "POST", "/branches", { name: `ቦሌ ቅርንጫፍ ${Date.now() % 100000}`, cityId: first.cityId, address: "ቦሌ", phone: "0911000000" });
     expect(b.status).toBe(200);
     const id = b.data.branch?.id ?? b.data.id;
     const res = await fetch(`${BASE}/api/v1/reports/money?format=pdf&branchId=${id}`, { headers: { authorization: `Bearer ${o}` } });

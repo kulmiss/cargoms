@@ -1,23 +1,27 @@
 "use client";
 import { useState } from "react";
 import { Inbox } from "lucide-react";
-import { api } from "@/lib/client";
+import { api, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { formatMoney } from "@/lib/money";
-import { Badge, Button, Empty, Field, Modal, PageHeader, Select, Tabs, Textarea, useToast } from "@/components/ui";
+import { Badge, Button, Empty, Field, Modal, PageHeader, Select, Tabs, Textarea, useToast, type BadgeColor } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
 import { useServerTable } from "@/lib/use-server-table";
 import { ShipmentPanel, StatusBadge } from "@/modules/shipments/detail";
+import type { ApiData } from "@/lib/api-types";
+import type { GET as RequestsGet } from "@/app/api/v1/requests/route";
 
-const TYPE: Record<string, { label: string; color: any }> = { REFUND: { label: "Refund", color: "amber" }, RETURN: { label: "Return", color: "purple" }, NOT_PICKED_UP: { label: "Not picked up", color: "red" } };
+type OwnerRequest = ApiData<typeof RequestsGet>["requests"][number];
+
+const TYPE: Record<string, { label: string; color: BadgeColor }> = { REFUND: { label: "Refund", color: "amber" }, RETURN: { label: "Return", color: "purple" }, NOT_PICKED_UP: { label: "Not picked up", color: "red" } };
 
 export default function RequestsPage() {
   const [tab, setTab] = useState<"WAITING" | "">("WAITING");
   const [type, setType] = useState("");
-  const list = useServerTable("requests", "/requests", { status: tab, type });
+  const list = useServerTable<ApiData<typeof RequestsGet>>("requests", "/requests", { status: tab, type });
   const { data, mutate } = list;
   const { date } = useApp();
-  const [answer, setAnswer] = useState<any>(null);
+  const [answer, setAnswer] = useState<OwnerRequest | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   return (
     <div>
@@ -34,15 +38,15 @@ export default function RequestsPage() {
         onClearFilters={() => setType("")}
         empty={<Empty icon={<Inbox className="h-8 w-8" />} title="Nothing waiting" />}
         columns={[
-          { key: "code", label: "Code", mobile: "title", canHide: false, sort: true, text: (r: any) => `${r.shipment.code} ${r.reason} ${r.branchName} ${r.askedByName} ${r.shipment.sender.name} ${r.shipment.sender.phone} ${r.shipment.receiver.name} ${r.shipment.receiver.phone}`, render: (r: any) => <button onClick={() => setOpenId(r.shipment.id)} className="whitespace-nowrap font-mono font-semibold text-brand hover:underline">{r.shipment.code}</button> },
-          { key: "type", label: "Kind", mobile: "sub", sort: true, render: (r: any) => <Badge color={TYPE[r.type].color}>{TYPE[r.type].label}</Badge> },
-          { key: "step", label: "Item step", render: (r: any) => <StatusBadge status={r.shipment.status} /> },
-          { key: "amount", label: "Money", sort: true, render: (r: any) => (r.amount != null ? <span className="whitespace-nowrap font-semibold">{formatMoney(r.amount, r.shipment.currency)}</span> : "—") },
-          { key: "reason", label: "Reason", render: (r: any) => <span className="block min-w-48 whitespace-normal">{r.reason}</span> },
-          { key: "who", label: "Asked by", render: (r: any) => <span className="text-xs"><span className="block">{r.branchName}</span><span className="text-slate-500">{r.askedByName}</span></span> },
-          { key: "people", label: "Sender and receiver", hidden: true, render: (r: any) => <span className="text-xs">{r.shipment.sender.name} {r.shipment.sender.phone}<br />{r.shipment.receiver.name} {r.shipment.receiver.phone}</span> },
-          { key: "when", label: "Asked", sort: true, render: (r: any) => <span className="whitespace-nowrap">{date(r.createdAt, true)}</span> },
-          { key: "answer", label: "Answer", sort: true, render: (r: any) => r.status === "WAITING" ? (data.canDecide ? <Button size="sm" onClick={() => setAnswer(r)}>Answer</Button> : <Badge dot>Waiting</Badge>) : (
+          { key: "code", label: "Code", mobile: "title", canHide: false, sort: true, text: (r) => `${r.shipment.code} ${r.reason} ${r.branchName} ${r.askedByName} ${r.shipment.sender.name} ${r.shipment.sender.phone} ${r.shipment.receiver.name} ${r.shipment.receiver.phone}`, render: (r) => <button onClick={() => setOpenId(r.shipment.id)} className="whitespace-nowrap font-mono font-semibold text-brand hover:underline">{r.shipment.code}</button> },
+          { key: "type", label: "Kind", mobile: "sub", sort: true, render: (r) => <Badge color={TYPE[r.type].color}>{TYPE[r.type].label}</Badge> },
+          { key: "step", label: "Item step", render: (r) => <StatusBadge status={r.shipment.status} /> },
+          { key: "amount", label: "Money", sort: true, render: (r) => (r.amount != null ? <span className="whitespace-nowrap font-semibold">{formatMoney(r.amount, r.shipment.currency)}</span> : "—") },
+          { key: "reason", label: "Reason", render: (r) => <span className="block min-w-48 whitespace-normal">{r.reason}</span> },
+          { key: "who", label: "Asked by", render: (r) => <span className="text-xs"><span className="block">{r.branchName}</span><span className="text-slate-500">{r.askedByName}</span></span> },
+          { key: "people", label: "Sender and receiver", hidden: true, render: (r) => <span className="text-xs">{r.shipment.sender.name} {r.shipment.sender.phone}<br />{r.shipment.receiver.name} {r.shipment.receiver.phone}</span> },
+          { key: "when", label: "Asked", sort: true, render: (r) => <span className="whitespace-nowrap">{date(r.createdAt, true)}</span> },
+          { key: "answer", label: "Answer", sort: true, render: (r) => r.status === "WAITING" ? (data?.canDecide ? <Button size="sm" onClick={() => setAnswer(r)}>Answer</Button> : <Badge dot>Waiting</Badge>) : (
             <span className="text-xs"><Badge color={r.status === "YES" ? "green" : "red"}>{r.type === "NOT_PICKED_UP" ? (r.decision === "RETURN" ? "Return it" : "Keep it") : r.status === "YES" ? "Yes" : "No"}</Badge> <span className="text-slate-500">by {r.answeredBy}{r.answerNote && ` — ${r.answerNote}`}</span></span>
           ) },
         ]}
@@ -53,13 +57,13 @@ export default function RequestsPage() {
   );
 }
 
-function AnswerModal({ r, onClose, onDone }: { r: any; onClose: () => void; onDone: () => void }) {
+function AnswerModal({ r, onClose, onDone }: { r: OwnerRequest; onClose: () => void; onDone: () => void }) {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const send = async (answer: "YES" | "NO", decision?: "RETURN" | "KEEP") => {
     setBusy(true);
-    try { await api(`/requests/${r.id}`, { body: { answer, decision, note } }); toast.ok("Answer saved. The branch was told."); onDone(); } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
+    try { await api(`/requests/${r.id}`, { body: { answer, decision, note } }); toast.ok("Answer saved. The branch was told."); onDone(); } catch (e) { toast.error(errorText(e)); } finally { setBusy(false); }
   };
   return (
     <Modal open onClose={onClose} title={`${TYPE[r.type].label}: ${r.shipment.code}`} footer={r.type === "NOT_PICKED_UP" ? (

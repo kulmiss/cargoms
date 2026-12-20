@@ -3,6 +3,7 @@
 // alerts, the list filters, the report and the feature switch.
 import { describe, it, expect, beforeAll } from "vitest";
 import { BASE, call, login, PHONES, mustSave, readyItem, branch } from "./helpers";
+import type { Activity, Alert, DamageReport, ReportRow, ReportType, ShipmentBox, Trip } from "./types";
 
 // A tiny real PNG (1x1 pixel)
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
@@ -39,10 +40,10 @@ describe("Damage: reporting", () => {
     expect(sh.damages).toHaveLength(1);
     expect(sh.status).toBe("SAVED"); // the item is not stopped
     const al = (await call(owner, "GET", "/alerts")).data.alerts;
-    expect(al.some((a: any) => a.title === `Damage reported: ${s.code}`)).toBe(true);
+    expect(al.some((a: Alert) => a.title === `Damage reported: ${s.code}`)).toBe(true);
     // A branch worker does not get the owner's alert.
     const mine = (await call(boleC, "GET", "/alerts")).data.alerts;
-    expect(mine.some((a: any) => a.title === `Damage reported: ${s.code}`)).toBe(false);
+    expect(mine.some((a: Alert) => a.title === `Damage reported: ${s.code}`)).toBe(false);
   });
 
   it("many boxes in one report, the same box twice counts once", async () => {
@@ -135,7 +136,7 @@ describe("Damage: the owner decides", () => {
     expect(d).toMatchObject({ status: "DONE", decision: "PAY", amount: 250, currency: "ETB", answerNote: "Sorry" });
     // The branch is told.
     const al = (await call(boleC, "GET", "/alerts")).data.alerts;
-    expect(al.some((a: any) => a.title === `Damage on ${s.code}: Pay the customer 250 ETB`)).toBe(true);
+    expect(al.some((a: Alert) => a.title === `Damage on ${s.code}: Pay the customer 250 ETB`)).toBe(true);
   });
 
   it("only one answer counts, even if pressed twice at the same time", async () => {
@@ -162,7 +163,7 @@ describe("Damage: list, filters and report", () => {
     const s = await mustSave(boleC);
     const r = (await report(boleC, { shipmentId: s.id, boxNumbers: [1], note: "Filter test box", photos: [photo] })).data.report;
     const waiting = (await call(owner, "GET", `/damage?status=WAITING&q=${s.code}&page=1`)).data;
-    expect(waiting.reports.map((x: any) => x.id)).toEqual([r.id]);
+    expect(waiting.reports.map((x: DamageReport) => x.id)).toEqual([r.id]);
     expect(waiting.total).toBe(1);
     expect(waiting.waiting).toBeGreaterThan(0);
     await call(owner, "POST", `/damage/${r.id}`, { decision: "FIX" });
@@ -178,16 +179,16 @@ describe("Damage: list, filters and report", () => {
   });
 
   it("the Damage report counts per branch", async () => {
-    const types = (await call(owner, "GET", "/reports")).data.types.map((t: any) => t.key);
+    const types = (await call(owner, "GET", "/reports")).data.types.map((t: ReportType) => t.key);
     expect(types).toContain("damage");
     const rep = await call(owner, "GET", "/reports/damage");
     expect(rep.status, JSON.stringify(rep.data)).toBe(200);
-    const row = rep.data.rows.find((x: any) => x.branch === "Bole");
+    const row = rep.data.rows.find((x: ReportRow) => x.branch === "Bole");
     expect(row.reports).toBeGreaterThan(0);
     expect(row.boxes).toBeGreaterThanOrEqual(row.reports);
     expect(row.money).toMatch(/ETB/);
-    const total = rep.data.rows.find((x: any) => x._total);
-    expect(total.reports).toBe(rep.data.rows.filter((x: any) => !x._total).reduce((t: number, x: any) => t + x.reports, 0));
+    const total = rep.data.rows.find((x: ReportRow) => x._total);
+    expect(total.reports).toBe(rep.data.rows.filter((x: ReportRow) => !x._total).reduce((t: number, x: ReportRow) => t + Number(x.reports), 0));
     for (const f of ["xlsx", "pdf"]) {
       const res = await fetch(`${BASE}/api/v1/reports/damage?format=${f}`, { headers: { authorization: `Bearer ${owner}` } });
       expect(res.status, f).toBe(200);
@@ -198,7 +199,7 @@ describe("Damage: list, filters and report", () => {
     const s = await mustSave(boleC);
     const r = (await report(boleC, { shipmentId: s.id, boxNumbers: [1], note: "Log test", photos: [photo] })).data.report;
     await call(owner, "POST", `/damage/${r.id}`, { decision: "NOTHING" });
-    const log = (await call(owner, "GET", `/activity?entityId=${s.id}`)).data.items.map((a: any) => a.action);
+    const log = (await call(owner, "GET", `/activity?entityId=${s.id}`)).data.items.map((a: Activity) => a.action);
     expect(log).toEqual(expect.arrayContaining(["damage.report", "damage.answer"]));
   });
 });
@@ -210,7 +211,7 @@ describe("Damage: feature switch", () => {
     try {
       expect((await report(boleC, { shipmentId: s.id, boxNumbers: [1], note: "Wet box", photos: [photo] })).status).toBe(403);
       expect((await call(owner, "GET", "/damage")).status).toBe(403);
-      expect((await call(owner, "GET", "/reports")).data.types.map((t: any) => t.key)).not.toContain("damage");
+      expect((await call(owner, "GET", "/reports")).data.types.map((t: ReportType) => t.key)).not.toContain("damage");
       expect((await call(owner, "GET", "/reports/damage")).status).toBe(403);
     } finally {
       await call(sa, "POST", "/features", { key: "damage", enabled: true, confirm: true });
@@ -236,13 +237,13 @@ describe("Damage: drivers (My trips and Scan)", () => {
     const up = await upload(driver);
     expect(up.status).toBe(200);
     // My trips lists the item codes of the batch.
-    const trip = (await call(driver, "GET", "/trips")).data.trips.find((t: any) => t.batchId === batchId);
+    const trip = (await call(driver, "GET", "/trips")).data.trips.find((t: Trip) => t.batchId === batchId);
     expect(trip.codes).toContain(s.code);
     // A scanned box code finds the item; the box is known, what is inside is not shown.
     const item = await call(driver, "GET", `/damage/item?code=${s.code}-2`);
     expect(item.status, JSON.stringify(item.data)).toBe(200);
     expect(item.data.shipment).toMatchObject({ id: s.id, code: s.code, box: 2 });
-    expect(item.data.shipment.boxes.map((b: any) => b.description)).toEqual(["", ""]);
+    expect(item.data.shipment.boxes.map((b: ShipmentBox) => b.description)).toEqual(["", ""]);
     const r = await report(driver, { shipmentId: s.id, boxNumbers: [2], note: "Box fell from the truck", photos: [up.data.url] });
     expect(r.status, JSON.stringify(r.data)).toBe(200);
     expect(r.data.report.reportedByName).toBeTruthy();

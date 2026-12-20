@@ -1,6 +1,7 @@
 // Every long list gives pages (Next and Previous) and the real total, so nothing is cut off.
 import { describe, it, expect } from "vitest";
 import { call, login, PHONES } from "./helpers";
+import type { BatchRow } from "./types";
 
 type List = { path: string; key: string; who: string };
 const LISTS: List[] = [
@@ -55,7 +56,7 @@ describe("pages keep the branch wall and the filters", () => {
     for (const b of done) expect(b.status).toBe("DONE");
     const code = done[0].code;
     const found = (await call(t, "GET", `/batches?status=&q=${code}&page=1&take=10`)).data;
-    expect(found.batches.map((b: any) => b.code)).toContain(code);
+    expect(found.batches.map((b: BatchRow) => b.code)).toContain(code);
     expect(found.total).toBeLessThan(10);
   });
 

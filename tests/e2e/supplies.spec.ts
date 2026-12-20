@@ -3,6 +3,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { loginAs, uniquePhone } from "./helpers";
 import { call, login, PHONES } from "../api/helpers";
+import type { CountItem } from "../api/types";
 
 /** The pop-up window with this title. */
 const popup = (p: Page, title: string | RegExp) => p.locator("div.card").filter({ has: p.getByRole("heading", { name: title }) });
@@ -64,6 +65,6 @@ test("owner sends bags, counter uses them in a shipment, manager uses tape by ha
 
   const m = await login(PHONES.boleManager);
   const data = (await call(m, "GET", "/supplies")).data;
-  const item = data.items.find((i: any) => i.name === name);
+  const item = data.items.find((i: CountItem) => i.name === name);
   expect(data.branches[0].counts[item.id]).toBe(48);
 });

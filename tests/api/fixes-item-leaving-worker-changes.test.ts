@@ -2,6 +2,7 @@
 // Each test failed BEFORE its fix. The code in each test name (like R23-1) is the bug-hunt round and bug number (evidence: bug-hunt/evidence/R5-*).
 import { describe, it, expect } from "vitest";
 import { BASE, call, login, PHONES, mustSave, branch, shipment, randomPhone } from "./helpers";
+import type { Activity, Role, SearchShipment, ShipmentRow } from "./types";
 
 /** Two-box item in a batch that is still at the branch. Box 1 is already given to the airline. */
 async function halfGivenToAirline() {
@@ -41,7 +42,7 @@ describe("R5-1 no changes while the item leaves", () => {
       if (edit.status === 200) {
         const o = await login(PHONES.owner);
         const acts = (await call(o, "GET", `/activity?entityId=${s.id}`)).data.items;
-        const changed = acts.find((a: any) => a.action === "shipment.update");
+        const changed = acts.find((a: Activity) => a.action === "shipment.update");
         expect(changed).toBeTruthy();
         expect(sh.note).toBe(`late ${i}`);
       }
@@ -65,7 +66,7 @@ describe("R5-2 changes to a worker work right away", () => {
     const sa = await login(PHONES.superAdmin);
     const bole = await branch("Bole");
     const roles = (await call(sa, "GET", "/roles")).data.roles;
-    const counter = roles.find((r: any) => r.key === "counter_worker");
+    const counter = roles.find((r: Role) => r.key === "counter_worker");
     const u = await call(sa, "POST", "/users", { name: "Leaving Worker", phone: randomPhone(), password: "demo1234", roleId: counter.id, branchId: bole.id });
     const t = await login(u.data.user.phone);
     expect((await call(t, "GET", "/shipments?take=1")).status).toBe(200);
@@ -83,7 +84,7 @@ describe("R5-2b pages (not only the API) see the change right away", () => {
     const sa = await login(PHONES.superAdmin);
     const bole = await branch("Bole");
     const roles = (await call(sa, "GET", "/roles")).data.roles;
-    const counter = roles.find((r: any) => r.key === "counter_worker");
+    const counter = roles.find((r: Role) => r.key === "counter_worker");
     const u = await call(sa, "POST", "/users", { name: "Page Worker", phone: randomPhone(), password: "demo1234", roleId: counter.id, branchId: bole.id });
     const t = await login(u.data.user.phone);
     expect((await page(t)).status).toBe(200);
@@ -120,14 +121,14 @@ describe("R5-4 each item keeps its own sender and receiver names", () => {
     expect((await shipment(b.id)).receiver.name).toBe("New Name");
     // lists and quick search show the item's own name too
     const list = (await call(c, "GET", `/shipments?q=${phone}`)).data.shipments;
-    expect(list.find((x: any) => x.id === a.id).receiver.name).toBe("Old Name");
+    expect(list.find((x: ShipmentRow) => x.id === a.id).receiver.name).toBe("Old Name");
     const quick = (await call(c, "GET", `/search?q=${a.code}`)).data.shipments;
-    expect(quick.find((x: any) => x.id === a.id).receiver).toBe("Old Name");
+    expect(quick.find((x: SearchShipment) => x.id === a.id).receiver).toBe("Old Name");
     // changing the receiver name on item B does not touch item A
     expect((await call(c, "PATCH", `/shipments/${b.id}`, { receiver: { phone, name: "Fixed Name" } })).status).toBe(200);
     expect((await shipment(a.id)).receiver.name).toBe("Old Name");
     expect((await shipment(b.id)).receiver.name).toBe("Fixed Name");
     // searching the old name still finds item A
-    expect((await call(c, "GET", `/shipments?q=${encodeURIComponent("Old Name")}`)).data.shipments.map((x: any) => x.id)).toContain(a.id);
+    expect((await call(c, "GET", `/shipments?q=${encodeURIComponent("Old Name")}`)).data.shipments.map((x: ShipmentRow) => x.id)).toContain(a.id);
   });
 });

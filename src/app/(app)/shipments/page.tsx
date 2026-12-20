@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import useSWR from "swr";
 import { PackagePlus, Package, ArrowRight, List, Columns3, Plane } from "lucide-react";
-import { api, fetcher } from "@/lib/client";
+import { api, fetcher, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { formatMoney } from "@/lib/money";
 import { SHIPMENT_STATUS } from "@/lib/status";
@@ -12,6 +12,10 @@ import { Badge, Button, Empty, Field, Input, Modal, PageHeader, Select, Tabs, cl
 import { DataTable, useTableState } from "@/components/data-table";
 import { ShipmentPanel, StatusBadge } from "@/modules/shipments/detail";
 import { ShipmentBoard } from "@/modules/shipments/board";
+import type { ApiData } from "@/lib/api-types";
+import type { GET as BatchesGet } from "@/app/api/v1/batches/route";
+import type { GET as BranchesGet } from "@/app/api/v1/branches/route";
+import type { GET as ShipmentsGet } from "@/app/api/v1/shipments/route";
 
 type Dir = "all" | "out" | "in";
 type View = "list" | "board";
@@ -37,10 +41,10 @@ export default function ShipmentsPage() {
   const [openId, setOpenId] = useState<string | null>(sp.get("open"));
   useEffect(() => setOpenId(sp.get("open")), [sp]);
   useEffect(() => { if (q === deb) return; const t = setTimeout(() => { setDeb(q); setPage(1); }, 200); return () => clearTimeout(t); }, [q, deb]);
-  const { data: br } = useSWR(user.allBranches ? "/branches" : null, fetcher);
+  const { data: br } = useSWR<ApiData<typeof BranchesGet>>(user.allBranches ? "/branches" : null, fetcher);
   const filters = { q: deb, ...(dir !== "all" ? { dir } : {}), ...(branchId ? { branchId } : {}), ...(unpaid ? { unpaid: "1" } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}) };
   const params = new URLSearchParams({ ...filters, status, page: String(page), take: String(table.size), ...(sort ? { sort: sort.key, order: sort.dir } : {}) });
-  const { data, mutate } = useSWR(view === "list" ? `/shipments?${params}` : null, fetcher, { keepPreviousData: true });
+  const { data, mutate } = useSWR<ApiData<typeof ShipmentsGet>>(view === "list" ? `/shipments?${params}` : null, fetcher, { keepPreviousData: true });
   // Picked rows are for this list only. Clear them when the list changes.
   useEffect(() => setPicked(new Set()), [deb, dir, status, branchId, unpaid, from, to]);
 
@@ -71,7 +75,7 @@ export default function ShipmentsPage() {
         <Field label="Branch">
           <Select value={branchId} onChange={(e) => reset(() => setBranchId(e.target.value))}>
             <option value="">All branches</option>
-            {br?.branches?.map((b: any) => <option key={b.id} value={b.id}>{b.name}, {b.city.name}</option>)}
+            {br?.branches?.map((b) => <option key={b.id} value={b.id}>{b.name}, {b.city.name}</option>)}
           </Select>
         </Field>
       )}
@@ -112,20 +116,20 @@ export default function ShipmentsPage() {
           activeFilters={activeFilters}
           onClearFilters={clearFilters}
           selectedId={openId}
-          onRowClick={(s: any) => setOpenId(s.id)}
+          onRowClick={(s) => setOpenId(s.id)}
           selection={canBatch ? { ids: picked, onChange: setPicked } : undefined}
           bulkBar={canBatch && <Button size="sm" icon={<Plane className="h-4 w-4" />} onClick={() => setToBatch(true)}>Add to a batch</Button>}
           empty={<Empty icon={<Package className="h-8 w-8" />} title="No shipments found" />}
           columns={[
-            { key: "code", label: "Code", mobile: "title", canHide: false, sort: true, render: (s: any) => <span className="whitespace-nowrap font-mono font-semibold text-brand">{s.code}</span> },
-            { key: "route", label: "Route", render: (s: any) => <span className="inline-flex items-center gap-1">{s.originBranch.name}<ArrowRight className="h-3 w-3 text-slate-400" />{s.destBranch.name}</span> },
-            { key: "sender", label: "Sender", sort: true, render: (s: any) => s.sender.name },
-            { key: "receiver", label: "Receiver", sort: true, render: (s: any) => s.receiver.name },
-            { key: "boxes", label: "Boxes", render: (s: any) => s._count.boxes },
-            { key: "total", label: "Total", sort: true, render: (s: any) => <span className="whitespace-nowrap font-medium">{formatMoney(s.total, s.currency)} {!s.paid && <Badge color="amber">not paid</Badge>}</span> },
-            { key: "batch", label: "Batch", hidden: true, render: (s: any) => s.batch?.code ?? "—" },
-            { key: "createdAt", label: "Saved", sort: true, render: (s: any) => <span className="whitespace-nowrap">{date(s.createdAt, true)}</span> },
-            { key: "status", label: "Status", mobile: "sub", sort: true, render: (s: any) => <StatusBadge status={s.status} late={!!s.lateAlertAt} notPickedUp={!!s.notPickedUpAt} /> },
+            { key: "code", label: "Code", mobile: "title", canHide: false, sort: true, render: (s) => <span className="whitespace-nowrap font-mono font-semibold text-brand">{s.code}</span> },
+            { key: "route", label: "Route", render: (s) => <span className="inline-flex items-center gap-1">{s.originBranch.name}<ArrowRight className="h-3 w-3 text-slate-400" />{s.destBranch.name}</span> },
+            { key: "sender", label: "Sender", sort: true, render: (s) => s.sender.name },
+            { key: "receiver", label: "Receiver", sort: true, render: (s) => s.receiver.name },
+            { key: "boxes", label: "Boxes", render: (s) => s._count.boxes },
+            { key: "total", label: "Total", sort: true, render: (s) => <span className="whitespace-nowrap font-medium">{formatMoney(s.total, s.currency)} {!s.paid && <Badge color="amber">not paid</Badge>}</span> },
+            { key: "batch", label: "Batch", hidden: true, render: (s) => s.batch?.code ?? "—" },
+            { key: "createdAt", label: "Saved", sort: true, render: (s) => <span className="whitespace-nowrap">{date(s.createdAt, true)}</span> },
+            { key: "status", label: "Status", mobile: "sub", sort: true, render: (s) => <StatusBadge status={s.status} late={!!s.lateAlertAt} notPickedUp={!!s.notPickedUpAt} /> },
           ]}
         />
       )}
@@ -137,7 +141,7 @@ export default function ShipmentsPage() {
 
 /** Put the picked items into a batch that is still at the branch. The server checks each item. */
 function AddToBatch({ ids, onClose, onDone }: { ids: string[]; onClose: () => void; onDone: () => void }) {
-  const { data } = useSWR("/batches?status=AT_BRANCH", fetcher);
+  const { data } = useSWR<ApiData<typeof BatchesGet>>("/batches?status=AT_BRANCH", fetcher);
   const [batchId, setBatchId] = useState("");
   const [busy, setBusy] = useState(false);
   const toast = useToast();
@@ -149,8 +153,8 @@ function AddToBatch({ ids, onClose, onDone }: { ids: string[]; onClose: () => vo
       if (r.added) toast.ok(`${r.added} item(s) added to the batch.`);
       if (skipped) toast.error(`${skipped} item(s) were not added. Only "Saved" items from the same branch, going to the batch city, can be added.`);
       onDone();
-    } catch (e: any) {
-      toast.error(e.message);
+    } catch (e) {
+      toast.error(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -162,7 +166,7 @@ function AddToBatch({ ids, onClose, onDone }: { ids: string[]; onClose: () => vo
         <Field label="Batch">
           <Select value={batchId} onChange={(e) => setBatchId(e.target.value)}>
             <option value="">{!data ? "Loading..." : data.batches.length ? "Pick a batch" : "No batch at the branch. Make one first."}</option>
-            {data?.batches.map((b: any) => <option key={b.id} value={b.id}>{b.code} · {b.branch.name} → {b.toCity?.name}{b.flightNumber ? ` · ${b.flightNumber}` : ""}</option>)}
+            {data?.batches.map((b) => <option key={b.id} value={b.id}>{b.code} · {b.branch.name} → {b.toCity?.name}{b.flightNumber ? ` · ${b.flightNumber}` : ""}</option>)}
           </Select>
         </Field>
       </div>

@@ -6,12 +6,16 @@ import { useApp } from "@/components/app-context";
 import { Badge, Button, Empty, PageHeader, Select, clsx } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
 import { useServerTable } from "@/lib/use-server-table";
+import type { ApiData } from "@/lib/api-types";
+import type { GET } from "@/app/api/v1/alerts/route";
+
+type AlertList = Extract<ApiData<typeof GET>, { alerts: unknown }>;
 
 export default function AlertsPage() {
   const { date } = useApp();
   const [level, setLevel] = useState("");
   const [unread, setUnread] = useState(false);
-  const list = useServerTable("alerts", "/alerts", { level, unread: unread ? "1" : "" });
+  const list = useServerTable<AlertList>("alerts", "/alerts", { level, unread: unread ? "1" : "" });
   const { data, mutate } = list;
   return (
     <div>
@@ -30,15 +34,15 @@ export default function AlertsPage() {
         onClearFilters={() => { setLevel(""); setUnread(false); }}
         empty={<Empty title="No alerts" text="All is good." />}
         columns={[
-          { key: "title", label: "Alert", mobile: "title", canHide: false, sort: true, text: (a: any) => `${a.title} ${a.body ?? ""}`, render: (a: any) => (
+          { key: "title", label: "Alert", mobile: "title", canHide: false, sort: true, text: (a) => `${a.title} ${a.body ?? ""}`, render: (a) => (
             <span className="flex items-start gap-2.5">
               <span className={clsx("mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full", a.level === "danger" ? "bg-red-500" : a.level === "warn" ? "bg-amber-500" : "bg-blue-500")} />
               <span className="min-w-0"><span className={clsx("block", !a.read && "font-semibold")}>{a.title}</span>{a.body && <span className="block text-xs text-slate-500">{a.body}</span>}</span>
             </span>
           ) },
-          { key: "when", label: "When", sort: true, render: (a: any) => <span className="whitespace-nowrap text-slate-500">{date(a.createdAt, true)}</span> },
-          { key: "read", label: "Read", mobile: "sub", render: (a: any) => (a.read ? <Badge>Read</Badge> : <Badge color="blue" dot>New</Badge>) },
-          { key: "open", label: "", render: (a: any) => a.link && <Link href={a.link} onClick={() => api(`/alerts/${a.id}`, { method: "POST" })} className="text-sm font-medium text-brand hover:underline">Open</Link> },
+          { key: "when", label: "When", sort: true, render: (a) => <span className="whitespace-nowrap text-slate-500">{date(a.createdAt, true)}</span> },
+          { key: "read", label: "Read", mobile: "sub", render: (a) => (a.read ? <Badge>Read</Badge> : <Badge color="blue" dot>New</Badge>) },
+          { key: "open", label: "", render: (a) => a.link && <Link href={a.link} onClick={() => api(`/alerts/${a.id}`, { method: "POST" })} className="text-sm font-medium text-brand hover:underline">Open</Link> },
         ]}
       />
     </div>

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import useSWR from "swr";
 import { useSearchParams } from "next/navigation";
 import { HandHelping, ScanLine, IdCard, CheckCircle2, UserCheck, Users, Camera, AlertTriangle } from "lucide-react";
-import { api, fetcher } from "@/lib/client";
+import { api, fetcher, errorText } from "@/lib/client";
 import { beep } from "@/lib/sound";
 import { useApp } from "@/components/app-context";
 import { formatMoney } from "@/lib/money";
@@ -11,6 +11,10 @@ import { Alert, Badge, Button, Checkbox, Empty, Field, Input, PageHeader, Select
 import { StatusBadge, ShipmentPanel } from "@/modules/shipments/detail";
 import { PhotoPick } from "@/modules/shipments/new-form";
 import { ReportDamage } from "@/modules/damage/ui";
+import type { ApiData } from "@/lib/api-types";
+import type { GET as PaymentTypesGet } from "@/app/api/v1/payment-types/route";
+import type { GET as PickupGet } from "@/app/api/v1/pickup/route";
+import type { GET as ShipmentsOneGet } from "@/app/api/v1/shipments/[id]/route";
 
 export default function PickupPage() {
   const { date } = useApp();
@@ -21,7 +25,7 @@ export default function PickupPage() {
   const [pick, setPick] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => { const t = setTimeout(() => setDeb(q.trim()), 200); return () => clearTimeout(t); }, [q]);
-  const { data, mutate } = useSWR(`/pickup?q=${encodeURIComponent(deb)}`, fetcher, { keepPreviousData: true });
+  const { data, mutate } = useSWR<ApiData<typeof PickupGet>>(`/pickup?q=${encodeURIComponent(deb)}`, fetcher, { keepPreviousData: true });
   useEffect(() => {
     // A scanner types the code and presses Enter: open it at once if it is the only match.
     if (data?.shipments?.length === 1 && deb && deb === q.trim() && data.shipments[0].code === deb.toUpperCase().slice(0, 9)) setPick(data.shipments[0].id);
@@ -42,7 +46,7 @@ export default function PickupPage() {
         <div className="border-b border-slate-200 px-4 py-2 text-sm font-semibold dark:border-slate-800">{deb ? "Found" : "Ready to pick up at your branch"}</div>
         {!data ? <Skeleton /> : data.shipments.length === 0 ? <Empty icon={<HandHelping className="h-8 w-8" />} title={deb ? "No item found for your branch" : "No items waiting"} text={deb ? "Check the code. The item must be at your branch." : undefined} /> : (
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
-            {data.shipments.map((s: any) => (
+            {data.shipments.map((s) => (
               <button key={s.id} onClick={() => setPick(s.id)} className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
                 <span className="font-mono text-base font-semibold">{s.code}</span>
                 <span>{s.receiver.name}</span>
@@ -60,8 +64,8 @@ export default function PickupPage() {
 }
 
 function PickupFlow({ id, onDone }: { id: string; onDone: () => void }) {
-  const { data, mutate } = useSWR(`/shipments/${id}`, fetcher);
-  const { data: pt } = useSWR("/payment-types", fetcher);
+  const { data, mutate } = useSWR<ApiData<typeof ShipmentsOneGet>>(`/shipments/${id}`, fetcher);
+  const { data: pt } = useSWR<ApiData<typeof PaymentTypesGet>>("/payment-types", fetcher);
   const { user, can, on } = useApp();
   const [damage, setDamage] = useState(false);
   const toast = useToast();
@@ -77,19 +81,19 @@ function PickupFlow({ id, onDone }: { id: string; onDone: () => void }) {
   const s = data?.shipment;
   if (!s) return <Skeleton rows={6} />;
   const due = Math.max(0, s.total - s.paidAmount);
-  const types = (pt?.types ?? []).filter((t: any) => t.active && (!t.countryId || t.countryId === (user.countryId ?? s.destBranch.city.countryId)));
-  const t = types.find((x: any) => x.id === (typeId || types[0]?.id));
+  const types = (pt?.types ?? []).filter((t) => t.active && (!t.countryId || t.countryId === (user.countryId ?? s.destBranch.city.countryId)));
+  const t = types.find((x) => x.id === (typeId || types[0]?.id));
   const blocked = s.status !== "READY" ? (s.status === "ARRIVED" ? "Not all boxes are scanned in yet. Scan them on the Scan page first." : `This item is ${s.status.toLowerCase().replace("_", " ")}.`) : s.decision === "RETURN" ? "This item must be sent BACK. Do not give it out." : due > 0 && !can("payments.take") ? "This item is not paid yet. You are not allowed to take money. Ask a coworker who can take money." : null;
   const canFinish = !blocked && idOk && (who === "receiver" || (otherName.trim().length >= 3 && approvedHow)) && (due === 0 || (t && (!t.needsPhoto || proof)));
 
   const finish = async () => {
     setBusy(true);
     try {
-      await api(`/shipments/${s.id}/pickup`, { body: { idChecked: true, who, otherName: who === "other" ? otherName : undefined, approvedHow: who === "other" ? approvedHow : undefined, payment: due > 0 ? { paymentTypeId: t.id, proofUrl: proof } : undefined } });
+      await api(`/shipments/${s.id}/pickup`, { body: { idChecked: true, who, otherName: who === "other" ? otherName : undefined, approvedHow: who === "other" ? approvedHow : undefined, payment: due > 0 ? { paymentTypeId: t!.id, proofUrl: proof } : undefined } });
       beep("ok");
       setDone(true);
-    } catch (e: any) {
-      toast.error(e.message);
+    } catch (e) {
+      toast.error(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -162,7 +166,7 @@ function PickupFlow({ id, onDone }: { id: string; onDone: () => void }) {
       {due > 0 && Step({ n: 3, title: "Take payment", icon: <Camera className="h-4 w-4" />, ok: !!(t && (!t.needsPhoto || proof)), children: (
         <div className="space-y-3">
           <div className="rounded-lg bg-amber-50 p-3 text-center dark:bg-amber-950/40"><div className="text-xs text-amber-800 dark:text-amber-300">Receiver pays</div><div className="text-2xl font-bold">{formatMoney(due, s.currency)}</div></div>
-          <Field label="How does the receiver pay?"><Select value={t?.id ?? ""} onChange={(e) => { setTypeId(e.target.value); setProof(null); }}>{types.map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></Field>
+          <Field label="How does the receiver pay?"><Select value={t?.id ?? ""} onChange={(e) => { setTypeId(e.target.value); setProof(null); }}>{types.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></Field>
           {t?.needsPhoto && <PhotoPick label="Photo of payment proof (needed)" value={proof} onChange={setProof} folder="proof" />}
         </div>
       ) })}

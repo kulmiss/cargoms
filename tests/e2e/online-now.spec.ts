@@ -2,12 +2,16 @@
 import { test, expect } from "@playwright/test";
 import { loginAs } from "./helpers";
 import { call, login, PHONES, branch } from "../api/helpers";
+import type { Role } from "../api/types";
+
+/** A counter kept on the page: how many times the list blinked. */
+type Blinks = { __blinks: number };
 test.setTimeout(90_000); // the authenticator code can need up to 30 seconds to change
 
 // Each test uses its own new worker, so logging out never touches the logins of other tests.
 async function newWorker(name: string) {
   const sa = await login(PHONES.superAdmin);
-  const roleId = (await call(sa, "GET", "/roles")).data.roles.find((r: any) => r.key === "counter_worker").id;
+  const roleId = (await call(sa, "GET", "/roles")).data.roles.find((r: Role) => r.key === "counter_worker").id;
   const phone = "09" + String(Date.now()).slice(-8);
   const r = await call(sa, "POST", "/users", { name: `${name} ${phone.slice(-4)}`, phone, password: "right-pass", roleId, branchId: (await branch("Bole")).id });
   if (r.status !== 200) throw new Error(JSON.stringify(r.data));
@@ -24,9 +28,9 @@ test("owner sees who is online, and the list updates by itself without blinking 
 
   // Watch the page: a loading box (skeleton) or an empty list must never show during the refresh.
   await owner.evaluate(() => {
-    (window as any).__blinks = 0;
+    (window as unknown as Blinks).__blinks = 0;
     new MutationObserver(() => {
-      if (document.querySelector("main .animate-pulse") || document.body.innerText.includes("Nobody is logged in")) (window as any).__blinks++;
+      if (document.querySelector("main .animate-pulse") || document.body.innerText.includes("Nobody is logged in")) (window as unknown as Blinks).__blinks++;
     }).observe(document.body, { childList: true, subtree: true, characterData: true });
   });
   const scrollBefore = await owner.evaluate(() => window.scrollY);
@@ -40,7 +44,7 @@ test("owner sees who is online, and the list updates by itself without blinking 
   await refreshed;
   await expect(owner.getByText(w.name).filter({ visible: true }).first()).toBeVisible();
   await expect(owner.getByText("Online now", { exact: true }).nth(1)).toBeVisible();
-  expect(await owner.evaluate(() => (window as any).__blinks)).toBe(0);
+  expect(await owner.evaluate(() => (window as unknown as Blinks).__blinks)).toBe(0);
   expect(await owner.evaluate(() => window.scrollY)).toBe(scrollBefore);
   await worker.context().close();
 });

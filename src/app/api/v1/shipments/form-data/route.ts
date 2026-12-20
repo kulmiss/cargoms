@@ -3,6 +3,9 @@ import { db } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
 import { getFeatures } from "@/lib/features";
 
+/** A saved choice (prefs) that should be text. Anything else counts as not saved. */
+const text = (v: unknown) => (typeof v === "string" ? v : null);
+
 // Everything the counter form needs, in one call (fast).
 export const GET = route({ perm: "shipments.create" }, async ({ user }) => {
   const [branches, categories, paymentTypes, s, features, supplies] = await Promise.all([
@@ -19,7 +22,7 @@ export const GET = route({ perm: "shipments.create" }, async ({ user }) => {
     paymentTypes,
     forbiddenItems: s.forbiddenItems,
     maxWeightKg: s.maxWeightKg,
-    prefs: { lastDestCityId: user.prefs.lastDestCityId ?? null, lastDestBranchId: user.prefs.lastDestBranchId ?? null },
+    prefs: { lastDestCityId: text(user.prefs.lastDestCityId), lastDestBranchId: text(user.prefs.lastDestBranchId) },
     myBranchId: user.branchId,
     discounts: features.discounts && (user.isSuperAdmin || user.permissions.includes("shipments.discount")),
     photos: features.item_photos,
@@ -27,6 +30,7 @@ export const GET = route({ perm: "shipments.create" }, async ({ user }) => {
     loyalty: { on: s.loyalty.on, canRemove: user.isSuperAdmin || user.permissions.includes("loyalty.remove") },
     // Branch supplies used to pack (null = feature off). The last ones used are filled in.
     supplies: features.supplies ? supplies : null,
-    lastSupplies: Array.isArray(user.prefs.lastSupplies) ? user.prefs.lastSupplies : [],
+    // Saved by the shipment save as [{ itemId, qty }].
+    lastSupplies: Array.isArray(user.prefs.lastSupplies) ? (user.prefs.lastSupplies as { itemId: string; qty: number }[]) : [],
   };
 });

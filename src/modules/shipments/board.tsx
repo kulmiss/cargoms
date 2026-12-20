@@ -11,6 +11,8 @@ import { useApp } from "@/components/app-context";
 import { formatMoney } from "@/lib/money";
 import { SHIPMENT_STATUS } from "@/lib/status";
 import { Badge, Button, SearchBox, clsx } from "@/components/ui";
+import type { ApiData } from "@/lib/api-types";
+import type { GET as ShipmentsGet } from "@/app/api/v1/shipments/route";
 
 const COLUMNS = ["SAVED", "IN_BATCH", "AT_AIRPORT", "ARRIVED", "READY"] as const;
 const DOT: Record<string, string> = { gray: "bg-slate-400", blue: "bg-blue-500", green: "bg-emerald-500" };
@@ -51,7 +53,7 @@ function BoardColumn({ status, filters, onOpen }: { status: string; filters: Rec
   const [take, setTake] = useState(STEP);
   const info = SHIPMENT_STATUS[status];
   const qs = new URLSearchParams({ ...filters, status, take: String(take) });
-  const { data } = useSWR(`/shipments?${qs}`, fetcher, { keepPreviousData: true, refreshInterval: 60_000 });
+  const { data } = useSWR<ApiData<typeof ShipmentsGet>>(`/shipments?${qs}`, fetcher, { keepPreviousData: true, refreshInterval: 60_000 });
   return (
     <section className="flex w-[82vw] max-w-[300px] shrink-0 snap-start flex-col rounded-xl border border-slate-200 bg-slate-50 sm:w-[290px] dark:border-slate-800 dark:bg-slate-900/60" aria-label={info.label}>
       <header className="flex items-center gap-2 border-b border-slate-200 px-3.5 py-3 dark:border-slate-800">
@@ -62,7 +64,7 @@ function BoardColumn({ status, filters, onOpen }: { status: string; filters: Rec
       <div className="flex-1 space-y-2.5 p-2.5">
         {!data ? Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-36 animate-pulse rounded-lg bg-slate-200/70 dark:bg-slate-800" />)
           : data.shipments.length === 0 ? <p className="py-8 text-center text-sm text-slate-500">No items</p>
-          : data.shipments.map((s: any) => <BoardCard key={s.id} s={s} onOpen={onOpen} />)}
+          : data.shipments.map((s) => <BoardCard key={s.id} s={s} onOpen={onOpen} />)}
       </div>
       {data && data.total > data.shipments.length && (
         <button onClick={() => setTake(Math.min(100, take + STEP))} disabled={take >= 100} className="border-t border-slate-200 py-2.5 text-center text-sm text-slate-500 hover:text-slate-900 disabled:opacity-60 dark:border-slate-800 dark:hover:text-white">
@@ -73,7 +75,7 @@ function BoardColumn({ status, filters, onOpen }: { status: string; filters: Rec
   );
 }
 
-function BoardCard({ s, onOpen }: { s: any; onOpen: (id: string) => void }) {
+function BoardCard({ s, onOpen }: { s: ApiData<typeof ShipmentsGet>["shipments"][number]; onOpen: (id: string) => void }) {
   const { can, on, date } = useApp();
   const late = !!s.lateAlertAt && s.status !== "READY";
   const notPicked = !!s.notPickedUpAt && s.status === "READY";

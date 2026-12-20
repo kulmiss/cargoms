@@ -2,7 +2,11 @@ import ExcelJS from "exceljs";
 import PDFDocument from "pdfkit";
 import { existsSync } from "fs";
 import path from "path";
-import type { Report } from "./service";
+import type { Report, ReportValue } from "./service";
+
+/** pdfkit keeps the current font size and font in fields that its types do not list. */
+type PdfInside = { _fontSize: number; _font: { ascender: number } };
+const inside = (d: PDFKit.PDFDocument) => d as unknown as PdfInside;
 
 // Amharic letters (Ethiopic) are not in the normal PDF font (Helvetica), so they came out
 // as nonsense. We add a free font (Noto Sans Ethiopic, OFL license) only when a PDF needs it.
@@ -74,7 +78,7 @@ export async function reportToPdf(r: Report, company: string) {
     const width = opts.width ?? doc.page.width - 72;
     const parts = (amOk && ETHIOPIC.test(text) ? pieces(text) : [{ am: false, t: pieces(text).map((p) => p.t).join("") }])
       .map((p) => ({ ...p, f: p.am ? AM_FONT(bold) : base }));
-    const size = (doc as any)._fontSize as number;
+    const size = inside(doc)._fontSize;
     const w = (f: string, t: string) => doc.font(f).widthOfString(t);
     let total = parts.reduce((n, p) => n + w(p.f, p.t), 0);
     if (total > width) {
@@ -90,11 +94,11 @@ export async function reportToPdf(r: Report, company: string) {
       parts.push({ am: false, t: "...", f: base });
       total += dots;
     }
-    const baseAscent = (doc.font(base) as any)._font.ascender as number;
+    const baseAscent = inside(doc.font(base))._font.ascender;
     let cx = opts.align === "right" ? X + width - total : X;
     for (const p of parts) {
       doc.font(p.f);
-      const dy = ((baseAscent - (doc as any)._font.ascender) * size) / 1000;
+      const dy = ((baseAscent - inside(doc)._font.ascender) * size) / 1000;
       doc.text(p.t, cx, Y + dy, { lineBreak: false });
       cx += doc.widthOfString(p.t);
     }
@@ -115,7 +119,7 @@ export async function reportToPdf(r: Report, company: string) {
   const sum = widths.reduce((a, b) => a + b, 0);
   const colW = widths.map((w) => (w / sum) * W);
   const rowH = 18;
-  const fmt = (v: any, t?: string) => (v == null || v === "" ? "" : t === "money" ? Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : String(v));
+  const fmt = (v: ReportValue, t?: string) => (v == null || v === "" ? "" : t === "money" ? Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : String(v));
 
   const header = () => {
     let x = 36;

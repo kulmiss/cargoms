@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { call, login, PHONES, saveItem, shipment, randomPhone, payType, branch } from "./helpers";
 import { testDb } from "./db";
+import type { LoyaltyLevel, MoneyLoyalty, ReportRow, Role } from "./types";
 
 const LEVELS = [
   { name: "Bronze", from: 1, percent: 10, color: "bronze" },
@@ -53,7 +54,7 @@ describe("loyalty rewards", () => {
     // Levels are kept sorted.
     expect((await setLoyalty({ ...ON, levels: [LEVELS[1], LEVELS[0]] })).status).toBe(200);
     const o = await login(PHONES.owner);
-    expect((await call(o, "GET", "/settings")).data.settings.loyalty.levels.map((l: any) => l.name)).toEqual(["Bronze", "Silver"]);
+    expect((await call(o, "GET", "/settings")).data.settings.loyalty.levels.map((l: LoyaltyLevel) => l.name)).toEqual(["Bronze", "Silver"]);
   });
 
   it("every 3rd shipment gets the discount; the worker sees the count and the next reward", async () => {
@@ -195,21 +196,21 @@ describe("loyalty rewards", () => {
     const o = await login(PHONES.owner);
     const rep = await call(o, "GET", "/reports/loyalty");
     expect(rep.status).toBe(200);
-    expect(rep.data.rows.some((r: any) => r.percent === "0% (removed)" && /Paid by company/.test(r.why))).toBe(true);
-    expect(rep.data.rows.some((r: any) => !r._total && r.discount > 0)).toBe(true);
-    expect(rep.data.rows.filter((r: any) => r._total).length).toBeGreaterThan(0);
+    expect(rep.data.rows.some((r: ReportRow) => r.percent === "0% (removed)" && /Paid by company/.test(String(r.why)))).toBe(true);
+    expect(rep.data.rows.some((r: ReportRow) => !r._total && Number(r.discount) > 0)).toBe(true);
+    expect(rep.data.rows.filter((r: ReportRow) => r._total).length).toBeGreaterThan(0);
     const xlsx = await fetch(`${process.env.TEST_BASE_URL ?? "http://localhost:3100"}/api/v1/reports/loyalty?format=xlsx`, { headers: { authorization: `Bearer ${o}` } });
     expect(xlsx.status).toBe(200);
     const pdf = await fetch(`${process.env.TEST_BASE_URL ?? "http://localhost:3100"}/api/v1/reports/loyalty?format=pdf`, { headers: { authorization: `Bearer ${o}` } });
     expect(pdf.status).toBe(200);
     // A branch manager sees only their branch.
     const m = await login(PHONES.direManager);
-    expect((await call(m, "GET", "/reports/loyalty")).data.rows.filter((r: any) => !r._total).length).toBe(0);
+    expect((await call(m, "GET", "/reports/loyalty")).data.rows.filter((r: ReportRow) => !r._total).length).toBe(0);
 
     const bm = await login(PHONES.boleManager);
     const mc = await call(bm, "GET", "/money-check");
     expect(mc.status).toBe(200);
-    expect(mc.data.loyalty.find((x: any) => x.currency === "ETB")?.amount).toBeGreaterThan(0);
+    expect(mc.data.loyalty.find((x: MoneyLoyalty) => x.currency === "ETB")?.amount).toBeGreaterThan(0);
 
     const list = await call(o, "GET", "/customers?sort=loyalty&order=desc&take=5");
     expect(list.status).toBe(200);
@@ -245,9 +246,9 @@ describe("loyalty rewards", () => {
 
   it("the new right is in the ready roles and can be given", async () => {
     const o = await login(PHONES.owner);
-    const roles = (await call(o, "GET", "/roles")).data.roles as any[];
-    expect(roles.find((r) => r.key === "branch_manager").permissions).toContain("loyalty.remove");
-    expect(roles.find((r) => r.key === "counter_worker").permissions).not.toContain("loyalty.remove");
+    const roles = (await call(o, "GET", "/roles")).data.roles;
+    expect(roles.find((r: Role) => r.key === "branch_manager").permissions).toContain("loyalty.remove");
+    expect(roles.find((r: Role) => r.key === "counter_worker").permissions).not.toContain("loyalty.remove");
     const cash = await payType("Cash");
     expect(cash).toBeTruthy();
   });

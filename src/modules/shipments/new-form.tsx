@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import useSWR from "swr";
 import { Plus, Trash2, Camera, Printer, PackagePlus, AlertTriangle, CheckCircle2, User, MapPin, Wallet, Package, ShoppingBag, Gift } from "lucide-react";
-import { api, fetcher, upload } from "@/lib/client";
+import { api, fetcher, upload, errorStatus, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { boxPrice, formatMoney, round2 } from "@/lib/money";
 import { forbiddenHits } from "@/lib/rules";
@@ -11,6 +11,13 @@ import { Alert, Button, Checkbox, Field, Input, PageHeader, Select, Skeleton, Te
 import { LoyaltyBadge } from "@/components/loyalty-badge";
 import { loyaltyDiscount } from "@/lib/loyalty";
 import type { LoyaltyInfo } from "@/modules/loyalty/service";
+import type { ApiData } from "@/lib/api-types";
+import type { GET as PricesRoutePricesGet } from "@/app/api/v1/prices/route-prices/route";
+import type { GET as ShipmentsFormDataGet } from "@/app/api/v1/shipments/form-data/route";
+import type { GET as CustomersLookupGet } from "@/app/api/v1/customers/lookup/route";
+import type { POST as ShipmentsPost } from "@/app/api/v1/shipments/route";
+
+type Category = ApiData<typeof ShipmentsFormDataGet>["categories"][number];
 
 type Box = { key: number; categoryId: string; description: string; declaredValue: string; weightKg: string; photoUrl: string | null };
 const emptyBox = (k: number, categoryId = ""): Box => ({ key: k, categoryId, description: "", declaredValue: "", weightKg: "", photoUrl: null });
@@ -19,7 +26,7 @@ export default function NewShipmentForm() {
   const { user, on, can } = useApp();
   // A role without "Take payments" can only save "Receiver pays" items.
   const takesMoney = can("payments.take");
-  const { data: fd } = useSWR("/shipments/form-data", fetcher, { revalidateOnFocus: false });
+  const { data: fd } = useSWR<ApiData<typeof ShipmentsFormDataGet>>("/shipments/form-data", fetcher, { revalidateOnFocus: false });
   const toast = useToast();
 
   const [originId, setOriginId] = useState<string>(user.branchId ?? "");
@@ -48,26 +55,29 @@ export default function NewShipmentForm() {
   const senderPhoneRef = useRef<HTMLInputElement>(null);
 
   const branches = fd?.branches ?? [];
-  const origin = branches.find((b: any) => b.id === originId);
+  const supplies = fd?.supplies ?? null; // null = the supplies feature is off
+  const origin = branches.find((b) => b.id === originId);
   const cities = useMemo(() => {
-    const m = new Map<string, any>();
+    const m = new Map<string, (typeof branches)[number]["city"]>();
     for (const b of branches) if (b.cityId !== origin?.cityId) m.set(b.cityId, b.city);
     return [...m.values()].sort((a, b) => a.name.localeCompare(b.name));
   }, [branches, origin]);
-  const destBranches = branches.filter((b: any) => b.cityId === cityId);
-  const dest = branches.find((b: any) => b.id === destId);
+  const destBranches = branches.filter((b) => b.cityId === cityId);
+  const dest = branches.find((b) => b.id === destId);
 
   // Start: remember last city and branch this worker picked.
   useEffect(() => {
     if (!fd) return;
     if (!originId && fd.branches.length && user.allBranches) setOriginId(fd.myBranchId ?? fd.branches[0].id);
-    if (!cityId && fd.prefs.lastDestCityId && fd.branches.some((b: any) => b.cityId === fd.prefs.lastDestCityId)) {
+    if (!cityId && fd.prefs.lastDestCityId && fd.branches.some((b) => b.cityId === fd.prefs.lastDestCityId)) {
       setCityId(fd.prefs.lastDestCityId);
-      if (fd.branches.some((b: any) => b.id === fd.prefs.lastDestBranchId)) setDestId(fd.prefs.lastDestBranchId);
+      const lastBranch = fd.prefs.lastDestBranchId;
+      if (lastBranch && fd.branches.some((b) => b.id === lastBranch)) setDestId(lastBranch);
     }
-    if (fd.supplies && packs === null) {
-      const ok = (fd.lastSupplies ?? []).filter((l: any) => fd.supplies.some((s: any) => s.id === l.itemId));
-      setPacks(ok.map((l: any) => ({ key: keyRef.current++, itemId: l.itemId, qty: String(l.qty) })));
+    const supplies = fd.supplies;
+    if (supplies && packs === null) {
+      const ok = (fd.lastSupplies ?? []).filter((l) => supplies.some((s) => s.id === l.itemId));
+      setPacks(ok.map((l) => ({ key: keyRef.current++, itemId: l.itemId, qty: String(l.qty) })));
     }
     if (fd.categories.length) setBoxes((bx) => bx.map((b) => (b.categoryId ? b : { ...b, categoryId: fd.categories[0].id })));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -75,7 +85,7 @@ export default function NewShipmentForm() {
 
   useEffect(() => {
     if (destBranches.length === 1) setDestId(destBranches[0].id);
-    else if (!destBranches.some((b: any) => b.id === destId)) setDestId("");
+    else if (!destBranches.some((b) => b.id === destId)) setDestId("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cityId]);
 
@@ -85,16 +95,16 @@ export default function NewShipmentForm() {
     if (!currencies.includes(currency)) setCurrency(currencies[0] ?? "");
   }, [currencies.join(","), currency]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const { data: rp } = useSWR(origin && cityId ? `/prices/route-prices?from=${origin.cityId}&to=${cityId}` : null, fetcher, { revalidateOnFocus: false });
+  const { data: rp } = useSWR<ApiData<typeof PricesRoutePricesGet>>(origin && cityId ? `/prices/route-prices?from=${origin.cityId}&to=${cityId}` : null, fetcher, { revalidateOnFocus: false });
 
-  const payTypes = (fd?.paymentTypes ?? []).filter((t: any) => !t.countryId || t.countryId === origin?.city.country.id);
-  const payType = payTypes.find((t: any) => t.id === paymentTypeId);
+  const payTypes = (fd?.paymentTypes ?? []).filter((t) => !t.countryId || t.countryId === origin?.city.country.id);
+  const payType = payTypes.find((t) => t.id === paymentTypeId);
   useEffect(() => {
-    if (!paymentTypeId && payTypes.length) setPaymentTypeId(payTypes.find((t: any) => t.kind === "CASH")?.id ?? payTypes[0].id);
+    if (!paymentTypeId && payTypes.length) setPaymentTypeId(payTypes.find((t) => t.kind === "CASH")?.id ?? payTypes[0].id);
   }, [payTypes.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Live price
-  const cats = Object.fromEntries((fd?.categories ?? []).map((c: any) => [c.id, c]));
+  const cats = Object.fromEntries((fd?.categories ?? []).map((c) => [c.id, c]));
   const lines = boxes.map((b) => {
     const cat = cats[b.categoryId];
     const amount = rp?.prices?.[b.categoryId]?.[currency] ?? null;
@@ -122,7 +132,7 @@ export default function NewShipmentForm() {
   const lookup = useCallback(async (phone: string, branchId: string | undefined, set: (n: string) => void) => {
     if (!on("customers") || phone.replace(/\D/g, "").length < 7) return;
     try {
-      const r = await api(`/customers/lookup?phone=${encodeURIComponent(phone)}${branchId ? `&branchId=${branchId}` : ""}`);
+      const r = await api<ApiData<typeof CustomersLookupGet>>(`/customers/lookup?phone=${encodeURIComponent(phone)}${branchId ? `&branchId=${branchId}` : ""}`);
       if (r.customer) set(r.customer.name);
     } catch {}
   }, [on]);
@@ -131,11 +141,13 @@ export default function NewShipmentForm() {
   const loyaltyOn = !!fd?.loyalty?.on;
   const lookupSender = useCallback(async (phone: string) => {
     if (phone.replace(/\D/g, "").length < 7) return null;
-    const r = await api(`/customers/lookup?role=sender&phone=${encodeURIComponent(phone)}${originId ? `&branchId=${originId}` : ""}`);
-    if (r.customer && on("customers")) setSender((s) => (s.phone === phone ? { ...s, name: s.name || r.customer.name } : s));
-    const info = r.loyalty ? { ...r.loyalty, phone } : null;
+    const r = await api<ApiData<typeof CustomersLookupGet>>(`/customers/lookup?role=sender&phone=${encodeURIComponent(phone)}${originId ? `&branchId=${originId}` : ""}`);
+    const { customer } = r;
+    if (customer && on("customers")) setSender((s) => (s.phone === phone ? { ...s, name: s.name || customer.name } : s));
+    const loyalty = "loyalty" in r ? r.loyalty : undefined;
+    const info = loyalty ? { ...loyalty, phone } : null;
     setLoy(info);
-    return info as (LoyaltyInfo & { phone: string }) | null;
+    return info;
   }, [originId, on]);
 
   const addBox = useCallback(() => {
@@ -182,7 +194,7 @@ export default function NewShipmentForm() {
           return;
         }
       }
-      const r = await api("/shipments", {
+      const r = await api<ApiData<typeof ShipmentsPost>>("/shipments", {
         body: {
           originBranchId: user.allBranches ? originId : undefined,
           destBranchId: destId,
@@ -202,10 +214,10 @@ export default function NewShipmentForm() {
       setDone({ id: r.shipment.id, code: r.shipment.code, warnings: r.warnings });
       setLoy(null);
       toast.ok(`Saved. Code ${r.shipment.code}`);
-    } catch (e: any) {
-      setError(e.message);
+    } catch (e) {
+      setError(errorText(e));
       // The loyalty discount changed (another branch saved for this customer, or the owner changed it): load it again.
-      if (e.status === 409 && loyaltyOn) lookupSender(sender.phone).catch(() => {});
+      if (errorStatus(e) === 409 && loyaltyOn) lookupSender(sender.phone).catch(() => {});
     } finally {
       saving.current = false;
       setBusy(false);
@@ -268,20 +280,20 @@ export default function NewShipmentForm() {
               {user.allBranches && (
                 <Field label="Sending branch">
                   <Select value={originId} onChange={(e) => { setOriginId(e.target.value); setCityId(""); setLoy(null); }}>
-                    {branches.map((b: any) => <option key={b.id} value={b.id}>{b.name}, {b.city.name}</option>)}
+                    {branches.map((b) => <option key={b.id} value={b.id}>{b.name}, {b.city.name}</option>)}
                   </Select>
                 </Field>
               )}
               <Field label="Pickup city">
                 <Select value={cityId} onChange={(e) => setCityId(e.target.value)}>
                   <option value="">— Pick city —</option>
-                  {cities.map((c: any) => <option key={c.id} value={c.id}>{c.name} ({c.code})</option>)}
+                  {cities.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.code})</option>)}
                 </Select>
               </Field>
               <Field label="Pickup branch" className={user.allBranches ? "" : "sm:col-span-2"}>
                 <Select value={destId} onChange={(e) => setDestId(e.target.value)} disabled={!cityId}>
                   <option value="">— Pick branch —</option>
-                  {destBranches.map((b: any) => <option key={b.id} value={b.id}>{b.name}{b.address ? ` — ${b.address}` : ""}</option>)}
+                  {destBranches.map((b) => <option key={b.id} value={b.id}>{b.name}{b.address ? ` — ${b.address}` : ""}</option>)}
                 </Select>
               </Field>
             </div>
@@ -318,13 +330,13 @@ export default function NewShipmentForm() {
             </div>
           ) })}
 
-          {fd.supplies && fd.supplies.length > 0 && Section({ icon: <ShoppingBag className="h-4 w-4" />, title: "Bags and supplies used", right: <Button size="sm" variant="secondary" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => setPacks((p) => [...(p ?? []), { key: keyRef.current++, itemId: fd.supplies[0].id, qty: "1" }])}>Add</Button>, children: (
+          {supplies && supplies.length > 0 && Section({ icon: <ShoppingBag className="h-4 w-4" />, title: "Bags and supplies used", right: <Button size="sm" variant="secondary" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => setPacks((p) => [...(p ?? []), { key: keyRef.current++, itemId: supplies[0].id, qty: "1" }])}>Add</Button>, children: (
             <div className="space-y-2">
               {(packs ?? []).length === 0 && <p className="text-sm text-slate-500">No bags or supplies used. Press Add if you used some.</p>}
               {(packs ?? []).map((p) => (
                 <div key={p.key} className="grid grid-cols-[1fr_90px_auto] items-end gap-2">
                   <Field label="What"><Select value={p.itemId} onChange={(e) => setPacks((all) => all!.map((x) => (x.key === p.key ? { ...x, itemId: e.target.value } : x)))}>
-                    {fd.supplies.map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    {supplies.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                   </Select></Field>
                   <Field label="How many"><Input inputMode="numeric" value={p.qty} onChange={(e) => setPacks((all) => all!.map((x) => (x.key === p.key ? { ...x, qty: e.target.value.replace(/\D/g, "") } : x)))} /></Field>
                   <Button variant="ghost" aria-label="Remove" icon={<Trash2 className="h-4 w-4" />} onClick={() => setPacks((all) => all!.filter((x) => x.key !== p.key))} />
@@ -353,7 +365,7 @@ export default function NewShipmentForm() {
                 {payer === "SENDER" && (
                   <Field label="How does the sender pay?">
                     <Select value={paymentTypeId} onChange={(e) => { setPaymentTypeId(e.target.value); setProofUrl(null); }}>
-                      {payTypes.map((t: any) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                      {payTypes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                     </Select>
                   </Field>
                 )}
@@ -424,7 +436,7 @@ function LoyaltyBox({ info, canRemove, remove, setRemove, reason, setReason }: {
   );
 }
 
-function BoxRow({ n, box, categories, line, currency, photos, onChange, onRemove }: { n: number; box: Box; categories: any[]; line: { price: number | null; problem: string | null; cat: any }; currency: string; photos: boolean; onChange: (b: Box) => void; onRemove?: () => void }) {
+function BoxRow({ n, box, categories, line, currency, photos, onChange, onRemove }: { n: number; box: Box; categories: Category[]; line: { price: number | null; problem: string | null; cat: Category | undefined }; currency: string; photos: boolean; onChange: (b: Box) => void; onRemove?: () => void }) {
   return (
     <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
       <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-slate-500">
@@ -459,7 +471,7 @@ export function PhotoPick({ label, value, onChange, folder, small }: { label?: s
         const f = e.target.files?.[0];
         if (!f) return;
         setBusy(true);
-        try { onChange(await upload(f, folder)); } catch (err: any) { toast.error(err.message); } finally { setBusy(false); }
+        try { onChange(await upload(f, folder)); } catch (err) { toast.error(errorText(err)); } finally { setBusy(false); }
       }} />
     </label>
   );

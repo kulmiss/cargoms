@@ -3,11 +3,17 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Camera, CameraOff, ScanLine, CheckCircle2, XCircle, Info, AlertTriangle } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { api } from "@/lib/client";
+import { api, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { beep } from "@/lib/sound";
 import { Alert, Button, PageHeader, clsx } from "@/components/ui";
 import { ReportDamageByCode } from "@/modules/damage/ui";
+import type { ApiData } from "@/lib/api-types";
+import type { POST as ScanPost } from "@/app/api/v1/scan/route";
+import type { PUT as ScanPut } from "@/app/api/v1/scan/route";
+
+/** The answer of a real scan (not "Just check"). */
+type Scanned = Extract<ApiData<typeof ScanPost>, { progress: unknown }>;
 
 type Step = "AIRPORT_OUT" | "AIRPORT_IN" | "BRANCH_IN" | "CHECK";
 const STEPS: { key: Step; label: string; help: string }[] = [
@@ -17,7 +23,7 @@ const STEPS: { key: Step; label: string; help: string }[] = [
   { key: "CHECK", label: "Just check", help: "Only look: see where an item is now. Nothing is saved." },
 ];
 
-type Result = { id: number; ok: boolean; text: string; code?: string; box?: string; progress?: any; ready?: boolean; already?: boolean };
+type Result = { id: number; ok: boolean; text: string; code?: string; box?: string; progress?: Scanned["progress"]; ready?: boolean; already?: boolean };
 
 export default function ScanPage() {
   const { can, on } = useApp();
@@ -32,8 +38,8 @@ export default function ScanPage() {
   const [results, setResults] = useState<Result[]>([]);
   const [text, setText] = useState("");
   const [camera, setCamera] = useState(false);
-  const [lastBatch, setLastBatch] = useState<{ id: string; code: string } | null>(null);
-  const [missing, setMissing] = useState<any[] | null>(null);
+  const [lastBatch, setLastBatch] = useState<{ id: string; code: string | undefined } | null>(null);
+  const [missing, setMissing] = useState<ApiData<typeof ScanPut>["missing"] | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const busy = useRef(false);
   const recent = useRef(new Map<string, number>());
@@ -49,13 +55,13 @@ export default function ScanPage() {
     recent.current.set(t, Date.now());
     busy.current = true;
     try {
-      const r = await api("/scan", { body: { text: t, step } });
+      const r = await api<ApiData<typeof ScanPost>>("/scan", { body: { text: t, step } });
       beep(r.already ? "alert" : "ok");
       if (r.progress) setLastBatch({ id: r.progress.batchId, code: r.progress.batch });
       setResults((x) => [{ id: Date.now(), ok: true, text: r.message, code: r.info?.code, box: r.box?.code ?? r.info?.code, progress: r.progress, ready: r.ready, already: r.already }, ...x].slice(0, 50));
-    } catch (e: any) {
+    } catch (e) {
       beep("error");
-      setResults((x) => [{ id: Date.now(), ok: false, text: e.message }, ...x].slice(0, 50));
+      setResults((x) => [{ id: Date.now(), ok: false, text: errorText(e) }, ...x].slice(0, 50));
     } finally {
       busy.current = false;
       setText("");
@@ -65,7 +71,7 @@ export default function ScanPage() {
 
   const finish = async () => {
     if (!lastBatch) return;
-    const r = await api("/scan", { method: "PUT", body: { batchId: lastBatch.id } });
+    const r = await api<ApiData<typeof ScanPut>>("/scan", { method: "PUT", body: { batchId: lastBatch.id } });
     setMissing(r.missing);
   };
 
@@ -148,8 +154,8 @@ function CameraScanner({ onCode }: { onCode: (t: string) => void }) {
         });
         if (cancelled) controls.stop();
         stop = () => controls.stop();
-      } catch (e: any) {
-        setErr(e?.name === "NotAllowedError" ? "The camera is blocked. Please allow the camera for this website, then try again." : "We could not open the camera. Use a USB scanner, or type the box code.");
+      } catch (e) {
+        setErr((e as { name?: string } | null)?.name === "NotAllowedError" ? "The camera is blocked. Please allow the camera for this website, then try again." : "We could not open the camera. Use a USB scanner, or type the box code.");
       }
     })();
     return () => { cancelled = true; stop(); };

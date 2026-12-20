@@ -1,6 +1,7 @@
 // Login as each role, and check that a role cannot open the pages of another role.
 import { test, expect } from "@playwright/test";
 import { loginAs } from "./helpers";
+import type { Role } from "../api/types";
 test.setTimeout(90_000); // the authenticator code can need up to 30 seconds to change
 
 const ROLES = [
@@ -61,7 +62,7 @@ test("new owner: sets up the authenticator app, sees backup codes, then logs in"
   const sa = await login(PHONES.superAdmin);
   const roles = (await call(sa, "GET", "/roles")).data.roles;
   const phone = "+2519" + String(Math.floor(Math.random() * 1e8)).padStart(8, "0");
-  const made = await call(sa, "POST", "/users", { name: "New Owner", phone, password: "owner-pass-1", roleId: roles.find((r: any) => r.key === "owner").id, branchId: (await branch("Bole")).id });
+  const made = await call(sa, "POST", "/users", { name: "New Owner", phone, password: "owner-pass-1", roleId: roles.find((r: Role) => r.key === "owner").id, branchId: (await branch("Bole")).id });
   expect(made.status).toBe(200);
 
   await page.goto("/login");

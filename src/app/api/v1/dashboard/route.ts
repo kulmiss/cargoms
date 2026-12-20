@@ -49,9 +49,10 @@ export const GET = route({ perm: "shipments.view" }, async ({ user }) => {
       db.branch.findMany({ where: { lat: { not: null }, lng: { not: null } }, select: { id: true, name: true, lat: true, lng: true, active: true, cityId: true, city: { select: { name: true } } } }),
       db.shipment.groupBy({ by: ["fromCityId", "toCityId"], where: { status: { in: ["AT_AIRPORT", "FLYING", "ARRIVED"] } }, _count: true }),
     ]);
-    const cityPos: Record<string, { lat: number; lng: number; name: string }> = {};
+    // n = how many branches of the city are counted in the middle point so far.
+    const cityPos: Record<string, { lat: number; lng: number; name: string; n: number }> = {};
     for (const br of branches) {
-      const c = (cityPos[br.cityId] ??= { lat: 0, lng: 0, name: br.city.name, n: 0 } as never) as any;
+      const c = (cityPos[br.cityId] ??= { lat: 0, lng: 0, name: br.city.name, n: 0 });
       c.lat = (c.lat * c.n + br.lat!) / (c.n + 1);
       c.lng = (c.lng * c.n + br.lng!) / (c.n + 1);
       c.n++;

@@ -18,7 +18,7 @@ describe("Twilio delivery reports", () => {
   it("accepts a real signature and refuses a fake one", () => {
     const url = "https://cargo.example.com/api/v1/messages/status";
     const params = { MessageSid: "SM123", MessageStatus: "delivered" };
-    const data = url + Object.keys(params).sort().map((k) => k + (params as any)[k]).join("");
+    const data = url + Object.keys(params).sort().map((k) => k + params[k as keyof typeof params]).join("");
     const sig = createHmac("sha1", "test-token").update(data).digest("base64");
     expect(signatureMatches("test-token", url, params, sig)).toBe(true);
     expect(signatureMatches("test-token", url, { ...params, MessageStatus: "failed" }, sig)).toBe(false);

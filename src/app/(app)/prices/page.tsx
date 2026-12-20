@@ -2,15 +2,26 @@
 import { useEffect, useMemo, useState } from "react";
 import useSWR from "swr";
 import { ArrowRight, Copy, Plus, ArrowLeftRight } from "lucide-react";
-import { api, fetcher } from "@/lib/client";
+import { api, fetcher, errorText } from "@/lib/client";
 import { Alert, Badge, Button, Checkbox, Field, Input, Modal, PageHeader, Select, Skeleton, Toggle, useToast } from "@/components/ui";
+import type { ApiData } from "@/lib/api-types";
+import type { GET as CategoriesGet } from "@/app/api/v1/categories/route";
+import type { GET as CitiesGet } from "@/app/api/v1/cities/route";
+import type { GET as PricesGet } from "@/app/api/v1/prices/route";
+import type { POST as PricesCopyPost } from "@/app/api/v1/prices/copy/route";
+import type { PUT as PricesPut } from "@/app/api/v1/prices/route";
+
+/** Without from and to, the answer is the list of routes. With them, it is the prices of one route. */
+type Prices = ApiData<typeof PricesGet>;
+type City = ApiData<typeof CitiesGet>["cities"][number];
+type Category = ApiData<typeof CategoriesGet>["categories"][number];
 
 const MODE_LABEL: Record<string, string> = { ITEM: "Per box", KG: "Per kg", FIXED: "Fixed price" };
 
 export default function PricesPage() {
-  const { data: cityData } = useSWR("/cities", fetcher);
-  const { data: catData, mutate: mutateCats } = useSWR("/categories", fetcher);
-  const { data: overview, mutate: mutateOverview } = useSWR("/prices", fetcher);
+  const { data: cityData } = useSWR<ApiData<typeof CitiesGet>>("/cities", fetcher);
+  const { data: catData, mutate: mutateCats } = useSWR<ApiData<typeof CategoriesGet>>("/categories", fetcher);
+  const { data: overview, mutate: mutateOverview } = useSWR<Extract<Prices, { routes: unknown }>>("/prices", fetcher);
   const cities = cityData?.cities ?? [];
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -22,9 +33,9 @@ export default function PricesPage() {
       setTo(cities[1].id);
     }
   }, [cities, from]);
-  const fromCity = cities.find((c: any) => c.id === from);
-  const toCity = cities.find((c: any) => c.id === to);
-  const has = new Map<string, number>((overview?.routes ?? []).map((r: any) => [`${r.fromCityId}>${r.toCityId}`, r.count]));
+  const fromCity = cities.find((c) => c.id === from);
+  const toCity = cities.find((c) => c.id === to);
+  const has = new Map<string, number>((overview?.routes ?? []).map((r) => [`${r.fromCityId}>${r.toCityId}`, r.count]));
 
   return (
     <div>
@@ -33,9 +44,9 @@ export default function PricesPage() {
         <div className="grid gap-4 xl:grid-cols-[1fr_320px]">
           <div className="card p-4">
             <div className="flex flex-wrap items-end gap-2">
-              <Field label="From city" className="min-w-40 flex-1"><Select value={from} onChange={(e) => setFrom(e.target.value)}>{cities.map((c: any) => <option key={c.id} value={c.id}>{c.name} ({c.code})</option>)}</Select></Field>
+              <Field label="From city" className="min-w-40 flex-1"><Select value={from} onChange={(e) => setFrom(e.target.value)}>{cities.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.code})</option>)}</Select></Field>
               <Button variant="ghost" className="mb-0.5" onClick={() => { setFrom(to); setTo(from); }} title="Swap"><ArrowLeftRight className="h-4 w-4" /></Button>
-              <Field label="To city" className="min-w-40 flex-1"><Select value={to} onChange={(e) => setTo(e.target.value)}>{cities.map((c: any) => <option key={c.id} value={c.id}>{c.name} ({c.code})</option>)}</Select></Field>
+              <Field label="To city" className="min-w-40 flex-1"><Select value={to} onChange={(e) => setTo(e.target.value)}>{cities.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.code})</option>)}</Select></Field>
               <Button variant="secondary" icon={<Copy className="h-4 w-4" />} onClick={() => setCopyOpen(true)} disabled={from === to}>Copy from route</Button>
             </div>
             {from === to ? <Alert className="mt-4" kind="warn">Pick two different cities.</Alert> : catData && fromCity && toCity ? (
@@ -48,7 +59,7 @@ export default function PricesPage() {
               {[...has.entries()].length === 0 && <p className="text-sm text-slate-500">No prices yet.</p>}
               {[...has.entries()].map(([k, n]) => {
                 const [f, t] = k.split(">");
-                const fc = cities.find((c: any) => c.id === f), tc = cities.find((c: any) => c.id === t);
+                const fc = cities.find((c) => c.id === f), tc = cities.find((c) => c.id === t);
                 if (!fc || !tc) return null;
                 return (
                   <button key={k} onClick={() => { setFrom(f); setTo(t); }} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-800">
@@ -67,8 +78,8 @@ export default function PricesPage() {
   );
 }
 
-function PriceTable({ from, to, categories, onSaved }: { from: any; to: any; categories: any[]; onSaved: () => void }) {
-  const { data, mutate } = useSWR(`/prices?from=${from.id}&to=${to.id}`, fetcher);
+function PriceTable({ from, to, categories, onSaved }: { from: City; to: City; categories: Category[]; onSaved: () => void }) {
+  const { data, mutate } = useSWR<Extract<Prices, { prices: unknown }>>(`/prices?from=${from.id}&to=${to.id}`, fetcher);
   const currencies = useMemo(() => [...new Set([...from.country.currencies, ...to.country.currencies])], [from, to]);
   const [vals, setVals] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -87,12 +98,12 @@ function PriceTable({ from, to, categories, onSaved }: { from: any; to: any; cat
         return { categoryId, currency, amount: v.trim() === "" ? null : Number(v) };
       });
       if (items.some((i) => i.amount != null && (isNaN(i.amount) || i.amount < 0))) throw new Error("Prices must be numbers.");
-      const r = await api("/prices", { method: "PUT", body: { fromCityId: from.id, toCityId: to.id, items } });
+      const r = await api<ApiData<typeof PricesPut>>("/prices", { method: "PUT", body: { fromCityId: from.id, toCityId: to.id, items } });
       toast.ok(r.changed ? `${r.changed} price(s) saved.` : "Nothing changed.");
       mutate();
       onSaved();
-    } catch (e: any) {
-      toast.error(e.message);
+    } catch (e) {
+      toast.error(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -124,14 +135,14 @@ function PriceTable({ from, to, categories, onSaved }: { from: any; to: any; cat
   );
 }
 
-function Categories({ categories, onClose, onChanged }: { categories: any[]; onClose: () => void; onChanged: () => void }) {
+function Categories({ categories, onClose, onChanged }: { categories: Category[]; onClose: () => void; onChanged: () => void }) {
   const [name, setName] = useState("");
   const [mode, setMode] = useState("ITEM");
   const toast = useToast();
   const add = async () => {
-    try { await api("/categories", { body: { name, mode } }); setName(""); onChanged(); toast.ok("Category added."); } catch (e: any) { toast.error(e.message); }
+    try { await api("/categories", { body: { name, mode } }); setName(""); onChanged(); toast.ok("Category added."); } catch (e) { toast.error(errorText(e)); }
   };
-  const patch = async (id: string, body: any) => { try { await api(`/categories/${id}`, { method: "PATCH", body }); onChanged(); } catch (e: any) { toast.error(e.message); } };
+  const patch = async (id: string, body: { mode?: string; active?: boolean }) => { try { await api(`/categories/${id}`, { method: "PATCH", body }); onChanged(); } catch (e) { toast.error(errorText(e)); } };
   return (
     <Modal open onClose={onClose} title="Categories" wide>
       <Alert className="mb-3"><b>Per box</b>: one price for each box. <b>Per kg</b>: price × weight (for big or heavy items). <b>Fixed price</b>: one price for special items, like a passport or a laptop.</Alert>
@@ -153,7 +164,7 @@ function Categories({ categories, onClose, onChanged }: { categories: any[]; onC
   );
 }
 
-function CopyRoute({ cities, from, to, onClose, onDone }: { cities: any[]; from: string; to: string; onClose: () => void; onDone: () => void }) {
+function CopyRoute({ cities, from, to, onClose, onDone }: { cities: City[]; from: string; to: string; onClose: () => void; onDone: () => void }) {
   const [sf, setSf] = useState(cities[0]?.id);
   const [st, setSt] = useState(cities[1]?.id);
   const [back, setBack] = useState(false);
@@ -161,7 +172,7 @@ function CopyRoute({ cities, from, to, onClose, onDone }: { cities: any[]; from:
   const toast = useToast();
   const n = (id: string) => cities.find((c) => c.id === id)?.name;
   return (
-    <Modal open onClose={onClose} title={`Copy prices to ${n(from)} → ${n(to)}`} footer={<Button loading={busy} onClick={async () => { setBusy(true); try { const r = await api("/prices/copy", { body: { fromCityId: from, toCityId: to, sourceFrom: sf, sourceTo: st, alsoBack: back } }); toast.ok(`${r.count} price(s) copied.`); onDone(); } catch (e: any) { toast.error(e.message); } finally { setBusy(false); } }}>Copy</Button>}>
+    <Modal open onClose={onClose} title={`Copy prices to ${n(from)} → ${n(to)}`} footer={<Button loading={busy} onClick={async () => { setBusy(true); try { const r = await api<ApiData<typeof PricesCopyPost>>("/prices/copy", { body: { fromCityId: from, toCityId: to, sourceFrom: sf, sourceTo: st, alsoBack: back } }); toast.ok(`${r.count} price(s) copied.`); onDone(); } catch (e) { toast.error(errorText(e)); } finally { setBusy(false); } }}>Copy</Button>}>
       <div className="space-y-3">
         <p className="text-sm text-slate-500">Take all prices from this route:</p>
         <div className="flex gap-2">
