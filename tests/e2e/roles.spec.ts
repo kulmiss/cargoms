@@ -154,3 +154,34 @@ test("Settings > Messages (Twilio): the super admin sees it, the owner does not"
   await expect(owner.getByRole("button", { name: "Login safety" })).toBeVisible();
   await expect(owner.getByRole("button", { name: "Messages (Twilio)" })).toHaveCount(0);
 });
+
+test("R28-12 when 'Password reset by SMS' is off, the login page has no 'Forgot password?' link", async ({ page }) => {
+  const { login, call, PHONES } = await import("../api/helpers");
+  const sa = await login(PHONES.superAdmin);
+  const set = (enabled: boolean) => call(sa, "POST", "/features", { key: "reset_sms", enabled, confirm: true });
+  expect((await set(false)).status).toBe(200);
+  try {
+    await page.goto("/login");
+    await expect(page.getByText("Forgot password? Ask your manager.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Forgot password?" })).toHaveCount(0);
+    // The address still works by hand, but no code is sent.
+    expect((await call(null, "POST", "/auth/forgot", { phone: PHONES.boleCounter })).status).toBe(400);
+  } finally {
+    await set(true);
+  }
+  await page.goto("/login");
+  await expect(page.getByRole("link", { name: "Forgot password?" })).toBeVisible();
+});
+
+test("Feature Switches: the search box shows only the features with the typed words", async ({ browser }) => {
+  const page = await loginAs(browser, "+251900000000");
+  await page.goto("/features");
+  const search = page.getByRole("searchbox", { name: "Search features" });
+  await search.fill("password sms");
+  await expect(page.getByText("Password reset by SMS", { exact: true })).toBeVisible();
+  await expect(page.getByRole("switch")).toHaveCount(1);
+  await search.fill("zzzz no such thing");
+  await expect(page.getByText("No feature has these words. Try other words.")).toBeVisible();
+  await search.fill("");
+  expect(await page.getByRole("switch").count()).toBeGreaterThan(5);
+});

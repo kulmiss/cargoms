@@ -22,11 +22,14 @@ export default function LoginForm({
   idle,
   demo,
   empty,
+  canReset = true,
 }: {
   next?: string;
   idle?: boolean;
   demo: boolean;
   empty?: boolean;
+  /** "Password reset by SMS" is on (Feature Switches). When off, only a manager or admin can set a new password. */
+  canReset?: boolean;
 }) {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
@@ -257,9 +260,18 @@ export default function LoginForm({
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
           </div>
-          <Link href="/forgot" className="col-start-2 row-start-1 mb-1 text-sm font-medium text-brand hover:underline">
-            Forgot password?
-          </Link>
+          {canReset ? (
+            <Link
+              href="/forgot"
+              className="col-start-2 row-start-1 mb-1 text-sm font-medium text-brand hover:underline"
+            >
+              Forgot password?
+            </Link>
+          ) : (
+            <span className="col-start-2 row-start-1 mb-1 text-sm text-slate-500">
+              Forgot password? Ask your manager.
+            </span>
+          )}
         </div>
         {error && <Alert kind="danger">{error}</Alert>}
         <Button type="submit" size="lg" className="w-full" loading={busy}>

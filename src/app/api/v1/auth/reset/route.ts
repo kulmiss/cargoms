@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { route, body, fail } from "@/lib/api";
 import { db } from "@/lib/db";
+import { isOn } from "@/lib/features";
 import { hashPassword, forgetSessions } from "@/lib/auth";
 import { findUserByPhone, hashCode } from "@/modules/auth/service";
 import { logActivity } from "@/lib/activity";
@@ -16,6 +17,9 @@ const Schema = z.object({
 
 export const POST = route({ public: true }, async ({ req }) => {
   const { phone, code, password } = await body(req, Schema);
+  // A code sent before the switch was turned off does not work any more.
+  if (!(await isOn("reset_sms")))
+    fail(400, "Password reset by SMS is turned off. Ask your manager to set a new password for you.");
   // One answer for every problem (unknown phone, no code, too many tries, wrong code),
   // so nobody can find out which phones have an account.
   const WRONG = "The code is wrong or too old. Check it, or ask for a new code.";

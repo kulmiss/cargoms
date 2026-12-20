@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import useSWR from "swr";
-import { Lock, History } from "lucide-react";
+import { Lock, History, Search } from "lucide-react";
 import { api, fetcher, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { Alert, Badge, Button, Modal, PageHeader, Skeleton, Toggle, useToast } from "@/components/ui";
@@ -23,6 +23,7 @@ export default function FeaturesPage() {
   }>(null);
   const [busy, setBusy] = useState(false);
   const [hist, setHist] = useState(false);
+  const [q, setQ] = useState("");
   const toast = useToast();
 
   const ask = async (f: Feature, enabled: boolean) => {
@@ -65,11 +66,24 @@ export default function FeaturesPage() {
           </Button>
         }
       />
+      <div className="relative mb-4 max-w-md">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <input
+          className="input h-10 pl-9"
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search features, like SMS or loyalty"
+          aria-label="Search features"
+        />
+      </div>
       {!data ? (
         <Skeleton />
+      ) : shown(data.features, q).length === 0 ? (
+        <div className="card p-6 text-center text-sm text-slate-500">No feature has these words. Try other words.</div>
       ) : (
         <div className="card divide-y divide-slate-100 dark:divide-slate-800">
-          {data.features.map((f) => (
+          {shown(data.features, q).map((f) => (
             <div key={f.key} className="flex items-center gap-4 p-4">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2 font-medium">
@@ -137,6 +151,16 @@ export default function FeaturesPage() {
       )}
     </div>
   );
+}
+
+/** Features that have every typed word in their name or text (big or small letters do not matter). */
+function shown(features: Feature[], q: string) {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return features;
+  return features.filter((f) => {
+    const text = `${f.name} ${f.description ?? ""}`.toLowerCase();
+    return words.every((w) => text.includes(w));
+  });
 }
 
 function HistoryModal({
