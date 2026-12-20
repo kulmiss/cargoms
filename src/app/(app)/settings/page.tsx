@@ -784,8 +784,9 @@ function TwilioForm({ d, onSaved }: { d: ApiData<typeof SettingsTwilioGet>; onSa
         </p>
         {!d.canSave && (
           <Alert kind="warn">
-            You cannot save keys yet. The server needs a secret called SETTINGS_KEY in the .env file (32 letters or
-            more). It locks the token, so nobody can read it from the database. Add it and start the system again.
+            You cannot save keys yet. The server needs a secret called SETTINGS_KEY (16 letters or more). It locks the
+            token, so nobody can read it from the database. With Docker, update and start the system again: it makes the
+            key by itself. Without Docker, add SETTINGS_KEY to the .env file and start again.
           </Alert>
         )}
         {d.tokenUnreadable && (

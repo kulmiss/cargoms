@@ -4,7 +4,7 @@ import { normalizePhone, matchPhone, maskPhone } from "@/lib/phone";
 import { toEthiopian, dayKey, startOfLocalDay } from "@/lib/dates";
 import { boxPrice, round2, toNum } from "@/lib/money";
 import { forbiddenHits } from "@/lib/rules";
-import { newCaptcha, checkCaptcha, addWrong, needsCaptcha, clearWrong } from "@/modules/tracking/guard";
+import { newCaptcha, checkCaptcha } from "@/modules/tracking/guard";
 import { hasPerm } from "./helpers";
 
 const ET = { phoneCode: "+251", phoneLength: 9 };
@@ -92,22 +92,13 @@ describe("forbidden items", () => {
 });
 
 describe("tracking page guard", () => {
-  it("asks for a sum after 5 wrong codes", () => {
-    const ip = "test-ip";
-    clearWrong(ip);
-    for (let i = 0; i < 4; i++) addWrong(ip);
-    expect(needsCaptcha(ip)).toBe(false);
-    addWrong(ip);
-    expect(needsCaptcha(ip)).toBe(true);
-    clearWrong(ip);
-    expect(needsCaptcha(ip)).toBe(false);
-  });
-  it("checks the sum answer", () => {
+  // The wrong-code counts are in the database now: see tests/api/tracking-guard.test.ts.
+  it("checks the sum answer", async () => {
     const c = newCaptcha();
     const [a, b] = c.question.split(" + ").map(Number);
-    expect(checkCaptcha(c.token, String(a + b))).toBe(true);
-    expect(checkCaptcha(c.token, String(a + b + 1))).toBe(false);
-    expect(checkCaptcha("123.bad", "5")).toBe(false);
+    expect(await checkCaptcha(c.token, String(a + b))).toBe(true);
+    expect(await checkCaptcha("123.bad", "5")).toBe(false);
+    expect(await checkCaptcha(c.token, String(a + b)), "a sum works only once").toBe(false);
   });
 });
 

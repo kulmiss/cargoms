@@ -28,7 +28,7 @@ export const GET = route(
       day,
       today: today(b.city.country.timeZone),
       status: check?.status ?? "OPEN",
-      check,
+      check: check && { ...check, paymentIds: undefined }, // the ids are only for the server
       lines,
       totals: totals(lines),
       late,

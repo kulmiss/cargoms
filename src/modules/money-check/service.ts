@@ -43,10 +43,14 @@ export async function buildDay(branchId: string, day: string) {
     ]),
   );
   const confirmedAt = check?.status === "CONFIRMED" ? check.confirmedAt : null;
+  const confirmedIds =
+    check?.status === "CONFIRMED" && Array.isArray(check.paymentIds) ? new Set(check.paymentIds as string[]) : null;
   const map = new Map<string, Line>();
   const late: typeof payments = [];
   for (const p of payments) {
-    if (confirmedAt && p.at > confirmedAt) {
+    // After the day is confirmed, a payment that is not in the confirmed numbers is "late". Before, only the
+    // time was compared, so a payment saved in the same moment as the confirm was in neither list (lost).
+    if (confirmedIds ? !confirmedIds.has(p.id) : confirmedAt && p.at > confirmedAt) {
       late.push(p);
       continue;
     }
@@ -76,6 +80,8 @@ export async function buildDay(branchId: string, day: string) {
   return {
     check,
     lines,
+    /** The payments counted in the lines (saved with the confirm). */
+    paymentIds: payments.filter((p) => !late.includes(p)).map((p) => p.id),
     late: late.map((p) => ({
       id: p.id,
       code: p.shipment.code,

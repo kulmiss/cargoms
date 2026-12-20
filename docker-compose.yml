@@ -35,6 +35,7 @@ services:
       BACKUP_DIR: /backups # the app reads last-backup.json and warns the owner if backups stop
     volumes:
       - uploads:/app/uploads
+      - secrets:/app/secrets # SETTINGS_KEY made by docker/start.sh when .env has none
       - ./backups:/backups:ro
     ports:
       - "3000:3000"
@@ -67,6 +68,7 @@ services:
       SUPERADMIN_PASSWORD: demo1234
     volumes:
       - uploads-demo:/app/uploads-demo
+      - secrets-demo:/app/secrets # the demo's own SETTINGS_KEY (made by docker/start.sh)
     ports:
       - "3001:3000"
 
@@ -89,3 +91,5 @@ volumes:
   dbdata:
   uploads:
   uploads-demo:
+  secrets:
+  secrets-demo:

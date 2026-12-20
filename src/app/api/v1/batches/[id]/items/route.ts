@@ -12,24 +12,33 @@ export const POST = route({ perm: "batches.manage", feature: "batches" }, async 
   const { batch, isOrigin } = await loadBatch(params.id, user);
   if (!isOrigin) fail(403, "Only the sending branch can change this batch.");
   if (batch.status !== "AT_BRANCH") fail(400, "This batch has left the branch. Items cannot be added or taken out.");
-  const added = await db.shipment.updateMany({
-    where: {
-      id: { in: d.add },
-      originBranchId: batch.branchId,
-      toCityId: batch.toCityId,
-      status: "SAVED",
-      batchId: null,
-    },
-    data: { batchId: batch.id, status: "IN_BATCH" },
-  });
-  const removed = await db.shipment.updateMany({
-    where: {
-      id: { in: d.remove },
-      batchId: batch.id,
-      status: "IN_BATCH",
-      boxes: { none: { airportOutAt: { not: null } } },
-    },
-    data: { batchId: null, status: "SAVED" },
+  const { added, removed } = await db.$transaction(async (tx) => {
+    // Lock the batch and check again: it may be given to the airline at this same moment. Without the lock,
+    // an item added in that moment stayed "In batch" inside a batch that had already left (stuck for ever).
+    const [now] = await tx.$queryRaw<
+      { status: string }[]
+    >`SELECT status FROM "Batch" WHERE id = ${batch.id} FOR UPDATE`;
+    if (now?.status !== "AT_BRANCH") fail(400, "This batch has left the branch. Items cannot be added or taken out.");
+    const added = await tx.shipment.updateMany({
+      where: {
+        id: { in: d.add },
+        originBranchId: batch.branchId,
+        toCityId: batch.toCityId,
+        status: "SAVED",
+        batchId: null,
+      },
+      data: { batchId: batch.id, status: "IN_BATCH" },
+    });
+    const removed = await tx.shipment.updateMany({
+      where: {
+        id: { in: d.remove },
+        batchId: batch.id,
+        status: "IN_BATCH",
+        boxes: { none: { airportOutAt: { not: null } } },
+      },
+      data: { batchId: null, status: "SAVED" },
+    });
+    return { added, removed };
   });
   if (added.count || removed.count)
     await logActivity({

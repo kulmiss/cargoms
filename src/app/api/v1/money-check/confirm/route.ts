@@ -16,7 +16,7 @@ export const POST = route({ perm: "moneycheck.do", feature: "money_check" }, asy
   const data = await body(req, Schema);
   const b = await resolveBranch(user, data.branchId);
   checkDay(data.day, b.city.country.timeZone);
-  const { check, lines } = await buildDay(b.id, data.day);
+  const { check, lines, paymentIds } = await buildDay(b.id, data.day);
   if (check?.status === "CONFIRMED") fail(400, "This day is already confirmed.");
   if (lines.some((l) => l.counted == null)) fail(400, "Please check the money of every worker first.");
   const t = totals(lines);
@@ -33,6 +33,7 @@ export const POST = route({ perm: "moneycheck.do", feature: "money_check" }, asy
     data: {
       lines: lines as never,
       totals: t as never,
+      paymentIds,
       status: "CONFIRMED",
       hasDiff: diffs.length > 0,
       note: data.note,

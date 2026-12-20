@@ -90,6 +90,13 @@ export function route<T>(opts: Opts, h: (c: Ctx) => Promise<T>): Handler<T> {
           400,
         );
       }
+      // Prisma "busy" (P2024 no free database connection, P2028 the save waited too long, P2034 two saves
+      // touched the same rows and one had to stop): nothing was saved. Ask to try again, not "error 500".
+      if (["P2024", "P2028", "P2034"].includes((e as { code?: string })?.code ?? "")) {
+        console.error(e);
+        status = 503;
+        return json({ error: "The system is very busy right now. Nothing was saved. Please try again." }, 503);
+      }
       console.error(e);
       status = 500;
       return json({ error: "Something went wrong. Please try again." }, 500);

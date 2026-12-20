@@ -23,14 +23,7 @@ import { isOn } from "@/lib/features";
 import { getSettings } from "@/lib/settings";
 import { formatDate } from "@/lib/dates";
 import { publicTrack } from "@/modules/tracking/service";
-import {
-  needsCaptcha,
-  addWrong,
-  clearWrong,
-  newCaptcha,
-  checkCaptcha,
-  tooManyWrongAnswers,
-} from "@/modules/tracking/guard";
+import { needsCaptcha, addWrong, clearWrong, newCaptcha, checkCaptcha, mustWait } from "@/modules/tracking/guard";
 import { TrackSearch, TrackingOff } from "../../track/search-bar";
 import { mapLink } from "../../../map-link";
 
@@ -115,7 +108,7 @@ export default async function TrackCode({
   const h = await headers();
   const ip = ipFrom((n) => h.get(n)) || "local";
 
-  if (tooManyWrongAnswers(ip)) {
+  if (await mustWait(ip)) {
     return (
       <div>
         <TrackSearch code={code} />
@@ -123,15 +116,15 @@ export default async function TrackCode({
           <ShieldQuestion className="mx-auto h-10 w-10 text-brand" />
           <h1 className="mt-3 text-lg font-semibold">Please wait 15 minutes</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Too many wrong answers. This keeps our customers safe. Please try again later.
+            Too many wrong tries. This keeps our customers safe. Please try again later.
           </p>
         </div>
       </div>
     );
   }
 
-  if (needsCaptcha(ip)) {
-    if (checkCaptcha(sp.ct, sp.ca, ip)) clearWrong(ip);
+  if (await needsCaptcha(ip)) {
+    if (await checkCaptcha(sp.ct, sp.ca, ip)) await clearWrong(ip);
     else {
       const c = newCaptcha();
       return (
@@ -166,7 +159,7 @@ export default async function TrackCode({
 
   const t = await publicTrack(code);
   if (!t) {
-    addWrong(ip);
+    await addWrong(ip);
     return (
       <div>
         <TrackSearch code={code} />

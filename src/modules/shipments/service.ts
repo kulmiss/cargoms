@@ -157,18 +157,18 @@ export async function createShipment(user: CurrentUser, input: ShipmentInput) {
   let loyalty = null as LoyaltyResult | null;
   let total = 0;
   const shipment = await db.$transaction(async (tx) => {
-    const [sender, receiver] = await Promise.all([
-      tx.customer.upsert({
-        where: { phone: senderPhone! },
-        create: { phone: senderPhone!, name: input.sender.name },
-        update: { name: input.sender.name },
-      }),
-      tx.customer.upsert({
-        where: { phone: receiverPhone! },
-        create: { phone: receiverPhone!, name: input.receiver.name },
-        update: { name: input.receiver.name },
-      }),
-    ]);
+    // Save the two customers one after the other, always in the same order (by phone). Two shipments at the
+    // same moment between the same two people (A sends to B, B sends to A) then wait in line, instead of each
+    // locking one customer and waiting for the other (a "deadlock", which stopped one save).
+    const people = [
+      { phone: senderPhone!, name: input.sender.name },
+      { phone: receiverPhone!, name: input.receiver.name },
+    ];
+    const saved = new Map<string, Awaited<ReturnType<typeof tx.customer.upsert>>>();
+    for (const p of [...people].sort((a, b) => (a.phone < b.phone ? -1 : a.phone > b.phone ? 1 : 0)))
+      saved.set(p.phone, await tx.customer.upsert({ where: { phone: p.phone }, create: p, update: { name: p.name } }));
+    const sender = saved.get(senderPhone!)!,
+      receiver = saved.get(receiverPhone!)!;
     // Loyalty: count this shipment for the sender, and take the reward off when it is ready.
     loyalty = await countNewShipment(tx, user, sender.id, subtotal, input.loyalty);
     const loyaltyOff = loyalty?.loyaltyDiscount ?? 0;

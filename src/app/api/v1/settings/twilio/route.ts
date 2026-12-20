@@ -91,7 +91,7 @@ export const PUT = route({ perm: "settings.manage" }, async ({ req, user }) => {
   if (data.accountSid && !canLockSecrets())
     fail(
       400,
-      "The server needs SETTINGS_KEY in the .env file (32 letters or more) to keep the token safe. Add it, start the system again, then save.",
+      "The server needs SETTINGS_KEY (16 letters or more) to keep the token safe. With Docker, update and start the system again: it makes the key by itself. Without Docker, add it to the .env file, start again, then save.",
     );
   const before = await getTwilioConfig();
   await saveTwilioConfig(data);

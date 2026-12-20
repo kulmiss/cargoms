@@ -1,4 +1,5 @@
 // Watchdog: late items, strange activity, system health, old items archive.
+import { cleanOldGuesses } from "@/modules/tracking/guard";
 import { db } from "@/lib/db";
 import { isOn } from "@/lib/features";
 import { getSettings } from "@/lib/settings";
@@ -282,6 +283,7 @@ export async function healthCheck() {
     const old = new Date(Date.now() - 30 * 864e5);
     await db.healthCheck.deleteMany({ where: { at: { lt: old } } });
     await db.requestStat.deleteMany({ where: { at: { lt: old } } });
+    await cleanOldGuesses();
   }
   return `db ${dbMs} ms, ${note}`;
 }
