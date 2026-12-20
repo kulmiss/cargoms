@@ -30,7 +30,8 @@ export default function CustomersPage() {
             { key: "sent", label: "Sent", render: (c: any) => c._count.sent },
             { key: "received", label: "Received", render: (c: any) => c._count.received },
             // "Sent" counts every item (also cancelled ones). Loyalty counts only what earns rewards: not cancelled, saved while loyalty was on.
-            { key: "loyalty", label: "Loyalty count", sort: true, render: (c: any) => (c.loyalty.count ? <span title="Shipments that count for loyalty. Cancelled shipments, and shipments saved while loyalty was off, do not count.">{c.loyalty.count} counted{c.loyalty.level ? ` · ${c.loyalty.level}` : ""}</span> : <span className="text-slate-400">—</span>) },
+            // While loyalty is on, the badge by the name already shows the count, so this column is hidden at first ("Columns" can show it).
+            { key: "loyalty", label: "Loyalty count", sort: true, hidden: !!data?.loyaltyOn, render: (c: any) => (c.loyalty.count ? <span title="Shipments that count for loyalty. Cancelled shipments, and shipments saved while loyalty was off, do not count.">{c.loyalty.count} counted{c.loyalty.level ? ` · ${c.loyalty.level}` : ""}</span> : <span className="text-slate-400">—</span>) },
             { key: "since", label: "Since", sort: true, render: (c: any) => date(c.createdAt) },
             { key: "act", label: "", className: "text-right", render: (c: any) => (
               <div className="flex justify-end gap-1">
