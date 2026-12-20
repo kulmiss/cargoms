@@ -1,7 +1,7 @@
 // The live map on the owner's Home page.
 // The real map pictures come from OpenStreetMap. The test computer cannot download them, so the test gives a
 // stand-in picture for each map square, and checks that the map asks for the right squares and draws everything.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { loginAs } from "./helpers";
 import { call, login, PHONES } from "../api/helpers";
 import type { Branch } from "../api/types";

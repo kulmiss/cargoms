@@ -1,5 +1,5 @@
 // Loyalty rewards in a real browser: the owner sets it up, the counter sees the count and the discount.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { loginAs, uniquePhone } from "./helpers";
 import { call, login, PHONES, saveItem } from "../api/helpers";
 

@@ -1,5 +1,5 @@
 // "Online now": the owner sees who is logged in. The list updates by itself, silently.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { loginAs } from "./helpers";
 import { call, login, PHONES, branch } from "../api/helpers";
 import type { Role } from "../api/types";

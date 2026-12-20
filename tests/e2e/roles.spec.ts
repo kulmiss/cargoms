@@ -1,5 +1,5 @@
 // Login as each role, and check that a role cannot open the pages of another role.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { loginAs } from "./helpers";
 import type { Role } from "../api/types";
 test.setTimeout(90_000); // the authenticator code can need up to 30 seconds to change

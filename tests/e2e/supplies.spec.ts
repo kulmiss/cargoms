@@ -1,6 +1,6 @@
 // Branch supplies in a real browser: owner sends bags (count goes up at once),
 // the counter uses bags in a shipment and the count goes down; tape goes down with "Use 1".
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures";
 import { loginAs, uniquePhone } from "./helpers";
 import { call, login, PHONES } from "../api/helpers";
 import type { CountItem } from "../api/types";

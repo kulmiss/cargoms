@@ -1,5 +1,5 @@
 // The most important daily flows, clicked in a real browser.
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures";
 import { loginAs, uniquePhone } from "./helpers";
 import { call, login, PHONES, mustSave, readyItem, sendToAirport } from "../api/helpers";
 

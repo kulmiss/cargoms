@@ -1,5 +1,5 @@
 // The Help page: everyone sees the general help, plus only the help for their own role.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { loginAs } from "./helpers";
 test.setTimeout(90_000);
 

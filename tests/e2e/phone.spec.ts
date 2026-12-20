@@ -1,5 +1,5 @@
 // Phone and tablet screens. These run on: Pixel 7, iPhone SE size, iPad Mini size (and the real iPhone engine on GitHub).
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { loginAs, uniquePhone } from "./helpers";
 import { call, login, PHONES, readyItem } from "../api/helpers";
 

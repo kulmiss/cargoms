@@ -1,6 +1,6 @@
 // Damage reports in a real browser: the counter reports a damaged box with a photo,
 // the owner decides on the Damage page, and the pick up page warns the worker.
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures";
 import { loginAs } from "./helpers";
 import { branch, call, login, mustSave, readyItem, PHONES } from "../api/helpers";
 import type { DamageReport } from "../api/types";

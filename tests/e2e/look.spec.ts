@@ -1,5 +1,5 @@
 // The new look: data tables, the shipments board, quick search, the side menu.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { loginAs } from "./helpers";
 test.setTimeout(90_000);
 

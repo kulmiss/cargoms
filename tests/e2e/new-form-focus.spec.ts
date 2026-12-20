@@ -1,6 +1,6 @@
 // After "New shipment", the cursor goes to the sender phone. It must never jump away from a box
 // the worker is already typing in (fast typing went into the wrong box before).
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { loginAs, uniquePhone } from "./helpers";
 
 test("typing at once after New shipment: every box keeps its own text", async ({ browser }) => {
