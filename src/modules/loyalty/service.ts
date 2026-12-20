@@ -36,22 +36,37 @@ export type LoyaltyAsk = { expectPercent?: number; remove?: boolean; removeReaso
  * Runs inside the save transaction. The +1 locks the customer row, so 2 saves at the same moment
  * get numbers one after the other (never two "10th" shipments).
  */
-export async function countNewShipment(tx: Prisma.TransactionClient, user: CurrentUser, senderId: string, subtotal: number, ask: LoyaltyAsk) {
-  const s = await getLoyalty();
+export async function countNewShipment(
+  tx: Prisma.TransactionClient,
+  user: CurrentUser,
+  senderId: string,
+  subtotal: number,
+  ask: LoyaltyAsk,
+  /** Read BEFORE the transaction (getLoyalty()). Reading it inside would need a second database connection
+   * while this one is held: with many saves at once, every connection waited for another one (error after 10 s). */
+  s: LoyaltySettings,
+) {
   if (!s.on) {
     if (ask.expectPercent) fail(409, "Loyalty rewards were just turned off. Please check the price and save again.");
     if (ask.remove) fail(400, "Loyalty rewards are turned off. There is no loyalty discount to remove.");
     return null;
   }
-  const c = await tx.customer.update({ where: { id: senderId }, data: { loyaltyCount: { increment: 1 } }, select: { loyaltyCount: true, loyaltyUsed: true } });
+  const c = await tx.customer.update({
+    where: { id: senderId },
+    data: { loyaltyCount: { increment: 1 } },
+    select: { loyaltyCount: true, loyaltyUsed: true },
+  });
   // c.loyaltyCount is now the number of THIS shipment.
   const r = nextReward(s, c.loyaltyCount - 1, c.loyaltyUsed);
   const level = levelFor(s.levels, r.no);
   // The worker saw a price with (or without) the discount. If it changed since then, do not save a different price.
   if (ask.expectPercent !== undefined && ask.expectPercent !== r.percent) {
-    fail(409, r.percent
-      ? `This customer now gets a ${r.percent}% loyalty discount. Please check the price and save again.`
-      : "The loyalty discount for this customer changed. Please check the price and save again.");
+    fail(
+      409,
+      r.percent
+        ? `This customer now gets a ${r.percent}% loyalty discount. Please check the price and save again.`
+        : "The loyalty discount for this customer changed. Please check the price and save again.",
+    );
   }
   let removed: string | null = null;
   if (ask.remove) {
@@ -79,7 +94,10 @@ export async function countNewShipment(tx: Prisma.TransactionClient, user: Curre
 export type LoyaltyResult = NonNullable<Awaited<ReturnType<typeof countNewShipment>>>;
 
 /** A cancelled shipment does not count. If it used a reward, the reward comes back. Inside the cancel transaction. */
-export async function uncountShipment(tx: Prisma.TransactionClient, sh: { senderId: string; loyaltyNo: number | null; loyaltyUsed: boolean }) {
+export async function uncountShipment(
+  tx: Prisma.TransactionClient,
+  sh: { senderId: string; loyaltyNo: number | null; loyaltyUsed: boolean },
+) {
   if (sh.loyaltyNo == null) return; // never counted (saved while loyalty was off, or before it existed)
   await tx.$executeRaw`UPDATE "Customer" SET "loyaltyCount" = GREATEST("loyaltyCount" - 1, 0), "loyaltyUsed" = GREATEST("loyaltyUsed" - ${sh.loyaltyUsed ? 1 : 0}, 0) WHERE id = ${sh.senderId}`;
 }

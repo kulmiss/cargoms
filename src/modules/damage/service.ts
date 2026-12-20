@@ -14,7 +14,11 @@ export const DAMAGE_STEPS_CLOSED = ["PICKED_UP", "CANCELLED", "RETURNED"];
 
 /** What we need to know about an item to decide who may report damage on it. */
 export const damageItemSelect = {
-  id: true, code: true, status: true, originBranchId: true, destBranchId: true,
+  id: true,
+  code: true,
+  status: true,
+  originBranchId: true,
+  destBranchId: true,
   batch: { select: { driverOutId: true, driverInId: true } },
   boxes: { select: { id: true, number: true, description: true }, orderBy: { number: "asc" } },
 } satisfies Prisma.ShipmentSelect;
@@ -24,8 +28,22 @@ export const damageItemSelect = {
  * - A worker with the "Report damaged items" right: items sent from or to their branch (the owner: all).
  * - A driver: items in a batch they take to the airport or bring from the airport (Drivers feature on).
  */
-export function mayReportDamage(user: CurrentUser, s: { originBranchId: string; destBranchId: string; batch: { driverOutId: string | null; driverInId: string | null } | null }, driversOn: boolean) {
+export function mayReportDamage(
+  user: CurrentUser,
+  s: {
+    originBranchId: string;
+    destBranchId: string;
+    batch: { driverOutId: string | null; driverInId: string | null } | null;
+  },
+  driversOn: boolean,
+) {
   const can = (p: string) => user.isSuperAdmin || user.permissions.includes(p);
-  if (can("damage.report") && (user.allBranches || s.originBranchId === user.branchId || s.destBranchId === user.branchId)) return true;
-  return driversOn && can("trips.drive") && !!s.batch && (s.batch.driverOutId === user.id || s.batch.driverInId === user.id);
+  if (
+    can("damage.report") &&
+    (user.allBranches || s.originBranchId === user.branchId || s.destBranchId === user.branchId)
+  )
+    return true;
+  return (
+    driversOn && can("trips.drive") && !!s.batch && (s.batch.driverOutId === user.id || s.batch.driverInId === user.id)
+  );
 }

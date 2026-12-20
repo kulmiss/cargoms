@@ -6,7 +6,9 @@ const ABC = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 export const TOTP_PERIOD_MS = 30_000;
 
 export function base32Encode(buf: Buffer) {
-  let bits = 0, value = 0, out = "";
+  let bits = 0,
+    value = 0,
+    out = "";
   for (const byte of buf) {
     value = (value << 8) | byte;
     bits += 8;
@@ -21,7 +23,8 @@ export function base32Encode(buf: Buffer) {
 
 export function base32Decode(s: string) {
   const clean = s.toUpperCase().replace(/[^A-Z2-7]/g, "");
-  let bits = 0, value = 0;
+  let bits = 0,
+    value = 0;
   const out: number[] = [];
   for (const ch of clean) {
     value = (value << 5) | ABC.indexOf(ch);

@@ -14,7 +14,14 @@ import { fake, startFakeTwilio, stopFakeTwilio } from "./fake-twilio";
 const SID = "AC" + "1234567890abcdef".repeat(2);
 const TOKEN = "settings-token-abc123xyz";
 const empty = { SAVED_SENDER: "", SAVED_RECEIVER: "", READY: "", PICKED_UP: "" };
-const keys = { on: true, accountSid: SID, authToken: TOKEN, smsFrom: "+15005550099", whatsappFrom: "", templates: empty };
+const keys = {
+  on: true,
+  accountSid: SID,
+  authToken: TOKEN,
+  smsFrom: "+15005550099",
+  whatsappFrom: "",
+  templates: empty,
+};
 const backToEnv = { on: true, accountSid: "", authToken: "", smsFrom: "", whatsappFrom: "", templates: empty };
 
 beforeAll(() => startFakeTwilio());
@@ -39,7 +46,13 @@ describe("Twilio keys in Settings", () => {
   it("at the start the keys come from the .env file, and the super admin sees them", async () => {
     const r = await call(await login(PHONES.superAdmin), "GET", "/settings/twilio");
     expect(r.status).toBe(200);
-    expect(r.data).toMatchObject({ on: true, source: "env", accountSid: "ACtest", authToken: "test-token", canSave: true });
+    expect(r.data).toMatchObject({
+      on: true,
+      source: "env",
+      accountSid: "ACtest",
+      authToken: "test-token",
+      canSave: true,
+    });
   });
 
   it("wrong keys are refused with a clear message", async () => {
@@ -62,10 +75,15 @@ describe("Twilio keys in Settings", () => {
     const sa = await login(PHONES.superAdmin);
     const r = await call(sa, "PUT", "/settings/twilio", keys);
     expect(r.status).toBe(200);
-    expect(r.data).toMatchObject({ source: "settings", accountSid: SID, authToken: TOKEN, ready: { SMS: true, WHATSAPP: false } });
+    expect(r.data).toMatchObject({
+      source: "settings",
+      accountSid: SID,
+      authToken: TOKEN,
+      ready: { SMS: true, WHATSAPP: false },
+    });
     const row = await testDb.setting.findUnique({ where: { key: "twilio" } });
     expect(JSON.stringify(row?.value)).not.toContain(TOKEN);
-    expect((row?.value as any).authTokenLocked).toMatch(/^v1:/);
+    expect((row?.value as { authTokenLocked?: string } | undefined)?.authTokenLocked).toMatch(/^v1:/);
     const logs = await testDb.activityLog.findMany({ where: { entityId: "twilio" } });
     expect(logs.length).toBeGreaterThan(0);
     expect(JSON.stringify(logs, (_k, v) => (typeof v === "bigint" ? String(v) : v))).not.toContain(TOKEN);

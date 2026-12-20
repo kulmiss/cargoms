@@ -5,14 +5,22 @@ const RUNS = Number(process.env.RUNS ?? 3);
 
 async function call(token, method, path, body) {
   const t0 = performance.now();
-  const r = await fetch(BASE + "/api/v1" + path, { method, headers: { authorization: `Bearer ${token}`, ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const r = await fetch(BASE + "/api/v1" + path, {
+    method,
+    headers: { authorization: `Bearer ${token}`, ...(body ? { "content-type": "application/json" } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
   const data = await r.json().catch(() => ({}));
   const ms = performance.now() - t0;
   if (!r.ok) throw new Error(`${method} ${path}: ${r.status} ${JSON.stringify(data)}`);
   return { ms, data };
 }
 async function login(phone) {
-  const r = await fetch(BASE + "/api/v1/auth/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ phone, password: "demo1234" }) });
+  const r = await fetch(BASE + "/api/v1/auth/login", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ phone, password: "demo1234" }),
+  });
   return (await r.json()).token;
 }
 const median = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
@@ -27,7 +35,18 @@ const small = form.categories.find((c) => c.name === "Small box");
 const cash = form.paymentTypes.find((p) => p.name === "Cash");
 const someCode = (await call(counter, "GET", "/shipments?take=1")).data.shipments[0].code;
 let n = 0;
-const save = () => call(counter, "POST", "/shipments", { destBranchId: dd.id, sender: { phone: "0912" + String(100000 + (Date.now() % 800000) + n++).slice(-6), name: "Perf Sender" }, receiver: { phone: "0913000111", name: "Perf Receiver" }, boxes: [{ categoryId: small.id, description: "Clothes", declaredValue: 0 }], payer: "SENDER", currency: "ETB", discount: 0, note: "", payment: { paymentTypeId: cash.id } });
+const save = () =>
+  call(counter, "POST", "/shipments", {
+    destBranchId: dd.id,
+    sender: { phone: "0912" + String(100000 + (Date.now() % 800000) + n++).slice(-6), name: "Perf Sender" },
+    receiver: { phone: "0913000111", name: "Perf Receiver" },
+    boxes: [{ categoryId: small.id, description: "Clothes", declaredValue: 0 }],
+    payer: "SENDER",
+    currency: "ETB",
+    discount: 0,
+    note: "",
+    payment: { paymentTypeId: cash.id },
+  });
 
 const actions = [
   ["Home page numbers (owner)", () => call(owner, "GET", "/dashboard")],

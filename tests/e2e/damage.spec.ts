@@ -1,12 +1,17 @@
 // Damage reports in a real browser: the counter reports a damaged box with a photo,
 // the owner decides on the Damage page, and the pick up page warns the worker.
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures";
 import { loginAs } from "./helpers";
 import { branch, call, login, mustSave, readyItem, PHONES } from "../api/helpers";
+import type { DamageReport } from "../api/types";
 
 // A tiny real PNG (1x1 pixel)
-const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
-const popup = (p: Page, title: string | RegExp) => p.locator("div.card").filter({ has: p.getByRole("heading", { name: title }) });
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
+const popup = (p: Page, title: string | RegExp) =>
+  p.locator("div.card").filter({ has: p.getByRole("heading", { name: title }) });
 
 test.beforeAll(async () => {
   await call(await login(PHONES.superAdmin), "POST", "/features", { key: "damage", enabled: true, confirm: true });
@@ -86,7 +91,11 @@ test("a driver reports damage from My trips and from Scan, without opening the s
   const dr = await login(PHONES.boleDriver);
   const me = (await call(dr, "GET", "/auth/me")).data.user;
   const s = await mustSave(await login(PHONES.boleCounter), { boxes: 2 });
-  const b = await call(m, "POST", "/batches", { toCityId: (await branch("Dire Dawa Center")).cityId, flightNumber: "ET302", shipmentIds: [s.id] });
+  const b = await call(m, "POST", "/batches", {
+    toCityId: (await branch("Dire Dawa Center")).cityId,
+    flightNumber: "ET302",
+    shipmentIds: [s.id],
+  });
   await call(m, "POST", `/batches/${b.data.batch.id}/driver`, { side: "OUT", driverId: me.id });
 
   const d = await loginAs(browser, "0911000060");
@@ -118,5 +127,5 @@ test("a driver reports damage from My trips and from Scan, without opening the s
   await expect(d.getByText("Damage reported. It will be checked.")).toBeVisible();
 
   const list = (await call(await login(PHONES.owner), "GET", `/damage?q=${s.code}`)).data.reports;
-  expect(list.map((r: any) => r.boxNumbers[0]).sort()).toEqual([1, 2]);
+  expect(list.map((r: DamageReport) => r.boxNumbers[0]).sort()).toEqual([1, 2]);
 });

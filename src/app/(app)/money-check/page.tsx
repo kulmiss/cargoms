@@ -3,25 +3,52 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import useSWR from "swr";
 import { Lock, CheckCircle2, Image as ImageIcon, History } from "lucide-react";
-import { api, fetcher } from "@/lib/client";
+import { api, fetcher, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { formatMoney, round2 } from "@/lib/money";
-import { Alert, Badge, Button, Confirm, Empty, Field, Input, Modal, PageHeader, Select, Skeleton, Textarea, clsx, useToast } from "@/components/ui";
+import {
+  Alert,
+  Badge,
+  Button,
+  Confirm,
+  Empty,
+  Field,
+  Input,
+  Modal,
+  PageHeader,
+  Select,
+  Skeleton,
+  Textarea,
+  clsx,
+  useToast,
+} from "@/components/ui";
+import type { ApiData } from "@/lib/api-types";
+import type { GET as BranchesGet } from "@/app/api/v1/branches/route";
+import type { POST as MoneyCheckConfirmPost } from "@/app/api/v1/money-check/confirm/route";
+import type { GET as MoneyCheckGet } from "@/app/api/v1/money-check/route";
+import type { GET as MoneyCheckHistoryGet } from "@/app/api/v1/money-check/history/route";
+
+type Line = ApiData<typeof MoneyCheckGet>["lines"][number];
 
 export default function MoneyCheckPage() {
   const { user, can } = useApp();
   const sp = useSearchParams();
   const [branchId, setBranchId] = useState(sp.get("branchId") ?? user.branchId ?? "");
   const [day, setDay] = useState(sp.get("day") ?? "");
-  const { data: br } = useSWR(user.allBranches ? "/branches" : null, fetcher);
-  useEffect(() => { if (!branchId && br?.branches?.length) setBranchId(br.branches[0].id); }, [br, branchId]);
-  const key = branchId || !user.allBranches ? `/money-check?${new URLSearchParams({ ...(branchId ? { branchId } : {}), ...(day ? { day } : {}) })}` : null;
-  const { data, mutate } = useSWR(key, fetcher);
+  const { data: br } = useSWR<ApiData<typeof BranchesGet>>(user.allBranches ? "/branches" : null, fetcher);
+  useEffect(() => {
+    if (!branchId && br?.branches?.length) setBranchId(br.branches[0].id);
+  }, [br, branchId]);
+  const key =
+    branchId || !user.allBranches
+      ? `/money-check?${new URLSearchParams({ ...(branchId ? { branchId } : {}), ...(day ? { day } : {}) })}`
+      : null;
+  const { data, mutate } = useSWR<ApiData<typeof MoneyCheckGet>>(key, fetcher);
   const [counted, setCounted] = useState<Record<string, string>>({});
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
-  const [proofs, setProofs] = useState<any[] | null>(null);
+  const [proofs, setProofs] = useState<Line["proofs"] | null>(null);
   const [hist, setHist] = useState(false);
   const toast = useToast();
   const locked = data?.status === "CONFIRMED";
@@ -30,15 +57,16 @@ export default function MoneyCheckPage() {
   useEffect(() => {
     if (!data) return;
     const c: Record<string, string> = {};
-    for (const l of data.lines) c[`${l.userId}|${l.paymentTypeId}|${l.currency}`] = l.counted == null ? "" : String(l.counted);
+    for (const l of data.lines)
+      c[`${l.userId}|${l.paymentTypeId}|${l.currency}`] = l.counted == null ? "" : String(l.counted);
     setCounted(c);
     setNote(data.check?.note ?? "");
   }, [data]);
 
   const workers = useMemo(() => {
-    const m = new Map<string, { userId: string; userName: string; lines: any[] }>();
+    const m = new Map<string, { userId: string; userName: string; lines: Line[] }>();
     for (const l of data?.lines ?? []) {
-      const w = m.get(l.userId) ?? { userId: l.userId, userName: l.userName, lines: [] as any[] };
+      const w = m.get(l.userId) ?? { userId: l.userId, userName: l.userName, lines: [] as Line[] };
       w.lines.push(l);
       m.set(l.userId, w);
     }
@@ -47,7 +75,10 @@ export default function MoneyCheckPage() {
 
   const num = (k: string) => (counted[k] === "" || counted[k] == null ? null : Number(counted[k]));
   const liveTotals = useMemo(() => {
-    const t = new Map<string, any>();
+    const t = new Map<
+      string,
+      { typeName: string; currency: string; expected: number; counted: number; missing: boolean }
+    >();
     for (const l of data?.lines ?? []) {
       const k = `${l.paymentTypeId}|${l.currency}`;
       const x = t.get(k) ?? { typeName: l.typeName, currency: l.currency, expected: 0, counted: 0, missing: false };
@@ -61,62 +92,153 @@ export default function MoneyCheckPage() {
   }, [data, counted]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = async (silent = false) => {
+    if (!data) return false; // the buttons show only when the day is loaded
     setBusy(true);
     try {
-      await api("/money-check", { method: "PUT", body: { branchId: data.branch.id, day: data.day, note, lines: data.lines.map((l: any) => ({ userId: l.userId, paymentTypeId: l.paymentTypeId, currency: l.currency, counted: num(`${l.userId}|${l.paymentTypeId}|${l.currency}`) })) } });
+      await api("/money-check", {
+        method: "PUT",
+        body: {
+          branchId: data.branch.id,
+          day: data.day,
+          note,
+          lines: data.lines.map((l) => ({
+            userId: l.userId,
+            paymentTypeId: l.paymentTypeId,
+            currency: l.currency,
+            counted: num(`${l.userId}|${l.paymentTypeId}|${l.currency}`),
+          })),
+        },
+      });
       if (!silent) toast.ok("Saved. Not confirmed yet.");
       return true;
-    } catch (e: any) { toast.error(e.message); return false; } finally { setBusy(false); }
+    } catch (e) {
+      toast.error(errorText(e));
+      return false;
+    } finally {
+      setBusy(false);
+    }
   };
   const doConfirm = async () => {
-    if (!(await save(true))) return;
+    if (!data || !(await save(true))) return;
     setBusy(true);
     try {
-      const r = await api("/money-check/confirm", { body: { branchId: data.branch.id, day: data.day, note } });
+      const r = await api<ApiData<typeof MoneyCheckConfirmPost>>("/money-check/confirm", {
+        body: { branchId: data.branch.id, day: data.day, note },
+      });
       toast.ok(r.hasDiff ? "Confirmed. The difference was reported." : "Confirmed. The day is locked.");
       setConfirm(false);
       mutate();
-    } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
     <div>
-      <PageHeader title="Daily money check" sub="First check each worker's money. Then confirm the branch total. A confirmed day is locked." actions={<Button variant="secondary" icon={<History className="h-4 w-4" />} onClick={() => setHist(true)}>Past checks</Button>} />
+      <PageHeader
+        title="Daily money check"
+        sub="First check each worker's money. Then confirm the branch total. A confirmed day is locked."
+        actions={
+          <Button variant="secondary" icon={<History className="h-4 w-4" />} onClick={() => setHist(true)}>
+            Past checks
+          </Button>
+        }
+      />
       <div className="mb-4 flex flex-wrap gap-2">
         {user.allBranches && (
           <Select aria-label="Branch" className="w-64" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
-            {br?.branches?.map((b: any) => <option key={b.id} value={b.id}>{b.name}, {b.city.name}</option>)}
+            {br?.branches?.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}, {b.city.name}
+              </option>
+            ))}
           </Select>
         )}
-        <Input aria-label="Day" type="date" className="w-48" value={day || data?.day || ""} max={data?.today} onChange={(e) => setDay(e.target.value)} />
-        {data && <div className="flex items-center">{locked ? <Badge color="green"><Lock className="h-3 w-3" /> Confirmed by {data.check.confirmedBy}</Badge> : <Badge color="amber">Not confirmed</Badge>}</div>}
+        <Input
+          aria-label="Day"
+          type="date"
+          className="w-48"
+          value={day || data?.day || ""}
+          max={data?.today}
+          onChange={(e) => setDay(e.target.value)}
+        />
+        {data && (
+          <div className="flex items-center">
+            {locked ? (
+              <Badge color="green">
+                <Lock className="h-3 w-3" /> Confirmed by {data.check?.confirmedBy}
+              </Badge>
+            ) : (
+              <Badge color="amber">Not confirmed</Badge>
+            )}
+          </div>
+        )}
       </div>
-      {!data ? <Skeleton rows={6} /> : data.lines.length === 0 ? <div className="card"><Empty title="No money taken on this day" text="There is nothing to check." /></div> : (
+      {!data ? (
+        <Skeleton rows={6} />
+      ) : data.lines.length === 0 ? (
+        <div className="card">
+          <Empty title="No money taken on this day" text="There is nothing to check." />
+        </div>
+      ) : (
         <div className="grid gap-4 xl:grid-cols-[1fr_360px]">
           <div className="space-y-4">
             {workers.map((w, i) => {
-              const wTotal = w.lines.every((l: any) => num(`${l.userId}|${l.paymentTypeId}|${l.currency}`) != null);
+              const wTotal = w.lines.every((l) => num(`${l.userId}|${l.paymentTypeId}|${l.currency}`) != null);
               return (
                 <div key={w.userId} className="card">
                   <div className="flex items-center gap-2 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
-                    <span className="grid h-6 w-6 place-items-center rounded-full bg-brand-100 text-xs font-bold text-brand">{i + 1}</span>
+                    <span className="grid h-6 w-6 place-items-center rounded-full bg-brand-100 text-xs font-bold text-brand">
+                      {i + 1}
+                    </span>
                     <span className="font-semibold">{w.userName}</span>
                     {wTotal && <CheckCircle2 className="h-4 w-4 text-emerald-500" />}
                   </div>
                   <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {w.lines.map((l: any) => {
+                    {w.lines.map((l) => {
                       const k = `${l.userId}|${l.paymentTypeId}|${l.currency}`;
                       const c = num(k);
                       const diff = c == null ? null : round2(c - l.expected);
                       return (
                         <div key={k} className="grid items-center gap-2 px-4 py-3 sm:grid-cols-[1fr_150px_160px_110px]">
                           <div>
-                            <div className="font-medium">{l.typeName} <span className="text-xs text-slate-500">({l.count} payments)</span></div>
-                            {l.proofs.length > 0 && <button onClick={() => setProofs(l.proofs)} className="mt-0.5 inline-flex items-center gap-1 text-xs text-brand hover:underline"><ImageIcon className="h-3 w-3" /> {l.proofs.length} payment photos</button>}
+                            <div className="font-medium">
+                              {l.typeName} <span className="text-xs text-slate-500">({l.count} payments)</span>
+                            </div>
+                            {l.proofs.length > 0 && (
+                              <button
+                                onClick={() => setProofs(l.proofs)}
+                                className="mt-0.5 inline-flex items-center gap-1 text-xs text-brand hover:underline"
+                              >
+                                <ImageIcon className="h-3 w-3" /> {l.proofs.length} payment photos
+                              </button>
+                            )}
                           </div>
-                          <div className="text-sm"><span className="text-xs text-slate-500">Should be </span><b>{formatMoney(l.expected, l.currency)}</b></div>
-                          <Input inputMode="decimal" disabled={!canDo} value={counted[k] ?? ""} onChange={(e) => setCounted({ ...counted, [k]: e.target.value })} placeholder={l.kind === "CASH" ? "Counted cash" : "Checked amount"} />
-                          <div className={clsx("text-right text-sm font-semibold", diff == null ? "text-slate-400" : diff === 0 ? "text-emerald-600" : "text-red-600")}>{diff == null ? "—" : diff === 0 ? "OK" : `${diff > 0 ? "+" : ""}${formatMoney(diff, l.currency)}`}</div>
+                          <div className="text-sm">
+                            <span className="text-xs text-slate-500">Should be </span>
+                            <b>{formatMoney(l.expected, l.currency)}</b>
+                          </div>
+                          <Input
+                            inputMode="decimal"
+                            disabled={!canDo}
+                            value={counted[k] ?? ""}
+                            onChange={(e) => setCounted({ ...counted, [k]: e.target.value })}
+                            placeholder={l.kind === "CASH" ? "Counted cash" : "Checked amount"}
+                          />
+                          <div
+                            className={clsx(
+                              "text-right text-sm font-semibold",
+                              diff == null ? "text-slate-400" : diff === 0 ? "text-emerald-600" : "text-red-600",
+                            )}
+                          >
+                            {diff == null
+                              ? "—"
+                              : diff === 0
+                                ? "OK"
+                                : `${diff > 0 ? "+" : ""}${formatMoney(diff, l.currency)}`}
+                          </div>
                         </div>
                       );
                     })}
@@ -132,11 +254,33 @@ export default function MoneyCheckPage() {
                 {liveTotals.map((t) => {
                   const diff = round2(t.counted - t.expected);
                   return (
-                    <div key={t.typeName + t.currency} className="rounded-lg bg-slate-50 p-2.5 text-sm dark:bg-slate-800/60">
-                      <div className="flex justify-between font-medium"><span>{t.typeName}</span><span>{t.currency}</span></div>
-                      <div className="flex justify-between text-xs text-slate-500"><span>Should be</span><span>{formatMoney(t.expected, t.currency)}</span></div>
-                      <div className="flex justify-between text-xs text-slate-500"><span>Counted</span><span>{t.missing ? "not finished" : formatMoney(t.counted, t.currency)}</span></div>
-                      {!t.missing && <div className={clsx("flex justify-between text-xs font-semibold", diff === 0 ? "text-emerald-600" : "text-red-600")}><span>Difference</span><span>{diff === 0 ? "None" : formatMoney(diff, t.currency)}</span></div>}
+                    <div
+                      key={t.typeName + t.currency}
+                      className="rounded-lg bg-slate-50 p-2.5 text-sm dark:bg-slate-800/60"
+                    >
+                      <div className="flex justify-between font-medium">
+                        <span>{t.typeName}</span>
+                        <span>{t.currency}</span>
+                      </div>
+                      <div className="flex justify-between text-xs text-slate-500">
+                        <span>Should be</span>
+                        <span>{formatMoney(t.expected, t.currency)}</span>
+                      </div>
+                      <div className="flex justify-between text-xs text-slate-500">
+                        <span>Counted</span>
+                        <span>{t.missing ? "not finished" : formatMoney(t.counted, t.currency)}</span>
+                      </div>
+                      {!t.missing && (
+                        <div
+                          className={clsx(
+                            "flex justify-between text-xs font-semibold",
+                            diff === 0 ? "text-emerald-600" : "text-red-600",
+                          )}
+                        >
+                          <span>Difference</span>
+                          <span>{diff === 0 ? "None" : formatMoney(diff, t.currency)}</span>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -144,48 +288,125 @@ export default function MoneyCheckPage() {
               {data.loyalty?.length > 0 && (
                 <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 p-2.5 text-sm dark:border-emerald-900 dark:bg-emerald-950/40">
                   <div className="font-medium">Loyalty discounts this day</div>
-                  {data.loyalty.map((x: any) => <div key={x.currency} className="flex justify-between text-xs"><span>{x.count} shipment{x.count === 1 ? "" : "s"}</span><span>− {formatMoney(x.amount, x.currency)}</span></div>)}
-                  <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">Only for your information. These customers pay less, so this money is not in the totals.</div>
+                  {data.loyalty.map((x) => (
+                    <div key={x.currency} className="flex justify-between text-xs">
+                      <span>
+                        {x.count} shipment{x.count === 1 ? "" : "s"}
+                      </span>
+                      <span>− {formatMoney(x.amount, x.currency)}</span>
+                    </div>
+                  ))}
+                  <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                    Only for your information. These customers pay less, so this money is not in the totals.
+                  </div>
                 </div>
               )}
-              <Field label="Note" className="mt-3"><Textarea rows={2} value={note} disabled={!canDo} onChange={(e) => setNote(e.target.value)} placeholder="Explain any difference" /></Field>
-              {data.late.length > 0 && <Alert kind="warn" className="mt-3">{data.late.length} payment(s) came after this day was confirmed. They are not in this check.</Alert>}
+              <Field label="Note" className="mt-3">
+                <Textarea
+                  rows={2}
+                  value={note}
+                  disabled={!canDo}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="Explain any difference"
+                />
+              </Field>
+              {data.late.length > 0 && (
+                <Alert kind="warn" className="mt-3">
+                  {data.late.length} payment(s) came after this day was confirmed. They are not in this check.
+                </Alert>
+              )}
               {canDo && (
                 <div className="mt-4 grid gap-2">
-                  <Button variant="secondary" loading={busy} onClick={() => save()}>Save (not confirmed)</Button>
-                  <Button loading={busy} onClick={() => setConfirm(true)} disabled={liveTotals.some((t) => t.missing)}>Confirm branch total</Button>
-                  {liveTotals.some((t) => t.missing) && <p className="text-center text-xs text-slate-500">Check every worker first.</p>}
+                  <Button variant="secondary" loading={busy} onClick={() => save()}>
+                    Save (not confirmed)
+                  </Button>
+                  <Button loading={busy} onClick={() => setConfirm(true)} disabled={liveTotals.some((t) => t.missing)}>
+                    Confirm branch total
+                  </Button>
+                  {liveTotals.some((t) => t.missing) && (
+                    <p className="text-center text-xs text-slate-500">Check every worker first.</p>
+                  )}
                 </div>
               )}
-              {locked && <Alert kind="ok" className="mt-3">This day is locked. Nobody can change it.</Alert>}
+              {locked && (
+                <Alert kind="ok" className="mt-3">
+                  This day is locked. Nobody can change it.
+                </Alert>
+              )}
             </div>
           </aside>
         </div>
       )}
-      <Confirm open={confirm} title="Confirm and lock this day?" text="After this, nobody can change the money for this day. If there is a difference, it will be reported." yes="Yes, confirm" loading={busy} onNo={() => setConfirm(false)} onYes={doConfirm} />
+      <Confirm
+        open={confirm}
+        title="Confirm and lock this day?"
+        text="After this, nobody can change the money for this day. If there is a difference, it will be reported."
+        yes="Yes, confirm"
+        loading={busy}
+        onNo={() => setConfirm(false)}
+        onYes={doConfirm}
+      />
       <Modal open={!!proofs} onClose={() => setProofs(null)} title="Payment photos" wide>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {proofs?.map((p) => (
-            <a key={p.url} href={p.url} target="_blank" rel="noreferrer" className="block rounded-lg border border-slate-200 p-1 dark:border-slate-700">
+            <a
+              key={p.url}
+              href={p.url}
+              target="_blank"
+              rel="noreferrer"
+              className="block rounded-lg border border-slate-200 p-1 dark:border-slate-700"
+            >
               <img src={p.url} alt="" className="h-40 w-full rounded object-cover" />
-              <div className="mt-1 flex justify-between px-1 text-xs"><span className="font-mono">{p.code}</span><span>{p.amount}</span></div>
+              <div className="mt-1 flex justify-between px-1 text-xs">
+                <span className="font-mono">{p.code}</span>
+                <span>{p.amount}</span>
+              </div>
             </a>
           ))}
         </div>
       </Modal>
-      {hist && <PastChecks branchId={user.allBranches ? "" : branchId} onClose={() => setHist(false)} onPick={(b, d) => { setBranchId(b); setDay(d); setHist(false); }} />}
+      {hist && (
+        <PastChecks
+          branchId={user.allBranches ? "" : branchId}
+          onClose={() => setHist(false)}
+          onPick={(b, d) => {
+            setBranchId(b);
+            setDay(d);
+            setHist(false);
+          }}
+        />
+      )}
     </div>
   );
 }
 
-function PastChecks({ branchId, onClose, onPick }: { branchId: string; onClose: () => void; onPick: (b: string, d: string) => void }) {
-  const { data } = useSWR(`/money-check/history${branchId ? `?branchId=${branchId}` : ""}`, fetcher);
+function PastChecks({
+  branchId,
+  onClose,
+  onPick,
+}: {
+  branchId: string;
+  onClose: () => void;
+  onPick: (b: string, d: string) => void;
+}) {
+  const { data } = useSWR<ApiData<typeof MoneyCheckHistoryGet>>(
+    `/money-check/history${branchId ? `?branchId=${branchId}` : ""}`,
+    fetcher,
+  );
   return (
     <Modal open onClose={onClose} title="Past money checks" wide>
-      {!data ? <Skeleton /> : data.checks.length === 0 ? <p className="text-sm text-slate-500">No checks yet.</p> : (
+      {!data ? (
+        <Skeleton />
+      ) : data.checks.length === 0 ? (
+        <p className="text-sm text-slate-500">No checks yet.</p>
+      ) : (
         <div className="divide-y divide-slate-100 dark:divide-slate-800">
-          {data.checks.map((c: any) => (
-            <button key={c.id} onClick={() => onPick(c.branchId, c.dayKey)} className="flex w-full items-center gap-3 py-2 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800/50">
+          {data.checks.map((c) => (
+            <button
+              key={c.id}
+              onClick={() => onPick(c.branchId, c.dayKey)}
+              className="flex w-full items-center gap-3 py-2 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800/50"
+            >
               <span className="w-28 font-medium">{c.dayKey}</span>
               <span className="flex-1">{c.branchName}</span>
               {c.status === "CONFIRMED" ? <Badge color="green">Confirmed</Badge> : <Badge color="amber">Open</Badge>}

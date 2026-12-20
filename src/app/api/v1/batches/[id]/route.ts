@@ -12,20 +12,63 @@ import { driverNames } from "@/modules/drivers/service";
 export const GET = route({ perm: ["batches.view", "batches.manage"], feature: "batches" }, async ({ user, params }) => {
   const { batch, toCity, isOrigin } = await loadBatch(params.id, user);
   const shipments = await db.shipment.findMany({
-    where: { batchId: batch.id, ...(isOrigin ? {} : { destBranchId: user.allBranches ? undefined : user.branchId ?? "__none__" }) },
+    where: {
+      batchId: batch.id,
+      ...(isOrigin ? {} : { destBranchId: user.allBranches ? undefined : (user.branchId ?? "__none__") }),
+    },
     orderBy: { code: "asc" },
-    select: { id: true, code: true, status: true, destBranch: { select: { id: true, name: true } }, receiverName: true, receiver: { select: { name: true } }, boxes: { select: { number: true, description: true, weightKg: true, airportOutAt: true, airportInAt: true, branchInAt: true }, orderBy: { number: "asc" } } },
+    select: {
+      id: true,
+      code: true,
+      status: true,
+      destBranch: { select: { id: true, name: true } },
+      receiverName: true,
+      receiver: { select: { name: true } },
+      boxes: {
+        select: {
+          number: true,
+          description: true,
+          weightKg: true,
+          airportOutAt: true,
+          airportInAt: true,
+          branchInAt: true,
+        },
+        orderBy: { number: "asc" },
+      },
+    },
   });
-  const available = isOrigin && batch.status === "AT_BRANCH"
-    ? await db.shipment.findMany({ where: { originBranchId: batch.branchId, toCityId: batch.toCityId, status: "SAVED", batchId: null }, orderBy: { createdAt: "asc" }, select: { id: true, code: true, createdAt: true, destBranch: { select: { name: true } }, _count: { select: { boxes: true } } } })
-    : [];
+  const available =
+    isOrigin && batch.status === "AT_BRANCH"
+      ? await db.shipment.findMany({
+          where: { originBranchId: batch.branchId, toCityId: batch.toCityId, status: "SAVED", batchId: null },
+          orderBy: { createdAt: "asc" },
+          select: {
+            id: true,
+            code: true,
+            createdAt: true,
+            destBranch: { select: { name: true } },
+            _count: { select: { boxes: true } },
+          },
+        })
+      : [];
   const by = await db.user.findUnique({ where: { id: batch.createdById }, select: { name: true } });
   const names = await driverNames([batch.driverOutId, batch.driverInId]);
   // The airline cost is money for managers of the sending branch and the owner (reports), not for counter workers.
   const canSeeCost = (isOrigin && can(user, "batches.manage")) || can(user, "reports.view");
   return {
-    batch: { ...batch, airlineCost: batch.airlineCost == null || !canSeeCost ? null : toNum(batch.airlineCost), costCurrency: canSeeCost ? batch.costCurrency : null, toCity, createdByName: by?.name, driverOutName: batch.driverOutId ? names[batch.driverOutId] ?? null : null, driverInName: batch.driverInId ? names[batch.driverInId] ?? null : null },
-    shipments: shipments.map((s) => ({ ...itemNames(s), boxes: s.boxes.map((b) => ({ ...b, weightKg: b.weightKg == null ? null : toNum(b.weightKg) })) })),
+    batch: {
+      ...batch,
+      airlineCost: batch.airlineCost == null || !canSeeCost ? null : toNum(batch.airlineCost),
+      costCurrency: canSeeCost ? batch.costCurrency : null,
+      toCity,
+      createdByName: by?.name,
+      driverOutName: batch.driverOutId ? (names[batch.driverOutId] ?? null) : null,
+      driverInName: batch.driverInId ? (names[batch.driverInId] ?? null) : null,
+    },
+    shipments: shipments.map((s) => ({
+      ...itemNames(s),
+      boxes: s.boxes.map((b) => ({ ...b, weightKg: b.weightKg == null ? null : toNum(b.weightKg) })),
+    })),
     available,
     isOrigin,
     canManage: isOrigin && can(user, "batches.manage"),
@@ -45,9 +88,28 @@ export const PATCH = route({ perm: "batches.manage", feature: "batches" }, async
   const d = await body(req, Schema);
   const { batch, isOrigin } = await loadBatch(params.id, user);
   if (!isOrigin) fail(403, "Only the sending branch can change this batch.");
-  if (d.flightNumber !== undefined && batch.status !== "AT_BRANCH" && batch.status !== "AT_AIRPORT" && d.flightNumber.toUpperCase() !== batch.flightNumber) fail(400, "The flight number cannot change after the plane left.");
-  const b = await db.batch.update({ where: { id: batch.id }, data: { ...d, flightNumber: d.flightNumber?.toUpperCase() } });
+  if (
+    d.flightNumber !== undefined &&
+    batch.status !== "AT_BRANCH" &&
+    batch.status !== "AT_AIRPORT" &&
+    d.flightNumber.toUpperCase() !== batch.flightNumber
+  )
+    fail(400, "The flight number cannot change after the plane left.");
+  const b = await db.batch.update({
+    where: { id: batch.id },
+    data: { ...d, flightNumber: d.flightNumber?.toUpperCase() },
+  });
   const df = diff(batch as never, b as never);
-  if (df.changed) await logActivity({ user, action: "batch.update", entity: "batch", entityId: b.id, summary: `Changed batch ${b.code}: ${Object.keys(df.after).join(", ")}`, before: df.before, after: df.after, branchId: b.branchId });
+  if (df.changed)
+    await logActivity({
+      user,
+      action: "batch.update",
+      entity: "batch",
+      entityId: b.id,
+      summary: `Changed batch ${b.code}: ${Object.keys(df.after).join(", ")}`,
+      before: df.before,
+      after: df.after,
+      branchId: b.branchId,
+    });
   return { ok: true };
 });

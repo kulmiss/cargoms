@@ -4,7 +4,11 @@
 import http from "http";
 
 export type Mode = "ok" | "fail" | "badphone" | "down";
-export const fake = { mode: "ok" as Mode, calls: [] as { to: string; body: string; from?: string; account?: string; auth?: string }[], telegram: [] as { chat: string; text: string }[] };
+export const fake = {
+  mode: "ok" as Mode,
+  calls: [] as { to: string; body: string; from?: string; account?: string; auth?: string }[],
+  telegram: [] as { chat: string; text: string }[],
+};
 let server: http.Server | null = null;
 
 export function startFakeTwilio(port = 4010) {
@@ -25,12 +29,24 @@ export function startFakeTwilio(port = 4010) {
         // account = the Account SID in the address; auth = "SID:token" the app used (to check Settings keys).
         const account = req.url?.match(/\/Accounts\/([^/]+)\//)?.[1];
         const auth = Buffer.from((req.headers.authorization ?? "").replace(/^Basic /, ""), "base64").toString();
-        fake.calls.push({ to: p.get("To") ?? "", body: p.get("Body") ?? "", from: p.get("From") ?? p.get("MessagingServiceSid") ?? "", account, auth });
+        fake.calls.push({
+          to: p.get("To") ?? "",
+          body: p.get("Body") ?? "",
+          from: p.get("From") ?? p.get("MessagingServiceSid") ?? "",
+          account,
+          auth,
+        });
         if (fake.mode === "down") return req.socket.destroy();
         res.setHeader("content-type", "application/json");
-        if (fake.mode === "fail") return res.writeHead(500).end(JSON.stringify({ message: "Server error", code: 20500 }));
-        if (fake.mode === "badphone") return res.writeHead(400).end(JSON.stringify({ message: "The 'To' number is not a valid phone number.", code: 21211 }));
-        res.writeHead(201).end(JSON.stringify({ sid: "SM" + Math.random().toString(16).slice(2), status: "queued", price: null }));
+        if (fake.mode === "fail")
+          return res.writeHead(500).end(JSON.stringify({ message: "Server error", code: 20500 }));
+        if (fake.mode === "badphone")
+          return res
+            .writeHead(400)
+            .end(JSON.stringify({ message: "The 'To' number is not a valid phone number.", code: 21211 }));
+        res
+          .writeHead(201)
+          .end(JSON.stringify({ sid: "SM" + Math.random().toString(16).slice(2), status: "queued", price: null }));
       });
     });
     server.listen(port, process.env.FAKE_TWILIO_HOST ?? "127.0.0.1", () => resolve());

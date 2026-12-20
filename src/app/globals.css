@@ -21,7 +21,9 @@ html {
   -webkit-tap-highlight-color: transparent;
 }
 /* Dark mode: date pickers, tick boxes and lists from the browser are dark too. */
-html.dark { color-scheme: dark; }
+html.dark {
+  color-scheme: dark;
+}
 
 /* Hide every scroll bar in the app. Scrolling with the mouse wheel,
    touch and keyboard still works. */
@@ -60,45 +62,110 @@ html:has(#staff-look) {
 /* Dark mode: the gray used for small text must be lighter, or it is hard to read on dark panels. */
 /* Dark mode: brand-colored text (links, item codes, open tabs) is made lighter,
    so it is easy to read on dark panels. Buttons with a brand background are not changed. */
-html.dark .text-brand { color: color-mix(in srgb, var(--brand) 55%, white); }
+html.dark .text-brand {
+  color: color-mix(in srgb, var(--brand) 55%, white);
+}
 html.dark:has(#staff-look) {
   --color-slate-500: #9ca3af;
 }
-html:has(#staff-look) body { @apply bg-slate-100 dark:bg-slate-950; }
+html:has(#staff-look) body {
+  @apply bg-slate-100 dark:bg-slate-950;
+}
 
 /* Small helpers used across the app */
 @layer components {
-  .card { @apply rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900 dark:shadow-none; }
+  .card {
+    @apply rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900 dark:shadow-none;
+  }
   .input {
     @apply h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm outline-none transition
       placeholder:text-slate-400 focus:border-brand focus:ring-2 focus:ring-brand/20
       disabled:bg-slate-100 disabled:text-slate-500
       dark:border-slate-700 dark:bg-slate-800/70 dark:disabled:bg-slate-800 dark:disabled:text-slate-500;
   }
-  .label { @apply mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400; }
-  .th { @apply whitespace-nowrap px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400; }
-  .td { @apply px-3 py-2.5 text-sm; }
+  .label {
+    @apply mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400;
+  }
+  .th {
+    @apply whitespace-nowrap px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400;
+  }
+  .td {
+    @apply px-3 py-2.5 text-sm;
+  }
   /* Soft colored boxes, used by number cards (like Fleetbase). */
-  .tint-blue { @apply border-blue-100 bg-blue-50 dark:border-blue-900/50 dark:bg-blue-950/40; }
-  .tint-green { @apply border-emerald-100 bg-emerald-50 dark:border-emerald-900/50 dark:bg-emerald-950/40; }
-  .tint-purple { @apply border-violet-100 bg-violet-50 dark:border-violet-900/50 dark:bg-violet-950/40; }
-  .tint-amber { @apply border-amber-100 bg-amber-50 dark:border-amber-900/50 dark:bg-amber-950/30; }
-  .tint-red { @apply border-red-100 bg-red-50 dark:border-red-900/50 dark:bg-red-950/40; }
-  .tint-gray { @apply border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900; }
-  .kbd { @apply rounded border border-slate-300 bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300; }
+  .tint-blue {
+    @apply border-blue-100 bg-blue-50 dark:border-blue-900/50 dark:bg-blue-950/40;
+  }
+  .tint-green {
+    @apply border-emerald-100 bg-emerald-50 dark:border-emerald-900/50 dark:bg-emerald-950/40;
+  }
+  .tint-purple {
+    @apply border-violet-100 bg-violet-50 dark:border-violet-900/50 dark:bg-violet-950/40;
+  }
+  .tint-amber {
+    @apply border-amber-100 bg-amber-50 dark:border-amber-900/50 dark:bg-amber-950/30;
+  }
+  .tint-red {
+    @apply border-red-100 bg-red-50 dark:border-red-900/50 dark:bg-red-950/40;
+  }
+  .tint-gray {
+    @apply border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900;
+  }
+  .kbd {
+    @apply rounded border border-slate-300 bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300;
+  }
 }
 
 /* Printing: only the print area shows */
 @media print {
-  body * { visibility: hidden; }
-  .print-area, .print-area * { visibility: visible; }
-  .print-area { position: absolute; inset: 0; }
-  .no-print { display: none !important; }
+  body * {
+    visibility: hidden;
+  }
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
+  .print-area {
+    position: absolute;
+    inset: 0;
+  }
+  .no-print {
+    display: none !important;
+  }
 }
 
-@keyframes slide-in { from { transform: translateX(100%); } to { transform: translateX(0); } }
-@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes pop-in { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
-.animate-slide-in { animation: slide-in .18s ease-out; }
-.animate-fade-in { animation: fade-in .15s ease-out; }
-.animate-pop-in { animation: pop-in .15s ease-out; }
+@keyframes slide-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.animate-slide-in {
+  animation: slide-in 0.18s ease-out;
+}
+.animate-fade-in {
+  animation: fade-in 0.15s ease-out;
+}
+.animate-pop-in {
+  animation: pop-in 0.15s ease-out;
+}

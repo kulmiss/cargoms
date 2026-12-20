@@ -5,7 +5,18 @@ import { dayKey } from "@/lib/dates";
 import { round2, toNum } from "@/lib/money";
 import { localDayStart } from "@/modules/reports/service";
 
-export type Line = { userId: string; userName: string; paymentTypeId: string; typeName: string; kind: string; currency: string; expected: number; count: number; counted: number | null; proofs: { url: string; code: string; amount: number }[] };
+export type Line = {
+  userId: string;
+  userName: string;
+  paymentTypeId: string;
+  typeName: string;
+  kind: string;
+  currency: string;
+  expected: number;
+  count: number;
+  counted: number | null;
+  proofs: { url: string; code: string; amount: number }[];
+};
 
 export async function resolveBranch(user: CurrentUser, branchId?: string | null) {
   const id = user.allBranches ? branchId || user.branchId : user.branchId;
@@ -18,39 +29,86 @@ export async function resolveBranch(user: CurrentUser, branchId?: string | null)
 /** What the branch should have for one day: per worker, per payment type, per money type. */
 export async function buildDay(branchId: string, day: string) {
   const [payments, check] = await Promise.all([
-    db.payment.findMany({ where: { branchId, dayKey: day }, include: { paymentType: true, shipment: { select: { code: true } } }, orderBy: { at: "asc" } }),
+    db.payment.findMany({
+      where: { branchId, dayKey: day },
+      include: { paymentType: true, shipment: { select: { code: true } } },
+      orderBy: { at: "asc" },
+    }),
     db.moneyCheck.findUnique({ where: { branchId_dayKey: { branchId, dayKey: day } } }),
   ]);
-  const saved = new Map<string, number | null>(((check?.lines as Line[] | undefined) ?? []).map((l) => [`${l.userId}|${l.paymentTypeId}|${l.currency}`, l.counted]));
+  const saved = new Map<string, number | null>(
+    ((check?.lines as Line[] | undefined) ?? []).map((l) => [
+      `${l.userId}|${l.paymentTypeId}|${l.currency}`,
+      l.counted,
+    ]),
+  );
   const confirmedAt = check?.status === "CONFIRMED" ? check.confirmedAt : null;
+  const confirmedIds =
+    check?.status === "CONFIRMED" && Array.isArray(check.paymentIds) ? new Set(check.paymentIds as string[]) : null;
   const map = new Map<string, Line>();
   const late: typeof payments = [];
   for (const p of payments) {
-    if (confirmedAt && p.at > confirmedAt) {
+    // After the day is confirmed, a payment that is not in the confirmed numbers is "late". Before, only the
+    // time was compared, so a payment saved in the same moment as the confirm was in neither list (lost).
+    if (confirmedIds ? !confirmedIds.has(p.id) : confirmedAt && p.at > confirmedAt) {
       late.push(p);
       continue;
     }
     const k = `${p.userId}|${p.paymentTypeId}|${p.currency}`;
-    const l = map.get(k) ?? { userId: p.userId, userName: p.userName, paymentTypeId: p.paymentTypeId, typeName: p.paymentType.name, kind: p.paymentType.kind, currency: p.currency, expected: 0, count: 0, counted: saved.get(k) ?? null, proofs: [] };
+    const l = map.get(k) ?? {
+      userId: p.userId,
+      userName: p.userName,
+      paymentTypeId: p.paymentTypeId,
+      typeName: p.paymentType.name,
+      kind: p.paymentType.kind,
+      currency: p.currency,
+      expected: 0,
+      count: 0,
+      counted: saved.get(k) ?? null,
+      proofs: [],
+    };
     l.expected = round2(l.expected + toNum(p.amount));
     l.count++;
     if (p.proofUrl) l.proofs.push({ url: p.proofUrl, code: p.shipment.code, amount: toNum(p.amount) });
     map.set(k, l);
   }
   // A confirmed day shows exactly what was confirmed.
-  const lines = check?.status === "CONFIRMED" ? (check.lines as Line[]) : [...map.values()].sort((a, b) => a.userName.localeCompare(b.userName) || a.kind.localeCompare(b.kind));
+  const lines =
+    check?.status === "CONFIRMED"
+      ? (check.lines as Line[])
+      : [...map.values()].sort((a, b) => a.userName.localeCompare(b.userName) || a.kind.localeCompare(b.kind));
   return {
     check,
     lines,
-    late: late.map((p) => ({ id: p.id, code: p.shipment.code, amount: toNum(p.amount), currency: p.currency, type: p.paymentType.name, userName: p.userName, at: p.at })),
+    /** The payments counted in the lines (saved with the confirm). */
+    paymentIds: payments.filter((p) => !late.includes(p)).map((p) => p.id),
+    late: late.map((p) => ({
+      id: p.id,
+      code: p.shipment.code,
+      amount: toNum(p.amount),
+      currency: p.currency,
+      type: p.paymentType.name,
+      userName: p.userName,
+      at: p.at,
+    })),
   };
 }
 
 export function totals(lines: Line[]) {
-  const t = new Map<string, { typeName: string; kind: string; currency: string; expected: number; counted: number; diff: number }>();
+  const t = new Map<
+    string,
+    { typeName: string; kind: string; currency: string; expected: number; counted: number; diff: number }
+  >();
   for (const l of lines) {
     const k = `${l.paymentTypeId}|${l.currency}`;
-    const x = t.get(k) ?? { typeName: l.typeName, kind: l.kind, currency: l.currency, expected: 0, counted: 0, diff: 0 };
+    const x = t.get(k) ?? {
+      typeName: l.typeName,
+      kind: l.kind,
+      currency: l.currency,
+      expected: 0,
+      counted: 0,
+      diff: 0,
+    };
     x.expected = round2(x.expected + l.expected);
     x.counted = round2(x.counted + (l.counted ?? 0));
     x.diff = round2(x.counted - x.expected);
@@ -64,11 +122,20 @@ export async function loyaltyOnDay(branchId: string, day: string, tz: string) {
   const start = localDayStart(day, tz);
   const rows = await db.shipment.groupBy({
     by: ["currency"],
-    where: { originBranchId: branchId, createdAt: { gte: start, lt: new Date(start.getTime() + 864e5) }, loyaltyUsed: true, status: { not: "CANCELLED" } },
+    where: {
+      originBranchId: branchId,
+      createdAt: { gte: start, lt: new Date(start.getTime() + 864e5) },
+      loyaltyUsed: true,
+      status: { not: "CANCELLED" },
+    },
     _sum: { loyaltyDiscount: true },
     _count: { _all: true },
   });
-  return rows.map((r) => ({ currency: r.currency, count: r._count._all, amount: round2(toNum(r._sum.loyaltyDiscount)) }));
+  return rows.map((r) => ({
+    currency: r.currency,
+    count: r._count._all,
+    amount: round2(toNum(r._sum.loyaltyDiscount)),
+  }));
 }
 
 export function today(tz: string) {
@@ -78,7 +145,8 @@ export function today(tz: string) {
 /** A real day (YYYY-MM-DD) that is today or before. A day that has not come yet cannot be counted or locked. */
 export function checkDay(day: string, tz: string) {
   const d = new Date(day + "T00:00:00Z");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== day) fail(400, "Bad date. Please use a real day, like 2026-12-15.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== day)
+    fail(400, "Bad date. Please use a real day, like 2026-12-15.");
   if (day > today(tz)) fail(400, "This day has not come yet. You can only check today or a day before.");
   return day;
 }

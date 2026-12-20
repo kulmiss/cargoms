@@ -12,6 +12,13 @@ export const POST = route({ perm: "users.logoutAll" }, async ({ user, params }) 
   checkTarget(user, u!.role);
   const r = await db.session.deleteMany({ where: { userId: u!.id } });
   forgetSessions(u!.id);
-  await logActivity({ user, action: "user.logout_all", entity: "user", entityId: u!.id, summary: `Logged ${u!.name} out of all devices (${r.count})`, branchId: u!.branchId });
+  await logActivity({
+    user,
+    action: "user.logout_all",
+    entity: "user",
+    entityId: u!.id,
+    summary: `Logged ${u!.name} out of all devices (${r.count})`,
+    branchId: u!.branchId,
+  });
   return { ok: true, count: r.count };
 });

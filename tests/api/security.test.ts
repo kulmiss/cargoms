@@ -1,27 +1,44 @@
 // Part A.8: security basics (OWASP top ones). We test, we do not guess.
 import { describe, it, expect } from "vitest";
 import { BASE, call, login, PHONES, mustSave, saveItem } from "./helpers";
+import type { PaymentType } from "./types";
 
 // A tiny real PNG (1x1 pixel)
-const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
 
 async function upload(token: string | null, folder: string, data: Buffer | string, type: string, name = "x.png") {
   const form = new FormData();
   form.set("file", new Blob([typeof data === "string" ? data : new Uint8Array(data)], { type }), name);
-  const res = await fetch(`${BASE}/api/v1/uploads?folder=${folder}`, { method: "POST", body: form, headers: token ? { authorization: `Bearer ${token}` } : {} });
+  const res = await fetch(`${BASE}/api/v1/uploads?folder=${folder}`, {
+    method: "POST",
+    body: form,
+    headers: token ? { authorization: `Bearer ${token}` } : {},
+  });
   return { status: res.status, data: await res.json().catch(() => ({})) };
 }
 
 async function cookieLogin(phone: string) {
-  const res = await fetch(`${BASE}/api/v1/auth/login`, { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": "10.200.0.1" }, body: JSON.stringify({ phone, password: "demo1234" }) });
+  const res = await fetch(`${BASE}/api/v1/auth/login`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-forwarded-for": "10.200.0.1" },
+    body: JSON.stringify({ phone, password: "demo1234" }),
+  });
   return (res.headers.get("set-cookie") ?? "").split(";")[0];
 }
 
 describe("SQL injection", () => {
   it("search boxes treat SQL as plain text", async () => {
     const o = await login(PHONES.owner);
-    for (const q of ["' OR 1=1 --", "'; DROP TABLE \"Shipment\"; --", "\" OR \"\"=\"", "1) UNION SELECT * FROM \"User\" --"]) {
-      for (const path of [`/shipments?q=${encodeURIComponent(q)}`, `/search?q=${encodeURIComponent(q)}`, `/customers?q=${encodeURIComponent(q)}`, `/pickup?q=${encodeURIComponent(q)}`]) {
+    for (const q of ["' OR 1=1 --", '\'; DROP TABLE "Shipment"; --', '" OR ""="', '1) UNION SELECT * FROM "User" --']) {
+      for (const path of [
+        `/shipments?q=${encodeURIComponent(q)}`,
+        `/search?q=${encodeURIComponent(q)}`,
+        `/customers?q=${encodeURIComponent(q)}`,
+        `/pickup?q=${encodeURIComponent(q)}`,
+      ]) {
         const r = await call(o, "GET", path);
         expect(r.status, path).toBe(200);
         expect(JSON.stringify(r.data)).not.toContain("passwordHash");
@@ -32,7 +49,12 @@ describe("SQL injection", () => {
 
   it("strange values in filters do not crash (500)", async () => {
     const o = await login(PHONES.owner);
-    for (const path of ["/shipments?status=HACK", "/shipments?from=not-a-date", "/shipments?page=-1&take=abc", "/reports/money?from=';--"]) {
+    for (const path of [
+      "/shipments?status=HACK",
+      "/shipments?from=not-a-date",
+      "/shipments?page=-1&take=abc",
+      "/reports/money?from=';--",
+    ]) {
       const r = await call(o, "GET", path);
       expect(r.status, path).toBeLessThan(500);
     }
@@ -65,18 +87,30 @@ describe("CSRF", () => {
   it("a request from another website with the login cookie is refused", async () => {
     const cookie = await cookieLogin(PHONES.boleManager);
     expect(cookie).toContain("cms_session=");
-    const res = await fetch(`${BASE}/api/v1/me/prefs`, { method: "PATCH", headers: { cookie, origin: "https://evil.example", "content-type": "application/json" }, body: JSON.stringify({ menu: "x" }) });
+    const res = await fetch(`${BASE}/api/v1/me/prefs`, {
+      method: "PATCH",
+      headers: { cookie, origin: "https://evil.example", "content-type": "application/json" },
+      body: JSON.stringify({ menu: "x" }),
+    });
     expect(res.status).toBe(403);
   });
 
   it("the same request from our own site works", async () => {
     const cookie = await cookieLogin(PHONES.boleManager);
-    const res = await fetch(`${BASE}/api/v1/me/prefs`, { method: "PATCH", headers: { cookie, origin: BASE, "content-type": "application/json" }, body: JSON.stringify({}) });
+    const res = await fetch(`${BASE}/api/v1/me/prefs`, {
+      method: "PATCH",
+      headers: { cookie, origin: BASE, "content-type": "application/json" },
+      body: JSON.stringify({}),
+    });
     expect(res.status).toBeLessThan(400);
   });
 
   it("the login cookie is HttpOnly and SameSite", async () => {
-    const res = await fetch(`${BASE}/api/v1/auth/login`, { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": "10.200.0.2" }, body: JSON.stringify({ phone: PHONES.boleCounter, password: "demo1234" }) });
+    const res = await fetch(`${BASE}/api/v1/auth/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-forwarded-for": "10.200.0.2" },
+      body: JSON.stringify({ phone: PHONES.boleCounter, password: "demo1234" }),
+    });
     const sc = res.headers.get("set-cookie") ?? "";
     expect(sc).toMatch(/HttpOnly/i);
     expect(sc).toMatch(/SameSite=lax/i);
@@ -106,7 +140,17 @@ describe("file uploads", () => {
 
   it("SVG (can hold scripts) and other types are refused for workers", async () => {
     const c = await login(PHONES.boleCounter);
-    expect((await upload(c, "proof", `<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`, "image/svg+xml", "a.svg")).status).toBe(400);
+    expect(
+      (
+        await upload(
+          c,
+          "proof",
+          `<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`,
+          "image/svg+xml",
+          "a.svg",
+        )
+      ).status,
+    ).toBe(400);
     expect((await upload(c, "proof", "hello", "text/html", "a.html")).status).toBe(400);
   });
 
@@ -124,10 +168,15 @@ describe("file uploads", () => {
 
   it("files cannot be read outside the upload folder (path traversal)", async () => {
     const c = await login(PHONES.boleCounter);
-    for (const p of ["../../package.json", "..%2F..%2Fpackage.json", "%2e%2e/%2e%2e/.env", "branding/../../package.json"]) {
+    for (const p of [
+      "../../package.json",
+      "..%2F..%2Fpackage.json",
+      "%2e%2e/%2e%2e/.env",
+      "branding/../../package.json",
+    ]) {
       const res = await fetch(`${BASE}/api/v1/files/${p}`, { headers: { authorization: `Bearer ${c}` } });
       const txt = await res.text();
-      expect(txt).not.toContain("\"dependencies\"");
+      expect(txt).not.toContain('"dependencies"');
       expect(txt).not.toContain("DATABASE_URL");
     }
   });
@@ -135,15 +184,23 @@ describe("file uploads", () => {
   it("a payment proof link must be one of our uploaded files", async () => {
     const c = await login(PHONES.boleCounter);
     const types = (await call(c, "GET", "/shipments/form-data")).data.paymentTypes;
-    const telebirr = types.find((t: any) => t.name === "telebirr");
-    const r = await saveItem(c, { extra: { payment: { paymentTypeId: telebirr.id, proofUrl: "javascript:alert(1)" } } });
+    const telebirr = types.find((t: PaymentType) => t.name === "telebirr");
+    const r = await saveItem(c, {
+      extra: { payment: { paymentTypeId: telebirr.id, proofUrl: "javascript:alert(1)" } },
+    });
     expect(r.status).toBe(400);
   });
 });
 
 describe("sessions", () => {
   it("after logout the old token does not work", async () => {
-    const r = await call(null, "POST", "/auth/login", { phone: PHONES.direCounter, password: "demo1234" }, { "x-forwarded-for": "10.200.0.3" });
+    const r = await call(
+      null,
+      "POST",
+      "/auth/login",
+      { phone: PHONES.direCounter, password: "demo1234" },
+      { "x-forwarded-for": "10.200.0.3" },
+    );
     const t = r.data.token;
     expect((await call(t, "GET", "/auth/me")).status).toBe(200);
     await call(t, "POST", "/auth/logout");
@@ -162,14 +219,25 @@ describe("photo files: private photos need a login (found while checking the Sem
     expect(up.status).toBe(200);
     const name = up.data.url.replace("/api/v1/files/", ""); // proof/2026-12/abc.png
     expect((await fetch(`${BASE}/api/v1/files/${name}`)).status).toBe(401);
-    for (const trick of [`branding/..%2F${name}`, `branding/%2e%2e/${name}`, `branding/..%5C${name}`, `branding%2F..%2F${name}`, `branding/x/..%2F..%2F${name}`]) {
+    for (const trick of [
+      `branding/..%2F${name}`,
+      `branding/%2e%2e/${name}`,
+      `branding/..%5C${name}`,
+      `branding%2F..%2F${name}`,
+      `branding/x/..%2F..%2F${name}`,
+    ]) {
       const r = await fetch(`${BASE}/api/v1/files/${trick}`);
       expect([400, 401, 404], trick).toContain(r.status);
     }
   });
   it("files outside the upload folder can never be read", async () => {
     const t = await login(PHONES.boleCounter);
-    for (const trick of ["..%2F..%2F..%2Fetc%2Fpasswd", "%2e%2e/%2e%2e/%2e%2e/etc/passwd", "proof/..%2F..%2Fpackage.json", "..%2Fcargoms-test-uploads-x%2Fa.png"]) {
+    for (const trick of [
+      "..%2F..%2F..%2Fetc%2Fpasswd",
+      "%2e%2e/%2e%2e/%2e%2e/etc/passwd",
+      "proof/..%2F..%2Fpackage.json",
+      "..%2Fcargoms-test-uploads-x%2Fa.png",
+    ]) {
       const r = await fetch(`${BASE}/api/v1/files/${trick}`, { headers: { authorization: `Bearer ${t}` } });
       expect([400, 404], trick).toContain(r.status);
     }

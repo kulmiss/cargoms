@@ -1,6 +1,40 @@
-import { Home, PackagePlus, Package, HandHelping, ScanLine, PlaneLanding, Plane, Wallet, Users, MessageSquare, BarChart3, ShieldAlert, ScrollText, Building2, Tags, UserCog, KeyRound, Settings, ToggleRight, Inbox, Bell, AlertTriangle, Truck, BookOpen, Radio, Boxes } from "lucide-react";
+import {
+  Home,
+  PackagePlus,
+  Package,
+  HandHelping,
+  ScanLine,
+  PlaneLanding,
+  Plane,
+  Wallet,
+  Users,
+  MessageSquare,
+  BarChart3,
+  ShieldAlert,
+  ScrollText,
+  Building2,
+  Tags,
+  UserCog,
+  KeyRound,
+  Settings,
+  ToggleRight,
+  Inbox,
+  Bell,
+  AlertTriangle,
+  Truck,
+  BookOpen,
+  Radio,
+  Boxes,
+} from "lucide-react";
 
-export type NavItem = { href: string; label: string; icon: typeof Home; perm?: string | string[]; feature?: string; key?: string };
+export type NavItem = {
+  href: string;
+  label: string;
+  icon: typeof Home;
+  perm?: string | string[];
+  feature?: string;
+  key?: string;
+};
 export type NavGroup = { label: string; items: NavItem[] };
 
 // The side menu. "New shipment" is the big blue button on top of the menu (see shell.tsx).
@@ -13,7 +47,13 @@ export const NAV: NavGroup[] = [
       { href: "/shipments", label: "Shipments", icon: Package, perm: "shipments.view" },
       { href: "/pickup", label: "Pick up", icon: HandHelping, perm: "pickup.do", feature: "pickup" },
       { href: "/customers", label: "Customers", icon: Users, perm: "customers.view", feature: "customers" },
-      { href: "/damage", label: "Damage", icon: AlertTriangle, perm: ["damage.report", "damage.decide"], feature: "damage" },
+      {
+        href: "/damage",
+        label: "Damage",
+        icon: AlertTriangle,
+        perm: ["damage.report", "damage.decide"],
+        feature: "damage",
+      },
     ],
   },
   {
@@ -21,16 +61,40 @@ export const NAV: NavGroup[] = [
     items: [
       { href: "/trips", label: "My trips", icon: Truck, perm: "trips.drive", feature: "drivers" },
       { href: "/scan", label: "Scan", icon: ScanLine, perm: ["scan.do", "trips.drive"], feature: "scan" },
-      { href: "/incoming", label: "Coming to my branch", icon: PlaneLanding, perm: "batches.view", feature: "incoming" },
-      { href: "/batches", label: "Flight batches", icon: Plane, perm: ["batches.view", "batches.manage"], feature: "batches" },
+      {
+        href: "/incoming",
+        label: "Coming to my branch",
+        icon: PlaneLanding,
+        perm: "batches.view",
+        feature: "incoming",
+      },
+      {
+        href: "/batches",
+        label: "Flight batches",
+        icon: Plane,
+        perm: ["batches.view", "batches.manage"],
+        feature: "batches",
+      },
       { href: "/supplies", label: "Branch supplies", icon: Boxes, perm: "supplies.view", feature: "supplies" },
     ],
   },
   {
     label: "Money",
     items: [
-      { href: "/money-check", label: "Money check", icon: Wallet, perm: ["moneycheck.do", "moneycheck.view"], feature: "money_check" },
-      { href: "/requests", label: "Refunds and returns", icon: Inbox, perm: ["requests.decide", "requests.ask"], feature: "requests" },
+      {
+        href: "/money-check",
+        label: "Money check",
+        icon: Wallet,
+        perm: ["moneycheck.do", "moneycheck.view"],
+        feature: "money_check",
+      },
+      {
+        href: "/requests",
+        label: "Refunds and returns",
+        icon: Inbox,
+        perm: ["requests.decide", "requests.ask"],
+        feature: "requests",
+      },
     ],
   },
   {

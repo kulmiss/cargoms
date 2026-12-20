@@ -29,13 +29,26 @@ export function needsTwoStep(u: LoginUser) {
 export async function startTicket(userId: string) {
   await db.loginTicket.deleteMany({ where: { OR: [{ userId }, { expiresAt: { lt: new Date() } }] } });
   const ticket = newToken();
-  await db.loginTicket.create({ data: { userId, tokenHash: hashToken("ticket:" + ticket), expiresAt: new Date(Date.now() + TICKET_MINUTES * 60_000) } });
+  await db.loginTicket.create({
+    data: {
+      userId,
+      tokenHash: hashToken("ticket:" + ticket),
+      expiresAt: new Date(Date.now() + TICKET_MINUTES * 60_000),
+    },
+  });
   return ticket;
 }
 
 export async function readTicket(ticket: unknown) {
-  const t = typeof ticket === "string" && ticket ? await db.loginTicket.findUnique({ where: { tokenHash: hashToken("ticket:" + ticket) }, include: { user: { include: { role: true } } } }) : null;
-  if (!t || t.expiresAt < new Date() || !t.user.active) fail(401, "This login took too long. Please type your password again.");
+  const t =
+    typeof ticket === "string" && ticket
+      ? await db.loginTicket.findUnique({
+          where: { tokenHash: hashToken("ticket:" + ticket) },
+          include: { user: { include: { role: true } } },
+        })
+      : null;
+  if (!t || t.expiresAt < new Date() || !t.user.active)
+    fail(401, "This login took too long. Please type your password again.");
   const left = lockMinutesLeft(t!.user.lockedAt, (await getSettings()).loginLimits.lockMinutes);
   if (left > 0) fail(423, `This account is locked. Try again in ${timeText(left)}.`);
   return t!;
@@ -44,12 +57,29 @@ export async function readTicket(ticket: unknown) {
 /** Wrong password or wrong code: count it. 5 in a row lock the account for 1 hour (the super admin can change both numbers in Settings). */
 export async function countWrong(u: LoginUser, ip: string, what: "password" | "code") {
   addIpWrong(ip, u.phone);
-  const { failedLogins: tries } = await db.user.update({ where: { id: u.id }, data: { failedLogins: { increment: 1 } }, select: { failedLogins: true } });
+  const { failedLogins: tries } = await db.user.update({
+    where: { id: u.id },
+    data: { failedLogins: { increment: 1 } },
+    select: { failedLogins: true },
+  });
   const { wrongPasswords: max, lockMinutes } = (await getSettings()).loginLimits;
   const lock = tries >= max;
   if (lock) await db.user.updateMany({ where: { id: u.id, lockedAt: null }, data: { lockedAt: new Date() } });
-  await logActivity({ user: u, action: lock ? "login.locked" : `login.wrong_${what}`, entity: "user", entityId: u.id, summary: lock ? `Account locked for ${timeText(lockMinutes)} after ${max} wrong tries` : `Wrong ${what} (${tries} of ${max})`, ip });
-  if (lock) fail(423, `Too many wrong ${what === "code" ? "codes" : "passwords"}. Your account is locked for ${timeText(lockMinutes)}. Or ask your branch manager to unlock it.`);
+  await logActivity({
+    user: u,
+    action: lock ? "login.locked" : `login.wrong_${what}`,
+    entity: "user",
+    entityId: u.id,
+    summary: lock
+      ? `Account locked for ${timeText(lockMinutes)} after ${max} wrong tries`
+      : `Wrong ${what} (${tries} of ${max})`,
+    ip,
+  });
+  if (lock)
+    fail(
+      423,
+      `Too many wrong ${what === "code" ? "codes" : "passwords"}. Your account is locked for ${timeText(lockMinutes)}. Or ask your branch manager to unlock it.`,
+    );
   if (what === "code") fail(401, `Wrong code. ${max - tries} tries left.`);
   fail(401, WRONG_LOGIN);
 }
@@ -58,7 +88,10 @@ export async function countWrong(u: LoginUser, ip: string, what: "password" | "c
 export async function knownPlace(userId: string, ip: string) {
   if (!ip) return false;
   const since = new Date(Date.now() - KNOWN_PLACE_DAYS * 864e5);
-  return !!(await db.activityLog.findFirst({ where: { action: "login", userId, ip, at: { gte: since } }, select: { id: true } }));
+  return !!(await db.activityLog.findFirst({
+    where: { action: "login", userId, ip, at: { gte: since } },
+    select: { id: true },
+  }));
 }
 
 /** All checks passed: make the session and the login cookie. */
@@ -66,7 +99,13 @@ export async function finishLogin(u: LoginUser, req: Request, ip: string, how: s
   await db.user.update({ where: { id: u.id }, data: { failedLogins: 0, lastLoginAt: new Date() } });
   const token = await createSession(u.id, req.headers.get("user-agent") ?? "", ip);
   const secure = (process.env.APP_URL ?? "").startsWith("https://");
-  (await cookies()).set(SESSION_COOKIE, token, { httpOnly: true, sameSite: "lax", secure, path: "/", maxAge: 60 * 60 * 24 * 30 });
+  (await cookies()).set(SESSION_COOKIE, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure,
+    path: "/",
+    maxAge: 60 * 60 * 24 * 30,
+  });
   await logActivity({ user: u, action: "login", entity: "user", entityId: u.id, summary: how, ip });
   return token;
 }
@@ -80,14 +119,20 @@ export async function useAppCode(u: LoginUser, code: string) {
   return r.count === 1;
 }
 
-const cleanBackup = (code: string) => String(code).toUpperCase().replace(/[^A-Z0-9]/g, "");
+const cleanBackup = (code: string) =>
+  String(code)
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "");
 const hashBackup = (code: string) => hashToken("backup:" + cleanBackup(code));
 
 /** Check a backup code. Each one works only once. */
 export async function useBackupCode(u: LoginUser, code: string) {
   const h = hashBackup(code);
   if (!cleanBackup(code) || !u.backupCodes.includes(h)) return false;
-  const r = await db.user.updateMany({ where: { id: u.id, backupCodes: { has: h } }, data: { backupCodes: { set: u.backupCodes.filter((x) => x !== h) } } });
+  const r = await db.user.updateMany({
+    where: { id: u.id, backupCodes: { has: h } },
+    data: { backupCodes: { set: u.backupCodes.filter((x) => x !== h) } },
+  });
   return r.count === 1;
 }
 

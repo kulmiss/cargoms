@@ -11,7 +11,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (!user) redirect("/login");
   const [features, s] = await Promise.all([getFeatures(), getSettings()]);
   return (
-    <AppShell value={{ user, features, branding: s.branding, calendar: s.calendar, idleLogoutMinutes: s.idleLogoutMinutes, demo: process.env.DEMO_MODE === "true" }}>
+    <AppShell
+      value={{
+        user,
+        features,
+        branding: s.branding,
+        calendar: s.calendar,
+        idleLogoutMinutes: s.idleLogoutMinutes,
+        demo: process.env.DEMO_MODE === "true",
+      }}
+    >
       {children}
     </AppShell>
   );

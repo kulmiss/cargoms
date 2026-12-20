@@ -27,7 +27,9 @@ export function useTableState(id: string) {
     if (memory.has(localKey)) return memory.get(localKey)!;
     return parseSaved(user.prefs[prefKey(id)]);
   }, [id, localKey, user.prefs]);
-  const [size, setSizeRaw] = useState<number>(PAGE_SIZES.includes(first.size as never) ? first.size! : DEFAULT_PAGE_SIZE);
+  const [size, setSizeRaw] = useState<number>(
+    PAGE_SIZES.includes(first.size as never) ? first.size! : DEFAULT_PAGE_SIZE,
+  );
   const [hidden, setHiddenRaw] = useState<string[] | null>(Array.isArray(first.hidden) ? first.hidden : null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // This computer's copy is the newest (the copy from the server can be a few seconds old).
@@ -36,7 +38,9 @@ export function useTableState(id: string) {
     let v = memory.get(localKey);
     if (!v) {
       let raw: string | null = null;
-      try { raw = localStorage.getItem(localKey); } catch {}
+      try {
+        raw = localStorage.getItem(localKey);
+      } catch {}
       if (!raw) return;
       v = parseSaved(raw);
       if ((v.at ?? 0) <= (first.at ?? 0)) return; // the server copy is newer (changed on another computer)
@@ -49,16 +53,27 @@ export function useTableState(id: string) {
   const save = (choice: Saved) => {
     const next = { ...choice, at: Date.now() };
     memory.set(localKey, next);
-    try { localStorage.setItem(localKey, JSON.stringify(next)); } catch {}
+    try {
+      localStorage.setItem(localKey, JSON.stringify(next));
+    } catch {}
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => void api("/me/prefs", { method: "PATCH", body: { [prefKey(id)]: JSON.stringify(next) } }).catch(() => {}), 600);
+    timer.current = setTimeout(
+      () => void api("/me/prefs", { method: "PATCH", body: { [prefKey(id)]: JSON.stringify(next) } }).catch(() => {}),
+      600,
+    );
   };
   return {
     size,
-    setSize: (n: number) => { setSizeRaw(n); save({ hidden: hidden ?? undefined, size: n }); },
+    setSize: (n: number) => {
+      setSizeRaw(n);
+      save({ hidden: hidden ?? undefined, size: n });
+    },
     /** null = nothing chosen yet (use each column's default). */
     hidden,
-    setHidden: (h: string[]) => { setHiddenRaw(h); save({ hidden: h, size }); },
+    setHidden: (h: string[]) => {
+      setHiddenRaw(h);
+      save({ hidden: h, size });
+    },
   };
 }
 export type TableState = ReturnType<typeof useTableState>;
@@ -73,7 +88,13 @@ function parseSaved(raw: unknown): Saved {
   }
 }
 
-type ServerMode = { total: number; page: number; onPage: (p: number) => void; sort?: SortState; onSort?: (s: SortState) => void };
+type ServerMode = {
+  total: number;
+  page: number;
+  onPage: (p: number) => void;
+  sort?: SortState;
+  onSort?: (s: SortState) => void;
+};
 
 export function DataTable<T extends { id: string }>(props: {
   /** A short name to remember the worker's choices, for example "shipments". */
@@ -104,7 +125,25 @@ export function DataTable<T extends { id: string }>(props: {
   defaultSort?: SortState;
   className?: string;
 }) {
-  const { id, rows, columns, search, filters, activeFilters = 0, onClearFilters, actions, top, server, onRowClick, selectedId, empty, selection, bulkBar, defaultSort = null, className } = props;
+  const {
+    id,
+    rows,
+    columns,
+    search,
+    filters,
+    activeFilters = 0,
+    onClearFilters,
+    actions,
+    top,
+    server,
+    onRowClick,
+    selectedId,
+    empty,
+    selection,
+    bulkBar,
+    defaultSort = null,
+    className,
+  } = props;
   const own = useTableState(id);
   const st = props.state ?? own;
   const [localQ, setLocalQ] = useState("");
@@ -112,14 +151,14 @@ export function DataTable<T extends { id: string }>(props: {
   const [localPage, setLocalPage] = useState(1);
   const [showFilters, setShowFilters] = useState(false);
   const serverSearch = !!search?.onChange;
-  const q = serverSearch ? search!.value ?? "" : localQ;
+  const q = serverSearch ? (search!.value ?? "") : localQ;
 
   const hideable = columns.filter((c) => c.canHide !== false && c.label);
   const hiddenKeys = st.hidden ?? columns.filter((c) => c.hidden).map((c) => c.key);
   const shown = columns.filter((c) => !hiddenKeys.includes(c.key) || c.canHide === false || !c.label);
 
   // Rows for this page (on the screen), or the rows the server sent.
-  const sort = server ? server.sort ?? null : localSort;
+  const sort = server ? (server.sort ?? null) : localSort;
   const view = useMemo(() => {
     if (!rows) return { list: undefined as T[] | undefined, total: 0 };
     if (server) return { list: rows, total: server.total };
@@ -145,8 +184,12 @@ export function DataTable<T extends { id: string }>(props: {
   const pages = Math.max(1, Math.ceil(view.total / st.size));
   const setPage = (p: number) => (server ? server.onPage(p) : setLocalPage(p));
   // Go back to page 1 when the search or the sort changes, or when the page is now too far.
-  useEffect(() => { if (!server) setLocalPage(1); }, [localQ, localSort, st.size, server]);
-  useEffect(() => { if (!server && localPage > pages) setLocalPage(pages); }, [pages, localPage, server]);
+  useEffect(() => {
+    if (!server) setLocalPage(1);
+  }, [localQ, localSort, st.size, server]);
+  useEffect(() => {
+    if (!server && localPage > pages) setLocalPage(pages);
+  }, [pages, localPage, server]);
   const pageRows = view.list && (server ? view.list : view.list.slice((page - 1) * st.size, page * st.size));
 
   const onSort = (key: string) => {
@@ -171,8 +214,19 @@ export function DataTable<T extends { id: string }>(props: {
           />
         )}
         {filters && (
-          <Button variant="secondary" className="px-3" icon={<Filter className="h-4 w-4" />} onClick={() => setShowFilters(!showFilters)} aria-expanded={showFilters}>
-            Filter{activeFilters > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-brand px-1 text-[11px] font-bold text-white">{activeFilters}</span>}
+          <Button
+            variant="secondary"
+            className="px-3"
+            icon={<Filter className="h-4 w-4" />}
+            onClick={() => setShowFilters(!showFilters)}
+            aria-expanded={showFilters}
+          >
+            Filter
+            {activeFilters > 0 && (
+              <span className="grid h-5 min-w-5 place-items-center rounded-full bg-brand px-1 text-[11px] font-bold text-white">
+                {activeFilters}
+              </span>
+            )}
           </Button>
         )}
         {hideable.length > 1 && <ColumnsButton columns={hideable} hidden={hiddenKeys} onChange={st.setHidden} />}
@@ -182,18 +236,27 @@ export function DataTable<T extends { id: string }>(props: {
         <div className="border-b border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-950/40">
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{filters}</div>
           {activeFilters > 0 && onClearFilters && (
-            <button onClick={onClearFilters} className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"><X className="h-3.5 w-3.5" /> Clear all filters</button>
+            <button
+              onClick={onClearFilters}
+              className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"
+            >
+              <X className="h-3.5 w-3.5" /> Clear all filters
+            </button>
           )}
         </div>
       )}
       {selection && selection.ids.size > 0 && bulkBar && (
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-brand-50 px-3 py-2 text-sm dark:border-slate-800 dark:bg-slate-800">
           <span className="font-medium">{selection.ids.size} picked</span>
-          <button onClick={() => selection.onChange(new Set())} className="text-xs text-slate-500 hover:underline">Clear</button>
+          <button onClick={() => selection.onChange(new Set())} className="text-xs text-slate-500 hover:underline">
+            Clear
+          </button>
           <div className="ml-auto flex flex-wrap gap-2">{bulkBar}</div>
         </div>
       )}
-      {!pageRows ? <Skeleton rows={8} /> : (
+      {!pageRows ? (
+        <Skeleton rows={8} />
+      ) : (
         <DataList
           rows={pageRows}
           columns={shown}
@@ -202,17 +265,33 @@ export function DataTable<T extends { id: string }>(props: {
           onRowClick={onRowClick}
           selectedId={selectedId}
           selection={selection}
-          empty={q || activeFilters ? <Empty title="Nothing found" text="Try other words, or clear the filters." /> : empty}
+          empty={
+            q || activeFilters ? <Empty title="Nothing found" text="Try other words, or clear the filters." /> : empty
+          }
         />
       )}
       {pageRows && view.total > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-3 py-2.5 text-sm text-slate-500 dark:border-slate-800">
-          <span>Showing {from} to {to} of {view.total}</span>
+          <span>
+            Showing {from} to {to} of {view.total}
+          </span>
           <div className="flex items-center gap-3">
             <label className="flex items-center gap-1.5 text-xs">
               <span className="hidden sm:inline">Rows</span>
-              <select aria-label="Rows per page" value={st.size} onChange={(e) => { st.setSize(Number(e.target.value)); if (server) server.onPage(1); }} className="h-8 rounded-md border border-slate-200 bg-white px-1.5 text-xs text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
+              <select
+                aria-label="Rows per page"
+                value={st.size}
+                onChange={(e) => {
+                  st.setSize(Number(e.target.value));
+                  if (server) server.onPage(1);
+                }}
+                className="h-8 rounded-md border border-slate-200 bg-white px-1.5 text-xs text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              >
+                {PAGE_SIZES.map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
               </select>
             </label>
             {pages > 1 && <Pager page={page} pages={pages} onPage={setPage} />}
@@ -228,19 +307,61 @@ function Pager({ page, pages, onPage }: { page: number; pages: number; onPage: (
   const cell = "grid h-8 min-w-8 place-items-center px-2 text-xs transition disabled:opacity-40";
   return (
     <div className="flex overflow-hidden rounded-md border border-slate-200 dark:border-slate-700">
-      <button className={clsx(cell, "hover:bg-slate-100 dark:hover:bg-slate-800")} disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label="Back"><ChevronLeft className="h-4 w-4" /></button>
-      {nums.map((n, i) => n === 0 ? (
-        <span key={"gap" + i} className={clsx(cell, "border-l border-slate-200 dark:border-slate-700")}>…</span>
-      ) : (
-        <button key={n} onClick={() => onPage(n)} aria-current={n === page ? "page" : undefined} className={clsx(cell, "hidden border-l border-slate-200 sm:grid dark:border-slate-700", n === page ? "bg-brand font-semibold text-white" : "hover:bg-slate-100 dark:hover:bg-slate-800")}>{n}</button>
-      ))}
-      <span className={clsx(cell, "border-l border-slate-200 sm:hidden dark:border-slate-700")}>{page} / {pages}</span>
-      <button className={clsx(cell, "border-l border-slate-200 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800")} disabled={page >= pages} onClick={() => onPage(page + 1)} aria-label="Next"><ChevronRight className="h-4 w-4" /></button>
+      <button
+        className={clsx(cell, "hover:bg-slate-100 dark:hover:bg-slate-800")}
+        disabled={page <= 1}
+        onClick={() => onPage(page - 1)}
+        aria-label="Back"
+      >
+        <ChevronLeft className="h-4 w-4" />
+      </button>
+      {nums.map((n, i) =>
+        n === 0 ? (
+          <span key={"gap" + i} className={clsx(cell, "border-l border-slate-200 dark:border-slate-700")}>
+            …
+          </span>
+        ) : (
+          <button
+            key={n}
+            onClick={() => onPage(n)}
+            aria-current={n === page ? "page" : undefined}
+            className={clsx(
+              cell,
+              "hidden border-l border-slate-200 sm:grid dark:border-slate-700",
+              n === page ? "bg-brand font-semibold text-white" : "hover:bg-slate-100 dark:hover:bg-slate-800",
+            )}
+          >
+            {n}
+          </button>
+        ),
+      )}
+      <span className={clsx(cell, "border-l border-slate-200 sm:hidden dark:border-slate-700")}>
+        {page} / {pages}
+      </span>
+      <button
+        className={clsx(
+          cell,
+          "border-l border-slate-200 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800",
+        )}
+        disabled={page >= pages}
+        onClick={() => onPage(page + 1)}
+        aria-label="Next"
+      >
+        <ChevronRight className="h-4 w-4" />
+      </button>
     </div>
   );
 }
 
-function ColumnsButton<T>({ columns, hidden, onChange }: { columns: Column<T>[]; hidden: string[]; onChange: (h: string[]) => void }) {
+function ColumnsButton<T>({
+  columns,
+  hidden,
+  onChange,
+}: {
+  columns: Column<T>[];
+  hidden: string[];
+  onChange: (h: string[]) => void;
+}) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -257,22 +378,44 @@ function ColumnsButton<T>({ columns, hidden, onChange }: { columns: Column<T>[];
   };
   return (
     <div ref={ref} className="relative">
-      <Button variant="secondary" className="px-3" icon={<Columns3 className="h-4 w-4" />} onClick={() => setOpen(!open)} aria-expanded={open}>
+      <Button
+        variant="secondary"
+        className="px-3"
+        icon={<Columns3 className="h-4 w-4" />}
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+      >
         <span className="hidden sm:inline">Columns</span>
       </Button>
       {open && (
         <div className="card absolute left-0 top-11 z-30 w-56 p-1 shadow-xl animate-pop-in sm:left-auto sm:right-0">
-          <div className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Show these columns</div>
+          <div className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            Show these columns
+          </div>
           {columns.map((c) => (
-            <label key={c.key} className="flex cursor-pointer items-center gap-2 rounded px-2.5 py-1.5 text-sm hover:bg-slate-100 dark:hover:bg-slate-800">
-              <input type="checkbox" className="h-4 w-4 accent-[var(--brand)]" checked={!hidden.includes(c.key)} onChange={() => flip(c.key)} />
+            <label
+              key={c.key}
+              className="flex cursor-pointer items-center gap-2 rounded px-2.5 py-1.5 text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-[var(--brand)]"
+                checked={!hidden.includes(c.key)}
+                onChange={() => flip(c.key)}
+              />
               {c.label}
             </label>
           ))}
-          {hidden.length > 0 && <button onClick={() => onChange([])} className="w-full rounded px-2.5 py-1.5 text-left text-xs font-medium text-brand hover:bg-slate-100 dark:hover:bg-slate-800">Show all</button>}
+          {hidden.length > 0 && (
+            <button
+              onClick={() => onChange([])}
+              className="w-full rounded px-2.5 py-1.5 text-left text-xs font-medium text-brand hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              Show all
+            </button>
+          )}
         </div>
       )}
     </div>
   );
 }
-

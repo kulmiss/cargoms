@@ -13,7 +13,11 @@ export const GET = route({}, async () => {
 });
 
 const BranchSchema = z.object({
-  name: z.string().trim().min(2, "Please type the branch name.").max(60, "The branch name is too long (60 letters max)."),
+  name: z
+    .string()
+    .trim()
+    .min(2, "Please type the branch name.")
+    .max(60, "The branch name is too long (60 letters max)."),
   cityId: z.string().min(1, "Please pick a city."),
   address: z.string().trim().max(200, "The address is too long (200 letters max).").default(""),
   phone: z.string().trim().max(30, "The phone is too long.").default(""),
@@ -27,9 +31,23 @@ export const POST = route({ perm: "branches.manage" }, async ({ req, user }) => 
   // The lock makes two clicks at the same moment wait for each other, so the check below sees the first one.
   const b = await db.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"branch-name:" + data.cityId}))`;
-    if (await tx.branch.findFirst({ where: { cityId: data.cityId, name: { equals: data.name, mode: "insensitive" } }, select: { id: true } })) fail(400, "This city already has a branch with this name.");
+    if (
+      await tx.branch.findFirst({
+        where: { cityId: data.cityId, name: { equals: data.name, mode: "insensitive" } },
+        select: { id: true },
+      })
+    )
+      fail(400, "This city already has a branch with this name.");
     return tx.branch.create({ data });
   });
-  await logActivity({ user, action: "branch.create", entity: "branch", entityId: b.id, summary: `Added branch ${b.name}`, after: b, branchId: b.id });
+  await logActivity({
+    user,
+    action: "branch.create",
+    entity: "branch",
+    entityId: b.id,
+    summary: `Added branch ${b.name}`,
+    after: b,
+    branchId: b.id,
+  });
   return { branch: b };
 });

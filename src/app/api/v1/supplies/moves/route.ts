@@ -15,8 +15,33 @@ export const GET = route({ perm: "supplies.view", feature: "supplies" }, async (
   }
   const itemId = q.get("itemId");
   if (itemId) where.itemId = itemId;
-  const rows = await db.supplyMove.findMany({ where, orderBy: [{ at: "desc" }, { id: "asc" }], take: 500, include: { item: { select: { name: true, unit: true } } } });
-  const branches = Object.fromEntries((await db.branch.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.branchId))] } }, select: { id: true, name: true } })).map((b) => [b.id, b.name]));
-  const codes = Object.fromEntries((await db.shipment.findMany({ where: { id: { in: rows.flatMap((r) => (r.shipmentId ? [r.shipmentId] : [])) } }, select: { id: true, code: true } })).map((s) => [s.id, s.code]));
-  return { moves: rows.map((r) => ({ ...r, branchName: branches[r.branchId] ?? "", shipmentCode: r.shipmentId ? codes[r.shipmentId] ?? null : null })) };
+  const rows = await db.supplyMove.findMany({
+    where,
+    orderBy: [{ at: "desc" }, { id: "asc" }],
+    take: 500,
+    include: { item: { select: { name: true, unit: true } } },
+  });
+  const branches = Object.fromEntries(
+    (
+      await db.branch.findMany({
+        where: { id: { in: [...new Set(rows.map((r) => r.branchId))] } },
+        select: { id: true, name: true },
+      })
+    ).map((b) => [b.id, b.name]),
+  );
+  const codes = Object.fromEntries(
+    (
+      await db.shipment.findMany({
+        where: { id: { in: rows.flatMap((r) => (r.shipmentId ? [r.shipmentId] : [])) } },
+        select: { id: true, code: true },
+      })
+    ).map((s) => [s.id, s.code]),
+  );
+  return {
+    moves: rows.map((r) => ({
+      ...r,
+      branchName: branches[r.branchId] ?? "",
+      shipmentCode: r.shipmentId ? (codes[r.shipmentId] ?? null) : null,
+    })),
+  };
 });

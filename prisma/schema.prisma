@@ -414,6 +414,9 @@ model MoneyCheck {
   note        String    @default("")
   confirmedBy String?
   confirmedAt DateTime?
+  // The payments in the confirmed numbers. A payment of this day that is not in this list shows as "late".
+  // (Null for days confirmed before 20 Dec 2026: then the confirm time is used.)
+  paymentIds  Json?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
@@ -532,6 +535,7 @@ model MessageLog {
   error        String?
   createdAt    DateTime  @default(now())
   sentAt       DateTime?
+  sendingAt    DateTime? // when the last try started (a try that never ends is "stuck" 2 minutes later)
 
   @@index([status, nextTryAt])
   @@index([createdAt])
@@ -550,6 +554,16 @@ model HealthCheck {
   note      String   @default("")
 
   @@index([at])
+}
+
+// Wrong tries on the public tracking page, per internet address (counted in the database, so a restart
+// of the app does not set them back to 0). Old rows are removed by the health job.
+model GuessCount {
+  key   String   @id
+  n     Int      @default(0)
+  first DateTime @default(now())
+
+  @@index([first])
 }
 
 model RequestStat {

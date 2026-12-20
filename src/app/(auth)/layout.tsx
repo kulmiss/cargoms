@@ -6,7 +6,16 @@ export const dynamic = "force-dynamic";
 // The default mark: a simple box. Used when no logo picture is set.
 function BoxMark({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinejoin="round" strokeLinecap="round" className={className} aria-hidden="true">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinejoin="round"
+      strokeLinecap="round"
+      className={className}
+      aria-hidden="true"
+    >
       <path d="M12 2.8 3.8 7.2v9.6l8.2 4.4 8.2-4.4V7.2z" />
       <path d="M3.8 7.2 12 11.6l8.2-4.4M12 11.6v9.6M7.9 5l8.2 4.4" />
     </svg>
@@ -34,13 +43,21 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
         <div className="flex items-center gap-2.5">
           <Logo url={b.logoUrl} />
           <span className="text-[17px] font-semibold">{b.name}</span>
-          <div className="ml-auto"><ThemeSwitch /></div>
+          <div className="ml-auto">
+            <ThemeSwitch />
+          </div>
         </div>
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-start pb-12 pt-16 lg:justify-center lg:pt-12">
-          {demo && <div className="mb-6 rounded-lg bg-amber-100 px-3 py-2 text-sm text-amber-900">This is the DEMO website. All data is not real.</div>}
+          {demo && (
+            <div className="mb-6 rounded-lg bg-amber-100 px-3 py-2 text-sm text-amber-900">
+              This is the DEMO website. All data is not real.
+            </div>
+          )}
           {children}
         </div>
-        <div className="text-[13px] text-slate-500 dark:text-slate-400">© {new Date().getFullYear()} {b.name} · Need help? Ask your branch manager.</div>
+        <div className="text-[13px] text-slate-500 dark:text-slate-400">
+          © {new Date().getFullYear()} {b.name} · Need help? Ask your branch manager.
+        </div>
       </div>
       <div className="relative hidden overflow-hidden bg-brand-50 lg:flex lg:flex-col lg:justify-center lg:px-20 dark:bg-slate-900">
         {b.loginImageUrl ? (
@@ -49,8 +66,12 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
         ) : (
           <div>
             <Logo url={b.logoUrl} big />
-            <h2 className="mt-8 max-w-md text-4xl font-semibold leading-tight tracking-tight">{b.slogan || "Cargo between branches, made simple."}</h2>
-            <p className="mt-3 max-w-sm text-base text-slate-500 dark:text-slate-400">Receive, send and hand over boxes in one place.</p>
+            <h2 className="mt-8 max-w-md text-4xl font-semibold leading-tight tracking-tight">
+              {b.slogan || "Cargo between branches, made simple."}
+            </h2>
+            <p className="mt-3 max-w-sm text-base text-slate-500 dark:text-slate-400">
+              Receive, send and hand over boxes in one place.
+            </p>
           </div>
         )}
       </div>

@@ -11,8 +11,15 @@ export function telegramReady() {
 /** Sends one text to every chat. Never throws. */
 export async function sendTelegram(text: string): Promise<{ ok: boolean; error?: string }> {
   const token = process.env.TELEGRAM_BOT_TOKEN;
-  const chats = (process.env.TELEGRAM_CHAT_ID ?? "").split(",").map((c) => c.trim()).filter(Boolean);
-  if (!token || !chats.length) return { ok: false, error: "Telegram is not set up. Add TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID to the .env file." };
+  const chats = (process.env.TELEGRAM_CHAT_ID ?? "")
+    .split(",")
+    .map((c) => c.trim())
+    .filter(Boolean);
+  if (!token || !chats.length)
+    return {
+      ok: false,
+      error: "Telegram is not set up. Add TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID to the .env file.",
+    };
   const base = (process.env.TELEGRAM_API_URL || "https://api.telegram.org").replace(/\/$/, "");
   const errors: string[] = [];
   for (const chat of chats) {
@@ -28,7 +35,9 @@ export async function sendTelegram(text: string): Promise<{ ok: boolean; error?:
         errors.push(`${chat}: ${data.description ?? `error ${res.status}`}`);
       }
     } catch (e) {
-      errors.push(`${chat}: ${e instanceof Error && e.name === "TimeoutError" ? "Telegram did not answer" : "no internet connection to Telegram"}`);
+      errors.push(
+        `${chat}: ${e instanceof Error && e.name === "TimeoutError" ? "Telegram did not answer" : "no internet connection to Telegram"}`,
+      );
     }
   }
   if (errors.length) console.error("Telegram alert failed:", errors.join("; "));

@@ -21,25 +21,50 @@ function callbackUrl() {
 }
 
 /** Put a message in the list. It is sent in the background, right away. */
-export async function queueMessage(m: { to: string; body: string; kind: Kind; shipmentId?: string; branchId?: string | null }) {
+export async function queueMessage(m: {
+  to: string;
+  body: string;
+  kind: Kind;
+  shipmentId?: string;
+  branchId?: string | null;
+}) {
   const on = await isOn("messages");
   const row = await db.messageLog.create({
-    data: { to: m.to, body: m.body.slice(0, 480), kind: m.kind, shipmentId: m.shipmentId, branchId: m.branchId ?? null, status: on ? "WAITING" : "OFF", error: on ? null : "Messages are turned off." },
+    data: {
+      to: m.to,
+      body: m.body.slice(0, 480),
+      kind: m.kind,
+      shipmentId: m.shipmentId,
+      branchId: m.branchId ?? null,
+      status: on ? "WAITING" : "OFF",
+      error: on ? null : "Messages are turned off.",
+    },
   });
   if (on) void trySend(row.id).catch((e) => console.error("message send", e));
   return row;
 }
 
 /** Send now and wait (used for password codes). SMS only when smsOnly. */
-export async function sendNow(m: { to: string; body: string; kind: Kind; smsOnly?: boolean; branchId?: string | null }) {
+export async function sendNow(m: {
+  to: string;
+  body: string;
+  kind: Kind;
+  smsOnly?: boolean;
+  branchId?: string | null;
+}) {
   if (!(await isOn("messages")) || !(await twilioReady())) return false;
-  const row = await db.messageLog.create({ data: { to: m.to, body: m.body, kind: m.kind, branchId: m.branchId ?? null } });
+  const row = await db.messageLog.create({
+    data: { to: m.to, body: m.body, kind: m.kind, branchId: m.branchId ?? null },
+  });
   return trySend(row.id, m.smsOnly);
 }
 
 export async function trySend(id: string, smsOnly = false): Promise<boolean> {
   // Take the message (so two workers never send the same one).
-  const took = await db.messageLog.updateMany({ where: { id, status: { in: ["WAITING", "FAILED"] } }, data: { status: "SENDING", tries: { increment: 1 } } });
+  const took = await db.messageLog.updateMany({
+    where: { id, status: { in: ["WAITING", "FAILED"] } },
+    data: { status: "SENDING", tries: { increment: 1 }, sendingAt: new Date() },
+  });
   if (!took.count) return false;
   const m = await db.messageLog.findUniqueOrThrow({ where: { id } });
   if (!(await twilioReady())) {
@@ -55,7 +80,15 @@ export async function trySend(id: string, smsOnly = false): Promise<boolean> {
       const s = await getSettings();
       await db.messageLog.update({
         where: { id },
-        data: { status: "SENT", channel: ch, providerId: r.sid, sentAt: new Date(), error: errors.join(" | ") || null, cost: r.price ?? s.messageCost[ch] ?? null, costCurrency: r.priceUnit ?? "USD" },
+        data: {
+          status: "SENT",
+          channel: ch,
+          providerId: r.sid,
+          sentAt: new Date(),
+          error: errors.join(" | ") || null,
+          cost: r.price ?? s.messageCost[ch] ?? null,
+          costCurrency: r.priceUnit ?? "USD",
+        },
       });
       return true;
     }
@@ -64,7 +97,11 @@ export async function trySend(id: string, smsOnly = false): Promise<boolean> {
   const giveUp = m.tries >= MAX_TRIES;
   await db.messageLog.update({
     where: { id },
-    data: { status: "FAILED", error: errors.join(" | ").slice(0, 500), nextTryAt: new Date(Date.now() + (RETRY_MINUTES[m.tries - 1] ?? 60) * 60_000) },
+    data: {
+      status: "FAILED",
+      error: errors.join(" | ").slice(0, 500),
+      nextTryAt: new Date(Date.now() + (RETRY_MINUTES[m.tries - 1] ?? 60) * 60_000),
+    },
   });
   if (giveUp && m.kind !== "RESET_CODE") {
     await addAlert({
@@ -82,11 +119,17 @@ export async function trySend(id: string, smsOnly = false): Promise<boolean> {
 
 async function templateFor(m: { kind: string; shipmentId: string | null }) {
   if (!m.shipmentId || !["SAVED_SENDER", "SAVED_RECEIVER", "READY", "PICKED_UP"].includes(m.kind)) return undefined;
-  const s = await db.shipment.findUnique({ where: { id: m.shipmentId }, select: { code: true, destBranch: { select: { name: true } } } });
+  const s = await db.shipment.findUnique({
+    where: { id: m.shipmentId },
+    select: { code: true, destBranch: { select: { name: true } } },
+  });
   if (!s) return undefined;
   const st = await getSettings();
   const base = (process.env.APP_URL || "").replace(/\/$/, "");
-  return { kind: m.kind, vars: { code: s.code, branch: s.destBranch.name, link: `${base}/t/${s.code}`, company: st.branding.name } };
+  return {
+    kind: m.kind,
+    vars: { code: s.code, branch: s.destBranch.name, link: `${base}/t/${s.code}`, company: st.branding.name },
+  };
 }
 
 /** Twilio tells us later if a WhatsApp message failed. Then we send it by SMS. */
@@ -96,10 +139,16 @@ export async function onStatus(providerId: string, status: string, errorCode?: s
   if ((status === "failed" || status === "undelivered") && m.status === "SENT") {
     const err = `${m.channel}: ${status}${errorCode ? ` (error ${errorCode})` : ""}`;
     if (m.channel === "WHATSAPP" && (await channelsReady()).SMS) {
-      await db.messageLog.update({ where: { id: m.id }, data: { status: "FAILED", error: err, tries: Math.max(0, m.tries - 1) } });
+      await db.messageLog.update({
+        where: { id: m.id },
+        data: { status: "FAILED", error: err, tries: Math.max(0, m.tries - 1) },
+      });
       await trySend(m.id, true);
     } else {
-      await db.messageLog.update({ where: { id: m.id }, data: { status: "FAILED", error: err, nextTryAt: new Date(Date.now() + 10 * 60_000) } });
+      await db.messageLog.update({
+        where: { id: m.id },
+        data: { status: "FAILED", error: err, nextTryAt: new Date(Date.now() + 10 * 60_000) },
+      });
     }
   }
 }
@@ -107,10 +156,27 @@ export async function onStatus(providerId: string, status: string, errorCode?: s
 /** Called every minute: try again the messages that failed. */
 export async function retryDue() {
   if (!(await isOn("messages")) || !(await twilioReady())) return 0;
-  const due = await db.messageLog.findMany({ where: { status: "FAILED", tries: { lt: MAX_TRIES }, nextTryAt: { lte: new Date() } }, take: 50, select: { id: true } });
-  // Messages stuck in WAITING (for example after a restart)
-  const stuck = await db.messageLog.findMany({ where: { status: { in: ["WAITING", "SENDING"] }, createdAt: { lt: new Date(Date.now() - 2 * 60_000) } }, take: 50, select: { id: true } });
-  if (stuck.length) await db.messageLog.updateMany({ where: { id: { in: stuck.map((s) => s.id) }, status: "SENDING" }, data: { status: "WAITING" } });
+  const due = await db.messageLog.findMany({
+    where: { status: "FAILED", tries: { lt: MAX_TRIES }, nextTryAt: { lte: new Date() } },
+    take: 50,
+    select: { id: true },
+  });
+  // Messages stuck in WAITING or SENDING (for example after a restart).
+  // SENDING counts as stuck only when its try STARTED more than 2 minutes ago. Before, the time the message was
+  // MADE was used: a retry of an old message that was being sent right now was taken as "stuck" and sent twice.
+  const old = new Date(Date.now() - 2 * 60_000);
+  const stuckWhere = {
+    OR: [
+      { status: "WAITING", createdAt: { lt: old } },
+      { status: "SENDING", OR: [{ sendingAt: { lt: old } }, { sendingAt: null, createdAt: { lt: old } }] },
+    ],
+  };
+  const stuck = await db.messageLog.findMany({ where: stuckWhere, take: 50, select: { id: true } });
+  if (stuck.length)
+    await db.messageLog.updateMany({
+      where: { AND: [{ id: { in: stuck.map((s) => s.id) } }, stuckWhere, { status: "SENDING" }] },
+      data: { status: "WAITING" },
+    });
   for (const m of [...due, ...stuck]) await trySend(m.id);
   return due.length + stuck.length;
 }
@@ -118,5 +184,8 @@ export async function retryDue() {
 /** Fill in a message text, e.g. "Your item {code}" -> "Your item ADD-48213" */
 export function fillText(t: string, v: Record<string, string>) {
   // Only the words we give are filled in. Other words (also {constructor}) become empty.
-  return t.replace(/\{(\w+)\}/g, (_, k) => (Object.hasOwn(v, k) ? String(v[k] ?? "") : "")).replace(/\s+/g, " ").trim();
+  return t
+    .replace(/\{(\w+)\}/g, (_, k) => (Object.hasOwn(v, k) ? String(v[k] ?? "") : ""))
+    .replace(/\s+/g, " ")
+    .trim();
 }

@@ -18,6 +18,15 @@ export const POST = route({ perm: "batches.manage", feature: "batches" }, async 
   if (batch.status !== "AT_BRANCH") fail(400, "This batch is already at the airport.");
   if (!batch.flightNumber) fail(400, "Please type the flight number first.");
   if (!(await markAtAirport(batch.id, now))) fail(400, "This batch is already at the airport.");
-  await logActivity({ user, action: "batch.status", entity: "batch", entityId: batch.id, summary: `Batch ${batch.code}: given to the airline`, before: { status: batch.status }, after: { status: to }, branchId: batch.branchId });
+  await logActivity({
+    user,
+    action: "batch.status",
+    entity: "batch",
+    entityId: batch.id,
+    summary: `Batch ${batch.code}: given to the airline`,
+    before: { status: batch.status },
+    after: { status: to },
+    branchId: batch.branchId,
+  });
   return { ok: true };
 });

@@ -41,15 +41,23 @@ export const HELP_TOPICS: HelpTopic[] = [
     sub: "The idea in one minute, and the words we use.",
     blocks: [
       { p: "{{company}} helps us send boxes from one city to another city by plane." },
-      { p: "A customer brings boxes to a branch. We save them in the system. We put them on a flight. At the other city, the receiver picks them up." },
+      {
+        p: "A customer brings boxes to a branch. We save them in the system. We put them on a flight. At the other city, the receiver picks them up.",
+      },
       { p: "Here are the words you will see:" },
       {
         words: [
           ["Shipment (item)", "All the boxes one sender sends to one receiver at one time."],
           ["Code", "The number of a shipment, like ADD-48213. The first letters are the city."],
           ["Box code", "The number of one box, like ADD-48213-1 (box 1 of that shipment)."],
-          ["Sticker", "A paper with a QR code. We put one on each box. A QR code is a square picture that a phone or scanner can read."],
-          ["Scan", "Read the sticker with the phone camera or a scanner. A scanner is a small machine that reads codes."],
+          [
+            "Sticker",
+            "A paper with a QR code. We put one on each box. A QR code is a square picture that a phone or scanner can read.",
+          ],
+          [
+            "Scan",
+            "Read the sticker with the phone camera or a scanner. A scanner is a small machine that reads codes.",
+          ],
           ["Flight batch", "A group of shipments that go on one flight to one city."],
           ["Air waybill", "The paper the airline gives for a batch. It has a number, like 071-12345675."],
           ["Sending branch", "The branch where the sender brings the boxes."],
@@ -64,23 +72,25 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: "Log in and log out",
     sub: "Phone number, password, and what to do if you are locked.",
     blocks: [
-      { steps: [
-        "Open the {{company}} website.",
-        "Type your phone number and your password.",
-        "Press \"Log in\".",
-      ] },
+      { steps: ["Open the {{company}} website.", "Type your phone number and your password.", 'Press "Log in".'] },
       { p: "To see the password you typed, press the eye button in the password box." },
-      { p: "To log out: press your name at the top right. Then press \"Log out\"." },
-      { p: "If you do not use the system for a while, it logs you out by itself. This keeps your account safe. Just log in again." },
-      { warn: "If you type a wrong password too many times (normally 5), your account is locked for a while (normally 1 hour). Then it opens by itself. Your manager can also unlock it." },
+      { p: 'To log out: press your name at the top right. Then press "Log out".' },
+      {
+        p: "If you do not use the system for a while, it logs you out by itself. This keeps your account safe. Just log in again.",
+      },
+      {
+        warn: "If you type a wrong password too many times (normally 5), your account is locked for a while (normally 1 hour). Then it opens by itself. Your manager can also unlock it.",
+      },
       { p: "Forgot your password?" },
-      { steps: [
-        "On the login page, press \"Forgot password?\".",
-        "Type your phone number. Press \"Send me a code\".",
-        "You get a code by SMS. It works for 15 minutes.",
-        "Type the code and your new password. Press \"Save new password\".",
-      ] },
-      { p: "\"Customer? Track a shipment\" on the login page is for customers. They can see where their boxes are." },
+      {
+        steps: [
+          'On the login page, press "Forgot password?".',
+          'Type your phone number. Press "Send me a code".',
+          "You get a code by SMS. It works for 15 minutes.",
+          'Type the code and your new password. Press "Save new password".',
+        ],
+      },
+      { p: '"Customer? Track a shipment" on the login page is for customers. They can see where their boxes are.' },
       { warn: "Never tell your password to anyone. Not even to your manager. Every action is saved with your name." },
     ],
   },
@@ -90,12 +100,14 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: "Change my password",
     sub: "Make a new password yourself.",
     blocks: [
-      { steps: [
-        "Press your name at the top right.",
-        "Press \"Change my password\".",
-        "Type your password now, then your new password (at least 6 letters or numbers).",
-        "Press \"Save\".",
-      ] },
+      {
+        steps: [
+          "Press your name at the top right.",
+          'Press "Change my password".',
+          "Type your password now, then your new password (at least 6 letters or numbers).",
+          'Press "Save".',
+        ],
+      },
       { p: "After this, your other phones and computers are logged out. The one you use now stays logged in." },
     ],
   },
@@ -105,15 +117,19 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: "Find your way",
     sub: "The menu, search, alerts, and light or dark.",
     blocks: [
-      { list: [
-        "Menu: on the left side. On a phone, press the menu button at the top left. You only see the pages your role may use.",
-        "Small menu: press the \"Make the menu small or big\" button to show icons only. Press it again to show the full menu.",
-        "Search: press the search box at the top, or press Ctrl and K together. Type a page name, a code (ADD-48213), a phone or a name.",
-        "Bell: shows your alerts. An alert is a short warning or news, like \"an item is late\". Red means danger, yellow means warning, blue means news.",
-        "Sun or moon button: change the screen to light or dark.",
-        "Home: the first page. It shows the most important numbers for your work today.",
-      ] },
-      { tip: "On a computer you can use keys. Hold Alt and press: N new shipment, S shipments, P pick up, C scan, B flight batches, I coming to my branch, H home. (Only if shortcuts are turned on.)" },
+      {
+        list: [
+          "Menu: on the left side. On a phone, press the menu button at the top left. You only see the pages your role may use.",
+          'Small menu: press the "Make the menu small or big" button to show icons only. Press it again to show the full menu.',
+          "Search: press the search box at the top, or press Ctrl and K together. Type a page name, a code (ADD-48213), a phone or a name.",
+          'Bell: shows your alerts. An alert is a short warning or news, like "an item is late". Red means danger, yellow means warning, blue means news.',
+          "Sun or moon button: change the screen to light or dark.",
+          "Home: the first page. It shows the most important numbers for your work today.",
+        ],
+      },
+      {
+        tip: "On a computer you can use keys. Hold Alt and press: N new shipment, S shipments, P pick up, C scan, B flight batches, I coming to my branch, H home. (Only if shortcuts are turned on.)",
+      },
     ],
   },
   {
@@ -123,15 +139,17 @@ export const HELP_TOPICS: HelpTopic[] = [
     sub: "Search, filters, pages and columns.",
     blocks: [
       { p: "Many pages show a list (a table). All lists work the same way:" },
-      { list: [
-        "Search box: type a code, phone or name. The list changes as you type. It looks in all pages of the list, not only the page you see.",
-        "Filter: press \"Filter\" to show only some rows, for example only one branch or some dates. Press \"Clear all filters\" to see all again.",
-        "Sort: press the name at the top of a column to sort by it. Press again to turn the order around.",
-        "Pages: long lists come one page at a time. At the bottom you see, for example, \"Showing 1 to 25 of 754\". Press the Next arrow or a page number to see more.",
-        "Rows: choose how many rows you see on one page.",
-        "Columns: press \"Columns\" to hide or show columns.",
-        "Click a row to open it and see all the details.",
-      ] },
+      {
+        list: [
+          "Search box: type a code, phone or name. The list changes as you type. It looks in all pages of the list, not only the page you see.",
+          'Filter: press "Filter" to show only some rows, for example only one branch or some dates. Press "Clear all filters" to see all again.',
+          "Sort: press the name at the top of a column to sort by it. Press again to turn the order around.",
+          'Pages: long lists come one page at a time. At the bottom you see, for example, "Showing 1 to 25 of 754". Press the Next arrow or a page number to see more.',
+          "Rows: choose how many rows you see on one page.",
+          'Columns: press "Columns" to hide or show columns.',
+          "Click a row to open it and see all the details.",
+        ],
+      },
       { p: "On a phone, the rows show as cards, one under the other." },
     ],
   },
@@ -155,10 +173,12 @@ export const HELP_TOPICS: HelpTopic[] = [
         ],
       },
       { p: "Two red warnings can show too:" },
-      { list: [
-        "\"Late\": the item is slower than normal on its route.",
-        "\"Not picked up\": the item has waited at the pickup branch too many days.",
-      ] },
+      {
+        list: [
+          '"Late": the item is slower than normal on its route.',
+          '"Not picked up": the item has waited at the pickup branch too many days.',
+        ],
+      },
     ],
   },
   {
@@ -169,11 +189,13 @@ export const HELP_TOPICS: HelpTopic[] = [
     sub: "SMS and WhatsApp that the system sends by itself.",
     blocks: [
       { p: "The system sends short messages to customers by itself. You do not need to call them." },
-      { list: [
-        "When the shipment is saved: the sender and the receiver get the code.",
-        "When all boxes are at the pickup branch: the receiver gets \"ready to pick up\".",
-        "When the receiver picks it up: the sender is told.",
-      ] },
+      {
+        list: [
+          "When the shipment is saved: the sender and the receiver get the code.",
+          'When all boxes are at the pickup branch: the receiver gets "ready to pick up".',
+          "When the receiver picks it up: the sender is told.",
+        ],
+      },
       { p: "WhatsApp is tried first. If it does not work, an SMS is sent." },
       { p: "Customers can type the code on the tracking page of our website to see where their boxes are." },
     ],
@@ -184,12 +206,14 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: "When something goes wrong",
     sub: "Messages you may see, and who to ask.",
     blocks: [
-      { list: [
-        "\"You are not allowed to open this page\": your role cannot use this page. If you need it, ask your manager.",
-        "\"This part of the system is turned off\": the super admin turned this part off. Ask them to turn it on.",
-        "A red message after you press a button: read it. It tells you what to fix. Nothing was saved.",
-        "The page does not load: check your internet. Then press the reload button of your browser.",
-      ] },
+      {
+        list: [
+          '"You are not allowed to open this page": your role cannot use this page. If you need it, ask your manager.',
+          '"This part of the system is turned off": the super admin turned this part off. Ask them to turn it on.',
+          "A red message after you press a button: read it. It tells you what to fix. Nothing was saved.",
+          "The page does not load: check your internet. Then press the reload button of your browser.",
+        ],
+      },
       { tip: "Still stuck? Ask your branch manager. Tell them the page, the code, and the words of the message." },
     ],
   },
@@ -202,17 +226,23 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: "Two-step login",
     sub: "The owner, the super admin and every role that sees all branches need a second code to log in.",
     blocks: [
-      { p: "Your account can do a lot, so it needs a second check. After your password, you type a 6-digit code from an app on your phone." },
+      {
+        p: "Your account can do a lot, so it needs a second check. After your password, you type a 6-digit code from an app on your phone.",
+      },
       { p: "The first time:" },
-      { steps: [
-        "On your phone, get a free authenticator app (for example Google Authenticator or Microsoft Authenticator).",
-        "Log in with your phone number and password.",
-        "In the app, add a new account and scan the picture on the screen.",
-        "Type the 6-digit code that the app shows. Press \"Continue\".",
-        "You see 10 backup codes. Write them on paper and keep them safe. Each one works only once. Press \"I saved them. Continue\".",
-      ] },
+      {
+        steps: [
+          "On your phone, get a free authenticator app (for example Google Authenticator or Microsoft Authenticator).",
+          "Log in with your phone number and password.",
+          "In the app, add a new account and scan the picture on the screen.",
+          'Type the 6-digit code that the app shows. Press "Continue".',
+          'You see 10 backup codes. Write them on paper and keep them safe. Each one works only once. Press "I saved them. Continue".',
+        ],
+      },
       { p: "Every next time: type your password, then the 6-digit code from the app." },
-      { warn: "Lost your phone? Log in with one of your backup codes. Then ask the super admin to reset your authenticator app on the Workers page." },
+      {
+        warn: "Lost your phone? Log in with one of your backup codes. Then ask the super admin to reset your authenticator app on the Workers page.",
+      },
     ],
   },
 
@@ -225,24 +255,30 @@ export const HELP_TOPICS: HelpTopic[] = [
     sub: "When a sender brings boxes to the counter.",
     page: { href: "/shipments/new", label: "Open New shipment" },
     blocks: [
-      { steps: [
-        "Press the blue \"New shipment\" button at the top of the menu.",
-        "Where to: pick the pickup city, then the pickup branch.",
-        "Sender: type the phone number. If we know this customer, the name fills in by itself. Check the name.",
-        "Receiver: type the phone number and the full name. The name must match the receiver's ID card.",
-        "Boxes: for each box, pick the type (category) and write what is inside, like \"clothes, shoes\". Type the weight if the price is per kg. Type the value (what it is worth).",
-        "More boxes? Press \"Add box\". To remove a box, press the bin button.",
-        "Payment: pick \"Sender pays now\" or \"Receiver pays at pickup\".",
-        "Check the price on the right side.",
-        "Press \"Save shipment\".",
-      ] },
+      {
+        steps: [
+          'Press the blue "New shipment" button at the top of the menu.',
+          "Where to: pick the pickup city, then the pickup branch.",
+          "Sender: type the phone number. If we know this customer, the name fills in by itself. Check the name.",
+          "Receiver: type the phone number and the full name. The name must match the receiver's ID card.",
+          'Boxes: for each box, pick the type (category) and write what is inside, like "clothes, shoes". Type the weight if the price is per kg. Type the value (what it is worth).',
+          'More boxes? Press "Add box". To remove a box, press the bin button.',
+          'Payment: pick "Sender pays now" or "Receiver pays at pickup".',
+          "Check the price on the right side.",
+          'Press "Save shipment".',
+        ],
+      },
       { p: "After saving, you see the code in big letters. Then:" },
-      { steps: [
-        "Press \"Print receipt\" and give it to the sender.",
-        "Press \"Print stickers\". Put one sticker on each box. Each box has its own sticker.",
-        "Press \"New shipment\" for the next customer.",
-      ] },
-      { warn: "A yellow warning can show, like \"may be a forbidden item\" or \"over the max weight\". Read it and check the box. You can still save, but the warning is kept with the shipment." },
+      {
+        steps: [
+          'Press "Print receipt" and give it to the sender.',
+          'Press "Print stickers". Put one sticker on each box. Each box has its own sticker.',
+          'Press "New shipment" for the next customer.',
+        ],
+      },
+      {
+        warn: 'A yellow warning can show, like "may be a forbidden item" or "over the max weight". Read it and check the box. You can still save, but the warning is kept with the shipment.',
+      },
       { tip: "On a computer: Alt + A adds a box. Ctrl + Enter saves." },
     ],
   },
@@ -253,15 +289,21 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: "Money at the counter",
     sub: "Who pays, which money, and payment photos.",
     blocks: [
-      { list: [
-        "Sender pays now: take the money now. The money type is the money of the sending country.",
-        "Receiver pays at pickup: take no money now. The pickup branch takes it. The money type is the money of the pickup country.",
-        "How does the customer pay? Pick Cash, Mobile money or Bank transfer.",
-        "Mobile money and bank transfer need a photo of the payment proof. Press \"Take photo\" and take a picture of the customer's message or paper.",
-      ] },
-      { p: "A branch can only take money in the money of its own country. If the shipment is in another money, you do not see \"Take payment\". The other branch takes it." },
-      { p: "If the sender did not pay yet, open the shipment and press \"Take payment\"." },
-      { warn: "Count the money in front of the customer. At the end of the day, the manager checks that your money matches the system." },
+      {
+        list: [
+          "Sender pays now: take the money now. The money type is the money of the sending country.",
+          "Receiver pays at pickup: take no money now. The pickup branch takes it. The money type is the money of the pickup country.",
+          "How does the customer pay? Pick Cash, Mobile money or Bank transfer.",
+          'Mobile money and bank transfer need a photo of the payment proof. Press "Take photo" and take a picture of the customer\'s message or paper.',
+        ],
+      },
+      {
+        p: 'A branch can only take money in the money of its own country. If the shipment is in another money, you do not see "Take payment". The other branch takes it.',
+      },
+      { p: 'If the sender did not pay yet, open the shipment and press "Take payment".' },
+      {
+        warn: "Count the money in front of the customer. At the end of the day, the manager checks that your money matches the system.",
+      },
     ],
   },
   {
@@ -271,11 +313,13 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: "Give a discount",
     sub: "Make the price lower for a customer.",
     blocks: [
-      { steps: [
-        "In New shipment, find \"Discount\" under Payment.",
-        "Type the amount to take off the price.",
-        "Write the reason, like \"good customer\".",
-      ] },
+      {
+        steps: [
+          'In New shipment, find "Discount" under Payment.',
+          "Type the amount to take off the price.",
+          'Write the reason, like "good customer".',
+        ],
+      },
       { p: "Every discount and its reason are saved and can be checked." },
     ],
   },
@@ -286,11 +330,19 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: "Loyalty discount at the counter",
     sub: "Customers who send many shipments get a discount.",
     blocks: [
-      { p: "When you type the sender's phone, you see how many shipments this customer has sent, and which number this one is. A small star badge shows the count." },
-      { p: "Every 10th shipment (or another number in the settings) gets a discount. The price goes down by itself. You see \"Loyalty discount\" in green." },
-      { p: "If it is not ready yet, you see \"After this one, 2 more shipments to get 10% off\". You can tell the customer." },
+      {
+        p: "When you type the sender's phone, you see how many shipments this customer has sent, and which number this one is. A small star badge shows the count.",
+      },
+      {
+        p: 'Every 10th shipment (or another number in the settings) gets a discount. The price goes down by itself. You see "Loyalty discount" in green.',
+      },
+      {
+        p: 'If it is not ready yet, you see "After this one, 2 more shipments to get 10% off". You can tell the customer.',
+      },
       { p: "Only the sender counts, in all branches. Cancelled shipments do not count." },
-      { warn: "If you see \"Please check the price and save again\", the discount changed a moment ago. Look at the new price, tell the customer, and press Save again." },
+      {
+        warn: 'If you see "Please check the price and save again", the discount changed a moment ago. Look at the new price, tell the customer, and press Save again.',
+      },
     ],
   },
   {
@@ -300,11 +352,13 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: "Remove a loyalty discount",
     sub: "Set the loyalty discount to 0 for one shipment.",
     blocks: [
-      { steps: [
-        "In New shipment, the green \"Loyalty discount\" box shows under the sender.",
-        "Tick \"Remove the loyalty discount\".",
-        "Write the reason.",
-      ] },
+      {
+        steps: [
+          'In New shipment, the green "Loyalty discount" box shows under the sender.',
+          'Tick "Remove the loyalty discount".',
+          "Write the reason.",
+        ],
+      },
       { p: "The discount is not lost. The customer's next shipment gets it." },
       { p: "Every removed discount and its reason are saved. They show in the Loyalty discounts report." },
     ],
@@ -316,16 +370,24 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: "Set up loyalty rewards",
     sub: "Pick how often customers get a discount, and the levels.",
     blocks: [
-      { steps: [
-        "Go to Settings, then Loyalty.",
-        "Turn on \"Loyalty rewards\".",
-        "Type \"Every how many shipments\", like 10.",
-        "Add levels. Each level has a name, the shipment it starts at, a discount (1% to 50%) and a badge color.",
-        "Press \"Save loyalty\".",
-      ] },
-      { p: "Example: Bronze from 1 (10%), Silver from 50 (15%), Gold from 100 (20%). A customer's 60th shipment gets 15% off." },
-      { p: "When loyalty is off, shipments are not counted and no discount is given. Changes are used for new shipments only." },
-      { p: "Reports, then \"Loyalty discounts\", shows every discount given or removed. The daily money check shows the loyalty discounts of the day." },
+      {
+        steps: [
+          "Go to Settings, then Loyalty.",
+          'Turn on "Loyalty rewards".',
+          'Type "Every how many shipments", like 10.',
+          "Add levels. Each level has a name, the shipment it starts at, a discount (1% to 50%) and a badge color.",
+          'Press "Save loyalty".',
+        ],
+      },
+      {
+        p: "Example: Bronze from 1 (10%), Silver from 50 (15%), Gold from 100 (20%). A customer's 60th shipment gets 15% off.",
+      },
+      {
+        p: "When loyalty is off, shipments are not counted and no discount is given. Changes are used for new shipments only.",
+      },
+      {
+        p: 'Reports, then "Loyalty discounts", shows every discount given or removed. The daily money check shows the loyalty discounts of the day.',
+      },
     ],
   },
   {
@@ -336,18 +398,24 @@ export const HELP_TOPICS: HelpTopic[] = [
     sub: "Search, see the details, print again.",
     page: { href: "/shipments", label: "Open Shipments" },
     blocks: [
-      { steps: [
-        "Open \"Shipments\" in the menu.",
-        "Pick a tab: \"Sent from my branch\" or \"Coming to my branch\".",
-        "Type a code, phone or name in the search box.",
-        "Click the row to open it.",
-      ] },
-      { p: "In the details you see: sender and receiver, every box, the price, the payments, the history (every scan), and the messages sent." },
-      { list: [
-        "\"Receipt\" and \"Stickers\": print them again.",
-        "\"Not paid only\" in the filter: see items that still need money.",
-        "\"Board\" button at the top: see the items as cards in columns, one column for each step. It shows what needs work now.",
-      ] },
+      {
+        steps: [
+          'Open "Shipments" in the menu.',
+          'Pick a tab: "Sent from my branch" or "Coming to my branch".',
+          "Type a code, phone or name in the search box.",
+          "Click the row to open it.",
+        ],
+      },
+      {
+        p: "In the details you see: sender and receiver, every box, the price, the payments, the history (every scan), and the messages sent.",
+      },
+      {
+        list: [
+          '"Receipt" and "Stickers": print them again.',
+          '"Not paid only" in the filter: see items that still need money.',
+          '"Board" button at the top: see the items as cards in columns, one column for each step. It shows what needs work now.',
+        ],
+      },
     ],
   },
   {
@@ -357,14 +425,18 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: "Change a shipment",
     sub: "Fix a mistake before the boxes leave.",
     blocks: [
-      { steps: [
-        "Open the shipment.",
-        "Press \"Change\".",
-        "You can change the receiver phone and name, the pickup branch (in the same city), what is inside each box, the value, and the note.",
-        "Press \"Save changes\".",
-      ] },
-      { p: "You can change a shipment only while it is \"Saved\" or \"In batch\" (still at the branch)." },
-      { warn: "To change the city, the box type or the weight (things that change the price), the manager must cancel the shipment. Then save a new one." },
+      {
+        steps: [
+          "Open the shipment.",
+          'Press "Change".',
+          "You can change the receiver phone and name, the pickup branch (in the same city), what is inside each box, the value, and the note.",
+          'Press "Save changes".',
+        ],
+      },
+      { p: 'You can change a shipment only while it is "Saved" or "In batch" (still at the branch).' },
+      {
+        warn: "To change the city, the box type or the weight (things that change the price), the manager must cancel the shipment. Then save a new one.",
+      },
     ],
   },
   {
@@ -374,14 +446,11 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: "Cancel a shipment",
     sub: "Stop a shipment that should not travel.",
     blocks: [
-      { steps: [
-        "Open the shipment.",
-        "Press \"Cancel\" (red).",
-        "Write why you cancel.",
-        "Press \"Yes, cancel\".",
-      ] },
-      { p: "You can cancel only while it is \"Saved\" or \"In batch\"." },
-      { warn: "If the sender already paid, do not give the money back yet. Wait for a yes or no on the refund (giving money back)." },
+      { steps: ["Open the shipment.", 'Press "Cancel" (red).', "Write why you cancel.", 'Press "Yes, cancel".'] },
+      { p: 'You can cancel only while it is "Saved" or "In batch".' },
+      {
+        warn: "If the sender already paid, do not give the money back yet. Wait for a yes or no on the refund (giving money back).",
+      },
     ],
   },
   {
@@ -392,15 +461,19 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: "Ask for a refund or return",
     sub: "Refund = give money back. Return = send the boxes back.",
     blocks: [
-      { steps: [
-        "Open the shipment.",
-        "Press \"Ask for refund or return\".",
-        "Pick \"Give money back (refund)\" or \"Send the item back (return)\".",
-        "Write why.",
-        "Press \"Send question\".",
-      ] },
-      { p: "You see the answer on the \"Refunds and returns\" page. You also get an alert." },
-      { p: "If the answer to a refund is yes: give the money back from your branch, in the same money type. It shows as minus in your money check." },
+      {
+        steps: [
+          "Open the shipment.",
+          'Press "Ask for refund or return".',
+          'Pick "Give money back (refund)" or "Send the item back (return)".',
+          "Write why.",
+          'Press "Send question".',
+        ],
+      },
+      { p: 'You see the answer on the "Refunds and returns" page. You also get an alert.' },
+      {
+        p: "If the answer to a refund is yes: give the money back from your branch, in the same money type. It shows as minus in your money check.",
+      },
     ],
   },
   {
@@ -412,16 +485,22 @@ export const HELP_TOPICS: HelpTopic[] = [
     sub: "When a receiver comes to pick up.",
     page: { href: "/pickup", label: "Open Pick up" },
     blocks: [
-      { steps: [
-        "Open \"Pick up\" in the menu.",
-        "Type the code, scan the sticker, or type the receiver's phone. You can also click an item in the list.",
-        "Step 1: look at the ID card. The name and photo must match the person. Tick the box.",
-        "Step 2: who picks up? The receiver, or someone else.",
-        "Step 3 (only if money is still to pay): take the money. Take a photo of the proof if needed.",
-        "Press \"Done, give the item\". Give all the boxes.",
-      ] },
-      { p: "Someone else picks up? Only if the receiver agrees. Type the person's name from their ID. Pick how the receiver agreed: by SMS, or you called them." },
-      { warn: "If you see a red message, do not give the boxes. For example: not all boxes are scanned in yet, or the item must be sent back." },
+      {
+        steps: [
+          'Open "Pick up" in the menu.',
+          "Type the code, scan the sticker, or type the receiver's phone. You can also click an item in the list.",
+          "Step 1: look at the ID card. The name and photo must match the person. Tick the box.",
+          "Step 2: who picks up? The receiver, or someone else.",
+          "Step 3 (only if money is still to pay): take the money. Take a photo of the proof if needed.",
+          'Press "Done, give the item". Give all the boxes.',
+        ],
+      },
+      {
+        p: "Someone else picks up? Only if the receiver agrees. Type the person's name from their ID. Pick how the receiver agreed: by SMS, or you called them.",
+      },
+      {
+        warn: "If you see a red message, do not give the boxes. For example: not all boxes are scanned in yet, or the item must be sent back.",
+      },
       { p: "Nothing about the ID card is saved. When you finish, the sender gets a message." },
     ],
   },
@@ -434,20 +513,24 @@ export const HELP_TOPICS: HelpTopic[] = [
     sub: "When boxes come in from the airport.",
     page: { href: "/scan", label: "Open Scan" },
     blocks: [
-      { steps: [
-        "Open \"Scan\" in the menu.",
-        "Pick \"In at branch\".",
-        "Scan the sticker on each box. Use the phone camera (press \"Camera\") or a USB scanner. You can also type the box code, like ADD-48213-1, and press \"OK\".",
-        "When you scanned all the boxes, press \"I scanned all I have. Show me the missing boxes\".",
-      ] },
-      { p: "When all boxes of a shipment are in, it becomes \"Ready\" and the receiver gets a message." },
-      { list: [
-        "Green: good, saved.",
-        "Yellow: you scanned this box before. Nothing changed.",
-        "Red: a problem. Read the message.",
-      ] },
-      { warn: "\"STOP: this item is cancelled\" means: do not send it. Put it to the side and tell your manager." },
-      { p: "\"Just check\" only shows where a box is now. Nothing is saved." },
+      {
+        steps: [
+          'Open "Scan" in the menu.',
+          'Pick "In at branch".',
+          'Scan the sticker on each box. Use the phone camera (press "Camera") or a USB scanner. You can also type the box code, like ADD-48213-1, and press "OK".',
+          'When you scanned all the boxes, press "I scanned all I have. Show me the missing boxes".',
+        ],
+      },
+      { p: 'When all boxes of a shipment are in, it becomes "Ready" and the receiver gets a message.' },
+      {
+        list: [
+          "Green: good, saved.",
+          "Yellow: you scanned this box before. Nothing changed.",
+          "Red: a problem. Read the message.",
+        ],
+      },
+      { warn: '"STOP: this item is cancelled" means: do not send it. Put it to the side and tell your manager.' },
+      { p: '"Just check" only shows where a box is now. Nothing is saved.' },
       { tip: "The camera is blocked? Allow the camera for this website in your browser, then try again." },
     ],
   },
@@ -461,11 +544,13 @@ export const HELP_TOPICS: HelpTopic[] = [
     page: { href: "/incoming", label: "Open Coming to my branch" },
     blocks: [
       { p: "This page shows items on the way to your branch. It checks for new items every 20 seconds, with a sound." },
-      { list: [
-        "\"Boxes in\" shows how many boxes are already scanned in, like 2/3.",
-        "Press \"Scan in\" to go to the Scan page.",
-        "You can turn the sound on or off.",
-      ] },
+      {
+        list: [
+          '"Boxes in" shows how many boxes are already scanned in, like 2/3.',
+          'Press "Scan in" to go to the Scan page.',
+          "You can turn the sound on or off.",
+        ],
+      },
     ],
   },
   {
@@ -477,8 +562,10 @@ export const HELP_TOPICS: HelpTopic[] = [
     sub: "Senders and receivers we know.",
     page: { href: "/customers", label: "Open Customers" },
     blocks: [
-      { p: "Every sender and receiver is saved here. When you type a phone at the counter, the name fills in from this list." },
-      { p: "\"Sent\" and \"Received\" count the shipments of your own branch only." },
+      {
+        p: "Every sender and receiver is saved here. When you type a phone at the counter, the name fills in from this list.",
+      },
+      { p: '"Sent" and "Received" count the shipments of your own branch only.' },
       { p: "Search by phone or name. Click a customer to see their shipments." },
     ],
   },
@@ -489,13 +576,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     feature: "customers",
     title: "Fix a customer name",
     sub: "When a name is spelled wrong.",
-    blocks: [
-      { steps: [
-        "Open \"Customers\" and find the customer.",
-        "Change the name.",
-        "Press \"Save\".",
-      ] },
-    ],
+    blocks: [{ steps: ['Open "Customers" and find the customer.', "Change the name.", 'Press "Save".'] }],
   },
   {
     id: "resend",
@@ -505,12 +586,10 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: "Send a message again",
     sub: "When a customer did not get the SMS.",
     blocks: [
-      { steps: [
-        "Open the shipment.",
-        "Go down to \"Messages\".",
-        "Press \"Resend\" next to the message.",
-      ] },
-      { p: "\"Failed\" means the message did not go out. Check the phone number. If it is wrong, change it, then resend." },
+      { steps: ["Open the shipment.", 'Go down to "Messages".', 'Press "Resend" next to the message.'] },
+      {
+        p: '"Failed" means the message did not go out. Check the phone number. If it is wrong, change it, then resend.',
+      },
     ],
   },
 
@@ -524,25 +603,33 @@ export const HELP_TOPICS: HelpTopic[] = [
     sub: "Group shipments for one flight to one city.",
     page: { href: "/batches", label: "Open Flight batches" },
     blocks: [
-      { steps: [
-        "Open \"Flight batches\" in the menu. Press \"New batch\".",
-        "Pick the city. One batch goes to one city only.",
-        "Type the flight number, like ET 108. You can add it later, but it is needed before the airport.",
-        "Type the air waybill number if you have it. The driver can also type it at the airport.",
-        "Pick the driver to the airport. You can pick later.",
-        "Press \"Make batch\".",
-        "In the batch, press \"Add items\" and tick the shipments. Only \"Saved\" shipments from your branch, going to that city, can be added.",
-        "Press \"Print item list\" and give it to the driver.",
-      ] },
-      { tip: "You can also add items from the Shipments page: tick the rows, then press \"Add to a batch\"." },
-      { p: "To take a shipment out of a batch, press \"Take out\" on its row. This works only while the batch is at the branch." },
+      {
+        steps: [
+          'Open "Flight batches" in the menu. Press "New batch".',
+          "Pick the city. One batch goes to one city only.",
+          "Type the flight number, like ET 108. You can add it later, but it is needed before the airport.",
+          "Type the air waybill number if you have it. The driver can also type it at the airport.",
+          "Pick the driver to the airport. You can pick later.",
+          'Press "Make batch".',
+          'In the batch, press "Add items" and tick the shipments. Only "Saved" shipments from your branch, going to that city, can be added.',
+          'Press "Print item list" and give it to the driver.',
+        ],
+      },
+      { tip: 'You can also add items from the Shipments page: tick the rows, then press "Add to a batch".' },
+      {
+        p: 'To take a shipment out of a batch, press "Take out" on its row. This works only while the batch is at the branch.',
+      },
       { p: "The batch moves through 4 steps: At branch, At airport, Arrived, At pickup branch." },
-      { list: [
-        "At airport: when the driver scans all boxes at the airport, or when you press \"Given to airline\".",
-        "Arrived: when the driver collects the boxes at the other airport.",
-        "At pickup branch: when all boxes are scanned in at the branches.",
-      ] },
-      { p: "Press \"change\" next to \"Airline cost\" to type what the airline charged. It is used to see the profit of each route." },
+      {
+        list: [
+          'At airport: when the driver scans all boxes at the airport, or when you press "Given to airline".',
+          "Arrived: when the driver collects the boxes at the other airport.",
+          "At pickup branch: when all boxes are scanned in at the branches.",
+        ],
+      },
+      {
+        p: 'Press "change" next to "Airline cost" to type what the airline charged. It is used to see the profit of each route.',
+      },
     ],
   },
   {
@@ -553,17 +640,15 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: "Give a batch to a driver",
     sub: "Who takes it to the airport, and who brings it back.",
     blocks: [
-      { list: [
-        "Driver to the airport: takes the batch from your branch to the airport and scans each box there.",
-        "Driver from the airport: in the other city, collects the batch at the airport, scans each box, and brings it to the branches.",
-      ] },
-      { steps: [
-        "Open the batch.",
-        "Press \"change\" next to the driver.",
-        "Pick the driver. Press \"Save\".",
-      ] },
-      { p: "The driver sees the batch on their \"My trips\" page." },
-      { p: "No driver in the list? Ask your manager to add a worker with the role \"Driver\" in your city." },
+      {
+        list: [
+          "Driver to the airport: takes the batch from your branch to the airport and scans each box there.",
+          "Driver from the airport: in the other city, collects the batch at the airport, scans each box, and brings it to the branches.",
+        ],
+      },
+      { steps: ["Open the batch.", 'Press "change" next to the driver.', 'Pick the driver. Press "Save".'] },
+      { p: 'The driver sees the batch on their "My trips" page.' },
+      { p: 'No driver in the list? Ask your manager to add a worker with the role "Driver" in your city.' },
     ],
   },
   {
@@ -575,18 +660,20 @@ export const HELP_TOPICS: HelpTopic[] = [
     sub: "At the end of the day, check that the money is right.",
     page: { href: "/money-check", label: "Open Money check" },
     blocks: [
-      { steps: [
-        "Open \"Money check\" in the menu.",
-        "For each worker and each payment type, you see \"Should be\" (what the system says).",
-        "Count the cash. Type the counted amount. For mobile money and bank, check the payment photos and type the checked amount.",
-        "The difference shows. \"OK\" in green means it matches.",
-        "If there is a difference, write a note to explain it.",
-        "Press \"Save (not confirmed)\" if you want to finish later.",
-        "When every worker is checked, press \"Confirm branch total\", then \"Yes, confirm\".",
-      ] },
+      {
+        steps: [
+          'Open "Money check" in the menu.',
+          'For each worker and each payment type, you see "Should be" (what the system says).',
+          "Count the cash. Type the counted amount. For mobile money and bank, check the payment photos and type the checked amount.",
+          'The difference shows. "OK" in green means it matches.',
+          "If there is a difference, write a note to explain it.",
+          'Press "Save (not confirmed)" if you want to finish later.',
+          'When every worker is checked, press "Confirm branch total", then "Yes, confirm".',
+        ],
+      },
       { warn: "A confirmed day is locked. Nobody can change it. If there is a difference, it will be reported." },
       { p: "Money given back (refunds) shows as minus on the day you gave it." },
-      { p: "\"Past checks\" shows the days before." },
+      { p: '"Past checks" shows the days before.' },
     ],
   },
   {
@@ -599,17 +686,29 @@ export const HELP_TOPICS: HelpTopic[] = [
     page: { href: "/supplies", label: "Open Branch supplies" },
     blocks: [
       { p: "When supplies are sent to your branch, your count goes up at once. There are two kinds:" },
-      { words: [
-        ["Per shipment", "Like bags. When you save a shipment, pick the bags you used under \"Bags and supplies used\". The count goes down by itself."],
-        ["By hand", "Like tape, stickers, pens. When you open a new one, press \"Use 1\"."],
-      ] },
-      { list: [
-        "\"Count again\": count them and type the real number (for example, once a week).",
-        "Need more? Press \"Ask for supplies\". Branches do not ask each other.",
-        "\"History\" shows every change: who, when and why.",
-      ] },
+      {
+        words: [
+          [
+            "Per shipment",
+            'Like bags. When you save a shipment, pick the bags you used under "Bags and supplies used". The count goes down by itself.',
+          ],
+          ["By hand", 'Like tape, stickers, pens. When you open a new one, press "Use 1".'],
+        ],
+      },
+      {
+        list: [
+          '"Count again": count them and type the real number (for example, once a week).',
+          'Need more? Press "Ask for supplies". Branches do not ask each other.',
+          '"History" shows every change: who, when and why.',
+        ],
+      },
       { tip: "When a supply is low (under the alert number), an alert is sent." },
-      { words: [["Low", "Fewer than the alert number. Ask for more."], ["Wrong count", "The system count is below 0. Please count again."]] },
+      {
+        words: [
+          ["Low", "Fewer than the alert number. Ask for more."],
+          ["Wrong count", "The system count is below 0. Please count again."],
+        ],
+      },
     ],
   },
   {
@@ -620,15 +719,21 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: "Report a damaged item",
     sub: "You see a broken, wet or open box? Report it with photos.",
     blocks: [
-      { p: "You can report damage at any step before pick up: at the counter, at the airport, or when the receiver sees it at pick up." },
-      { steps: [
-        "Open the shipment (or the item on the Pick up page).",
-        "Press \"Report damage\".",
-        "Tick the damaged box or boxes.",
-        "Write what is damaged, like \"box is wet\" or \"glass is broken\".",
-        "Take 1 to 4 photos. Press \"Send report\".",
-      ] },
-      { p: "Drivers: on \"My trips\", press \"Report damage\" and pick the item. Or on the Scan page, press \"Report damage\" under the box you scanned. You can report only boxes in your own batches." },
+      {
+        p: "You can report damage at any step before pick up: at the counter, at the airport, or when the receiver sees it at pick up.",
+      },
+      {
+        steps: [
+          "Open the shipment (or the item on the Pick up page).",
+          'Press "Report damage".',
+          "Tick the damaged box or boxes.",
+          'Write what is damaged, like "box is wet" or "glass is broken".',
+          'Take 1 to 4 photos. Press "Send report".',
+        ],
+      },
+      {
+        p: 'Drivers: on "My trips", press "Report damage" and pick the item. Or on the Scan page, press "Report damage" under the box you scanned. You can report only boxes in your own batches.',
+      },
       { p: "The report is checked. The answer is one of these: pay the customer, fix it, or no action." },
       { tip: "Take clear photos, so the damage is easy to see." },
     ],
@@ -642,14 +747,16 @@ export const HELP_TOPICS: HelpTopic[] = [
     sub: "Look at the photos. Choose what to do.",
     page: { href: "/damage", label: "Open Damage" },
     blocks: [
-      { steps: [
-        "Open \"Damage\". The tab \"Waiting for an answer\" shows new reports.",
-        "Look at the photos and the text. Press \"Decide\".",
-        "Choose: \"Pay the customer\", \"Fix it\" or \"No action\".",
-        "For \"Pay the customer\", type the amount. Write a note to the branch if you want. Press \"Save answer\".",
-      ] },
-      { warn: "\"Pay the customer\" only writes the amount down. It does not change the daily money check." },
-      { tip: "Reports, tab \"Damage\", shows how many damage reports each branch has." },
+      {
+        steps: [
+          'Open "Damage". The tab "Waiting for an answer" shows new reports.',
+          'Look at the photos and the text. Press "Decide".',
+          'Choose: "Pay the customer", "Fix it" or "No action".',
+          'For "Pay the customer", type the amount. Write a note to the branch if you want. Press "Save answer".',
+        ],
+      },
+      { warn: '"Pay the customer" only writes the amount down. It does not change the daily money check.' },
+      { tip: 'Reports, tab "Damage", shows how many damage reports each branch has.' },
     ],
   },
   {
@@ -661,14 +768,20 @@ export const HELP_TOPICS: HelpTopic[] = [
     sub: "Make the supply list, send supplies, answer asks.",
     page: { href: "/supplies", label: "Open Branch supplies" },
     blocks: [
-      { steps: [
-        "Open \"Branch supplies\", then the \"Supply list\" tab. Add each thing: name, how it goes down (per shipment or by hand), unit and the alert number.",
-        "Press \"Send supplies to a branch\". Pick the branch, the supplies and how many. Press Send. The branch count goes up at once.",
-        "Asks from branches are in the \"Asks\" tab. Press \"Send these\" or \"Say no\".",
-      ] },
-      { p: "\"How many we have\" with \"All branches\" shows every branch in one table. Orange is low, red is a wrong count." },
-      { tip: "Who gets low alerts: anyone whose role has \"Get an alert when supplies are low\". Change it on the Roles page." },
-      { p: "To turn this whole part off, the super admin uses Feature Switches (\"Branch supplies\")." },
+      {
+        steps: [
+          'Open "Branch supplies", then the "Supply list" tab. Add each thing: name, how it goes down (per shipment or by hand), unit and the alert number.',
+          'Press "Send supplies to a branch". Pick the branch, the supplies and how many. Press Send. The branch count goes up at once.',
+          'Asks from branches are in the "Asks" tab. Press "Send these" or "Say no".',
+        ],
+      },
+      {
+        p: '"How many we have" with "All branches" shows every branch in one table. Orange is low, red is a wrong count.',
+      },
+      {
+        tip: 'Who gets low alerts: anyone whose role has "Get an alert when supplies are low". Change it on the Roles page.',
+      },
+      { p: 'To turn this whole part off, the super admin uses Feature Switches ("Branch supplies").' },
     ],
   },
   {
@@ -680,8 +793,10 @@ export const HELP_TOPICS: HelpTopic[] = [
     sub: "See the daily money of each branch.",
     page: { href: "/money-check", label: "Open Money check" },
     blocks: [
-      { p: "Open \"Money check\". Pick a branch and a day. You see what each worker took, what was counted, and the difference." },
-      { p: "\"Past checks\" shows all days. A red difference needs your attention. Read the note of the manager." },
+      {
+        p: 'Open "Money check". Pick a branch and a day. You see what each worker took, what was counted, and the difference.',
+      },
+      { p: '"Past checks" shows all days. A red difference needs your attention. Read the note of the manager.' },
     ],
   },
   {
@@ -693,12 +808,10 @@ export const HELP_TOPICS: HelpTopic[] = [
     page: { href: "/workers", label: "Open Workers" },
     blocks: [
       { p: "The Workers page shows the people of your branch, their role, and their last login." },
-      { p: "A worker typed the wrong password too many times (normally 5)? Their account is locked for a while (normally 1 hour). To open it now:" },
-      { steps: [
-        "Open \"Workers\".",
-        "Find the worker. Their status says \"Locked\".",
-        "Press \"Unlock\".",
-      ] },
+      {
+        p: "A worker typed the wrong password too many times (normally 5)? Their account is locked for a while (normally 1 hour). To open it now:",
+      },
+      { steps: ['Open "Workers".', 'Find the worker. Their status says "Locked".', 'Press "Unlock".'] },
       { p: "You cannot change an account that is stronger than yours." },
     ],
   },
@@ -711,8 +824,12 @@ export const HELP_TOPICS: HelpTopic[] = [
     sub: "See who did what, and when.",
     page: { href: "/activity", label: "Open Activity Log" },
     blocks: [
-      { p: "Every important action is saved here: saving, changing, cancelling, scanning, payments, money checks, logins and more." },
-      { p: "Search by text or name. Use the filter for dates, branch or kind of action. Click a row to see the old and new values." },
+      {
+        p: "Every important action is saved here: saving, changing, cancelling, scanning, payments, money checks, logins and more.",
+      },
+      {
+        p: "Search by text or name. Use the filter for dates, branch or kind of action. Click a row to see the old and new values.",
+      },
     ],
   },
   {
@@ -724,12 +841,16 @@ export const HELP_TOPICS: HelpTopic[] = [
     sub: "Numbers about items, money and speed.",
     page: { href: "/reports", label: "Open Reports" },
     blocks: [
-      { steps: [
-        "Open \"Reports\".",
-        "Pick the dates: last 7 days, last 30 days, last 3 months, last year, or your own dates.",
-        "Pick a branch, or all branches.",
-      ] },
-      { p: "You see: items by day and by hour, the busiest routes, the slowest branches, and the average time from saving to \"ready to pick up\"." },
+      {
+        steps: [
+          'Open "Reports".',
+          "Pick the dates: last 7 days, last 30 days, last 3 months, last year, or your own dates.",
+          "Pick a branch, or all branches.",
+        ],
+      },
+      {
+        p: 'You see: items by day and by hour, the busiest routes, the slowest branches, and the average time from saving to "ready to pick up".',
+      },
     ],
   },
   {
@@ -740,7 +861,9 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: "Download a report",
     sub: "Get a report as Excel or PDF.",
     blocks: [
-      { p: "On the Reports page, press \"Excel\" or \"PDF\". The file downloads to your computer. Excel is good for more math. PDF is good for printing." },
+      {
+        p: 'On the Reports page, press "Excel" or "PDF". The file downloads to your computer. Excel is good for more math. PDF is good for printing.',
+      },
     ],
   },
 
@@ -754,21 +877,27 @@ export const HELP_TOPICS: HelpTopic[] = [
     sub: "Your batches to and from the airport.",
     page: { href: "/trips", label: "Open My trips" },
     blocks: [
-      { p: "When a branch manager gives you a batch, it shows on \"My trips\". You see where to pick up the boxes, the branch phone, and where to bring them." },
+      {
+        p: 'When a branch manager gives you a batch, it shows on "My trips". You see where to pick up the boxes, the branch phone, and where to bring them.',
+      },
       { p: "Take to the airport:" },
-      { steps: [
-        "Pick up the boxes at the branch. Check them with the item list.",
-        "At the airport, press \"Scan boxes at the airport\".",
-        "Scan the sticker of every box when you give it to the airline.",
-        "Type the air waybill number from the airline paper. Take a photo of the paper. Press \"Save\".",
-      ] },
+      {
+        steps: [
+          "Pick up the boxes at the branch. Check them with the item list.",
+          'At the airport, press "Scan boxes at the airport".',
+          "Scan the sticker of every box when you give it to the airline.",
+          'Type the air waybill number from the airline paper. Take a photo of the paper. Press "Save".',
+        ],
+      },
       { p: "Bring from the airport:" },
-      { steps: [
-        "At the airport, show the air waybill at the cargo office.",
-        "Press \"Scan boxes I collect\".",
-        "Scan the sticker of every box when you take it from the airline.",
-        "Bring the boxes to the branches shown under \"Bring the boxes to\".",
-      ] },
+      {
+        steps: [
+          "At the airport, show the air waybill at the cargo office.",
+          'Press "Scan boxes I collect".',
+          "Scan the sticker of every box when you take it from the airline.",
+          'Bring the boxes to the branches shown under "Bring the boxes to".',
+        ],
+      },
       { p: "You can only scan at the airport. The branch scans the boxes when they come in." },
       { warn: "Count the boxes. If a box is missing, call the branch at once." },
     ],
@@ -781,14 +910,20 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: "Scanning at the airport",
     sub: "Use the phone camera to read stickers.",
     blocks: [
-      { list: [
-        "Press \"Camera\" and hold the sticker inside the white square.",
-        "Green: saved. You also see how many boxes of the batch are done, like \"12 of 24\".",
-        "Yellow: you scanned this box before. Nothing changed.",
-        "Red: a problem. Read the message.",
-      ] },
-      { warn: "\"STOP: this item is cancelled\" means: do not give it to the airline. Put it to the side and call the branch." },
-      { tip: "The camera does not open? Allow the camera for this website. Or type the box code, like ADD-48213-1, and press \"OK\"." },
+      {
+        list: [
+          'Press "Camera" and hold the sticker inside the white square.',
+          'Green: saved. You also see how many boxes of the batch are done, like "12 of 24".',
+          "Yellow: you scanned this box before. Nothing changed.",
+          "Red: a problem. Read the message.",
+        ],
+      },
+      {
+        warn: '"STOP: this item is cancelled" means: do not give it to the airline. Put it to the side and call the branch.',
+      },
+      {
+        tip: 'The camera does not open? Allow the camera for this website. Or type the box code, like ADD-48213-1, and press "OK".',
+      },
     ],
   },
 
@@ -802,14 +937,20 @@ export const HELP_TOPICS: HelpTopic[] = [
     sub: "The branch asks. You say yes or no.",
     page: { href: "/requests", label: "Open Refunds and returns" },
     blocks: [
-      { p: "Branches ask for a refund (give money back) or a return (send the boxes back). Items not picked up for too long also come here." },
-      { steps: [
-        "Open \"Refunds and returns\". The tab \"Waiting for an answer\" shows open cases.",
-        "Press \"Answer\" on a case.",
-        "Read the reason. Say yes or no. For items not picked up: \"Keep it at the branch\" or \"Return it\".",
-        "Write a note to the branch if you want. Save.",
-      ] },
-      { p: "The branch is told at once. A refund is given back by the branch that took the money, in the same money type. It shows as minus in that branch's money check." },
+      {
+        p: "Branches ask for a refund (give money back) or a return (send the boxes back). Items not picked up for too long also come here.",
+      },
+      {
+        steps: [
+          'Open "Refunds and returns". The tab "Waiting for an answer" shows open cases.',
+          'Press "Answer" on a case.',
+          'Read the reason. Say yes or no. For items not picked up: "Keep it at the branch" or "Return it".',
+          "Write a note to the branch if you want. Save.",
+        ],
+      },
+      {
+        p: "The branch is told at once. A refund is given back by the branch that took the money, in the same money type. It shows as minus in that branch's money check.",
+      },
     ],
   },
   {
@@ -821,12 +962,16 @@ export const HELP_TOPICS: HelpTopic[] = [
     sub: "The system watches for problems for you.",
     page: { href: "/watchdog", label: "Open Watchdog" },
     blocks: [
-      { p: "Watchdog looks for strange activity, money differences, late items, and system health. System health means: is the system fast and working well?" },
-      { list: [
-        "\"All good\" means nothing strange was found.",
-        "\"Background work\" shows jobs the system runs by itself, like finding late items and sending messages again.",
-        "\"WhatsApp / SMS\" shows if messages can be sent.",
-      ] },
+      {
+        p: "Watchdog looks for strange activity, money differences, late items, and system health. System health means: is the system fast and working well?",
+      },
+      {
+        list: [
+          '"All good" means nothing strange was found.',
+          '"Background work" shows jobs the system runs by itself, like finding late items and sending messages again.',
+          '"WhatsApp / SMS" shows if messages can be sent.',
+        ],
+      },
     ],
   },
   {
@@ -839,11 +984,13 @@ export const HELP_TOPICS: HelpTopic[] = [
     page: { href: "/messages", label: "Open Messages" },
     blocks: [
       { p: "See every message sent to customers, its status, and the cost this month (in US dollars)." },
-      { list: [
-        "\"Failed\": the message did not go out. Failed messages are tried again 3 times by themselves.",
-        "\"Not sent (off)\": messages are turned off.",
-        "\"Send a test\": send a test message to a phone to check that sending works.",
-      ] },
+      {
+        list: [
+          '"Failed": the message did not go out. Failed messages are tried again 3 times by themselves.',
+          '"Not sent (off)": messages are turned off.',
+          '"Send a test": send a test message to a phone to check that sending works.',
+        ],
+      },
     ],
   },
   {
@@ -854,20 +1001,24 @@ export const HELP_TOPICS: HelpTopic[] = [
     sub: "Give a new worker an account.",
     page: { href: "/workers", label: "Open Workers" },
     blocks: [
-      { steps: [
-        "Open \"Workers\". Press \"Add worker\".",
-        "Type the full name and phone number. The worker logs in with this phone.",
-        "Pick the role and the branch. Each worker belongs to one branch.",
-        "Type a first password (at least 6 letters or numbers). Tell it to the worker.",
-        "Press \"Save\".",
-      ] },
+      {
+        steps: [
+          'Open "Workers". Press "Add worker".',
+          "Type the full name and phone number. The worker logs in with this phone.",
+          "Pick the role and the branch. Each worker belongs to one branch.",
+          "Type a first password (at least 6 letters or numbers). Tell it to the worker.",
+          'Press "Save".',
+        ],
+      },
       { p: "Click a worker to change them. You can:" },
-      { list: [
-        "\"Set new password\": when they forgot it. They must log in again.",
-        "\"Turn off (left company)\": they cannot log in any more. All their history stays saved. You can turn it on again later.",
-        "\"Log out of all devices\": for example when a phone is lost.",
-        "\"Reset authenticator app\": only for two-step login, when the phone is lost or changed.",
-      ] },
+      {
+        list: [
+          '"Set new password": when they forgot it. They must log in again.',
+          '"Turn off (left company)": they cannot log in any more. All their history stays saved. You can turn it on again later.',
+          '"Log out of all devices": for example when a phone is lost.',
+          '"Reset authenticator app": only for two-step login, when the phone is lost or changed.',
+        ],
+      },
       { warn: "Never share one account between two workers. Each worker needs their own account." },
     ],
   },
@@ -879,17 +1030,23 @@ export const HELP_TOPICS: HelpTopic[] = [
     sub: "Which workers are logged in at this moment.",
     page: { href: "/workers/online", label: "Open Online now" },
     blocks: [
-      { steps: [
-        "Open \"Online now\" in the menu (under Setup), or press \"Online now\" on the Workers page.",
-        "You see one line for each phone or computer where a worker is logged in.",
-      ] },
-      { list: [
-        "Green \"Online now\": they used the system in the last 5 minutes.",
-        "Gray \"Logged in\": they are still logged in, but did nothing for a while. \"Last seen\" shows when.",
-        "The list updates by itself every 30 seconds.",
-        "On the Workers page, a green dot next to a name means the worker is online now.",
-      ] },
-      { p: "Press \"Log out\" on a line to close that one device (for example a phone that was left open). The worker can log in again with their password. To stop a worker for good, turn off their account." },
+      {
+        steps: [
+          'Open "Online now" in the menu (under Setup), or press "Online now" on the Workers page.',
+          "You see one line for each phone or computer where a worker is logged in.",
+        ],
+      },
+      {
+        list: [
+          'Green "Online now": they used the system in the last 5 minutes.',
+          'Gray "Logged in": they are still logged in, but did nothing for a while. "Last seen" shows when.',
+          "The list updates by itself every 30 seconds.",
+          "On the Workers page, a green dot next to a name means the worker is online now.",
+        ],
+      },
+      {
+        p: 'Press "Log out" on a line to close that one device (for example a phone that was left open). The worker can log in again with their password. To stop a worker for good, turn off their account.',
+      },
       { warn: "You cannot log out a worker whose role can do more than your own role." },
     ],
   },
@@ -902,14 +1059,20 @@ export const HELP_TOPICS: HelpTopic[] = [
     page: { href: "/places", label: "Open Branches" },
     blocks: [
       { p: "The order is: country, then city, then branch." },
-      { steps: [
-        "Open \"Branches\" in the menu.",
-        "To add a branch: press \"Add branch\". Pick the city. Type the name, address and phone. The address and phone are shown to customers on the tracking page.",
-        "Press \"Save\".",
-      ] },
-      { p: "Turn off a branch (for example during building repair): it cannot save new items, and nobody can pick it as a pickup branch. Items already on the way still arrive." },
+      {
+        steps: [
+          'Open "Branches" in the menu.',
+          'To add a branch: press "Add branch". Pick the city. Type the name, address and phone. The address and phone are shown to customers on the tracking page.',
+          'Press "Save".',
+        ],
+      },
+      {
+        p: "Turn off a branch (for example during building repair): it cannot save new items, and nobody can pick it as a pickup branch. Items already on the way still arrive.",
+      },
       { p: "A city or country that is turned off takes no new items. It is hidden in the New shipment form." },
-      { p: "Only the super admin can add countries. The city code (3 letters, like ADD) is used at the start of each code. It cannot be changed later." },
+      {
+        p: "Only the super admin can add countries. The city code (3 letters, like ADD) is used at the start of each code. It cannot be changed later.",
+      },
     ],
   },
   {
@@ -921,18 +1084,22 @@ export const HELP_TOPICS: HelpTopic[] = [
     page: { href: "/prices", label: "Open Prices" },
     blocks: [
       { p: "A route is from one city to another city. Each route can have its own prices." },
-      { p: "First, make the categories (box types). Press \"Categories\". There are 3 kinds:" },
-      { words: [
-        ["Per box", "One price for each box."],
-        ["Per kg", "Price × weight. For big or heavy items."],
-        ["Fixed price", "One price for special items, like a passport or a laptop."],
-      ] },
-      { steps: [
-        "Pick the \"From city\" and the \"To city\". They must be different.",
-        "Type the price for each category, in each money type.",
-        "Press \"Save prices\".",
-      ] },
-      { tip: "\"Copy from route\" takes all prices from another route. Then change only what is different." },
+      { p: 'First, make the categories (box types). Press "Categories". There are 3 kinds:' },
+      {
+        words: [
+          ["Per box", "One price for each box."],
+          ["Per kg", "Price × weight. For big or heavy items."],
+          ["Fixed price", "One price for special items, like a passport or a laptop."],
+        ],
+      },
+      {
+        steps: [
+          'Pick the "From city" and the "To city". They must be different.',
+          "Type the price for each category, in each money type.",
+          'Press "Save prices".',
+        ],
+      },
+      { tip: '"Copy from route" takes all prices from another route. Then change only what is different.' },
       { p: "New prices are used for new shipments only. Old shipments keep their price." },
     ],
   },
@@ -944,14 +1111,18 @@ export const HELP_TOPICS: HelpTopic[] = [
     sub: "Choose what each kind of worker may do.",
     page: { href: "/roles", label: "Open Roles" },
     blocks: [
-      { p: "A role is a list of things a worker may do. There are ready-made roles: Owner, Branch manager, Counter worker, Driver." },
-      { steps: [
-        "Open \"Roles\". Press \"Make a role\".",
-        "Type the role name and what it is for.",
-        "Tick what this role may do.",
-        "Tick \"Sees all branches\" only if this role works for all branches. If not ticked, the worker sees only their own branch.",
-        "Press \"Save\".",
-      ] },
+      {
+        p: "A role is a list of things a worker may do. There are ready-made roles: Owner, Branch manager, Counter worker, Driver.",
+      },
+      {
+        steps: [
+          'Open "Roles". Press "Make a role".',
+          "Type the role name and what it is for.",
+          "Tick what this role may do.",
+          'Tick "Sees all branches" only if this role works for all branches. If not ticked, the worker sees only their own branch.',
+          'Press "Save".',
+        ],
+      },
       { warn: "Give each role only what it needs. For example, a counter worker does not need to change prices." },
     ],
   },
@@ -963,18 +1134,28 @@ export const HELP_TOPICS: HelpTopic[] = [
     sub: "Company look, rules, message texts and payment types.",
     page: { href: "/settings", label: "Open Settings" },
     blocks: [
-      { words: [
-        ["Branding", "Company name, slogan, logo, brand color, and the picture on the login page."],
-        ["Rules", "Max weight per box, forbidden items, days before \"not picked up\", late item alert, auto logout time, and the calendar for dates (normal or Ethiopian)."],
-        ["Message texts", "The words of the SMS and WhatsApp messages."],
-        ["Payment types", "Ways customers can pay, like Cash or Mobile money. Tick \"Needs photo\" if workers must take a photo of the proof."],
-      ] },
-      { list: [
-        "Forbidden items: one per line, at most 100 items. Workers see a warning. They are not blocked.",
-        "Message texts: at most 500 letters each. Keep them short: one SMS is 160 letters.",
-        "In message texts you can use these words: {code}, {branch}, {phone}, {company}, {link}. The system fills them in for each customer.",
-        "Two payment types cannot have the same name.",
-      ] },
+      {
+        words: [
+          ["Branding", "Company name, slogan, logo, brand color, and the picture on the login page."],
+          [
+            "Rules",
+            'Max weight per box, forbidden items, days before "not picked up", late item alert, auto logout time, and the calendar for dates (normal or Ethiopian).',
+          ],
+          ["Message texts", "The words of the SMS and WhatsApp messages."],
+          [
+            "Payment types",
+            'Ways customers can pay, like Cash or Mobile money. Tick "Needs photo" if workers must take a photo of the proof.',
+          ],
+        ],
+      },
+      {
+        list: [
+          "Forbidden items: one per line, at most 100 items. Workers see a warning. They are not blocked.",
+          "Message texts: at most 500 letters each. Keep them short: one SMS is 160 letters.",
+          "In message texts you can use these words: {code}, {branch}, {phone}, {company}, {link}. The system fills them in for each customer.",
+          "Two payment types cannot have the same name.",
+        ],
+      },
     ],
   },
   {
@@ -987,12 +1168,17 @@ export const HELP_TOPICS: HelpTopic[] = [
     blocks: [
       { p: "Turn a part of the system ON or OFF for the whole company. The change works at once." },
       { p: "When a part is OFF, its page and buttons are hidden, and its help is hidden here too." },
-      { p: "\"Change history\" shows who changed what, and when." },
+      { p: '"Change history" shows who changed what, and when.' },
     ],
   },
 ];
 
-export type HelpViewer = { can: (perm: string) => boolean; on: (feature: string) => boolean; isOwner: boolean; company?: string };
+export type HelpViewer = {
+  can: (perm: string) => boolean;
+  on: (feature: string) => boolean;
+  isOwner: boolean;
+  company?: string;
+};
 
 /** In the help texts, {{company}} is the company name from Settings > Branding. */
 export const COMPANY_WORD = "{{company}}";

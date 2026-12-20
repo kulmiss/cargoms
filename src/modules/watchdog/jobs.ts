@@ -1,4 +1,5 @@
 // Watchdog: late items, strange activity, system health, old items archive.
+import { cleanOldGuesses } from "@/modules/tracking/guard";
 import { db } from "@/lib/db";
 import { isOn } from "@/lib/features";
 import { getSettings } from "@/lib/settings";
@@ -30,7 +31,15 @@ export async function lateCheck() {
   const normal = await routeTimes();
   const open = await db.shipment.findMany({
     where: { status: { in: [...ACTIVE] }, lateAlertAt: null, archived: false },
-    select: { id: true, code: true, createdAt: true, fromCityId: true, toCityId: true, originBranchId: true, destBranchId: true },
+    select: {
+      id: true,
+      code: true,
+      createdAt: true,
+      fromCityId: true,
+      toCityId: true,
+      originBranchId: true,
+      destBranchId: true,
+    },
   });
   const now = Date.now();
   const late = open.filter((x) => {
@@ -40,20 +49,29 @@ export async function lateCheck() {
   if (!late.length) return "0 late";
   await db.shipment.updateMany({ where: { id: { in: late.map((x) => x.id) } }, data: { lateAlertAt: new Date() } });
   const byBranch = new Map<string, string[]>();
-  for (const x of late) for (const b of new Set([x.originBranchId, x.destBranchId])) byBranch.set(b, [...(byBranch.get(b) ?? []), x.code]);
+  for (const x of late)
+    for (const b of new Set([x.originBranchId, x.destBranchId])) byBranch.set(b, [...(byBranch.get(b) ?? []), x.code]);
   const day = dayKey(new Date(), "UTC");
   for (const [branchId, codes] of byBranch) {
     await addAlert({
-      type: "late", level: "warn", branchId, permission: "shipments.view", key: `late:${branchId}:${day}:${codes[0]}`,
+      type: "late",
+      level: "warn",
+      branchId,
+      permission: "shipments.view",
+      key: `late:${branchId}:${day}:${codes[0]}`,
       title: `${codes.length} item${codes.length > 1 ? "s are" : " is"} late`,
       body: `Slower than normal: ${codes.slice(0, 8).join(", ")}${codes.length > 8 ? " ..." : ""}`,
       link: "/shipments?status=LATE",
     });
   }
   await addAlert({
-    type: "late", level: "warn", permission: "watchdog.view", key: `late:all:${day}:${late[0].code}`,
+    type: "late",
+    level: "warn",
+    permission: "watchdog.view",
+    key: `late:all:${day}:${late[0].code}`,
     title: `${late.length} item${late.length > 1 ? "s are" : " is"} late`,
-    body: `${late.length} item(s) are slower than normal on their route.`, link: "/shipments?status=LATE",
+    body: `${late.length} item(s) are slower than normal on their route.`,
+    link: "/shipments?status=LATE",
   });
   return `${late.length} late`;
 }
@@ -67,57 +85,135 @@ export async function watchdogCheck() {
   const perm = "watchdog.view";
 
   // 1. Many cancels by one person in a day
-  const cancels = await db.activityLog.groupBy({ by: ["userId", "userName"], where: { action: "shipment.cancel", at: { gte: since } }, _count: true });
-  for (const c of cancels) if (c._count >= 3) {
-    found.push("cancels");
-    await addAlert({ type: "watchdog", level: "warn", permission: perm, key: `wd:cancel:${c.userId}`, onceHours: 24, title: `Many cancels: ${c.userName}`, body: `${c.userName} cancelled ${c._count} items in the last 24 hours.`, link: `/activity?userId=${c.userId}` });
-  }
+  const cancels = await db.activityLog.groupBy({
+    by: ["userId", "userName"],
+    where: { action: "shipment.cancel", at: { gte: since } },
+    _count: true,
+  });
+  for (const c of cancels)
+    if (c._count >= 3) {
+      found.push("cancels");
+      await addAlert({
+        type: "watchdog",
+        level: "warn",
+        permission: perm,
+        key: `wd:cancel:${c.userId}`,
+        onceHours: 24,
+        title: `Many cancels: ${c.userName}`,
+        body: `${c.userName} cancelled ${c._count} items in the last 24 hours.`,
+        link: `/activity?userId=${c.userId}`,
+      });
+    }
 
   // 2. Big discounts (more than 20%)
-  const disc = await db.activityLog.findMany({ where: { action: "shipment.discount", at: { gte: recent } }, select: { id: true, userName: true, summary: true, after: true, entityId: true, branchId: true } });
+  const disc = await db.activityLog.findMany({
+    where: { action: "shipment.discount", at: { gte: recent } },
+    select: { id: true, userName: true, summary: true, after: true, entityId: true, branchId: true },
+  });
   for (const d of disc) {
     const a = (d.after ?? {}) as { discount?: number; subtotal?: number };
     if (a.subtotal && a.discount && a.discount / a.subtotal > 0.2) {
       found.push("discount");
-      await addAlert({ type: "watchdog", level: "warn", permission: perm, key: `wd:disc:${d.id}`, onceHours: 24 * 30, title: `Big discount by ${d.userName}`, body: `${Math.round((a.discount / a.subtotal) * 100)}% off. ${d.summary}`, link: `/activity?entityId=${d.entityId}` });
+      await addAlert({
+        type: "watchdog",
+        level: "warn",
+        permission: perm,
+        key: `wd:disc:${d.id}`,
+        onceHours: 24 * 30,
+        title: `Big discount by ${d.userName}`,
+        body: `${Math.round((a.discount / a.subtotal) * 100)}% off. ${d.summary}`,
+        link: `/activity?entityId=${d.entityId}`,
+      });
     }
   }
 
   // 3. Log in at strange hours (22:00 - 06:00 local time)
-  const logins = await db.activityLog.findMany({ where: { action: "login", at: { gte: recent } }, select: { id: true, at: true, userName: true, branchId: true, userId: true } });
+  const logins = await db.activityLog.findMany({
+    where: { action: "login", at: { gte: recent } },
+    select: { id: true, at: true, userName: true, branchId: true, userId: true },
+  });
   if (logins.length) {
-    const branches = await db.branch.findMany({ select: { id: true, city: { select: { country: { select: { timeZone: true } } } } } });
+    const branches = await db.branch.findMany({
+      select: { id: true, city: { select: { country: { select: { timeZone: true } } } } },
+    });
     for (const l of logins) {
       const tz = branches.find((b) => b.id === l.branchId)?.city.country.timeZone ?? "Africa/Addis_Ababa";
-      const hm = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(l.at);
+      const hm = new Intl.DateTimeFormat("en-GB", {
+        timeZone: tz,
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      }).format(l.at);
       const h = Number(hm.slice(0, 2));
       if (h >= 22 || h < 6) {
         found.push("night login");
         // once per person per night
         const night = dayKey(new Date(l.at.getTime() + 6 * 36e5), tz);
-        await addAlert({ type: "watchdog", level: "info", permission: perm, key: `wd:login:${l.userId}:${night}`, onceHours: 24, title: `Log in at night: ${l.userName}`, body: `${l.userName} logged in at ${hm} local time.`, link: `/activity?userId=${l.userId}` });
+        await addAlert({
+          type: "watchdog",
+          level: "info",
+          permission: perm,
+          key: `wd:login:${l.userId}:${night}`,
+          onceHours: 24,
+          title: `Log in at night: ${l.userName}`,
+          body: `${l.userName} logged in at ${hm} local time.`,
+          link: `/activity?userId=${l.userId}`,
+        });
       }
     }
   }
 
   // 4. Money given back (refunds) and price changes after saving
-  const refunds = await db.payment.findMany({ where: { amount: { lt: 0 }, at: { gte: recent } }, select: { id: true, amount: true, currency: true, userName: true, shipment: { select: { code: true, id: true } } } });
+  const refunds = await db.payment.findMany({
+    where: { amount: { lt: 0 }, at: { gte: recent } },
+    select: { id: true, amount: true, currency: true, userName: true, shipment: { select: { code: true, id: true } } },
+  });
   for (const r of refunds) {
     found.push("refund");
-    await addAlert({ type: "watchdog", level: "info", permission: perm, key: `wd:refund:${r.id}`, onceHours: 24 * 30, title: `Money given back: ${r.shipment.code}`, body: `${-round2(toNum(r.amount))} ${r.currency} given back by ${r.userName}.`, link: `/shipments?q=${r.shipment.code}` });
+    await addAlert({
+      type: "watchdog",
+      level: "info",
+      permission: perm,
+      key: `wd:refund:${r.id}`,
+      onceHours: 24 * 30,
+      title: `Money given back: ${r.shipment.code}`,
+      body: `${-round2(toNum(r.amount))} ${r.currency} given back by ${r.userName}.`,
+      link: `/shipments?q=${r.shipment.code}`,
+    });
   }
   // Price list changes (money edits)
-  const edits = await db.activityLog.findMany({ where: { action: { in: ["price.update", "price.copy"] }, at: { gte: recent } }, select: { id: true, userName: true, summary: true } });
+  const edits = await db.activityLog.findMany({
+    where: { action: { in: ["price.update", "price.copy"] }, at: { gte: recent } },
+    select: { id: true, userName: true, summary: true },
+  });
   for (const e of edits) {
     found.push("price edit");
-    await addAlert({ type: "watchdog", level: "info", permission: perm, key: `wd:price:${e.id}`, onceHours: 24 * 30, title: `Prices changed by ${e.userName}`, body: e.summary, link: "/activity?action=price" });
+    await addAlert({
+      type: "watchdog",
+      level: "info",
+      permission: perm,
+      key: `wd:price:${e.id}`,
+      onceHours: 24 * 30,
+      title: `Prices changed by ${e.userName}`,
+      body: e.summary,
+      link: "/activity?action=price",
+    });
   }
 
   // 5. Money check with a difference is already sent by the money check. Many wrong passwords:
   const locked = await db.user.findMany({ where: { lockedAt: { gte: recent } }, select: { id: true, name: true } });
   for (const u of locked) {
     found.push("locked");
-    await addAlert({ type: "watchdog", level: "warn", permission: perm, key: `wd:lock:${u.id}`, onceHours: 6, title: `Account locked: ${u.name}`, body: "Too many wrong passwords. Someone may be guessing the password.", link: "/workers" });
+    await addAlert({
+      type: "watchdog",
+      level: "warn",
+      permission: perm,
+      key: `wd:lock:${u.id}`,
+      onceHours: 6,
+      title: `Account locked: ${u.name}`,
+      body: "Too many wrong passwords. Someone may be guessing the password.",
+      link: "/workers",
+    });
   }
   return found.length ? found.join(", ") : "all good";
 }
@@ -126,27 +222,68 @@ export async function watchdogCheck() {
 export async function healthCheck() {
   const t0 = Date.now();
   let ok = true;
-  try { await db.$queryRaw`SELECT 1`; } catch { ok = false; }
+  try {
+    await db.$queryRaw`SELECT 1`;
+  } catch {
+    ok = false;
+  }
   const dbMs = Date.now() - t0;
   const stats = takeStats();
   const slow = stats.filter((s) => s.ms > 1500);
   const errors = stats.filter((s) => s.status >= 500).length;
-  const note = stats.length ? `${stats.length} requests, average ${Math.round(stats.reduce((a, s) => a + s.ms, 0) / stats.length)} ms` : "no requests";
+  const note = stats.length
+    ? `${stats.length} requests, average ${Math.round(stats.reduce((a, s) => a + s.ms, 0) / stats.length)} ms`
+    : "no requests";
   if (!ok) return "db down";
   await db.healthCheck.create({ data: { dbMs, ok, slowCount: slow.length, errors, note } });
-  if (slow.length) await db.requestStat.createMany({ data: slow.slice(0, 50).map((s) => ({ at: new Date(s.at), path: s.path, ms: s.ms, status: s.status })) });
-  if (dbMs > 800) await addAlert({ type: "health", level: "warn", permission: "watchdog.view", key: "health:db", onceHours: 2, title: "The database is slow", body: `It took ${dbMs} ms to answer.`, link: "/watchdog" });
-  if (errors >= 5) await addAlert({ type: "health", level: "danger", permission: "watchdog.view", key: "health:errors", onceHours: 1, title: "Many errors in the system", body: `${errors} errors in the last 5 minutes.`, link: "/watchdog" });
+  if (slow.length)
+    await db.requestStat.createMany({
+      data: slow.slice(0, 50).map((s) => ({ at: new Date(s.at), path: s.path, ms: s.ms, status: s.status })),
+    });
+  if (dbMs > 800)
+    await addAlert({
+      type: "health",
+      level: "warn",
+      permission: "watchdog.view",
+      key: "health:db",
+      onceHours: 2,
+      title: "The database is slow",
+      body: `It took ${dbMs} ms to answer.`,
+      link: "/watchdog",
+    });
+  if (errors >= 5)
+    await addAlert({
+      type: "health",
+      level: "danger",
+      permission: "watchdog.view",
+      key: "health:errors",
+      onceHours: 1,
+      title: "Many errors in the system",
+      body: `${errors} errors in the last 5 minutes.`,
+      link: "/watchdog",
+    });
   // Backups: warn when the daily copy did not work, or no good copy for 30 hours.
   const bk = await backupStatus();
   if (bk.state === "failed" || bk.state === "old") {
-    await addAlert({ type: "health", level: "danger", permission: "watchdog.view", key: "health:backup", onceHours: 6, title: "The daily backup is not working", body: bk.lastGoodAt ? `The last good backup was ${bk.hoursAgo} hours ago. Please tell your IT person.` : "No good backup was found. Please tell your IT person.", link: "/watchdog" });
+    await addAlert({
+      type: "health",
+      level: "danger",
+      permission: "watchdog.view",
+      key: "health:backup",
+      onceHours: 6,
+      title: "The daily backup is not working",
+      body: bk.lastGoodAt
+        ? `The last good backup was ${bk.hoursAgo} hours ago. Please tell your IT person.`
+        : "No good backup was found. Please tell your IT person.",
+      link: "/watchdog",
+    });
   }
   // keep 30 days
   if (Math.random() < 0.05) {
     const old = new Date(Date.now() - 30 * 864e5);
     await db.healthCheck.deleteMany({ where: { at: { lt: old } } });
     await db.requestStat.deleteMany({ where: { at: { lt: old } } });
+    await cleanOldGuesses();
   }
   return `db ${dbMs} ms, ${note}`;
 }
@@ -155,9 +292,18 @@ export async function healthCheck() {
 export async function archiveOld() {
   if (!(await isOn("archive"))) return "off";
   const r = await db.shipment.updateMany({
-    where: { archived: false, createdAt: { lt: new Date(Date.now() - 730 * 864e5) }, status: { in: ["PICKED_UP", "CANCELLED", "RETURNED"] } },
+    where: {
+      archived: false,
+      createdAt: { lt: new Date(Date.now() - 730 * 864e5) },
+      status: { in: ["PICKED_UP", "CANCELLED", "RETURNED"] },
+    },
     data: { archived: true },
   });
-  if (r.count) await logActivity({ action: "shipment.archive", entity: "shipment", summary: `${r.count} old items were moved to the archive.` });
+  if (r.count)
+    await logActivity({
+      action: "shipment.archive",
+      entity: "shipment",
+      summary: `${r.count} old items were moved to the archive.`,
+    });
   return `${r.count} archived`;
 }

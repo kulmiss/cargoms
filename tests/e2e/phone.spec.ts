@@ -1,11 +1,23 @@
 // Phone and tablet screens. These run on: Pixel 7, iPhone SE size, iPad Mini size (and the real iPhone engine on GitHub).
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { loginAs, uniquePhone } from "./helpers";
 import { call, login, PHONES, readyItem } from "../api/helpers";
 
 test("@phone no page is wider than the screen (no side scrolling)", async ({ browser }) => {
   const page = await loginAs(browser, "0911000010"); // Bole manager sees most pages
-  for (const path of ["/", "/shipments", "/shipments?view=board", "/shipments/new", "/pickup", "/scan", "/customers", "/batches", "/money-check", "/requests", "/alerts"]) {
+  for (const path of [
+    "/",
+    "/shipments",
+    "/shipments?view=board",
+    "/shipments/new",
+    "/pickup",
+    "/scan",
+    "/customers",
+    "/batches",
+    "/money-check",
+    "/requests",
+    "/alerts",
+  ]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
     // The Board scrolls inside its own box on purpose. The page itself must not.
@@ -28,7 +40,9 @@ test("@phone a counter saves a full item on a phone", async ({ browser }) => {
   const page = await loginAs(browser, "0911000011");
   await page.goto("/shipments/new");
   await page.getByRole("combobox", { name: "Pickup city" }).selectOption({ label: "Dire Dawa (DIR)" });
-  await page.getByRole("combobox", { name: "Pickup branch" }).selectOption({ label: "Dire Dawa Center — Kezira, main street" });
+  await page
+    .getByRole("combobox", { name: "Pickup branch" })
+    .selectOption({ label: "Dire Dawa Center — Kezira, main street" });
   const phones = page.getByRole("textbox", { name: /^Phone/ });
   const names = page.getByRole("textbox", { name: "Full name" });
   await phones.nth(0).fill(uniquePhone("0916"));
@@ -51,5 +65,7 @@ test("@phone pickup works on a phone: code, ID check, give the item", async ({ b
   await page.getByRole("checkbox", { name: /I checked the ID card/ }).check();
   await page.getByRole("button", { name: "The receiver", exact: true }).click();
   await done.click();
-  await expect.poll(async () => (await call(await login(PHONES.owner), "GET", `/shipments/${s.id}`)).data.shipment.status).toBe("PICKED_UP");
+  await expect
+    .poll(async () => (await call(await login(PHONES.owner), "GET", `/shipments/${s.id}`)).data.shipment.status)
+    .toBe("PICKED_UP");
 });

@@ -14,7 +14,7 @@ export async function getFeatures(): Promise<Record<string, boolean>> {
   const saved = Object.fromEntries(rows.map((r) => [r.key, r.enabled]));
   const map: Record<string, boolean> = {};
   for (const f of FEATURES) {
-    map[f.key] = f.core ? true : saved[f.key] ?? f.defaultOn ?? true;
+    map[f.key] = f.core ? true : (saved[f.key] ?? f.defaultOn ?? true);
   }
   // A feature is off if something it needs is off.
   for (const f of FEATURES) if (map[f.key] && neededBy(f.key).some((n) => !map[n])) map[f.key] = false;
@@ -36,9 +36,7 @@ export async function planSwitch(key: string, enabled: boolean) {
   if (!f) throw new Error("Unknown feature");
   if (f.core) return { blocked: true, also: [] as string[] };
   const now = await getFeatures();
-  const also = enabled
-    ? neededBy(key).filter((k) => !now[k])
-    : dependentsOf(key).filter((k) => now[k]);
+  const also = enabled ? neededBy(key).filter((k) => !now[k]) : dependentsOf(key).filter((k) => now[k]);
   return { blocked: false, also };
 }
 
@@ -56,7 +54,13 @@ export async function applySwitch(key: string, enabled: boolean, user: { id: str
     ),
     ...keys.map((k) =>
       db.featureSwitchChange.create({
-        data: { key: k, enabled, userId: user.id, userName: user.name, note: k === key ? note : `Changed together with ${FEATURE_MAP[key].name}` },
+        data: {
+          key: k,
+          enabled,
+          userId: user.id,
+          userName: user.name,
+          note: k === key ? note : `Changed together with ${FEATURE_MAP[key].name}`,
+        },
       }),
     ),
   ]);

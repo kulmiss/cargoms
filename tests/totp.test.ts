@@ -29,6 +29,8 @@ describe("authenticator codes", () => {
   it("makes a strong secret and an app link", () => {
     const s = newTotpSecret();
     expect(base32Decode(s).length).toBe(20);
-    expect(otpauthUrl(s, "+251911000001", "Cargo Co")).toBe(`otpauth://totp/Cargo%20Co:%2B251911000001?secret=${s}&issuer=Cargo%20Co&algorithm=SHA1&digits=6&period=30`);
+    expect(otpauthUrl(s, "+251911000001", "Cargo Co")).toBe(
+      `otpauth://totp/Cargo%20Co:%2B251911000001?secret=${s}&issuer=Cargo%20Co&algorithm=SHA1&digits=6&period=30`,
+    );
   });
 });

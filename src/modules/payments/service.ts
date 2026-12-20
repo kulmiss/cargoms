@@ -17,7 +17,19 @@ export async function checkPaymentType(paymentTypeId: string, countryId: string,
   return t!;
 }
 
-export async function recordPayment(tx: Tx, p: { shipmentId: string; branchId: string; timeZone: string; user: CurrentUser; amount: number; currency: string; paymentTypeId: string; proofUrl?: string | null }) {
+export async function recordPayment(
+  tx: Tx,
+  p: {
+    shipmentId: string;
+    branchId: string;
+    timeZone: string;
+    user: CurrentUser;
+    amount: number;
+    currency: string;
+    paymentTypeId: string;
+    proofUrl?: string | null;
+  },
+) {
   return tx.payment.create({
     data: {
       shipmentId: p.shipmentId,

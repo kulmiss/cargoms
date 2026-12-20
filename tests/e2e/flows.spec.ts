@@ -1,15 +1,20 @@
 // The most important daily flows, clicked in a real browser.
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures";
 import { loginAs, uniquePhone } from "./helpers";
 import { call, login, PHONES, mustSave, readyItem, sendToAirport } from "../api/helpers";
 
 // A tiny real PNG photo (1x1 pixel)
-const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
 
 async function fillNewShipment(page: Page, o: { senderPhone: string; receiverPhone: string; inside: string }) {
   await page.goto("/shipments/new");
   await page.getByRole("combobox", { name: "Pickup city" }).selectOption({ label: "Dire Dawa (DIR)" });
-  await page.getByRole("combobox", { name: "Pickup branch" }).selectOption({ label: "Dire Dawa Center — Kezira, main street" });
+  await page
+    .getByRole("combobox", { name: "Pickup branch" })
+    .selectOption({ label: "Dire Dawa Center — Kezira, main street" });
   const phones = page.getByRole("textbox", { name: /^Phone/ });
   const names = page.getByRole("textbox", { name: "Full name" });
   await phones.nth(0).fill(o.senderPhone);
@@ -21,10 +26,17 @@ async function fillNewShipment(page: Page, o: { senderPhone: string; receiverPho
 
 test("counter saves an item, paid by telebirr with a photo of the payment", async ({ browser }) => {
   const page = await loginAs(browser, "0911000011");
-  await fillNewShipment(page, { senderPhone: uniquePhone("0912"), receiverPhone: uniquePhone("0913"), inside: "Shoes and clothes" });
+  await fillNewShipment(page, {
+    senderPhone: uniquePhone("0912"),
+    receiverPhone: uniquePhone("0913"),
+    inside: "Shoes and clothes",
+  });
   await page.getByRole("combobox", { name: "How does the sender pay?" }).selectOption({ label: "telebirr" });
   // The payment proof photo (this uses the upload page that was missing before)
-  await page.locator('input[type="file"]').last().setInputFiles({ name: "proof.png", mimeType: "image/png", buffer: PNG });
+  await page
+    .locator('input[type="file"]')
+    .last()
+    .setInputFiles({ name: "proof.png", mimeType: "image/png", buffer: PNG });
   await expect(page.getByText(/Change photo/).last()).toBeVisible();
   await page.getByRole("button", { name: "Save shipment" }).click();
   await expect(page.getByRole("heading", { name: "Shipment saved" })).toBeVisible();
@@ -47,7 +59,9 @@ test("empty form: Save shows what is missing, nothing is saved", async ({ browse
   const page = await loginAs(browser, "0911000011");
   await page.goto("/shipments/new");
   await page.getByRole("combobox", { name: "Pickup city" }).selectOption({ label: "Dire Dawa (DIR)" });
-  await page.getByRole("combobox", { name: "Pickup branch" }).selectOption({ label: "Dire Dawa Center — Kezira, main street" });
+  await page
+    .getByRole("combobox", { name: "Pickup branch" })
+    .selectOption({ label: "Dire Dawa Center — Kezira, main street" });
   await page.getByRole("button", { name: "Save shipment" }).click();
   await expect(page.getByText(/Please type the sender/).first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Shipment saved" })).toHaveCount(0);
@@ -72,7 +86,9 @@ test("manager makes a flight batch and adds the waiting item", async ({ browser 
   await page.getByRole("button", { name: "Given to airline" }).click();
   await expect(page.getByRole("heading", { name: "Given to the airline?" })).toBeVisible();
   await page.getByRole("button", { name: "Yes", exact: true }).click();
-  await expect.poll(async () => (await call(await login(PHONES.owner), "GET", `/shipments/${s.id}`)).data.shipment.status).toBe("AT_AIRPORT");
+  await expect
+    .poll(async () => (await call(await login(PHONES.owner), "GET", `/shipments/${s.id}`)).data.shipment.status)
+    .toBe("AT_AIRPORT");
 });
 
 test("pick up with the code: wrong code is not found, right code + ID check hands it out", async ({ browser }) => {
@@ -94,7 +110,9 @@ test("pick up with the code: wrong code is not found, right code + ID check hand
   await expect(done).toBeEnabled();
   await done.click();
   await expect(page.getByText(/given|picked up|done/i).first()).toBeVisible();
-  await expect.poll(async () => (await call(await login(PHONES.owner), "GET", `/shipments/${s.id}`)).data.shipment.status).toBe("PICKED_UP");
+  await expect
+    .poll(async () => (await call(await login(PHONES.owner), "GET", `/shipments/${s.id}`)).data.shipment.status)
+    .toBe("PICKED_UP");
 });
 
 test("an item that is not for this branch is not found at pickup", async ({ browser }) => {

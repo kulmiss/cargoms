@@ -17,10 +17,24 @@ const Schema = z.object({
 export const GET = route({ perm: "users.view" }, async ({ user, params }) => {
   const u = await db.user.findUnique({
     where: { id: params.id },
-    select: { id: true, name: true, phone: true, active: true, lockedAt: true, lastLoginAt: true, totpOnAt: true, roleId: true, branchId: true, role: true, branch: true, sessions: { select: { id: true, createdAt: true, lastSeenAt: true, userAgent: true, ip: true } } },
+    select: {
+      id: true,
+      name: true,
+      phone: true,
+      active: true,
+      lockedAt: true,
+      lastLoginAt: true,
+      totpOnAt: true,
+      roleId: true,
+      branchId: true,
+      role: true,
+      branch: true,
+      sessions: { select: { id: true, createdAt: true, lastSeenAt: true, userAgent: true, ip: true } },
+    },
   });
   // The super admin is hidden from everyone else (like in the list).
-  if (!u || !canSeeBranch(user, u.branchId) || (u.role.isSuperAdmin && !user.isSuperAdmin)) fail(404, "Worker not found.");
+  if (!u || !canSeeBranch(user, u.branchId) || (u.role.isSuperAdmin && !user.isSuperAdmin))
+    fail(404, "Worker not found.");
   return { user: u };
 });
 
@@ -30,24 +44,53 @@ export const PATCH = route({ perm: "users.manage" }, async ({ req, user, params 
   if (before.role.isSuperAdmin && !user.isSuperAdmin) fail(403, "Only the super admin can change this account.");
   if (!canSeeBranch(user, before.branchId)) fail(404, "Worker not found.");
   if (before.id !== user.id) checkTarget(user, before.role);
-  if (data.branchId !== undefined && !canSeeBranch(user, data.branchId)) fail(403, "You can only move workers inside your own branch.");
+  if (data.branchId !== undefined && !canSeeBranch(user, data.branchId))
+    fail(403, "You can only move workers inside your own branch.");
   if (before.id === user.id && data.active === false) fail(400, "You cannot turn off your own account.");
-  const merged = { phone: data.phone, roleId: data.roleId ?? before.roleId, branchId: data.branchId !== undefined ? data.branchId : before.branchId };
+  const merged = {
+    phone: data.phone,
+    roleId: data.roleId ?? before.roleId,
+    branchId: data.branchId !== undefined ? data.branchId : before.branchId,
+  };
   const { phone } = await checkWorker(user, merged, data.roleId !== undefined && data.roleId !== before.roleId);
-  if (phone && phone !== before.phone && (await db.user.findUnique({ where: { phone } }))) fail(400, "A worker with this phone already exists.");
+  if (phone && phone !== before.phone && (await db.user.findUnique({ where: { phone } })))
+    fail(400, "A worker with this phone already exists.");
   const u = await db.user.update({
     where: { id: params.id },
-    data: { name: data.name, phone: phone ?? undefined, roleId: data.roleId, branchId: data.branchId, active: data.active },
+    data: {
+      name: data.name,
+      phone: phone ?? undefined,
+      roleId: data.roleId,
+      branchId: data.branchId,
+      active: data.active,
+    },
   });
   // A worker who leaves is logged out everywhere. Their history stays.
   if (data.active === false) await db.session.deleteMany({ where: { userId: u.id } });
   // A new strong role (owner, or any role that sees all branches) needs the second login code: log in again with it.
-  const newRole = data.roleId && data.roleId !== before.roleId ? await db.role.findUnique({ where: { id: data.roleId } }) : null;
-  if (newRole && needsTwoStepRole(newRole) && !needsTwoStepRole(before.role)) await db.session.deleteMany({ where: { userId: u.id } });
+  const newRole =
+    data.roleId && data.roleId !== before.roleId ? await db.role.findUnique({ where: { id: data.roleId } }) : null;
+  if (newRole && needsTwoStepRole(newRole) && !needsTwoStepRole(before.role))
+    await db.session.deleteMany({ where: { userId: u.id } });
   forgetSessions(u.id);
   const d = diff(before as never, u as never);
   delete d.before.passwordHash;
   delete d.after.passwordHash;
-  if (d.changed) await logActivity({ user, action: data.active === false ? "user.turn_off" : data.active === true && !before.active ? "user.turn_on" : "user.update", entity: "user", entityId: u.id, summary: `${data.active === false ? "Turned off" : "Changed"} worker ${u.name}`, before: d.before, after: d.after, branchId: u.branchId });
+  if (d.changed)
+    await logActivity({
+      user,
+      action:
+        data.active === false
+          ? "user.turn_off"
+          : data.active === true && !before.active
+            ? "user.turn_on"
+            : "user.update",
+      entity: "user",
+      entityId: u.id,
+      summary: `${data.active === false ? "Turned off" : "Changed"} worker ${u.name}`,
+      before: d.before,
+      after: d.after,
+      branchId: u.branchId,
+    });
   return { ok: true };
 });

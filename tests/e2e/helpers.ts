@@ -16,7 +16,9 @@ export async function loginAs(browser: Browser, phone: string, password = PASSWO
   // Wait until we leave the login page OR the code step shows (on a phone the menu is hidden).
   await Promise.race([page.waitForURL((u) => !u.pathname.startsWith("/login")), codeStep.waitFor()]);
   if (await codeStep.isVisible()) {
-    await page.getByPlaceholder("123456").fill(await freshCode(phone.startsWith("+") ? phone : "+251" + phone.slice(1)));
+    await page
+      .getByPlaceholder("123456")
+      .fill(await freshCode(phone.startsWith("+") ? phone : "+251" + phone.slice(1)));
     await page.getByRole("button", { name: "Log in" }).click();
   }
   await expect(page).not.toHaveURL(/\/login/);

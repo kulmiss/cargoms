@@ -35,6 +35,8 @@ APP_URL="https://your-domain"   (needed for links and delivery reports)
 
 Keep `SETTINGS_KEY` safe and never change it. If it changes, the saved token cannot be opened: type the token again in Settings.
 
+With Docker (`docker compose up`) you do not have to do anything: if `.env` has no `SETTINGS_KEY`, the system makes one the first time it starts and keeps it (Docker volume `secrets`, and `secrets-demo` for the demo). The demo website always works this way, because it does not read `.env`. This key is not in the backups: after you restore a backup on a NEW computer, type the Twilio token again.
+
 The **Send messages** switch on the same page stops all WhatsApp and SMS, and keeps the keys.
 
 **Old way (still works):** you can put the keys in the `.env` file instead (`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WHATSAPP_FROM`, `TWILIO_SMS_FROM`). The keys in Settings win. If Settings has no Account SID, the `.env` keys are used.

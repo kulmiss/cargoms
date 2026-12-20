@@ -12,6 +12,14 @@ export const PATCH = route({ perm: "customers.edit", feature: "customers" }, asy
   const before = await db.customer.findFirst({ where: { AND: [{ id: params.id }, customerScope(user)] } });
   if (!before) fail(404, "Customer not found.");
   const c = await db.customer.update({ where: { id: params.id }, data: { name } });
-  await logActivity({ user, action: "customer.update", entity: "customer", entityId: c.id, summary: `Changed customer name ${before!.name} → ${c.name}`, before: { name: before!.name }, after: { name } });
+  await logActivity({
+    user,
+    action: "customer.update",
+    entity: "customer",
+    entityId: c.id,
+    summary: `Changed customer name ${before!.name} → ${c.name}`,
+    before: { name: before!.name },
+    after: { name },
+  });
   return { customer: c };
 });

@@ -1,5 +1,5 @@
 // Settings > Branding > Company name shows in the browser tab and on the help page. No fixed "CargoMS".
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { call, login, PHONES } from "../api/helpers";
 import { loginAs } from "./helpers";
 

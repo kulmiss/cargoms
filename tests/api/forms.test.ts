@@ -39,7 +39,10 @@ describe("forms", () => {
     const c = await login(PHONES.boleCounter);
     const name = `አበበ ከበደ عبدي "O'Neil" 😀 <b>`;
     const desc = "ልብስ & ጫማ; ملابس — 100% \\ / ` ${x}";
-    const s = await mustSave(c, { extra: { sender: { phone: "0911" + String(Date.now()).slice(-6), name } }, box: { description: desc } });
+    const s = await mustSave(c, {
+      extra: { sender: { phone: "0911" + String(Date.now()).slice(-6), name } },
+      box: { description: desc },
+    });
     const sh = await shipment(s.id);
     expect(sh.sender.name).toBe(name);
     expect(sh.boxes[0].description).toBe(desc);
@@ -54,7 +57,13 @@ describe("forms", () => {
   });
 
   it("login form: empty and strange input get 400/401, never 500", async () => {
-    for (const body of [{}, { phone: "", password: "" }, { phone: "<script>", password: "x" }, { phone: "0".repeat(5000), password: "x" }, { phone: ["a"], password: 1 }]) {
+    for (const body of [
+      {},
+      { phone: "", password: "" },
+      { phone: "<script>", password: "x" },
+      { phone: "0".repeat(5000), password: "x" },
+      { phone: ["a"], password: 1 },
+    ]) {
       const r = await call(null, "POST", "/auth/login", body);
       expect([400, 401]).toContain(r.status);
     }

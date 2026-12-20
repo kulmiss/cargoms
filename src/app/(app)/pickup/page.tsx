@@ -3,14 +3,31 @@ import { useEffect, useRef, useState } from "react";
 import useSWR from "swr";
 import { useSearchParams } from "next/navigation";
 import { HandHelping, ScanLine, IdCard, CheckCircle2, UserCheck, Users, Camera, AlertTriangle } from "lucide-react";
-import { api, fetcher } from "@/lib/client";
+import { api, fetcher, errorText } from "@/lib/client";
 import { beep } from "@/lib/sound";
 import { useApp } from "@/components/app-context";
 import { formatMoney } from "@/lib/money";
-import { Alert, Badge, Button, Checkbox, Empty, Field, Input, PageHeader, Select, Skeleton, clsx, useToast } from "@/components/ui";
+import {
+  Alert,
+  Badge,
+  Button,
+  Checkbox,
+  Empty,
+  Field,
+  Input,
+  PageHeader,
+  Select,
+  Skeleton,
+  clsx,
+  useToast,
+} from "@/components/ui";
 import { StatusBadge, ShipmentPanel } from "@/modules/shipments/detail";
 import { PhotoPick } from "@/modules/shipments/new-form";
 import { ReportDamage } from "@/modules/damage/ui";
+import type { ApiData } from "@/lib/api-types";
+import type { GET as PaymentTypesGet } from "@/app/api/v1/payment-types/route";
+import type { GET as PickupGet } from "@/app/api/v1/pickup/route";
+import type { GET as ShipmentsOneGet } from "@/app/api/v1/shipments/[id]/route";
 
 export default function PickupPage() {
   const { date } = useApp();
@@ -19,15 +36,50 @@ export default function PickupPage() {
   const [q, setQ] = useState(sp.get("code") ?? "");
   const [deb, setDeb] = useState("");
   const [pick, setPick] = useState<string | null>(null);
+  // Enter was pressed, but the search for the typed text has not come back yet: open it when it comes.
+  const [enterWaiting, setEnterWaiting] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  useEffect(() => { const t = setTimeout(() => setDeb(q.trim()), 200); return () => clearTimeout(t); }, [q]);
-  const { data, mutate } = useSWR(`/pickup?q=${encodeURIComponent(deb)}`, fetcher, { keepPreviousData: true });
+  useEffect(() => {
+    const t = setTimeout(() => setDeb(q.trim()), 200);
+    return () => clearTimeout(t);
+  }, [q]);
+  const { data, mutate, isValidating } = useSWR<ApiData<typeof PickupGet>>(
+    `/pickup?q=${encodeURIComponent(deb)}`,
+    fetcher,
+    {
+      keepPreviousData: true,
+    },
+  );
+  // The list on screen is for the text in the box now (not an older search that is still shown while waiting).
+  const fresh = !!data && deb === q.trim() && !isValidating;
+  useEffect(() => {
+    if (!enterWaiting || !fresh) return;
+    setEnterWaiting(false);
+    if (data!.shipments.length === 1) setPick(data!.shipments[0].id);
+  }, [enterWaiting, fresh]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     // A scanner types the code and presses Enter: open it at once if it is the only match.
-    if (data?.shipments?.length === 1 && deb && deb === q.trim() && data.shipments[0].code === deb.toUpperCase().slice(0, 9)) setPick(data.shipments[0].id);
+    if (
+      data?.shipments?.length === 1 &&
+      deb &&
+      deb === q.trim() &&
+      data.shipments[0].code === deb.toUpperCase().slice(0, 9)
+    )
+      setPick(data.shipments[0].id);
   }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (pick) return <PickupFlow id={pick} onDone={() => { setPick(null); setQ(""); mutate(); setTimeout(() => inputRef.current?.focus(), 50); }} />;
+  if (pick)
+    return (
+      <PickupFlow
+        id={pick}
+        onDone={() => {
+          setPick(null);
+          setQ("");
+          mutate();
+          setTimeout(() => inputRef.current?.focus(), 50);
+        }}
+      />
+    );
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -35,21 +87,62 @@ export default function PickupPage() {
       <div className="card p-4">
         <div className="relative">
           <ScanLine className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-          <input ref={inputRef} autoFocus className="input h-14 pl-11 font-mono text-lg" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Code (ADD-48213), scan, or receiver phone" onKeyDown={(e) => { if (e.key === "Enter" && data?.shipments?.length === 1) setPick(data.shipments[0].id); }} />
+          <input
+            ref={inputRef}
+            autoFocus
+            className="input h-14 pl-11 font-mono text-lg"
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setEnterWaiting(false);
+            }}
+            placeholder="Code (ADD-48213), scan, or receiver phone"
+            onKeyDown={(e) => {
+              // Before, Enter used the list on screen, even when it was still the OLD list (the search for the
+              // new text had not come back yet). With one item waiting, a wrong code + Enter opened THAT item.
+              if (e.key !== "Enter") return;
+              if (fresh) {
+                if (data!.shipments.length === 1) setPick(data!.shipments[0].id);
+              } else setEnterWaiting(true);
+            }}
+          />
         </div>
       </div>
       <div className="card mt-4">
-        <div className="border-b border-slate-200 px-4 py-2 text-sm font-semibold dark:border-slate-800">{deb ? "Found" : "Ready to pick up at your branch"}</div>
-        {!data ? <Skeleton /> : data.shipments.length === 0 ? <Empty icon={<HandHelping className="h-8 w-8" />} title={deb ? "No item found for your branch" : "No items waiting"} text={deb ? "Check the code. The item must be at your branch." : undefined} /> : (
+        <div className="border-b border-slate-200 px-4 py-2 text-sm font-semibold dark:border-slate-800">
+          {deb ? "Found" : "Ready to pick up at your branch"}
+        </div>
+        {!data ? (
+          <Skeleton />
+        ) : data.shipments.length === 0 ? (
+          <Empty
+            icon={<HandHelping className="h-8 w-8" />}
+            title={deb ? "No item found for your branch" : "No items waiting"}
+            text={deb ? "Check the code. The item must be at your branch." : undefined}
+          />
+        ) : (
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
-            {data.shipments.map((s: any) => (
-              <button key={s.id} onClick={() => setPick(s.id)} className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
+            {data.shipments.map((s) => (
+              <button
+                key={s.id}
+                onClick={() => setPick(s.id)}
+                className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50"
+              >
                 <span className="font-mono text-base font-semibold">{s.code}</span>
                 <span>{s.receiver.name}</span>
                 <span className="text-sm text-slate-500">{s.receiver.phone}</span>
-                <span className="text-xs text-slate-500">from {s.originBranch.city.name} · {s._count.boxes} box(es)</span>
-                <span className="ml-auto flex gap-1">{s.due > 0 && <Badge color="amber">To pay {formatMoney(s.due, s.currency)}</Badge>}<StatusBadge status={s.status} notPickedUp={!!s.notPickedUpAt} /></span>
-                {s.readyAt && <span className="w-full text-xs text-slate-500 dark:text-slate-400">Ready since {date(s.readyAt, true)}</span>}
+                <span className="text-xs text-slate-500">
+                  from {s.originBranch.city.name} · {s._count.boxes} box(es)
+                </span>
+                <span className="ml-auto flex gap-1">
+                  {s.due > 0 && <Badge color="amber">To pay {formatMoney(s.due, s.currency)}</Badge>}
+                  <StatusBadge status={s.status} notPickedUp={!!s.notPickedUpAt} />
+                </span>
+                {s.readyAt && (
+                  <span className="w-full text-xs text-slate-500 dark:text-slate-400">
+                    Ready since {date(s.readyAt, true)}
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -60,8 +153,8 @@ export default function PickupPage() {
 }
 
 function PickupFlow({ id, onDone }: { id: string; onDone: () => void }) {
-  const { data, mutate } = useSWR(`/shipments/${id}`, fetcher);
-  const { data: pt } = useSWR("/payment-types", fetcher);
+  const { data, mutate } = useSWR<ApiData<typeof ShipmentsOneGet>>(`/shipments/${id}`, fetcher);
+  const { data: pt } = useSWR<ApiData<typeof PaymentTypesGet>>("/payment-types", fetcher);
   const { user, can, on } = useApp();
   const [damage, setDamage] = useState(false);
   const toast = useToast();
@@ -77,19 +170,42 @@ function PickupFlow({ id, onDone }: { id: string; onDone: () => void }) {
   const s = data?.shipment;
   if (!s) return <Skeleton rows={6} />;
   const due = Math.max(0, s.total - s.paidAmount);
-  const types = (pt?.types ?? []).filter((t: any) => t.active && (!t.countryId || t.countryId === (user.countryId ?? s.destBranch.city.countryId)));
-  const t = types.find((x: any) => x.id === (typeId || types[0]?.id));
-  const blocked = s.status !== "READY" ? (s.status === "ARRIVED" ? "Not all boxes are scanned in yet. Scan them on the Scan page first." : `This item is ${s.status.toLowerCase().replace("_", " ")}.`) : s.decision === "RETURN" ? "This item must be sent BACK. Do not give it out." : due > 0 && !can("payments.take") ? "This item is not paid yet. You are not allowed to take money. Ask a coworker who can take money." : null;
-  const canFinish = !blocked && idOk && (who === "receiver" || (otherName.trim().length >= 3 && approvedHow)) && (due === 0 || (t && (!t.needsPhoto || proof)));
+  const types = (pt?.types ?? []).filter(
+    (t) => t.active && (!t.countryId || t.countryId === (user.countryId ?? s.destBranch.city.countryId)),
+  );
+  const t = types.find((x) => x.id === (typeId || types[0]?.id));
+  const blocked =
+    s.status !== "READY"
+      ? s.status === "ARRIVED"
+        ? "Not all boxes are scanned in yet. Scan them on the Scan page first."
+        : `This item is ${s.status.toLowerCase().replace("_", " ")}.`
+      : s.decision === "RETURN"
+        ? "This item must be sent BACK. Do not give it out."
+        : due > 0 && !can("payments.take")
+          ? "This item is not paid yet. You are not allowed to take money. Ask a coworker who can take money."
+          : null;
+  const canFinish =
+    !blocked &&
+    idOk &&
+    (who === "receiver" || (otherName.trim().length >= 3 && approvedHow)) &&
+    (due === 0 || (t && (!t.needsPhoto || proof)));
 
   const finish = async () => {
     setBusy(true);
     try {
-      await api(`/shipments/${s.id}/pickup`, { body: { idChecked: true, who, otherName: who === "other" ? otherName : undefined, approvedHow: who === "other" ? approvedHow : undefined, payment: due > 0 ? { paymentTypeId: t.id, proofUrl: proof } : undefined } });
+      await api(`/shipments/${s.id}/pickup`, {
+        body: {
+          idChecked: true,
+          who,
+          otherName: who === "other" ? otherName : undefined,
+          approvedHow: who === "other" ? approvedHow : undefined,
+          payment: due > 0 ? { paymentTypeId: t!.id, proofUrl: proof } : undefined,
+        },
+      });
       beep("ok");
       setDone(true);
-    } catch (e: any) {
-      toast.error(e.message);
+    } catch (e) {
+      toast.error(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -100,17 +216,41 @@ function PickupFlow({ id, onDone }: { id: string; onDone: () => void }) {
       <div className="mx-auto max-w-md py-10 text-center">
         <CheckCircle2 className="mx-auto h-16 w-16 text-emerald-500" />
         <h1 className="mt-3 text-xl font-semibold">Done. Item given out.</h1>
-        <p className="mt-1 text-slate-500"><span className="font-mono">{s.code}</span> — the sender gets a message.</p>
-        <Button size="lg" className="mt-6" onClick={onDone}>Next pick up</Button>
+        <p className="mt-1 text-slate-500">
+          <span className="font-mono">{s.code}</span> — the sender gets a message.
+        </p>
+        <Button size="lg" className="mt-6" onClick={onDone}>
+          Next pick up
+        </Button>
       </div>
     );
   }
 
-  const Step = ({ n, title, icon, ok, children }: { n: number; title: string; icon: React.ReactNode; ok: boolean; children: React.ReactNode }) => (
+  const Step = ({
+    n,
+    title,
+    icon,
+    ok,
+    children,
+  }: {
+    n: number;
+    title: string;
+    icon: React.ReactNode;
+    ok: boolean;
+    children: React.ReactNode;
+  }) => (
     <div className="card p-4">
       <div className="mb-3 flex items-center gap-2 font-semibold">
-        <span className={clsx("grid h-7 w-7 place-items-center rounded-full text-xs", ok ? "bg-emerald-500 text-white" : "bg-slate-200 dark:bg-slate-700")}>{ok ? "✓" : n}</span>
-        <span className="text-brand">{icon}</span>{title}
+        <span
+          className={clsx(
+            "grid h-7 w-7 place-items-center rounded-full text-xs",
+            ok ? "bg-emerald-500 text-white" : "bg-slate-200 dark:bg-slate-700",
+          )}
+        >
+          {ok ? "✓" : n}
+        </span>
+        <span className="text-brand">{icon}</span>
+        {title}
       </div>
       {children}
     </div>
@@ -119,57 +259,164 @@ function PickupFlow({ id, onDone }: { id: string; onDone: () => void }) {
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <div className="flex items-center justify-between">
-        <button onClick={onDone} className="text-sm text-slate-500 hover:text-brand">← Back</button>
-        <button onClick={() => setDetails(true)} className="text-sm text-brand hover:underline">See all details</button>
+        <button onClick={onDone} className="text-sm text-slate-500 hover:text-brand">
+          ← Back
+        </button>
+        <button onClick={() => setDetails(true)} className="text-sm text-brand hover:underline">
+          See all details
+        </button>
       </div>
       <div className="card p-4 text-center">
         <div className="font-mono text-3xl font-bold tracking-wider">{s.code}</div>
-        <div className="mt-1 text-sm text-slate-500">{s.boxes.length} box(es) · from {s.originBranch.name}, {s.originBranch.city.name}</div>
+        <div className="mt-1 text-sm text-slate-500">
+          {s.boxes.length} box(es) · from {s.originBranch.name}, {s.originBranch.city.name}
+        </div>
       </div>
       {blocked && <Alert kind="danger">{blocked}</Alert>}
-      {on("damage") && s.damages?.length > 0 && <Alert kind="warn">This item has a damage report ({s.damages.length}). Show the damage to the receiver before you give it. <button onClick={() => setDetails(true)} className="font-semibold underline">See the photos</button></Alert>}
-      {Step({ n: 1, title: "Check the ID card", icon: <IdCard className="h-4 w-4" />, ok: idOk, children: (
-        <div className="space-y-3">
-          <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800">
-            <div className="text-xs text-slate-500">Receiver name (must match the ID)</div>
-            <div className="text-xl font-semibold">{who === "receiver" ? s.receiver.name : otherName || "—"}</div>
-            {who === "receiver" && <div className="text-sm text-slate-500">{s.receiver.phone}</div>}
+      {on("damage") && s.damages?.length > 0 && (
+        <Alert kind="warn">
+          This item has a damage report ({s.damages.length}). Show the damage to the receiver before you give it.{" "}
+          <button onClick={() => setDetails(true)} className="font-semibold underline">
+            See the photos
+          </button>
+        </Alert>
+      )}
+      {Step({
+        n: 1,
+        title: "Check the ID card",
+        icon: <IdCard className="h-4 w-4" />,
+        ok: idOk,
+        children: (
+          <div className="space-y-3">
+            <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800">
+              <div className="text-xs text-slate-500">Receiver name (must match the ID)</div>
+              <div className="text-xl font-semibold">{who === "receiver" ? s.receiver.name : otherName || "—"}</div>
+              {who === "receiver" && <div className="text-sm text-slate-500">{s.receiver.phone}</div>}
+            </div>
+            <Checkbox
+              checked={idOk}
+              onChange={setIdOk}
+              label={<b>I checked the ID card. The name and photo match the person.</b>}
+            />
+            <p className="text-xs text-slate-500">Nothing about the ID is saved.</p>
           </div>
-          <Checkbox checked={idOk} onChange={setIdOk} label={<b>I checked the ID card. The name and photo match the person.</b>} />
-          <p className="text-xs text-slate-500">Nothing about the ID is saved.</p>
-        </div>
-      ) })}
-      {Step({ n: 2, title: "Who picks up?", icon: <Users className="h-4 w-4" />, ok: who === "receiver" || (otherName.trim().length >= 3 && !!approvedHow), children: (
-        <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-2">
-            <button onClick={() => setWho("receiver")} className={clsx("rounded-lg border-2 p-3 text-left text-sm", who === "receiver" ? "border-brand bg-brand-50 dark:bg-slate-800" : "border-slate-200 dark:border-slate-700")}><UserCheck className="mb-1 h-4 w-4" /><b>The receiver</b></button>
-            <button onClick={() => setWho("other")} className={clsx("rounded-lg border-2 p-3 text-left text-sm", who === "other" ? "border-brand bg-brand-50 dark:bg-slate-800" : "border-slate-200 dark:border-slate-700")}><Users className="mb-1 h-4 w-4" /><b>Someone else</b><div className="text-xs text-slate-500">Only if the receiver agrees</div></button>
+        ),
+      })}
+      {Step({
+        n: 2,
+        title: "Who picks up?",
+        icon: <Users className="h-4 w-4" />,
+        ok: who === "receiver" || (otherName.trim().length >= 3 && !!approvedHow),
+        children: (
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                onClick={() => setWho("receiver")}
+                className={clsx(
+                  "rounded-lg border-2 p-3 text-left text-sm",
+                  who === "receiver"
+                    ? "border-brand bg-brand-50 dark:bg-slate-800"
+                    : "border-slate-200 dark:border-slate-700",
+                )}
+              >
+                <UserCheck className="mb-1 h-4 w-4" />
+                <b>The receiver</b>
+              </button>
+              <button
+                onClick={() => setWho("other")}
+                className={clsx(
+                  "rounded-lg border-2 p-3 text-left text-sm",
+                  who === "other"
+                    ? "border-brand bg-brand-50 dark:bg-slate-800"
+                    : "border-slate-200 dark:border-slate-700",
+                )}
+              >
+                <Users className="mb-1 h-4 w-4" />
+                <b>Someone else</b>
+                <div className="text-xs text-slate-500">Only if the receiver agrees</div>
+              </button>
+            </div>
+            {who === "other" && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Name of the person (as on their ID)">
+                  <Input value={otherName} onChange={(e) => setOtherName(e.target.value)} />
+                </Field>
+                <Field label="How did the receiver agree?">
+                  <Select value={approvedHow} onChange={(e) => setApproved(e.target.value as never)}>
+                    <option value="">— Pick —</option>
+                    <option value="SMS">Receiver replied by SMS</option>
+                    <option value="CALL">I called the receiver</option>
+                  </Select>
+                </Field>
+              </div>
+            )}
           </div>
-          {who === "other" && (
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Name of the person (as on their ID)"><Input value={otherName} onChange={(e) => setOtherName(e.target.value)} /></Field>
-              <Field label="How did the receiver agree?">
-                <Select value={approvedHow} onChange={(e) => setApproved(e.target.value as never)}>
-                  <option value="">— Pick —</option>
-                  <option value="SMS">Receiver replied by SMS</option>
-                  <option value="CALL">I called the receiver</option>
+        ),
+      })}
+      {due > 0 &&
+        Step({
+          n: 3,
+          title: "Take payment",
+          icon: <Camera className="h-4 w-4" />,
+          ok: !!(t && (!t.needsPhoto || proof)),
+          children: (
+            <div className="space-y-3">
+              <div className="rounded-lg bg-amber-50 p-3 text-center dark:bg-amber-950/40">
+                <div className="text-xs text-amber-800 dark:text-amber-300">Receiver pays</div>
+                <div className="text-2xl font-bold">{formatMoney(due, s.currency)}</div>
+              </div>
+              <Field label="How does the receiver pay?">
+                <Select
+                  value={t?.id ?? ""}
+                  onChange={(e) => {
+                    setTypeId(e.target.value);
+                    setProof(null);
+                  }}
+                >
+                  {types.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.name}
+                    </option>
+                  ))}
                 </Select>
               </Field>
+              {t?.needsPhoto && (
+                <PhotoPick label="Photo of payment proof (needed)" value={proof} onChange={setProof} folder="proof" />
+              )}
             </div>
-          )}
-        </div>
-      ) })}
-      {due > 0 && Step({ n: 3, title: "Take payment", icon: <Camera className="h-4 w-4" />, ok: !!(t && (!t.needsPhoto || proof)), children: (
-        <div className="space-y-3">
-          <div className="rounded-lg bg-amber-50 p-3 text-center dark:bg-amber-950/40"><div className="text-xs text-amber-800 dark:text-amber-300">Receiver pays</div><div className="text-2xl font-bold">{formatMoney(due, s.currency)}</div></div>
-          <Field label="How does the receiver pay?"><Select value={t?.id ?? ""} onChange={(e) => { setTypeId(e.target.value); setProof(null); }}>{types.map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></Field>
-          {t?.needsPhoto && <PhotoPick label="Photo of payment proof (needed)" value={proof} onChange={setProof} folder="proof" />}
-        </div>
-      ) })}
-      <Button size="lg" variant="success" className="h-14 w-full text-lg" disabled={!canFinish} loading={busy} onClick={finish}>Done — give the item</Button>
-      {on("damage") && can("damage.report") && <Button variant="secondary" className="w-full" icon={<AlertTriangle className="h-4 w-4" />} onClick={() => setDamage(true)}>The receiver sees damage? Report damage</Button>}
+          ),
+        })}
+      <Button
+        size="lg"
+        variant="success"
+        className="h-14 w-full text-lg"
+        disabled={!canFinish}
+        loading={busy}
+        onClick={finish}
+      >
+        Done — give the item
+      </Button>
+      {on("damage") && can("damage.report") && (
+        <Button
+          variant="secondary"
+          className="w-full"
+          icon={<AlertTriangle className="h-4 w-4" />}
+          onClick={() => setDamage(true)}
+        >
+          The receiver sees damage? Report damage
+        </Button>
+      )}
       {details && <ShipmentPanel id={s.id} onClose={() => setDetails(false)} onChanged={() => mutate()} />}
-      {damage && <ReportDamage s={s} onClose={() => setDamage(false)} onDone={() => { setDamage(false); mutate(); }} />}
+      {damage && (
+        <ReportDamage
+          s={s}
+          onClose={() => setDamage(false)}
+          onDone={() => {
+            setDamage(false);
+            mutate();
+          }}
+        />
+      )}
     </div>
   );
 }

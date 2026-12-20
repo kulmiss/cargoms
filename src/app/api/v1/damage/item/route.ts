@@ -13,8 +13,17 @@ export const GET = route({ perm: ["damage.report", "trips.drive"], feature: "dam
   const s = await db.shipment.findUnique({ where: { code: p!.code }, select: damageItemSelect });
   if (!s || !mayReportDamage(user, s, await isOn("drivers"))) fail(404, "This item is not in your batches.");
   const sh = s!;
-  if (DAMAGE_STEPS_CLOSED.includes(sh.status)) fail(400, "This item is picked up, cancelled or returned. You can report damage only before pick up.");
+  if (DAMAGE_STEPS_CLOSED.includes(sh.status))
+    fail(400, "This item is picked up, cancelled or returned. You can report damage only before pick up.");
   // A driver sees box numbers only, not what is inside (that stays with the branch).
   const inside = can(user, "shipments.view");
-  return { shipment: { id: sh.id, code: sh.code, status: sh.status, box: p!.box, boxes: sh.boxes.map((b) => ({ id: b.id, number: b.number, description: inside ? b.description : "" })) } };
+  return {
+    shipment: {
+      id: sh.id,
+      code: sh.code,
+      status: sh.status,
+      box: p!.box,
+      boxes: sh.boxes.map((b) => ({ id: b.id, number: b.number, description: inside ? b.description : "" })),
+    },
+  };
 });

@@ -51,7 +51,9 @@ export async function getSettings(): Promise<Settings> {
     if (k in value) {
       const def = (DEFAULT_SETTINGS as Record<string, unknown>)[k];
       (value as Record<string, unknown>)[k] =
-        def && typeof def === "object" && !Array.isArray(def) ? { ...(def as object), ...(r.value as object) } : r.value;
+        def && typeof def === "object" && !Array.isArray(def)
+          ? { ...(def as object), ...(r.value as object) }
+          : r.value;
     }
   }
   // Never show an empty company name.

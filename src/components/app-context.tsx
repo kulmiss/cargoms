@@ -23,6 +23,7 @@ export function useApp() {
   if (!v) throw new Error("useApp outside provider");
   const can = (p: string) => v.user.isSuperAdmin || v.user.permissions.includes(p);
   const on = (f: string) => !!v.features[f];
-  const date = (d: Date | string | null | undefined, time = false, timeZone?: string) => formatDate(d, { calendar: v.calendar, timeZone: timeZone ?? v.user.timeZone, time });
+  const date = (d: Date | string | null | undefined, time = false, timeZone?: string) =>
+    formatDate(d, { calendar: v.calendar, timeZone: timeZone ?? v.user.timeZone, time });
   return { ...v, can, on, date };
 }

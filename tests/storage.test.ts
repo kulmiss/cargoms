@@ -7,7 +7,11 @@ import { sniffImage } from "@/lib/storage";
 /** Runs the check in a separate process, so a frozen check can be stopped after 5 seconds. */
 function timeCheck(svgText: string) {
   const code = `import("./src/lib/storage.ts").then(({ sniffImage }) => { const data = require("fs").readFileSync(0); const t = Date.now(); const r = sniffImage(data, true); console.log(JSON.stringify({ ms: Date.now() - t, r })); });`;
-  const p = spawnSync(process.execPath, ["--import", "tsx", "-e", code], { input: svgText, timeout: 5000, encoding: "utf8" });
+  const p = spawnSync(process.execPath, ["--import", "tsx", "-e", code], {
+    input: svgText,
+    timeout: 5000,
+    encoding: "utf8",
+  });
   if (p.error) return { ms: Infinity, r: "timed out" };
   return JSON.parse(p.stdout.trim().split("\n").pop()!);
 }
@@ -24,8 +28,12 @@ describe("SVG logo check", () => {
     expect(res.r).toBeNull();
   }, 15_000);
   it("clean SVG logos are still accepted, also with comments and a doctype", () => {
-    expect(sniffImage(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>'), true)).toBe("image/svg+xml");
-    expect(sniffImage(Buffer.from('<?xml version="1.0"?>\n<!-- logo -->\n<!DOCTYPE svg>\n<svg viewBox="0 0 1 1"/>'), true)).toBe("image/svg+xml");
+    expect(sniffImage(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>'), true)).toBe(
+      "image/svg+xml",
+    );
+    expect(
+      sniffImage(Buffer.from('<?xml version="1.0"?>\n<!-- logo -->\n<!DOCTYPE svg>\n<svg viewBox="0 0 1 1"/>'), true),
+    ).toBe("image/svg+xml");
   });
   it("bad SVG is still refused", () => {
     expect(sniffImage(Buffer.from('<svg onload="alert(1)"/>'), true)).toBeNull();

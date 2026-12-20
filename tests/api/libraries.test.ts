@@ -10,8 +10,8 @@ describe("outside libraries", () => {
     let out = "";
     try {
       out = execFileSync("npm", ["audit", "--json"], { encoding: "utf8" });
-    } catch (e: any) {
-      out = e.stdout; // npm audit exits 1 when it finds problems
+    } catch (e) {
+      out = (e as { stdout: string }).stdout; // npm audit exits 1 when it finds problems
     }
     const report = JSON.parse(out);
     const names = Object.keys(report.vulnerabilities ?? {});
@@ -20,7 +20,9 @@ describe("outside libraries", () => {
 
   it("Excel report download still works and can be opened", async () => {
     const token = await login(PHONES.owner);
-    const res = await fetch(`${BASE}/api/v1/reports/money?format=xlsx`, { headers: { authorization: `Bearer ${token}` } });
+    const res = await fetch(`${BASE}/api/v1/reports/money?format=xlsx`, {
+      headers: { authorization: `Bearer ${token}` },
+    });
     expect(res.status).toBe(200);
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(await res.arrayBuffer());

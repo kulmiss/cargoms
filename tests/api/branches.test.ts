@@ -2,6 +2,7 @@
 // Setup: an item Piassa (Addis) -> Mekelle, with new customers. Bole and Dire Dawa have nothing to do with it.
 import { describe, it, expect, beforeAll } from "vitest";
 import { call, login, PHONES, mustSave, branch, randomPhone, sendToAirport } from "./helpers";
+import type { User } from "./types";
 
 let item: { id: string; code: string };
 let custName: string;
@@ -13,7 +14,10 @@ beforeAll(async () => {
   const p = await login(PHONES.piassaCounter);
   custName = `Secret Customer ${Date.now()}`;
   custPhone = randomPhone();
-  item = await mustSave(p, { to: "Mekelle Center", extra: { sender: { phone: custPhone, name: custName }, receiver: { phone: randomPhone(), name: custName + " R" } } });
+  item = await mustSave(p, {
+    to: "Mekelle Center",
+    extra: { sender: { phone: custPhone, name: custName }, receiver: { phone: randomPhone(), name: custName + " R" } },
+  });
   batchId = (await sendToAirport([item.id], "Mekelle Center", PHONES.piassaManager)).id;
   bole = await login(PHONES.boleCounter);
   dire = await login(PHONES.direManager);
@@ -23,7 +27,9 @@ beforeAll(async () => {
 describe("branch walls", () => {
   it("the own branch CAN see it (control)", async () => {
     expect((await call(piassa, "GET", `/shipments/${item.id}`)).status).toBe(200);
-    expect((await call(piassa, "GET", `/customers?q=${encodeURIComponent(custName)}`)).data.customers.length).toBeGreaterThan(0);
+    expect(
+      (await call(piassa, "GET", `/customers?q=${encodeURIComponent(custName)}`)).data.customers.length,
+    ).toBeGreaterThan(0);
   });
 
   it("other branch cannot open the item by id or by code", async () => {
@@ -61,14 +67,18 @@ describe("branch walls", () => {
     expect((await call(m, "PATCH", `/shipments/${item.id}`, { note: "x" })).status).toBe(404);
     expect((await call(m, "POST", `/shipments/${item.id}/pay`, { paymentTypeId: "x" })).status).toBe(404);
     expect((await call(m, "POST", `/shipments/${item.id}/cancel`, { reason: "hack" })).status).toBe(404);
-    expect((await call(m, "POST", `/requests`, { type: "REFUND", shipmentId: item.id, reason: "hack" })).status).toBe(404);
+    expect((await call(m, "POST", `/requests`, { type: "REFUND", shipmentId: item.id, reason: "hack" })).status).toBe(
+      404,
+    );
   });
 
   it("other branch cannot open the batch or its missing list", async () => {
     const m = await login(PHONES.boleManager); // same city as Piassa, but another branch
     expect((await call(dire, "GET", `/batches/${batchId}`)).status).toBe(404);
     expect((await call(dire, "GET", `/batches/${batchId}/missing`)).status).toBe(404);
-    expect([403, 404]).toContain((await call(m, "POST", `/batches/${batchId}/items`, { add: [], remove: [item.id] })).status);
+    expect([403, 404]).toContain(
+      (await call(m, "POST", `/batches/${batchId}/items`, { add: [], remove: [item.id] })).status,
+    );
   });
 
   it("other branch cannot finish the arrival scan of a batch that is not coming to it", async () => {
@@ -79,7 +89,7 @@ describe("branch walls", () => {
   it("other branch cannot read another branch's money", async () => {
     const pb = await branch("Piassa");
     const mc = await call(dire, "GET", `/money-check?branchId=${pb.id}`);
-    expect(mc.status === 200 ? mc.data.branch?.id ?? mc.data.branchId : null).not.toBe(pb.id);
+    expect(mc.status === 200 ? (mc.data.branch?.id ?? mc.data.branchId) : null).not.toBe(pb.id);
     const rep = await call(dire, "GET", `/reports/money?branchId=${pb.id}`);
     if (rep.status === 200) expect(JSON.stringify(rep.data)).not.toContain("Piassa");
     const h = await call(dire, "GET", `/money-check/history?branchId=${pb.id}`);
@@ -96,7 +106,7 @@ describe("branch walls", () => {
     const m = await login(PHONES.boleManager);
     const dd = await branch("Dire Dawa Center");
     const r = await call(m, "GET", `/users?branchId=${dd.id}`);
-    expect(r.data.users.map((u: any) => u.phone)).not.toContain(PHONES.direCounter);
+    expect(r.data.users.map((u: User) => u.phone)).not.toContain(PHONES.direCounter);
   });
 
   it("a scanner CHECK of another branch's item says nothing", async () => {

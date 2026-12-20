@@ -2,6 +2,7 @@
 // Counter saves -> batch -> airline -> arrive -> scan in -> READY -> pick up with code + ID check.
 import { describe, it, expect } from "vitest";
 import { call, login, PHONES, mustSave, sendToAirport, scanIn, readyItem, shipment, branch, payType } from "./helpers";
+import type { MissingBox, ShipmentRow } from "./types";
 
 const pickupBody = { idChecked: true, who: "receiver" };
 
@@ -37,7 +38,7 @@ describe("item journey", () => {
     expect(p.status).toBe(200);
     const done = await shipment(s.id);
     expect(done.status).toBe("PICKED_UP");
-    expect(done.scans.map((x: any) => x.step)).toContain("PICKED_UP");
+    expect(done.scans.map((x) => x.step)).toContain("PICKED_UP");
     expect(b.code).toMatch(/^B-ADD-/);
   });
 
@@ -51,7 +52,9 @@ describe("item journey", () => {
   it("ID not checked: pickup is refused", async () => {
     const s = await readyItem();
     const w = await login(PHONES.direCounter);
-    expect((await call(w, "POST", `/shipments/${s.id}/pickup`, { idChecked: false, who: "receiver" })).status).toBe(400);
+    expect((await call(w, "POST", `/shipments/${s.id}/pickup`, { idChecked: false, who: "receiver" })).status).toBe(
+      400,
+    );
     expect((await call(w, "POST", `/shipments/${s.id}/pickup`, { who: "receiver" })).status).toBe(400);
     expect((await shipment(s.id)).status).toBe("READY");
   });
@@ -60,8 +63,19 @@ describe("item journey", () => {
     const s = await readyItem();
     const w = await login(PHONES.direCounter);
     expect((await call(w, "POST", `/shipments/${s.id}/pickup`, { idChecked: true, who: "other" })).status).toBe(400);
-    expect((await call(w, "POST", `/shipments/${s.id}/pickup`, { idChecked: true, who: "other", otherName: "Abdi" })).status).toBe(400);
-    expect((await call(w, "POST", `/shipments/${s.id}/pickup`, { idChecked: true, who: "other", otherName: "Abdi", approvedHow: "CALL" })).status).toBe(200);
+    expect(
+      (await call(w, "POST", `/shipments/${s.id}/pickup`, { idChecked: true, who: "other", otherName: "Abdi" })).status,
+    ).toBe(400);
+    expect(
+      (
+        await call(w, "POST", `/shipments/${s.id}/pickup`, {
+          idChecked: true,
+          who: "other",
+          otherName: "Abdi",
+          approvedHow: "CALL",
+        })
+      ).status,
+    ).toBe(200);
   });
 
   it("wrong branch: another branch cannot hand it out", async () => {
@@ -91,7 +105,7 @@ describe("item journey", () => {
     expect(rs.filter((r) => r.status === 200)).toHaveLength(1);
     const sh = await shipment(s.id);
     expect(sh.payments).toHaveLength(1);
-    expect(sh.scans.filter((x: any) => x.step === "PICKED_UP")).toHaveLength(1);
+    expect(sh.scans.filter((x) => x.step === "PICKED_UP")).toHaveLength(1);
   });
 
   it("lost box: shows in the missing list and the item is never READY", async () => {
@@ -102,7 +116,7 @@ describe("item journey", () => {
     await call(w, "POST", "/scan", { text: `${s.code}-1`, step: "BRANCH_IN" });
     const fin = await call(w, "PUT", "/scan", { batchId: b.id });
     expect(fin.status).toBe(200);
-    expect(fin.data.missing.map((m: any) => `${m.code}-${m.box}`)).toEqual([`${s.code}-2`]);
+    expect(fin.data.missing.map((m: MissingBox) => `${m.code}-${m.box}`)).toEqual([`${s.code}-2`]);
     expect((await shipment(s.id)).status).toBe("ARRIVED");
   });
 
@@ -121,20 +135,28 @@ describe("item journey", () => {
     const s = await mustSave(c);
     await sendToAirport([s.id]);
     const w = await login(PHONES.direCounter);
-    const rs = await Promise.all([1, 2, 3, 4].map(() => call(w, "POST", "/scan", { text: `${s.code}-1`, step: "BRANCH_IN" })));
+    const rs = await Promise.all(
+      [1, 2, 3, 4].map(() => call(w, "POST", "/scan", { text: `${s.code}-1`, step: "BRANCH_IN" })),
+    );
     expect(rs.every((r) => r.status === 200)).toBe(true);
     expect(rs.filter((r) => r.data.ready)).toHaveLength(1);
     const sh = await shipment(s.id);
-    expect(sh.scans.filter((x: any) => x.step === "BRANCH_IN")).toHaveLength(1);
-    expect(sh.messages.filter((x: any) => x.kind === "READY")).toHaveLength(1);
+    expect(sh.scans.filter((x) => x.step === "BRANCH_IN")).toHaveLength(1);
+    expect(sh.messages.filter((x) => x.kind === "READY")).toHaveLength(1);
   });
 
   it("quick search finds an item by code, receiver phone and sender name", async () => {
     const c = await login(PHONES.boleCounter);
     const phone = "0912" + String(Date.now()).slice(-6);
     const name = `Searchable Sender ${Date.now()}`;
-    const s = await mustSave(c, { extra: { sender: { phone: "0913" + String(Date.now()).slice(-6), name }, receiver: { phone, name: "Receiver X" } } });
-    const codes = async (q: string) => (await call(c, "GET", `/search?q=${encodeURIComponent(q)}`)).data.shipments.map((x: any) => x.code);
+    const s = await mustSave(c, {
+      extra: {
+        sender: { phone: "0913" + String(Date.now()).slice(-6), name },
+        receiver: { phone, name: "Receiver X" },
+      },
+    });
+    const codes = async (q: string) =>
+      (await call(c, "GET", `/search?q=${encodeURIComponent(q)}`)).data.shipments.map((x: ShipmentRow) => x.code);
     expect(await codes(s.code)).toContain(s.code);
     expect(await codes(phone.slice(1))).toContain(s.code);
     expect(await codes(name)).toContain(s.code);

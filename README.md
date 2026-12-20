@@ -28,6 +28,10 @@ Phone alerts (Telegram) when something stops working: **[docs/ALERTS.md](docs/AL
 
 Tools: Next.js + TypeScript, Tailwind, PostgreSQL + Prisma, Twilio.
 
+Use **Node 22** (the same as the server and the GitHub tests). The file `.nvmrc` says so, and `nvm use` picks it.
+
+New here? Read **[docs/HOW-THE-CODE-IS-BUILT.md](docs/HOW-THE-CODE-IS-BUILT.md)** first: folders, how a screen gets its data, and the rules for code.
+
 ```
 npm install
 cp .env.example .env          # then fill in your values

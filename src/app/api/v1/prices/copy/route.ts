@@ -3,7 +3,13 @@ import { route, body, fail } from "@/lib/api";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
 
-const Schema = z.object({ fromCityId: z.string(), toCityId: z.string(), sourceFrom: z.string(), sourceTo: z.string(), alsoBack: z.boolean().default(false) });
+const Schema = z.object({
+  fromCityId: z.string(),
+  toCityId: z.string(),
+  sourceFrom: z.string(),
+  sourceTo: z.string(),
+  alsoBack: z.boolean().default(false),
+});
 
 // Copy all prices from one route to another (and maybe the way back too).
 export const POST = route({ perm: "prices.manage" }, async ({ req, user }) => {
@@ -16,13 +22,27 @@ export const POST = route({ perm: "prices.manage" }, async ({ req, user }) => {
     for (const [f, t] of targets) {
       for (const p of src) {
         await tx.routePrice.upsert({
-          where: { fromCityId_toCityId_categoryId_currency: { fromCityId: f, toCityId: t, categoryId: p.categoryId, currency: p.currency } },
+          where: {
+            fromCityId_toCityId_categoryId_currency: {
+              fromCityId: f,
+              toCityId: t,
+              categoryId: p.categoryId,
+              currency: p.currency,
+            },
+          },
           create: { fromCityId: f, toCityId: t, categoryId: p.categoryId, currency: p.currency, amount: p.amount },
           update: { amount: p.amount },
         });
       }
     }
   });
-  await logActivity({ user, action: "price.copy", entity: "route", entityId: `${d.fromCityId}>${d.toCityId}`, summary: `Copied ${src.length} price(s) to ${targets.length} route(s)`, branchId: null });
+  await logActivity({
+    user,
+    action: "price.copy",
+    entity: "route",
+    entityId: `${d.fromCityId}>${d.toCityId}`,
+    summary: `Copied ${src.length} price(s) to ${targets.length} route(s)`,
+    branchId: null,
+  });
   return { ok: true, count: src.length };
 });

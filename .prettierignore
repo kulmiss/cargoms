@@ -1,0 +1,12 @@
+# Made by tools, or not our code: Prettier leaves these alone.
+node_modules
+.next
+package-lock.json
+prisma/migrations
+public
+playwright-report
+test-results
+staging-backups
+next-env.d.ts
+# Docs keep the layout they were written with.
+*.md

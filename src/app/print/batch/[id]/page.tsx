@@ -20,50 +20,89 @@ export default async function ManifestPage({ params }: { params: Promise<{ id: s
   const { id } = await params;
   const { batch, toCity, isOrigin } = await loadBatch(id, user).catch(() => notFound());
   const st = await getSettings();
-  const items = await db.shipment.findMany({ where: { batchId: batch.id, status: { not: "CANCELLED" }, ...(isOrigin || user.allBranches ? {} : { destBranchId: user.branchId ?? "__none__" }) }, orderBy: { code: "asc" }, include: { boxes: { orderBy: { number: "asc" } }, destBranch: true } });
+  const items = await db.shipment.findMany({
+    where: {
+      batchId: batch.id,
+      status: { not: "CANCELLED" },
+      ...(isOrigin || user.allBranches ? {} : { destBranchId: user.branchId ?? "__none__" }),
+    },
+    orderBy: { code: "asc" },
+    include: { boxes: { orderBy: { number: "asc" } }, destBranch: true },
+  });
   const tz = batch.branch.city.country.timeZone;
   const drivers = await driverNames([batch.driverOutId, batch.driverInId]);
   const totalBoxes = items.reduce((t, s) => t + s.boxes.length, 0);
   const totalKg = items.reduce((t, s) => t + s.boxes.reduce((x, b) => x + (b.weightKg ? toNum(b.weightKg) : 0), 0), 0);
   return (
     <div className="min-h-screen bg-white p-6 text-black">
-      <style>{"@page { size: A4; margin: 12mm; } @media print { body * { visibility: visible !important; } .print-area { position: static !important; } }"}</style>
+      <style>
+        {
+          "@page { size: A4; margin: 12mm; } @media print { body * { visibility: visible !important; } .print-area { position: static !important; } }"
+        }
+      </style>
       <PrintButton />
       <div className="print-area mx-auto max-w-4xl text-sm">
         <div className="flex items-start justify-between border-b-2 border-black pb-2">
           <div>
             <div className="text-xl font-bold">{st.branding.name} — Item list (manifest)</div>
-            <div>{batch.branch.name}, {batch.branch.city.name} → {toCity.name} ({toCity.code})</div>
+            <div>
+              {batch.branch.name}, {batch.branch.city.name} → {toCity.name} ({toCity.code})
+            </div>
           </div>
           <div className="text-right">
             <div className="font-mono text-lg font-bold">{batch.code}</div>
-            <div>Flight: <b>{batch.flightNumber || "________"}</b></div>
-            <div>Air waybill: <b>{batch.awbNumber || "________"}</b></div>
-            {batch.driverOutId && <div>Driver: <b>{drivers[batch.driverOutId]}</b></div>}
+            <div>
+              Flight: <b>{batch.flightNumber || "________"}</b>
+            </div>
+            <div>
+              Air waybill: <b>{batch.awbNumber || "________"}</b>
+            </div>
+            {batch.driverOutId && (
+              <div>
+                Driver: <b>{drivers[batch.driverOutId]}</b>
+              </div>
+            )}
             <div>{formatDate(new Date(), { timeZone: tz, calendar: st.calendar, time: true })}</div>
           </div>
         </div>
         <table className="mt-3 w-full border-collapse">
           <thead>
-            <tr className="border-b border-black text-left"><th className="py-1">#</th><th>Code</th><th>Box</th><th>Box code</th><th>What is inside</th><th>kg</th><th>Pickup branch</th><th>Check</th></tr>
+            <tr className="border-b border-black text-left">
+              <th className="py-1">#</th>
+              <th>Code</th>
+              <th>Box</th>
+              <th>Box code</th>
+              <th>What is inside</th>
+              <th>kg</th>
+              <th>Pickup branch</th>
+              <th>Check</th>
+            </tr>
           </thead>
           <tbody>
-            {items.flatMap((s, i) => s.boxes.map((b) => (
-              <tr key={b.id} className="border-b border-gray-300">
-                <td className="py-1">{b.number === 1 ? i + 1 : ""}</td>
-                <td className="whitespace-nowrap font-mono">{b.number === 1 ? s.code : ""}</td>
-                <td>{b.number}/{s.boxes.length}</td>
-                <td className="whitespace-nowrap font-mono">{s.code}-{b.number}</td>
-                <td className="[overflow-wrap:anywhere]">{b.description}</td>
-                <td>{b.weightKg ? toNum(b.weightKg) : ""}</td>
-                <td>{b.number === 1 ? s.destBranch.name : ""}</td>
-                <td>☐</td>
-              </tr>
-            )))}
+            {items.flatMap((s, i) =>
+              s.boxes.map((b) => (
+                <tr key={b.id} className="border-b border-gray-300">
+                  <td className="py-1">{b.number === 1 ? i + 1 : ""}</td>
+                  <td className="whitespace-nowrap font-mono">{b.number === 1 ? s.code : ""}</td>
+                  <td>
+                    {b.number}/{s.boxes.length}
+                  </td>
+                  <td className="whitespace-nowrap font-mono">
+                    {s.code}-{b.number}
+                  </td>
+                  <td className="[overflow-wrap:anywhere]">{b.description}</td>
+                  <td>{b.weightKg ? toNum(b.weightKg) : ""}</td>
+                  <td>{b.number === 1 ? s.destBranch.name : ""}</td>
+                  <td>☐</td>
+                </tr>
+              )),
+            )}
           </tbody>
         </table>
         <div className="mt-3 flex justify-between border-t-2 border-black pt-2 font-semibold">
-          <span>Items: {items.length}</span><span>Boxes: {totalBoxes}</span><span>Weight (known): {Math.round(totalKg * 10) / 10} kg</span>
+          <span>Items: {items.length}</span>
+          <span>Boxes: {totalBoxes}</span>
+          <span>Weight (known): {Math.round(totalKg * 10) / 10} kg</span>
         </div>
         <div className="mt-10 grid grid-cols-2 gap-10">
           <div className="border-t border-black pt-1">Given by (branch)</div>

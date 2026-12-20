@@ -3,7 +3,9 @@ import { canLockSecrets, lockSecret, openSecret } from "@/lib/secret-box";
 
 // The Twilio token is locked (encrypted) before it goes into the database.
 describe("secret box", () => {
-  beforeEach(() => { process.env.SETTINGS_KEY = "a-test-key-that-is-long-enough-1234"; });
+  beforeEach(() => {
+    process.env.SETTINGS_KEY = "a-test-key-that-is-long-enough-1234";
+  });
 
   it("locks and opens a secret again", () => {
     const locked = lockSecret("my-twilio-token");

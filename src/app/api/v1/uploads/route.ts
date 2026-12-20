@@ -17,7 +17,8 @@ export const POST = route({}, async ({ req, user }) => {
   const perms = Object.hasOwn(FOLDERS, folder) ? FOLDERS[folder] : undefined;
   if (!perms) fail(400, "Bad folder.");
   if (!perms!.some((p) => can(user, p))) fail(403, "You are not allowed to do this.");
-  if (Number(req.headers.get("content-length") ?? 0) > MAX_UPLOAD + 64 * 1024) fail(413, "The photo is too big (6 MB max).");
+  if (Number(req.headers.get("content-length") ?? 0) > MAX_UPLOAD + 64 * 1024)
+    fail(413, "The photo is too big (6 MB max).");
   let file: FormDataEntryValue | null = null;
   try {
     file = (await req.formData()).get("file");
@@ -29,7 +30,13 @@ export const POST = route({}, async ({ req, user }) => {
   if (data.length > MAX_UPLOAD) fail(413, "The photo is too big (6 MB max).");
   // SVG pictures can hold scripts, so only the logo (by the owner) may be SVG.
   const type = sniffImage(data, folder === "branding");
-  if (!type) fail(400, folder === "branding" ? "Only photos (JPG, PNG, WEBP) or a clean SVG logo are allowed." : "Only photos (JPG, PNG, WEBP) are allowed.");
+  if (!type)
+    fail(
+      400,
+      folder === "branding"
+        ? "Only photos (JPG, PNG, WEBP) or a clean SVG logo are allowed."
+        : "Only photos (JPG, PNG, WEBP) are allowed.",
+    );
   const url = await saveFile(folder, type!, data);
   return { url };
 });

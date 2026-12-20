@@ -1,12 +1,14 @@
 // The new look: data tables, the shipments board, quick search, the side menu.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { loginAs } from "./helpers";
 test.setTimeout(90_000);
 
 const MANAGER = "0911000010"; // branch manager, Bole
 const COUNTER = "0911000011"; // counter worker, Bole
 
-test("shipments table: 25 rows first, pages, sort by code, and the choice of columns is remembered", async ({ browser }) => {
+test("shipments table: 25 rows first, pages, sort by code, and the choice of columns is remembered", async ({
+  browser,
+}) => {
   const page = await loginAs(browser, MANAGER);
   await page.goto("/shipments");
   const rows = page.locator("main table tbody tr");
@@ -16,10 +18,15 @@ test("shipments table: 25 rows first, pages, sort by code, and the choice of col
   // Sort by code, A to Z: the first code is the smallest.
   await page.getByRole("button", { name: "Code", exact: true }).click();
   await expect(page.locator("main th[aria-sort=ascending]")).toHaveText(/Code/);
-  await expect.poll(async () => {
-    const codes = await page.locator("main table tbody tr td:nth-child(2)").allInnerTexts();
-    return codes.length === 25 && codes.every((c, i) => i === 0 || codes[i - 1].localeCompare(c, undefined, { numeric: true }) <= 0);
-  }).toBe(true);
+  await expect
+    .poll(async () => {
+      const codes = await page.locator("main table tbody tr td:nth-child(2)").allInnerTexts();
+      return (
+        codes.length === 25 &&
+        codes.every((c, i) => i === 0 || codes[i - 1].localeCompare(c, undefined, { numeric: true }) <= 0)
+      );
+    })
+    .toBe(true);
 
   // Page 2
   await page.getByRole("button", { name: "Next" }).click();
@@ -46,23 +53,29 @@ test("shipments filter: only Ready items", async ({ browser }) => {
   await page.getByRole("button", { name: "Filter" }).click();
   await page.getByRole("combobox", { name: "Status" }).selectOption("READY");
   await expect(page.getByRole("button", { name: /^Filter/ })).toContainText("1");
-  await expect.poll(async () => {
-    const st = await page.locator("main table tbody tr td:last-child").allInnerTexts();
-    return st.length > 0 && st.every((s) => /Ready|Not picked up/.test(s));
-  }).toBe(true);
+  await expect
+    .poll(async () => {
+      const st = await page.locator("main table tbody tr td:last-child").allInnerTexts();
+      return st.length > 0 && st.every((s) => /Ready|Not picked up/.test(s));
+    })
+    .toBe(true);
 });
 
 test("shipments board shows the 5 steps; a counter worker sees no 'Add to a batch' button", async ({ browser }) => {
   const page = await loginAs(browser, COUNTER);
   await page.goto("/shipments?view=board");
-  for (const name of ["Saved", "In batch", "At airport", "Arrived", "Ready"]) await expect(page.getByRole("region", { name })).toBeVisible();
+  for (const name of ["Saved", "In batch", "At airport", "Arrived", "Ready"])
+    await expect(page.getByRole("region", { name })).toBeVisible();
   await expect(page.getByRole("link", { name: "Add to a batch" })).toHaveCount(0); // counter cannot make batches
   // Counter can hand over items that are ready.
   const ready = page.getByRole("region", { name: "Ready" });
-  if (await ready.locator("article").count()) await expect(ready.getByRole("link", { name: "Hand over" }).first()).toHaveAttribute("href", /\/pickup\?code=/);
+  if (await ready.locator("article").count())
+    await expect(ready.getByRole("link", { name: "Hand over" }).first()).toHaveAttribute("href", /\/pickup\?code=/);
 });
 
-test("manager can tick items in the list and add them to a batch (only allowed items are added)", async ({ browser }) => {
+test("manager can tick items in the list and add them to a batch (only allowed items are added)", async ({
+  browser,
+}) => {
   const page = await loginAs(browser, MANAGER);
   await page.goto("/shipments");
   await expect(page.locator("main table tbody tr").first()).toBeVisible();

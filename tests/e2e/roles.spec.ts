@@ -1,14 +1,35 @@
 // Login as each role, and check that a role cannot open the pages of another role.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { loginAs } from "./helpers";
+import type { Role } from "../api/types";
 test.setTimeout(90_000); // the authenticator code can need up to 30 seconds to change
 
 const ROLES = [
-  { who: "super admin", phone: "+251900000000", sees: ["Feature Switches", "Prices", "Workers"], notSees: [] as string[] },
+  {
+    who: "super admin",
+    phone: "+251900000000",
+    sees: ["Feature Switches", "Prices", "Workers"],
+    notSees: [] as string[],
+  },
   { who: "owner", phone: "0911000001", sees: ["Prices", "Workers", "Reports"], notSees: ["Feature Switches"] },
-  { who: "branch manager", phone: "0911000010", sees: ["Flight batches", "Money check", "Workers"], notSees: ["Prices", "Settings", "Feature Switches"] },
-  { who: "counter worker", phone: "0911000011", sees: ["New shipment", "Pick up", "Scan"], notSees: ["Money check", "Workers", "Prices", "Reports"] },
-  { who: "driver", phone: "0911000060", sees: ["My trips", "Scan"], notSees: ["New shipment", "Shipments", "Customers", "Prices", "Money check"] },
+  {
+    who: "branch manager",
+    phone: "0911000010",
+    sees: ["Flight batches", "Money check", "Workers"],
+    notSees: ["Prices", "Settings", "Feature Switches"],
+  },
+  {
+    who: "counter worker",
+    phone: "0911000011",
+    sees: ["New shipment", "Pick up", "Scan"],
+    notSees: ["Money check", "Workers", "Prices", "Reports"],
+  },
+  {
+    who: "driver",
+    phone: "0911000060",
+    sees: ["My trips", "Scan"],
+    notSees: ["New shipment", "Shipments", "Customers", "Prices", "Money check"],
+  },
 ];
 
 for (const r of ROLES) {
@@ -21,9 +42,21 @@ for (const r of ROLES) {
 }
 
 const BLOCKED = [
-  { who: "driver", phone: "0911000060", pages: ["/prices", "/workers", "/shipments", "/money-check", "/customers", "/settings"] },
-  { who: "counter worker", phone: "0911000011", pages: ["/prices", "/workers", "/money-check", "/reports", "/features", "/roles"] },
-  { who: "branch manager", phone: "0911000010", pages: ["/prices", "/settings", "/features", "/watchdog", "/workers/online"] },
+  {
+    who: "driver",
+    phone: "0911000060",
+    pages: ["/prices", "/workers", "/shipments", "/money-check", "/customers", "/settings"],
+  },
+  {
+    who: "counter worker",
+    phone: "0911000011",
+    pages: ["/prices", "/workers", "/money-check", "/reports", "/features", "/roles"],
+  },
+  {
+    who: "branch manager",
+    phone: "0911000010",
+    pages: ["/prices", "/settings", "/features", "/watchdog", "/workers/online"],
+  },
 ];
 
 for (const b of BLOCKED) {
@@ -37,7 +70,9 @@ for (const b of BLOCKED) {
   });
 }
 
-test("wrong password shows a clear message (without saying if the phone has an account), 5 wrong passwords show the lock time", async ({ page }, info) => {
+test("wrong password shows a clear message (without saying if the phone has an account), 5 wrong passwords show the lock time", async ({
+  page,
+}, info) => {
   // This test locks the account for 1 hour, so each browser uses its own user
   // (none of them is used by other tests). It also comes from its own address, like
   // Caddy would send: the app blocks an address after 10 wrong passwords, and all
@@ -61,7 +96,13 @@ test("new owner: sets up the authenticator app, sees backup codes, then logs in"
   const sa = await login(PHONES.superAdmin);
   const roles = (await call(sa, "GET", "/roles")).data.roles;
   const phone = "+2519" + String(Math.floor(Math.random() * 1e8)).padStart(8, "0");
-  const made = await call(sa, "POST", "/users", { name: "New Owner", phone, password: "owner-pass-1", roleId: roles.find((r: any) => r.key === "owner").id, branchId: (await branch("Bole")).id });
+  const made = await call(sa, "POST", "/users", {
+    name: "New Owner",
+    phone,
+    password: "owner-pass-1",
+    roleId: roles.find((r: Role) => r.key === "owner").id,
+    branchId: (await branch("Bole")).id,
+  });
   expect(made.status).toBe(200);
 
   await page.goto("/login");
@@ -112,4 +153,35 @@ test("Settings > Messages (Twilio): the super admin sees it, the owner does not"
   await owner.goto("/settings");
   await expect(owner.getByRole("button", { name: "Login safety" })).toBeVisible();
   await expect(owner.getByRole("button", { name: "Messages (Twilio)" })).toHaveCount(0);
+});
+
+test("R28-12 when 'Password reset by SMS' is off, the login page has no 'Forgot password?' link", async ({ page }) => {
+  const { login, call, PHONES } = await import("../api/helpers");
+  const sa = await login(PHONES.superAdmin);
+  const set = (enabled: boolean) => call(sa, "POST", "/features", { key: "reset_sms", enabled, confirm: true });
+  expect((await set(false)).status).toBe(200);
+  try {
+    await page.goto("/login");
+    await expect(page.getByText("Forgot password? Ask your manager.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Forgot password?" })).toHaveCount(0);
+    // The address still works by hand, but no code is sent.
+    expect((await call(null, "POST", "/auth/forgot", { phone: PHONES.boleCounter })).status).toBe(400);
+  } finally {
+    await set(true);
+  }
+  await page.goto("/login");
+  await expect(page.getByRole("link", { name: "Forgot password?" })).toBeVisible();
+});
+
+test("Feature Switches: the search box shows only the features with the typed words", async ({ browser }) => {
+  const page = await loginAs(browser, "+251900000000");
+  await page.goto("/features");
+  const search = page.getByRole("searchbox", { name: "Search features" });
+  await search.fill("password sms");
+  await expect(page.getByText("Password reset by SMS", { exact: true })).toBeVisible();
+  await expect(page.getByRole("switch")).toHaveCount(1);
+  await search.fill("zzzz no such thing");
+  await expect(page.getByText("No feature has these words. Try other words.")).toBeVisible();
+  await search.fill("");
+  expect(await page.getByRole("switch").count()).toBeGreaterThan(5);
 });

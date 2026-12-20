@@ -11,12 +11,23 @@ export const GET = route({ perm: "reports.view", feature: "reports" }, async ({ 
   if (!meta) fail(404, "This report does not exist.");
   if ("feature" in meta! && !(await isOn(meta.feature))) fail(403, "This part of the system is turned off.");
   const q = query(req);
-  const report = await buildReport(user, { type: params.type, from: q.get("from"), to: q.get("to"), branchId: q.get("branchId") });
+  const report = await buildReport(user, {
+    type: params.type,
+    from: q.get("from"),
+    to: q.get("to"),
+    branchId: q.get("branchId"),
+  });
   const format = q.get("format");
   if (!format) return report;
   if (!can(user, "reports.export")) fail(403, "You are not allowed to download reports.");
   const s = await getSettings();
-  await logActivity({ user, action: "report.download", entity: "report", entityId: params.type, summary: `Downloaded "${report.title}" (${format.toUpperCase()}) ${report.from} to ${report.to}` });
+  await logActivity({
+    user,
+    action: "report.download",
+    entity: "report",
+    entityId: params.type,
+    summary: `Downloaded "${report.title}" (${format.toUpperCase()}) ${report.from} to ${report.to}`,
+  });
   if (format === "xlsx") return reportToXlsx(report, s.branding.name);
   if (format === "pdf") return reportToPdf(report, s.branding.name);
   fail(400, "Bad file type.");

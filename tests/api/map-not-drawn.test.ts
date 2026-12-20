@@ -3,6 +3,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { call, login, PHONES, mustSave, sendToAirport } from "./helpers";
 import { testDb } from "./db";
+import type { MapNotDrawn, MapRoute } from "./types";
 
 const DIRE = "Dire Dawa Center";
 let saved: { lat: number | null; lng: number | null };
@@ -24,16 +25,16 @@ describe("map: items that can't be drawn", () => {
   it("with a map place: the line is drawn and nothing is listed as not drawn", async () => {
     const o = await login(PHONES.owner);
     const map = (await call(o, "GET", "/dashboard")).data.map;
-    expect(map.routes.some((r: any) => r.to.name === "Dire Dawa")).toBe(true);
-    expect(map.notDrawn.find((n: any) => n.city === "Dire Dawa")).toBeUndefined();
+    expect(map.routes.some((r: MapRoute) => r.to.name === "Dire Dawa")).toBe(true);
+    expect(map.notDrawn.find((n: MapNotDrawn) => n.city === "Dire Dawa")).toBeUndefined();
   });
 
   it("without a map place: no line, and the city is listed with its item count", async () => {
     await testDb.branch.updateMany({ where: { name: DIRE }, data: { lat: null, lng: null } });
     const o = await login(PHONES.owner);
     const map = (await call(o, "GET", "/dashboard")).data.map;
-    expect(map.routes.some((r: any) => r.to.name === "Dire Dawa")).toBe(false);
-    const n = map.notDrawn.find((x: any) => x.city === "Dire Dawa");
+    expect(map.routes.some((r: MapRoute) => r.to.name === "Dire Dawa")).toBe(false);
+    const n = map.notDrawn.find((x: MapNotDrawn) => x.city === "Dire Dawa");
     expect(n?.count).toBeGreaterThanOrEqual(1);
   });
 

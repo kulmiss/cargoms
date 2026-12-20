@@ -15,15 +15,22 @@ export function ipFrom(get: Get, env: Env = process.env) {
 }
 
 /** On an https site: plain http pages go to https; plain http saves are refused. */
-export function httpsCheck(method: string, pathAndQuery: string, get: Get, env: Env = process.env): { status: number; location?: string } | null {
+export function httpsCheck(
+  method: string,
+  pathAndQuery: string,
+  get: Get,
+  env: Env = process.env,
+): { status: number; location?: string } | null {
   if (!isHttpsSite(env)) return null;
   if (pathAndQuery === "/api/health" || pathAndQuery.startsWith("/api/health?")) return null;
   if (get("x-forwarded-proto") === "https") return null;
-  if (method === "GET" || method === "HEAD") return { status: 308, location: new URL(env.APP_URL!).origin + pathAndQuery };
+  if (method === "GET" || method === "HEAD")
+    return { status: 308, location: new URL(env.APP_URL!).origin + pathAndQuery };
   return { status: 403 };
 }
 
-const LOCAL = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|[^.]+|.+\.(local|lan|localhost))$/i; // [^.]+ = a name with no dots, like "cargoserver"
+const LOCAL =
+  /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|[^.]+|.+\.(local|lan|localhost))$/i; // [^.]+ = a name with no dots, like "cargoserver"
 
 /** A problem that must stop the app from starting, or null when all is fine. */
 export function appUrlProblem(env: Env = process.env): string | null {
@@ -34,7 +41,10 @@ export function appUrlProblem(env: Env = process.env): string | null {
   } catch {
     return "APP_URL is missing or wrong. Set it to your https web address, for example https://cargo.yourcompany.com";
   }
-  if (url.protocol === "https:") return trustProxy(env) ? null : "APP_URL is https, so the app must run behind Caddy. Set TRUST_PROXY=true (docker-compose.server.yml does this).";
+  if (url.protocol === "https:")
+    return trustProxy(env)
+      ? null
+      : "APP_URL is https, so the app must run behind Caddy. Set TRUST_PROXY=true (docker-compose.server.yml does this).";
   if (LOCAL.test(url.hostname)) return null; // this computer or the office network
   return `APP_URL is ${url.origin}. A real web address must use https. Use docker-compose.server.yml, which adds https.`;
 }

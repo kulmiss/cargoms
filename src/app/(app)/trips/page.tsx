@@ -3,86 +3,169 @@ import { useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import { AlertTriangle, CheckCircle2, MapPin, Phone, PlaneLanding, PlaneTakeoff, ScanLine, Truck } from "lucide-react";
-import { api, fetcher } from "@/lib/client";
+import { api, fetcher, errorText } from "@/lib/client";
 import { PhotoPick } from "@/modules/shipments/new-form";
 import { useApp } from "@/components/app-context";
 import { ReportDamageByCode } from "@/modules/damage/ui";
 import { Badge, Button, Empty, Field, Input, PageHeader, Skeleton, clsx, useToast } from "@/components/ui";
+import type { ApiData } from "@/lib/api-types";
+import type { GET as TripsGet } from "@/app/api/v1/trips/route";
+
+type TripRow = ApiData<typeof TripsGet>["trips"][number];
 
 export default function TripsPage() {
-  const { data, mutate } = useSWR("/trips", fetcher, { refreshInterval: 30000 });
-  if (!data) return <div className="mx-auto max-w-2xl"><PageHeader title="My trips" /><div className="card"><Skeleton rows={6} /></div></div>;
-  const open = data.trips.filter((t: any) => !t.done);
-  const done = data.trips.filter((t: any) => t.done);
+  const { data, mutate } = useSWR<ApiData<typeof TripsGet>>("/trips", fetcher, { refreshInterval: 30000 });
+  if (!data)
+    return (
+      <div className="mx-auto max-w-2xl">
+        <PageHeader title="My trips" />
+        <div className="card">
+          <Skeleton rows={6} />
+        </div>
+      </div>
+    );
+  const open = data.trips.filter((t) => !t.done);
+  const done = data.trips.filter((t) => t.done);
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader title="My trips" sub="Batches you take to the airport or bring from the airport." />
-      {!data.trips.length && <div className="card"><Empty icon={<Truck className="h-6 w-6" />} title="No trips now" text="When a branch manager gives you a batch, it shows here." /></div>}
+      {!data.trips.length && (
+        <div className="card">
+          <Empty
+            icon={<Truck className="h-6 w-6" />}
+            title="No trips now"
+            text="When a branch manager gives you a batch, it shows here."
+          />
+        </div>
+      )}
       <div className="space-y-3">
-        {open.map((t: any) => <Trip key={t.kind + t.batchId} t={t} onChange={mutate} />)}
+        {open.map((t) => (
+          <Trip key={t.kind + t.batchId} t={t} onChange={mutate} />
+        ))}
       </div>
       {done.length > 0 && (
         <>
           <h2 className="mb-2 mt-6 text-sm font-semibold text-slate-500">Finished (last 2 days)</h2>
-          <div className="space-y-3">{done.map((t: any) => <Trip key={t.kind + t.batchId} t={t} onChange={mutate} />)}</div>
+          <div className="space-y-3">
+            {done.map((t) => (
+              <Trip key={t.kind + t.batchId} t={t} onChange={mutate} />
+            ))}
+          </div>
         </>
       )}
     </div>
   );
 }
 
-function Trip({ t, onChange }: { t: any; onChange: () => void }) {
+function Trip({ t, onChange }: { t: TripRow; onChange: () => void }) {
   const { on } = useApp();
   const [damage, setDamage] = useState(false);
   const out = t.kind === "OUT";
   const pct = t.boxes ? Math.round((t.scanned / t.boxes) * 100) : 0;
   return (
     <div className={clsx("card overflow-hidden", t.done && "opacity-80")}>
-      <div className={clsx("flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white", out ? "bg-brand" : "bg-emerald-600")}>
+      <div
+        className={clsx(
+          "flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white",
+          out ? "bg-brand" : "bg-emerald-600",
+        )}
+      >
         {out ? <PlaneTakeoff className="h-4 w-4" /> : <PlaneLanding className="h-4 w-4" />}
         {out ? "Take to the airport" : "Bring from the airport"}
-        {t.done && <Badge color="green" className="ml-auto">Done</Badge>}
+        {t.done && (
+          <Badge color="green" className="ml-auto">
+            Done
+          </Badge>
+        )}
       </div>
       <div className="space-y-3 p-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <span className="font-mono text-lg font-bold">{t.code}</span>
-          <span className="text-sm text-slate-500">{t.from.city} → {t.toCity}{t.flightNumber ? ` · Flight ${t.flightNumber}` : ""}</span>
+          <span className="text-sm text-slate-500">
+            {t.from.city} → {t.toCity}
+            {t.flightNumber ? ` · Flight ${t.flightNumber}` : ""}
+          </span>
         </div>
 
         {out ? (
           <div className="text-sm">
-            <div className="flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" /><span>Pick up at <b>{t.from.branch}</b>{t.from.address ? `, ${t.from.address}` : ""}</span></div>
-            {t.from.phone && <a href={`tel:${t.from.phone}`} className="mt-1 flex items-center gap-2 text-brand"><Phone className="h-4 w-4" />{t.from.phone}</a>}
+            <div className="flex items-start gap-2">
+              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+              <span>
+                Pick up at <b>{t.from.branch}</b>
+                {t.from.address ? `, ${t.from.address}` : ""}
+              </span>
+            </div>
+            {t.from.phone && (
+              <a href={`tel:${t.from.phone}`} className="mt-1 flex items-center gap-2 text-brand">
+                <Phone className="h-4 w-4" />
+                {t.from.phone}
+              </a>
+            )}
           </div>
         ) : (
           <div className="text-sm">
-            {t.awbNumber && <div className="mb-2 rounded-lg bg-slate-100 p-3 text-center dark:bg-slate-800"><div className="text-xs text-slate-500">Air waybill (show at the cargo office)</div><div className="font-mono text-xl font-bold">{t.awbNumber}</div></div>}
+            {t.awbNumber && (
+              <div className="mb-2 rounded-lg bg-slate-100 p-3 text-center dark:bg-slate-800">
+                <div className="text-xs text-slate-500">Air waybill (show at the cargo office)</div>
+                <div className="font-mono text-xl font-bold">{t.awbNumber}</div>
+              </div>
+            )}
             <div className="font-medium">Bring the boxes to:</div>
             <ul className="mt-1 space-y-1">
-              {t.stops.map((s: any) => <li key={s.name} className="flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" /><span><b>{s.name}</b>{s.address ? `, ${s.address}` : ""} · {s.boxes} box(es)</span></li>)}
+              {t.stops.map((s) => (
+                <li key={s.name} className="flex items-start gap-2">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+                  <span>
+                    <b>{s.name}</b>
+                    {s.address ? `, ${s.address}` : ""} · {s.boxes} box(es)
+                  </span>
+                </li>
+              ))}
             </ul>
           </div>
         )}
 
         <div>
-          <div className="mb-1 flex justify-between text-sm"><span>{out ? "Given to the airline" : "Collected at the airport"}</span><span className="font-semibold">{t.scanned} of {t.boxes} boxes</span></div>
-          <div className="h-2.5 rounded-full bg-slate-100 dark:bg-slate-800"><div className={clsx("h-2.5 rounded-full", t.scanned >= t.boxes ? "bg-emerald-500" : "bg-brand")} style={{ width: `${pct}%` }} /></div>
+          <div className="mb-1 flex justify-between text-sm">
+            <span>{out ? "Given to the airline" : "Collected at the airport"}</span>
+            <span className="font-semibold">
+              {t.scanned} of {t.boxes} boxes
+            </span>
+          </div>
+          <div className="h-2.5 rounded-full bg-slate-100 dark:bg-slate-800">
+            <div
+              className={clsx("h-2.5 rounded-full", t.scanned >= t.boxes ? "bg-emerald-500" : "bg-brand")}
+              style={{ width: `${pct}%` }}
+            />
+          </div>
         </div>
 
         {!t.done && (
           <Link href={`/scan?step=${out ? "AIRPORT_OUT" : "AIRPORT_IN"}`} className="block">
-            <Button size="lg" className="w-full" icon={<ScanLine className="h-5 w-5" />}>{out ? "Scan boxes at the airport" : "Scan boxes I collect"}</Button>
+            <Button size="lg" className="w-full" icon={<ScanLine className="h-5 w-5" />}>
+              {out ? "Scan boxes at the airport" : "Scan boxes I collect"}
+            </Button>
           </Link>
         )}
         {out && <Waybill t={t} onChange={onChange} />}
-        {on("damage") && t.codes?.length > 0 && <Button variant="secondary" className="w-full" icon={<AlertTriangle className="h-4 w-4" />} onClick={() => setDamage(true)}>A box is damaged? Report damage</Button>}
+        {on("damage") && t.codes?.length > 0 && (
+          <Button
+            variant="secondary"
+            className="w-full"
+            icon={<AlertTriangle className="h-4 w-4" />}
+            onClick={() => setDamage(true)}
+          >
+            A box is damaged? Report damage
+          </Button>
+        )}
       </div>
       {damage && <ReportDamageByCode codes={t.codes} onClose={() => setDamage(false)} />}
     </div>
   );
 }
 
-function Waybill({ t, onChange }: { t: any; onChange: () => void }) {
+function Waybill({ t, onChange }: { t: TripRow; onChange: () => void }) {
   const [edit, setEdit] = useState(false);
   const [num, setNum] = useState(t.awbNumber ?? "");
   const [photo, setPhoto] = useState<string | null>(t.awbPhotoUrl ?? null);
@@ -92,12 +175,27 @@ function Waybill({ t, onChange }: { t: any; onChange: () => void }) {
   if (!edit && t.awbNumber) {
     return (
       <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-700">
-        <span className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-500" />Waybill <b className="font-mono">{t.awbNumber}</b>{t.awbPhotoUrl && <a href={t.awbPhotoUrl} target="_blank" rel="noreferrer" className="text-brand hover:underline">photo</a>}</span>
-        <button onClick={() => setEdit(true)} className="text-xs text-brand hover:underline">change</button>
+        <span className="flex items-center gap-2">
+          <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+          Waybill <b className="font-mono">{t.awbNumber}</b>
+          {t.awbPhotoUrl && (
+            <a href={t.awbPhotoUrl} target="_blank" rel="noreferrer" className="text-brand hover:underline">
+              photo
+            </a>
+          )}
+        </span>
+        <button onClick={() => setEdit(true)} className="text-xs text-brand hover:underline">
+          change
+        </button>
       </div>
     );
   }
-  if (!edit) return <Button variant={needed ? "primary" : "secondary"} className="w-full" onClick={() => setEdit(true)}>Type the air waybill number</Button>;
+  if (!edit)
+    return (
+      <Button variant={needed ? "primary" : "secondary"} className="w-full" onClick={() => setEdit(true)}>
+        Type the air waybill number
+      </Button>
+    );
   const save = async () => {
     setBusy(true);
     try {
@@ -105,13 +203,32 @@ function Waybill({ t, onChange }: { t: any; onChange: () => void }) {
       toast.ok("Waybill saved.");
       setEdit(false);
       onChange();
-    } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setBusy(false);
+    }
   };
   return (
     <div className="space-y-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
-      <Field label="Air waybill number" hint="The number on the airline paper."><Input value={num} onChange={(e) => setNum(e.target.value)} placeholder="071-12345675" inputMode="numeric" className="font-mono" /></Field>
+      <Field label="Air waybill number" hint="The number on the airline paper.">
+        <Input
+          value={num}
+          onChange={(e) => setNum(e.target.value)}
+          placeholder="071-12345675"
+          inputMode="numeric"
+          className="font-mono"
+        />
+      </Field>
       <PhotoPick label="Photo of the waybill paper" value={photo} onChange={setPhoto} folder="proof" />
-      <div className="flex gap-2"><Button loading={busy} onClick={save} className="flex-1">Save</Button><Button variant="secondary" onClick={() => setEdit(false)}>Cancel</Button></div>
+      <div className="flex gap-2">
+        <Button loading={busy} onClick={save} className="flex-1">
+          Save
+        </Button>
+        <Button variant="secondary" onClick={() => setEdit(false)}>
+          Cancel
+        </Button>
+      </div>
     </div>
   );
 }

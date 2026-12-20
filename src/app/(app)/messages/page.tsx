@@ -2,14 +2,43 @@
 import { useEffect, useState } from "react";
 import useSWR from "swr";
 import { Send, MessageSquare, CheckCircle2, XCircle } from "lucide-react";
-import { api, fetcher } from "@/lib/client";
+import { api, fetcher, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
-import { Alert, Badge, Button, Empty, Field, Input, Modal, PageHeader, Select, Stat, useToast } from "@/components/ui";
+import {
+  Alert,
+  Badge,
+  Button,
+  Empty,
+  Field,
+  Input,
+  Modal,
+  PageHeader,
+  Select,
+  Stat,
+  useToast,
+  type BadgeColor,
+} from "@/components/ui";
 import { DataTable, useTableState } from "@/components/data-table";
 import { ShipmentPanel } from "@/modules/shipments/detail";
+import type { ApiData } from "@/lib/api-types";
+import type { GET as MessagesGet } from "@/app/api/v1/messages/route";
+import type { GET as MessagesStatsGet } from "@/app/api/v1/messages/stats/route";
+import type { POST as MessagesTestPost } from "@/app/api/v1/messages/test/route";
 
-const KIND: Record<string, string> = { SAVED_SENDER: "Saved → sender", SAVED_RECEIVER: "Saved → receiver", READY: "Ready → receiver", PICKED_UP: "Picked up → sender", TEST: "Test" };
-const STATUS: Record<string, { label: string; color: any }> = { SENT: { label: "Sent", color: "green" }, FAILED: { label: "Failed", color: "red" }, WAITING: { label: "Waiting", color: "gray" }, SENDING: { label: "Sending", color: "blue" }, OFF: { label: "Not sent", color: "gray" } };
+const KIND: Record<string, string> = {
+  SAVED_SENDER: "Saved → sender",
+  SAVED_RECEIVER: "Saved → receiver",
+  READY: "Ready → receiver",
+  PICKED_UP: "Picked up → sender",
+  TEST: "Test",
+};
+const STATUS: Record<string, { label: string; color: BadgeColor }> = {
+  SENT: { label: "Sent", color: "green" },
+  FAILED: { label: "Failed", color: "red" },
+  WAITING: { label: "Waiting", color: "gray" },
+  SENDING: { label: "Sending", color: "blue" },
+  OFF: { label: "Not sent", color: "gray" },
+};
 
 export default function MessagesPage() {
   const { can, date } = useApp();
@@ -18,21 +47,49 @@ export default function MessagesPage() {
   const [page, setPage] = useState(1);
   const [q, setQ] = useState("");
   const [deb, setDeb] = useState("");
-  useEffect(() => { const t = setTimeout(() => setDeb(q.trim()), 250); return () => clearTimeout(t); }, [q]);
+  useEffect(() => {
+    const t = setTimeout(() => setDeb(q.trim()), 250);
+    return () => clearTimeout(t);
+  }, [q]);
   const table = useTableState("messages");
   const [openId, setOpenId] = useState<string | null>(null);
   const [test, setTest] = useState(false);
-  const { data: stats } = useSWR("/messages/stats", fetcher);
-  const { data, mutate } = useSWR(`/messages?${new URLSearchParams({ status, kind, page: String(page), take: String(table.size), q: deb })}`, fetcher, { keepPreviousData: true });
+  const { data: stats } = useSWR<ApiData<typeof MessagesStatsGet>>("/messages/stats", fetcher);
+  const { data, mutate } = useSWR<ApiData<typeof MessagesGet>>(
+    `/messages?${new URLSearchParams({ status, kind, page: String(page), take: String(table.size), q: deb })}`,
+    fetcher,
+    { keepPreviousData: true },
+  );
   const toast = useToast();
   const now = stats?.months?.[0];
   const resend = async (id: string) => {
-    try { await api(`/messages/${id}/resend`, { method: "POST" }); toast.ok("Sent again."); mutate(); } catch (e: any) { toast.error(e.message); }
+    try {
+      await api(`/messages/${id}/resend`, { method: "POST" });
+      toast.ok("Sent again.");
+      mutate();
+    } catch (e) {
+      toast.error(errorText(e));
+    }
   };
   return (
     <div>
-      <PageHeader title="Messages" sub="WhatsApp first. If WhatsApp fails, SMS is sent. Failed messages are tried again 3 times." actions={can("settings.manage") && <Button variant="secondary" icon={<Send className="h-4 w-4" />} onClick={() => setTest(true)}>Send a test</Button>} />
-      {stats && !stats.ready.WHATSAPP && !stats.ready.SMS && <Alert kind="warn" className="mb-4">Twilio is not set up yet, so no messages are sent. The system still works. The super admin can add the Twilio keys in Settings, under "Messages (Twilio)".</Alert>}
+      <PageHeader
+        title="Messages"
+        sub="WhatsApp first. If WhatsApp fails, SMS is sent. Failed messages are tried again 3 times."
+        actions={
+          can("settings.manage") && (
+            <Button variant="secondary" icon={<Send className="h-4 w-4" />} onClick={() => setTest(true)}>
+              Send a test
+            </Button>
+          )
+        }
+      />
+      {stats && !stats.ready.WHATSAPP && !stats.ready.SMS && (
+        <Alert kind="warn" className="mb-4">
+          Twilio is not set up yet, so no messages are sent. The system still works. The super admin can add the Twilio
+          keys in Settings, under "Messages (Twilio)".
+        </Alert>
+      )}
       {stats && (
         <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
           <Stat label="This month: WhatsApp" value={now?.whatsapp ?? 0} />
@@ -41,17 +98,49 @@ export default function MessagesPage() {
           <Stat label="This month: cost" value={`$${(now?.cost ?? 0).toFixed(2)}`} sub="US dollars (Twilio price)" />
           <div className="card p-4 text-sm">
             <div className="text-xs font-medium text-slate-500">Twilio</div>
-            <div className="mt-1 flex items-center gap-1">{stats.ready.WHATSAPP ? <CheckCircle2 className="h-4 w-4 text-emerald-500" /> : <XCircle className="h-4 w-4 text-slate-400" />} WhatsApp</div>
-            <div className="flex items-center gap-1">{stats.ready.SMS ? <CheckCircle2 className="h-4 w-4 text-emerald-500" /> : <XCircle className="h-4 w-4 text-slate-400" />} SMS</div>
+            <div className="mt-1 flex items-center gap-1">
+              {stats.ready.WHATSAPP ? (
+                <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+              ) : (
+                <XCircle className="h-4 w-4 text-slate-400" />
+              )}{" "}
+              WhatsApp
+            </div>
+            <div className="flex items-center gap-1">
+              {stats.ready.SMS ? (
+                <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+              ) : (
+                <XCircle className="h-4 w-4 text-slate-400" />
+              )}{" "}
+              SMS
+            </div>
           </div>
         </div>
       )}
-      {stats?.months?.length > 0 && (
+      {!!stats?.months.length && (
         <div className="card mb-4 overflow-x-auto">
           <table className="w-full">
-            <thead className="border-b border-slate-200 dark:border-slate-800"><tr><th className="th">Month</th><th className="th">WhatsApp</th><th className="th">SMS</th><th className="th">Failed</th><th className="th">Not sent (off)</th><th className="th">Cost (USD)</th></tr></thead>
+            <thead className="border-b border-slate-200 dark:border-slate-800">
+              <tr>
+                <th className="th">Month</th>
+                <th className="th">WhatsApp</th>
+                <th className="th">SMS</th>
+                <th className="th">Failed</th>
+                <th className="th">Not sent (off)</th>
+                <th className="th">Cost (USD)</th>
+              </tr>
+            </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {stats.months.map((m: any) => <tr key={m.month}><td className="td font-medium">{m.month}</td><td className="td">{m.whatsapp}</td><td className="td">{m.sms}</td><td className="td">{m.failed}</td><td className="td">{m.off}</td><td className="td">${m.cost.toFixed(2)}</td></tr>)}
+              {stats.months.map((m) => (
+                <tr key={m.month}>
+                  <td className="td font-medium">{m.month}</td>
+                  <td className="td">{m.whatsapp}</td>
+                  <td className="td">{m.sms}</td>
+                  <td className="td">{m.failed}</td>
+                  <td className="td">{m.off}</td>
+                  <td className="td">${m.cost.toFixed(2)}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
@@ -61,23 +150,104 @@ export default function MessagesPage() {
         state={table}
         rows={data?.messages}
         server={{ total: data?.total ?? 0, page, onPage: setPage }}
-        search={{ value: q, onChange: (v) => { setQ(v); setPage(1); }, placeholder: "Phone or item code" }}
-        filters={<>
-          <Select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} aria-label="Status"><option value="">All statuses</option>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</Select>
-          <Select value={kind} onChange={(e) => { setKind(e.target.value); setPage(1); }} aria-label="Message"><option value="">All messages</option>{Object.entries(KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
-        </>}
+        search={{
+          value: q,
+          onChange: (v) => {
+            setQ(v);
+            setPage(1);
+          },
+          placeholder: "Phone or item code",
+        }}
+        filters={
+          <>
+            <Select
+              value={status}
+              onChange={(e) => {
+                setStatus(e.target.value);
+                setPage(1);
+              }}
+              aria-label="Status"
+            >
+              <option value="">All statuses</option>
+              {Object.entries(STATUS).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v.label}
+                </option>
+              ))}
+            </Select>
+            <Select
+              value={kind}
+              onChange={(e) => {
+                setKind(e.target.value);
+                setPage(1);
+              }}
+              aria-label="Message"
+            >
+              <option value="">All messages</option>
+              {Object.entries(KIND).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </Select>
+          </>
+        }
         activeFilters={(status ? 1 : 0) + (kind ? 1 : 0)}
-        onClearFilters={() => { setStatus(""); setKind(""); setPage(1); }}
+        onClearFilters={() => {
+          setStatus("");
+          setKind("");
+          setPage(1);
+        }}
         empty={<Empty icon={<MessageSquare className="h-8 w-8" />} title="No messages" />}
         columns={[
-          { key: "when", label: "When", render: (m: any) => <span className="whitespace-nowrap">{date(m.createdAt, true)}</span> },
-          { key: "kind", label: "Message", mobile: "title", canHide: false, render: (m: any) => KIND[m.kind] ?? m.kind },
-          { key: "code", label: "Code", render: (m: any) => (m.shipment ? <button className="font-mono text-brand hover:underline" onClick={() => setOpenId(m.shipment.id)}>{m.shipment.code}</button> : "—") },
-          { key: "to", label: "To", render: (m: any) => m.to },
-          { key: "via", label: "Via", render: (m: any) => (m.channel === "WHATSAPP" ? "WhatsApp" : m.channel === "SMS" ? "SMS" : "—") },
-          { key: "st", label: "Status", mobile: "sub", render: (m: any) => <span title={m.error ?? ""}><Badge color={STATUS[m.status]?.color ?? "gray"} dot>{STATUS[m.status]?.label ?? m.status}</Badge></span> },
-          { key: "err", label: "Note", render: (m: any) => <span className="text-xs text-slate-500">{m.error ?? ""}</span> },
-          { key: "act", label: "", render: (m: any) => can("messages.resend") && m.kind !== "TEST" && <Button size="sm" variant="ghost" onClick={() => resend(m.id)}>Resend</Button> },
+          {
+            key: "when",
+            label: "When",
+            render: (m) => <span className="whitespace-nowrap">{date(m.createdAt, true)}</span>,
+          },
+          { key: "kind", label: "Message", mobile: "title", canHide: false, render: (m) => KIND[m.kind] ?? m.kind },
+          {
+            key: "code",
+            label: "Code",
+            render: ({ shipment: s }) =>
+              s ? (
+                <button className="font-mono text-brand hover:underline" onClick={() => setOpenId(s.id)}>
+                  {s.code}
+                </button>
+              ) : (
+                "—"
+              ),
+          },
+          { key: "to", label: "To", render: (m) => m.to },
+          {
+            key: "via",
+            label: "Via",
+            render: (m) => (m.channel === "WHATSAPP" ? "WhatsApp" : m.channel === "SMS" ? "SMS" : "—"),
+          },
+          {
+            key: "st",
+            label: "Status",
+            mobile: "sub",
+            render: (m) => (
+              <span title={m.error ?? ""}>
+                <Badge color={STATUS[m.status]?.color ?? "gray"} dot>
+                  {STATUS[m.status]?.label ?? m.status}
+                </Badge>
+              </span>
+            ),
+          },
+          { key: "err", label: "Note", render: (m) => <span className="text-xs text-slate-500">{m.error ?? ""}</span> },
+          {
+            key: "act",
+            label: "",
+            render: (m) =>
+              can("messages.resend") &&
+              m.kind !== "TEST" && (
+                <Button size="sm" variant="ghost" onClick={() => resend(m.id)}>
+                  Resend
+                </Button>
+              ),
+          },
         ]}
       />
       {test && <TestModal onClose={() => setTest(false)} />}
@@ -89,11 +259,41 @@ export default function MessagesPage() {
 function TestModal({ onClose }: { onClose: () => void }) {
   const [to, setTo] = useState("");
   const [busy, setBusy] = useState(false);
-  const [res, setRes] = useState<any>(null);
+  const [res, setRes] = useState<ApiData<typeof MessagesTestPost> | { ok: false; error: string } | null>(null);
   return (
-    <Modal open onClose={onClose} title="Send a test message" footer={<Button loading={busy} onClick={async () => { setBusy(true); setRes(null); try { setRes(await api("/messages/test", { body: { to } })); } catch (e: any) { setRes({ ok: false, error: e.message }); } finally { setBusy(false); } }}>Send</Button>}>
-      <Field label="Phone with country code"><Input value={to} onChange={(e) => setTo(e.target.value)} placeholder="+251911223344" /></Field>
-      {res && <Alert className="mt-3" kind={res.ok ? "ok" : "danger"}>{res.ok ? `Sent by ${res.channel === "WHATSAPP" ? "WhatsApp" : "SMS"}.${res.error ? ` (${res.error})` : ""}` : res.error}</Alert>}
+    <Modal
+      open
+      onClose={onClose}
+      title="Send a test message"
+      footer={
+        <Button
+          loading={busy}
+          onClick={async () => {
+            setBusy(true);
+            setRes(null);
+            try {
+              setRes(await api<ApiData<typeof MessagesTestPost>>("/messages/test", { body: { to } }));
+            } catch (e) {
+              setRes({ ok: false, error: errorText(e) });
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          Send
+        </Button>
+      }
+    >
+      <Field label="Phone with country code">
+        <Input value={to} onChange={(e) => setTo(e.target.value)} placeholder="+251911223344" />
+      </Field>
+      {res && (
+        <Alert className="mt-3" kind={res.ok ? "ok" : "danger"}>
+          {res.ok
+            ? `Sent by ${res.channel === "WHATSAPP" ? "WhatsApp" : "SMS"}.${res.error ? ` (${res.error})` : ""}`
+            : res.error}
+        </Alert>
+      )}
     </Modal>
   );
 }

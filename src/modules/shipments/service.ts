@@ -14,7 +14,7 @@ import type { ShipmentInput } from "./schema";
 import { forbiddenHits } from "@/lib/rules";
 import { MAX_MONEY } from "@/lib/limits";
 import { takeForShipment } from "../supplies/service";
-import { countNewShipment, type LoyaltyResult } from "../loyalty/service";
+import { countNewShipment, getLoyalty, type LoyaltyResult } from "../loyalty/service";
 
 export const shipmentInclude = {
   originBranch: { include: { city: { include: { country: true } } } },
@@ -25,7 +25,10 @@ export const shipmentInclude = {
   payments: { include: { paymentType: { select: { name: true, kind: true } } }, orderBy: { at: "asc" } },
   scans: { orderBy: { at: "asc" } },
   batch: { select: { id: true, code: true, flightNumber: true, status: true } },
-  messages: { orderBy: { createdAt: "asc" }, select: { id: true, kind: true, to: true, status: true, channel: true, createdAt: true, sentAt: true, error: true } },
+  messages: {
+    orderBy: { createdAt: "asc" },
+    select: { id: true, kind: true, to: true, status: true, channel: true, createdAt: true, sentAt: true, error: true },
+  },
   requests: { orderBy: { createdAt: "desc" } },
   damages: { orderBy: { createdAt: "desc" } },
 } satisfies Prisma.ShipmentInclude;
@@ -46,20 +49,40 @@ export async function newCode(cityCode: string, tx: Prisma.TransactionClient = d
 }
 
 /** Work out prices, money type and warnings. Used for saving and for changes. */
-export async function priceShipment(input: Pick<ShipmentInput, "boxes" | "currency" | "payer">, fromCityId: string, toCityId: string, originCurrencies: string[], destCurrencies: string[]) {
+export async function priceShipment(
+  input: Pick<ShipmentInput, "boxes" | "currency" | "payer">,
+  fromCityId: string,
+  toCityId: string,
+  originCurrencies: string[],
+  destCurrencies: string[],
+) {
   const allowed = input.payer === "SENDER" ? originCurrencies : destCurrencies;
-  if (!allowed.includes(input.currency)) fail(400, `Please pick the money type of the ${input.payer === "SENDER" ? "sending" : "pickup"} country (${allowed.join(" or ")}).`);
-  const [prices, cats, settings] = await Promise.all([routePrices(fromCityId, toCityId), db.category.findMany(), getSettings()]);
+  if (!allowed.includes(input.currency))
+    fail(
+      400,
+      `Please pick the money type of the ${input.payer === "SENDER" ? "sending" : "pickup"} country (${allowed.join(" or ")}).`,
+    );
+  const [prices, cats, settings] = await Promise.all([
+    routePrices(fromCityId, toCityId),
+    db.category.findMany(),
+    getSettings(),
+  ]);
   const catMap = Object.fromEntries(cats.map((c) => [c.id, c]));
   const warnings: string[] = [];
   const priced = input.boxes.map((b, i) => {
     const cat = catMap[b.categoryId];
     if (!cat || !cat.active) fail(400, `Box ${i + 1}: please pick a category.`);
     const amount = prices[b.categoryId]?.[input.currency] ?? null;
-    if (amount == null) fail(400, `Box ${i + 1}: there is no price for "${cat.name}" on this route in ${input.currency}. It must be added on the Prices page first.`);
-    if (cat.mode === "KG" && !b.weightKg) fail(400, `Box ${i + 1}: "${cat.name}" is priced per kg. Please type the weight.`);
+    if (amount == null)
+      fail(
+        400,
+        `Box ${i + 1}: there is no price for "${cat.name}" on this route in ${input.currency}. It must be added on the Prices page first.`,
+      );
+    if (cat.mode === "KG" && !b.weightKg)
+      fail(400, `Box ${i + 1}: "${cat.name}" is priced per kg. Please type the weight.`);
     const price = boxPrice({ categoryId: b.categoryId, mode: cat.mode, amount, weightKg: b.weightKg ?? null })!;
-    if (b.weightKg && b.weightKg > settings.maxWeightKg) warnings.push(`Box ${i + 1} is ${b.weightKg} kg. This is over the max weight (${settings.maxWeightKg} kg).`);
+    if (b.weightKg && b.weightKg > settings.maxWeightKg)
+      warnings.push(`Box ${i + 1} is ${b.weightKg} kg. This is over the max weight (${settings.maxWeightKg} kg).`);
     const hits = forbiddenHits(b.description, settings.forbiddenItems);
     if (hits.length) warnings.push(`Box ${i + 1} may be a forbidden item: ${hits.join(", ")}.`);
     return { ...b, price };
@@ -79,32 +102,52 @@ export async function createShipment(user: CurrentUser, input: ShipmentInput) {
   const [origin, dest] = await Promise.all([loadBranch(originId!), loadBranch(input.destBranchId)]);
   if (!origin) fail(400, "Sending branch not found.");
   if (!dest) fail(400, "Pickup branch not found.");
-  const o = origin!, d = dest!;
+  const o = origin!,
+    d = dest!;
   if (!o.active) fail(400, `${o.name} is turned off. It cannot save new items now.`);
   if (!d.active) fail(400, `${d.name} is turned off. Please pick another pickup branch.`);
   // A city or country that is turned off takes no new items either (sending or pickup).
-  if (!o.city.active || !o.city.country.active) fail(400, `${o.city.name} is turned off. It cannot save new items now.`);
-  if (!d.city.active || !d.city.country.active) fail(400, `${d.city.name} is turned off. Please pick another pickup city.`);
+  if (!o.city.active || !o.city.country.active)
+    fail(400, `${o.city.name} is turned off. It cannot save new items now.`);
+  if (!d.city.active || !d.city.country.active)
+    fail(400, `${d.city.name} is turned off. Please pick another pickup city.`);
   if (o.cityId === d.cityId) fail(400, "The pickup branch is in the same city. We only send between cities.");
 
   const senderPhone = normalizePhone(input.sender.phone, o.city.country);
-  if (!senderPhone) fail(400, `Sender phone is not right for ${o.city.country.name} (${o.city.country.phoneCode}, ${o.city.country.phoneLength} numbers).`);
-  const receiverPhone = normalizePhone(input.receiver.phone, d.city.country) ?? normalizePhone(input.receiver.phone, o.city.country);
-  if (!receiverPhone) fail(400, `Receiver phone is not right for ${d.city.country.name} (${d.city.country.phoneCode}, ${d.city.country.phoneLength} numbers).`);
+  if (!senderPhone)
+    fail(
+      400,
+      `Sender phone is not right for ${o.city.country.name} (${o.city.country.phoneCode}, ${o.city.country.phoneLength} numbers).`,
+    );
+  const receiverPhone =
+    normalizePhone(input.receiver.phone, d.city.country) ?? normalizePhone(input.receiver.phone, o.city.country);
+  if (!receiverPhone)
+    fail(
+      400,
+      `Receiver phone is not right for ${d.city.country.name} (${d.city.country.phoneCode}, ${d.city.country.phoneLength} numbers).`,
+    );
 
-  const { priced, subtotal, warnings } = await priceShipment(input, o.cityId, d.cityId, o.city.country.currencies, d.city.country.currencies);
+  const { priced, subtotal, warnings } = await priceShipment(
+    input,
+    o.cityId,
+    d.cityId,
+    o.city.country.currencies,
+    d.city.country.currencies,
+  );
 
   let discount = round2(input.discount || 0);
   if (discount > 0) {
     if (!(await isOn("discounts"))) fail(400, "Discounts are turned off.");
     if (!can(user, "shipments.discount")) fail(403, "Only a branch manager can give a discount.");
-    if (!input.discountReason || input.discountReason.length < 3) fail(400, "Please write the reason for the discount.");
+    if (!input.discountReason || input.discountReason.length < 3)
+      fail(400, "Please write the reason for the discount.");
     if (discount > subtotal) fail(400, "The discount cannot be more than the price.");
   } else discount = 0;
 
   if (input.payer === "SENDER") {
     // "Sender pays" takes money now, so it needs the "Take payments" permission.
-    if (!can(user, "payments.take")) fail(403, "You are not allowed to take money. Pick \"Receiver pays\", or ask a coworker who can take money.");
+    if (!can(user, "payments.take"))
+      fail(403, 'You are not allowed to take money. Pick "Receiver pays", or ask a coworker who can take money.');
     if (!input.payment) fail(400, "Please pick how the sender pays.");
     await checkPaymentType(input.payment!.paymentTypeId, o.city.countryId, input.payment!.proofUrl);
   }
@@ -113,15 +156,28 @@ export async function createShipment(user: CurrentUser, input: ShipmentInput) {
   let supplyChanges: Awaited<ReturnType<typeof takeForShipment>> = [];
   let loyalty = null as LoyaltyResult | null;
   let total = 0;
+  // Save the two customers first, each on its own (not inside the shipment transaction), one after the other in
+  // the same order (by phone). Before, both were locked for the whole save: two shipments at the same moment
+  // between the same two people (A sends to B, B sends to A) each locked one and waited for the other
+  // (a "deadlock"), and busy customers made other saves wait too long (error 500).
+  const people = [
+    { phone: senderPhone!, name: input.sender.name },
+    { phone: receiverPhone!, name: input.receiver.name },
+  ];
+  const saved = new Map<string, Awaited<ReturnType<typeof db.customer.upsert>>>();
+  for (const p of [...people].sort((a, b) => (a.phone < b.phone ? -1 : a.phone > b.phone ? 1 : 0)))
+    saved.set(p.phone, await db.customer.upsert({ where: { phone: p.phone }, create: p, update: { name: p.name } }));
+  const sender = saved.get(senderPhone!)!,
+    receiver = saved.get(receiverPhone!)!;
+  // Everything the save needs from outside is read here, before the transaction. Inside it, only "tx" is used
+  // (one database connection), so busy moments cannot use up all connections and wait for ever.
+  const loyaltySettings = await getLoyalty();
   const shipment = await db.$transaction(async (tx) => {
-    const [sender, receiver] = await Promise.all([
-      tx.customer.upsert({ where: { phone: senderPhone! }, create: { phone: senderPhone!, name: input.sender.name }, update: { name: input.sender.name } }),
-      tx.customer.upsert({ where: { phone: receiverPhone! }, create: { phone: receiverPhone!, name: input.receiver.name }, update: { name: input.receiver.name } }),
-    ]);
     // Loyalty: count this shipment for the sender, and take the reward off when it is ready.
-    loyalty = await countNewShipment(tx, user, sender.id, subtotal, input.loyalty);
+    loyalty = await countNewShipment(tx, user, sender.id, subtotal, input.loyalty, loyaltySettings);
     const loyaltyOff = loyalty?.loyaltyDiscount ?? 0;
-    if (discount > round2(subtotal - loyaltyOff)) fail(400, "The discount and the loyalty discount together cannot be more than the price.");
+    if (discount > round2(subtotal - loyaltyOff))
+      fail(400, "The discount and the loyalty discount together cannot be more than the price.");
     total = round2(subtotal - loyaltyOff - discount);
     const code = await newCode(o.city.code, tx);
     const s = await tx.shipment.create({
@@ -140,22 +196,47 @@ export async function createShipment(user: CurrentUser, input: ShipmentInput) {
         subtotal,
         discount,
         discountReason: discount ? input.discountReason : null,
-        ...(loyalty ? {
-          loyaltyNo: loyalty.loyaltyNo, loyaltyLevel: loyalty.loyaltyLevel, loyaltyColor: loyalty.loyaltyColor, loyaltyPercent: loyalty.loyaltyPercent,
-          loyaltyDiscount: loyalty.loyaltyDiscount, loyaltyUsed: loyalty.loyaltyUsed, loyaltyRemoved: loyalty.loyaltyRemoved, loyaltyRemovedBy: loyalty.loyaltyRemovedBy,
-        } : {}),
+        ...(loyalty
+          ? {
+              loyaltyNo: loyalty.loyaltyNo,
+              loyaltyLevel: loyalty.loyaltyLevel,
+              loyaltyColor: loyalty.loyaltyColor,
+              loyaltyPercent: loyalty.loyaltyPercent,
+              loyaltyDiscount: loyalty.loyaltyDiscount,
+              loyaltyUsed: loyalty.loyaltyUsed,
+              loyaltyRemoved: loyalty.loyaltyRemoved,
+              loyaltyRemovedBy: loyalty.loyaltyRemovedBy,
+            }
+          : {}),
         total,
         paid: input.payer === "SENDER",
         note: input.note,
         warnings,
         createdById: user.id,
         boxes: {
-          create: priced.map((b, i) => ({ number: i + 1, categoryId: b.categoryId, description: b.description, declaredValue: b.declaredValue ?? 0, weightKg: b.weightKg ?? null, price: b.price, photoUrl: b.photoUrl ?? null })),
+          create: priced.map((b, i) => ({
+            number: i + 1,
+            categoryId: b.categoryId,
+            description: b.description,
+            declaredValue: b.declaredValue ?? 0,
+            weightKg: b.weightKg ?? null,
+            price: b.price,
+            photoUrl: b.photoUrl ?? null,
+          })),
         },
       },
     });
     if (input.payer === "SENDER" && total > 0) {
-      await recordPayment(tx, { shipmentId: s.id, branchId: o.id, timeZone: o.city.country.timeZone, user, amount: total, currency: input.currency, paymentTypeId: input.payment!.paymentTypeId, proofUrl: input.payment!.proofUrl });
+      await recordPayment(tx, {
+        shipmentId: s.id,
+        branchId: o.id,
+        timeZone: o.city.country.timeZone,
+        user,
+        amount: total,
+        currency: input.currency,
+        paymentTypeId: input.payment!.paymentTypeId,
+        proofUrl: input.payment!.proofUrl,
+      });
     }
     if (useSupplies) supplyChanges = await takeForShipment(tx, user, o.id, s.id, code, input.supplies);
     return s;
@@ -182,7 +263,14 @@ export function shipmentScope(user: CurrentUser): Prisma.ShipmentWhereInput {
 }
 
 /** Show the names saved on the item (not the newest name of the customer). Old rows without a saved name use the customer name. */
-export function itemNames<T extends { senderName?: string; receiverName?: string; sender?: { name: string } | null; receiver?: { name: string } | null }>(s: T): T {
+export function itemNames<
+  T extends {
+    senderName?: string;
+    receiverName?: string;
+    sender?: { name: string } | null;
+    receiver?: { name: string } | null;
+  },
+>(s: T): T {
   return {
     ...s,
     ...(s.sender ? { sender: { ...s.sender, name: s.senderName || s.sender.name } } : {}),
@@ -198,7 +286,12 @@ export function publicShipment(s: FullShipment) {
     loyaltyDiscount: toNum(s.loyaltyDiscount),
     total: toNum(s.total),
     paidAmount: round2(s.payments.reduce((t, p) => t + toNum(p.amount), 0)),
-    boxes: s.boxes.map((b) => ({ ...b, price: toNum(b.price), declaredValue: toNum(b.declaredValue), weightKg: b.weightKg == null ? null : toNum(b.weightKg) })),
+    boxes: s.boxes.map((b) => ({
+      ...b,
+      price: toNum(b.price),
+      declaredValue: toNum(b.declaredValue),
+      weightKg: b.weightKg == null ? null : toNum(b.weightKg),
+    })),
     payments: s.payments.map((p) => ({ ...p, amount: toNum(p.amount) })),
     requests: s.requests.map((r) => ({ ...r, amount: r.amount == null ? null : toNum(r.amount) })),
     damages: s.damages.map((r) => ({ ...r, amount: r.amount == null ? null : toNum(r.amount) })),

@@ -21,7 +21,11 @@ export async function baseSeed() {
   }
   // Loyalty rewards: starting numbers (every 10th shipment; Bronze 10%, Silver 15%, Gold 20%). Off until the owner turns it on.
   // Never changes what the owner already saved.
-  await db.setting.upsert({ where: { key: "loyalty" }, create: { key: "loyalty", value: DEFAULT_LOYALTY as never }, update: {} });
+  await db.setting.upsert({
+    where: { key: "loyalty" },
+    create: { key: "loyalty", value: DEFAULT_LOYALTY as never },
+    update: {},
+  });
   const cash = await db.paymentType.findFirst({ where: { kind: "CASH", countryId: null } });
   if (!cash) await db.paymentType.create({ data: { name: "Cash", kind: "CASH", needsPhoto: false } });
 
@@ -34,7 +38,12 @@ export async function baseSeed() {
     } else {
       const role = await db.role.findUniqueOrThrow({ where: { key: "super_admin" } });
       await db.user.create({
-        data: { name: process.env.SUPERADMIN_NAME || "Super Admin", phone, passwordHash: await bcrypt.hash(password, 10), roleId: role.id },
+        data: {
+          name: process.env.SUPERADMIN_NAME || "Super Admin",
+          phone,
+          passwordHash: await bcrypt.hash(password, 10),
+          roleId: role.id,
+        },
       });
       console.log(`Super admin made. Phone: ${phone}`);
     }

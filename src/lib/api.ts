@@ -5,9 +5,13 @@ import { getCurrentUser, can, type CurrentUser } from "./auth";
 import { isOn } from "./features";
 import { recordRequest } from "./health";
 import { tzOffsetMinutes } from "./dates";
+import type { Handler } from "./api-types";
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
     super(message);
   }
 }
@@ -25,9 +29,9 @@ function json(data: unknown, status = 200) {
   return NextResponse.json(data, { status, headers: { "Cache-Control": "no-store" } });
 }
 
-export function route(opts: Opts & { public: true }, h: (c: PublicCtx) => Promise<unknown>): (req: Request, ctx: { params: Promise<Record<string, string>> }) => Promise<Response>;
-export function route(opts: Opts, h: (c: Ctx) => Promise<unknown>): (req: Request, ctx: { params: Promise<Record<string, string>> }) => Promise<Response>;
-export function route(opts: Opts, h: (c: any) => Promise<unknown>) {
+export function route<T>(opts: Opts & { public: true }, h: (c: PublicCtx) => Promise<T>): Handler<T>;
+export function route<T>(opts: Opts, h: (c: Ctx) => Promise<T>): Handler<T>;
+export function route<T>(opts: Opts, h: (c: Ctx) => Promise<T>): Handler<T> {
   return async (req: Request, ctx: { params: Promise<Record<string, string>> }) => {
     const t0 = Date.now();
     let status = 200;
@@ -43,7 +47,8 @@ export function route(opts: Opts, h: (c: any) => Promise<unknown>) {
         const perms = [opts.perm].flat();
         if (!perms.some((p) => can(user, p))) fail(403, "You are not allowed to do this.");
       }
-      const out = await h({ req, user, params });
+      // For a public route, user can be null here: the public overload above says so to its handler.
+      const out = await h({ req, user: user as CurrentUser, params });
       if (out instanceof Response) {
         status = out.status;
         return out;
@@ -57,7 +62,12 @@ export function route(opts: Opts, h: (c: any) => Promise<unknown>) {
       if (e instanceof ZodError) {
         status = 400;
         const i = e.issues[0];
-        return json({ error: i?.message && !i.message.startsWith("Invalid") ? i.message : `Please check "${i?.path.join(".")}".` }, 400);
+        return json(
+          {
+            error: i?.message && !i.message.startsWith("Invalid") ? i.message : `Please check "${i?.path.join(".")}".`,
+          },
+          400,
+        );
       }
       // Prisma "record not found" (P2025): the thing does not exist, or someone just removed it.
       if ((e as { code?: string })?.code === "P2025" || (e as Error)?.name === "NotFoundError") {
@@ -67,12 +77,25 @@ export function route(opts: Opts, h: (c: any) => Promise<unknown>) {
       // Prisma "unique" (P2002): the same thing was saved twice at the same moment (two clicks).
       if ((e as { code?: string })?.code === "P2002") {
         status = 409;
-        return json({ error: "This already exists. It may have been saved by a second click. Please open the list again." }, 409);
+        return json(
+          { error: "This already exists. It may have been saved by a second click. Please open the list again." },
+          409,
+        );
       }
       // Prisma "foreign key" (P2003): a picked thing (city, country, role...) does not exist.
       if ((e as { code?: string })?.code === "P2003") {
         status = 400;
-        return json({ error: "Something you picked does not exist any more. Please open the page again and pick again." }, 400);
+        return json(
+          { error: "Something you picked does not exist any more. Please open the page again and pick again." },
+          400,
+        );
+      }
+      // Prisma "busy" (P2024 no free database connection, P2028 the save waited too long, P2034 two saves
+      // touched the same rows and one had to stop): nothing was saved. Ask to try again, not "error 500".
+      if (["P2024", "P2028", "P2034"].includes((e as { code?: string })?.code ?? "")) {
+        console.error(e);
+        status = 503;
+        return json({ error: "The system is very busy right now. Nothing was saved. Please try again." }, 503);
       }
       console.error(e);
       status = 500;
@@ -100,7 +123,11 @@ export function crossSite(req: Request) {
   } catch {
     return true;
   }
-  const ours = [req.headers.get("x-forwarded-host"), req.headers.get("host"), process.env.APP_URL ? new URL(process.env.APP_URL).host : null];
+  const ours = [
+    req.headers.get("x-forwarded-host"),
+    req.headers.get("host"),
+    process.env.APP_URL ? new URL(process.env.APP_URL).host : null,
+  ];
   return !ours.some((h) => h && h.split(",")[0].trim() === host);
 }
 
@@ -149,7 +176,10 @@ export function query(req: Request) {
 /** The day is a LOCAL day in the person's time zone (Addis: 00:00 to 24:00 Addis time, not UTC). */
 export function dayParam(value: string | null, endOfDay = false, timeZone = "Africa/Addis_Ababa"): Date | undefined {
   if (!value) return undefined;
-  const ok = /^\d{4}-\d{2}-\d{2}$/.test(value) && !isNaN(new Date(value).getTime()) && new Date(value).toISOString().slice(0, 10) === value;
+  const ok =
+    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    !isNaN(new Date(value).getTime()) &&
+    new Date(value).toISOString().slice(0, 10) === value;
   if (!ok) fail(400, "Bad date. Please use a real day, like 2026-12-15.");
   const guess = new Date(value + "T00:00:00Z");
   const start = new Date(guess.getTime() - tzOffsetMinutes(timeZone, guess) * 60000);

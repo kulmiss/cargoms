@@ -15,10 +15,27 @@ export const GET = route({ perm: "watchdog.view", feature: "watchdog" }, async (
   const dbMs = Date.now() - t0;
   const day = new Date(Date.now() - 864e5);
   const [alerts, checks, slow, failedMsgs, dbSize] = await Promise.all([
-    db.alert.findMany({ where: { AND: [alertWhere(user), { type: { in: ["watchdog", "money_diff", "health", "late", "refund"] } }, { createdAt: { gte: since } }, ...(user.allBranches ? [{ NOT: { type: "late", branchId: { not: null } } }] : [])] }, orderBy: { createdAt: "desc" }, take: 200 }),
+    db.alert.findMany({
+      where: {
+        AND: [
+          alertWhere(user),
+          { type: { in: ["watchdog", "money_diff", "health", "late", "refund"] } },
+          { createdAt: { gte: since } },
+          ...(user.allBranches ? [{ NOT: { type: "late", branchId: { not: null } } }] : []),
+        ],
+      },
+      orderBy: { createdAt: "desc" },
+      take: 200,
+    }),
     db.healthCheck.findMany({ where: { at: { gte: day } }, orderBy: { at: "asc" } }),
-    db.requestStat.findMany({ where: { at: { gte: new Date(Date.now() - 7 * 864e5) } }, orderBy: { ms: "desc" }, take: 20 }),
-    (await isOn("messages")) ? db.messageLog.count({ where: { status: "FAILED", createdAt: { gte: day } } }) : Promise.resolve(null),
+    db.requestStat.findMany({
+      where: { at: { gte: new Date(Date.now() - 7 * 864e5) } },
+      orderBy: { ms: "desc" },
+      take: 20,
+    }),
+    (await isOn("messages"))
+      ? db.messageLog.count({ where: { status: "FAILED", createdAt: { gte: day } } })
+      : Promise.resolve(null),
     db.$queryRaw<{ size: string }[]>`SELECT pg_size_pretty(pg_database_size(current_database())) AS size`,
   ]);
   const live = peekStats();

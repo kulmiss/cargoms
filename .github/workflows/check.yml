@@ -16,6 +16,9 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npx prisma generate
       - run: npm run lint
+      # Same layout everywhere (Prettier) and no new "any" types. Fix with: npm run format
+      - run: npm run format:check
+      - run: npm run check:any
       - run: npm test
       - run: npm run build
 
@@ -23,6 +26,8 @@ jobs:
     # The real app with a test database. Twilio is fake (no real messages).
     runs-on: ubuntu-latest
     needs: check
+    # A clear stop (with the app log and browser report saved) instead of hanging for hours.
+    timeout-minutes: 60
     services:
       postgres:
         image: postgres:16
