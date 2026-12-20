@@ -2,7 +2,7 @@
 // Each test failed BEFORE its fix. The code in each test name (like R23-1) is the bug-hunt round and bug number (evidence: bug-hunt/evidence/R8-*).
 import { test, expect } from "./fixtures";
 import { loginAs, uniquePhone } from "./helpers";
-import { login, call, PHONES } from "../api/helpers";
+import { login, call, PHONES, readyItem } from "../api/helpers";
 
 test("R8-3 Ctrl+Enter pressed twice very fast (key held down) makes only ONE item", async ({ browser }) => {
   const page = await loginAs(browser, "0911000011");
@@ -110,4 +110,27 @@ test("R21-1 long words stay on the paper (receipt and batch list)", async ({ bro
   await pm.goto(`/print/batch/${b.data.batch.id}`);
   await expect(pm.getByText(b.data.batch.code).first()).toBeVisible();
   expect(await fits(pm, ".print-area")).toEqual({ page: true, box: true });
+});
+
+test("R28-10 pick up: a wrong code + Enter, typed fast, never opens another item", async ({ browser }) => {
+  await readyItem(); // at least one item waits at Dire Dawa
+  const page = await loginAs(browser, "0911000021"); // Dire Dawa counter
+  // The first list ("waiting at your branch") has exactly one item. The search for the typed code is slow.
+  await page.route(/\/api\/v1\/pickup\?q=/, async (r) => {
+    const q = new URL(r.request().url()).searchParams.get("q");
+    const res = await r.fetch();
+    if (!q) {
+      const json = await res.json();
+      return r.fulfill({ response: res, json: { ...json, shipments: json.shipments.slice(0, 1) } });
+    }
+    await new Promise((ok) => setTimeout(ok, 1000));
+    return r.fulfill({ response: res });
+  });
+  await page.goto("/pickup");
+  await expect(page.getByText("Ready to pick up at your branch")).toBeVisible();
+  const box = page.getByRole("textbox", { name: /Code/ });
+  await box.fill("ADD-00000");
+  await box.press("Enter"); // before the search came back
+  await expect(page.getByText("No item found for your branch")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Done — give the item" })).toHaveCount(0);
 });

@@ -36,14 +36,27 @@ export default function PickupPage() {
   const [q, setQ] = useState(sp.get("code") ?? "");
   const [deb, setDeb] = useState("");
   const [pick, setPick] = useState<string | null>(null);
+  // Enter was pressed, but the search for the typed text has not come back yet: open it when it comes.
+  const [enterWaiting, setEnterWaiting] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const t = setTimeout(() => setDeb(q.trim()), 200);
     return () => clearTimeout(t);
   }, [q]);
-  const { data, mutate } = useSWR<ApiData<typeof PickupGet>>(`/pickup?q=${encodeURIComponent(deb)}`, fetcher, {
-    keepPreviousData: true,
-  });
+  const { data, mutate, isValidating } = useSWR<ApiData<typeof PickupGet>>(
+    `/pickup?q=${encodeURIComponent(deb)}`,
+    fetcher,
+    {
+      keepPreviousData: true,
+    },
+  );
+  // The list on screen is for the text in the box now (not an older search that is still shown while waiting).
+  const fresh = !!data && deb === q.trim() && !isValidating;
+  useEffect(() => {
+    if (!enterWaiting || !fresh) return;
+    setEnterWaiting(false);
+    if (data!.shipments.length === 1) setPick(data!.shipments[0].id);
+  }, [enterWaiting, fresh]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     // A scanner types the code and presses Enter: open it at once if it is the only match.
     if (
@@ -79,10 +92,18 @@ export default function PickupPage() {
             autoFocus
             className="input h-14 pl-11 font-mono text-lg"
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setEnterWaiting(false);
+            }}
             placeholder="Code (ADD-48213), scan, or receiver phone"
             onKeyDown={(e) => {
-              if (e.key === "Enter" && data?.shipments?.length === 1) setPick(data.shipments[0].id);
+              // Before, Enter used the list on screen, even when it was still the OLD list (the search for the
+              // new text had not come back yet). With one item waiting, a wrong code + Enter opened THAT item.
+              if (e.key !== "Enter") return;
+              if (fresh) {
+                if (data!.shipments.length === 1) setPick(data!.shipments[0].id);
+              } else setEnterWaiting(true);
             }}
           />
         </div>
