@@ -16,6 +16,9 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npx prisma generate
       - run: npm run lint
+      # Same layout everywhere (Prettier) and no new "any" types. Fix with: npm run format
+      - run: npm run format:check
+      - run: npm run check:any
       - run: npm test
       - run: npm run build
 
