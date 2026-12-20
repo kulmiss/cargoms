@@ -72,7 +72,8 @@ test("owner sets up loyalty; the counter sees the count, the discount and the ba
   await owner.goto(`/customers`);
   await owner.getByPlaceholder("Search by phone or name").fill(phone.slice(1));
   const row = owner.getByRole("row").filter({ hasText: phone.slice(1) });
-  await expect(row.getByText("3 counted · Bronze")).toBeVisible();
+  await expect(row.getByTitle("Bronze level, 3 shipments sent")).toBeVisible(); // the quiet badge by the name
+  await expect(row.getByText("3 counted · Bronze")).toHaveCount(0); // the count column is hidden while loyalty is on, so the number is not shown twice
   await expect(owner.getByRole("row").filter({ hasText: "Loyal Lula" })).toHaveCount(1);
   if (SHOTS) await owner.screenshot({ path: `${SHOTS}/5-customers-badge.png`, fullPage: true });
 });
