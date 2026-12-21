@@ -8,6 +8,7 @@ import { addAlert } from "@/lib/alerts";
 import { toNum, round2 } from "@/lib/money";
 import { loadShipment, isEditable } from "@/modules/shipments/service";
 import { uncountShipment } from "@/modules/loyalty/service";
+import { atAirportIfAllOut } from "@/modules/batches/service";
 
 const Schema = z.object({
   reason: z
@@ -71,6 +72,8 @@ export const POST = route({ perm: "shipments.cancel" }, async ({ req, user, para
     after: { status: "CANCELLED", reason },
     branchId: sh.originBranchId,
   });
+  // The item left its batch. If every box left in the batch is already with the airline, the batch is "At airport".
+  if (sh.batchId) await atAirportIfAllOut(sh.batchId, user);
   if (paid > 0)
     await addAlert({
       type: "refund",

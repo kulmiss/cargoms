@@ -212,6 +212,10 @@ function Branding({ s, onSaved }: { s: Settings["settings"]; onSaved: () => void
   );
 }
 
+// An empty box is sent as "nothing" (null), so the server asks for a number. Before, Number("") made it 0:
+// an empty "Auto logout" box quietly turned auto logout off.
+const numberOrEmpty = (v: number | string) => (String(v).trim() === "" ? null : Number(v));
+
 function Rules({ s, onSaved }: { s: Settings["settings"]; onSaved: () => void }) {
   // The number fields hold text while the person types.
   const [f, setF] = useState<{
@@ -276,11 +280,11 @@ function Rules({ s, onSaved }: { s: Settings["settings"]; onSaved: () => void })
           loading={busy}
           onClick={() =>
             save({
-              maxWeightKg: Number(f.maxWeightKg),
-              notPickedUpDays: Number(f.notPickedUpDays),
-              idleLogoutMinutes: Number(f.idleLogoutMinutes),
+              maxWeightKg: numberOrEmpty(f.maxWeightKg),
+              notPickedUpDays: numberOrEmpty(f.notPickedUpDays),
+              idleLogoutMinutes: numberOrEmpty(f.idleLogoutMinutes),
               calendar: f.calendar,
-              lateFactor: Number(f.lateFactor),
+              lateFactor: numberOrEmpty(f.lateFactor),
               forbiddenItems: f.forbidden
                 .split("\n")
                 .map((x: string) => x.trim())

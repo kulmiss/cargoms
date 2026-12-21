@@ -41,17 +41,34 @@ const Schema = z.object({
     .array(z.string().trim().min(1).max(60, "Each item that is not allowed: 60 letters max."))
     .max(100, "You can have 100 items that are not allowed, not more.")
     .optional(),
-  maxWeightKg: z.number().positive().max(10000).optional(),
-  notPickedUpDays: z.number().int().min(1).max(365).optional(),
+  // Every number has an easy message. Before, an empty or wrong box showed words like
+  // 'Too small: expected number to be >0' or 'Please check "notPickedUpDays"'.
+  maxWeightKg: z
+    .number({ error: "Max weight: please type a number, like 50." })
+    .positive("Max weight must be more than 0 kg.")
+    .max(10000, "Max weight: 10000 kg or less.")
+    .optional(),
+  notPickedUpDays: z
+    .number({ error: "Days before 'not picked up': please type a number, like 14." })
+    .int("Days before 'not picked up': please type a whole number.")
+    .min(1, "Days before 'not picked up': 1 or more.")
+    .max(365, "Days before 'not picked up': 365 or less.")
+    .optional(),
   idleLogoutMinutes: z
-    .number()
-    .int()
-    .min(0)
-    .max(24 * 60)
+    .number({ error: "Auto logout: please type a number of minutes. Type 0 for never." })
+    .int("Auto logout: please type a whole number of minutes.")
+    .min(0, "Auto logout: 0 or more minutes. Type 0 for never.")
+    .max(24 * 60, "Auto logout: 1440 minutes (1 day) or less.")
     .optional(),
   calendar: z.enum(["gregorian", "ethiopian"]).optional(),
-  lateFactor: z.number().min(1).max(10).optional(),
-  messageCost: z.record(z.string(), z.number().min(0)).optional(),
+  lateFactor: z
+    .number({ error: "Late item alert: please type a number, like 1.5." })
+    .min(1, "Late item alert: 1 or more.")
+    .max(10, "Late item alert: 10 or less.")
+    .optional(),
+  messageCost: z
+    .record(z.string(), z.number({ error: "Message price: please type a number." }).min(0, "Message price: 0 or more."))
+    .optional(),
   loginLimits: z
     .object({
       wrongPasswords: z

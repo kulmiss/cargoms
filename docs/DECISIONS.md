@@ -238,3 +238,11 @@ The owner said yes to this plan.
 - **Speed:** each customer keeps 2 saved numbers (shipments counted, rewards used). The counter reads them; it never counts old shipments.
 - No SMS, and nothing on the public tracking page.
 - **Starting numbers (seeded):** every 10th shipment; Bronze from 1 (10%), Silver from 50 (15%), Gold from 100 (20%). Real system: off until the owner turns it on. Demo: on, and the demo items are counted so badges show at once. A saved owner choice is never changed by the seed.
+
+## Returned items and flight batches (21 Dec 2026)
+
+The owner said: "Do what you recommend."
+
+- **A returned item leaves its flight batch.** When the owner says yes to a return and the item is still at the sending branch, it is taken out of its flight batch, like a cancelled item. Why: before, it stayed in the batch. The batch never went "At airport" by itself, and the arrival branch saw its box as missing.
+- **If a box is already with the airline, the return waits.** The owner's "yes" is refused with an easy message, and the question stays open. The item flies, and the owner can decide again when it arrives.
+- **The batch goes "At airport" by itself** also when an item is cancelled, returned or taken out, and every box left in the batch is already with the airline.

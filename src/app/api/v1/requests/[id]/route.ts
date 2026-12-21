@@ -6,6 +6,7 @@ import { canSeeBranch } from "@/lib/auth";
 import { addAlert } from "@/lib/alerts";
 import { dayKey } from "@/lib/dates";
 import { toNum, round2 } from "@/lib/money";
+import { atAirportIfAllOut } from "@/modules/batches/service";
 
 const Schema = z.object({
   answer: z.enum(["YES", "NO"]),
@@ -32,6 +33,7 @@ export const POST = route({ perm: "requests.decide", feature: "requests" }, asyn
     where: { id: took?.branchId ?? rq.branchId },
     include: { city: { include: { country: true } } },
   });
+  let leftBatch: string | null = null;
   await db.$transaction(async (tx) => {
     // Only one answer counts, even if "Yes" is clicked twice (no double refund).
     const won = await tx.ownerRequest.updateMany({
@@ -49,7 +51,12 @@ export const POST = route({ perm: "requests.decide", feature: "requests" }, asyn
     await tx.$executeRaw`SELECT id FROM "Shipment" WHERE id = ${rq.shipmentId} FOR UPDATE`;
     const now = await tx.shipment.findUniqueOrThrow({
       where: { id: rq.shipmentId },
-      select: { status: true, payments: { select: { amount: true } } },
+      select: {
+        status: true,
+        batchId: true,
+        payments: { select: { amount: true } },
+        boxes: { select: { airportOutAt: true } },
+      },
     });
     if (rq.type === "REFUND" && d.answer === "YES" && rq.amount) {
       // Never give back more than what is still paid (the money goes back only once).
@@ -77,7 +84,19 @@ export const POST = route({ perm: "requests.decide", feature: "requests" }, asyn
       // The receiver may have taken it while the owner was deciding.
       if (["PICKED_UP", "CANCELLED", "RETURNED"].includes(now.status))
         fail(400, "This item is already picked up, cancelled or returned. It cannot be returned now.");
-      await tx.shipment.update({ where: { id: rq.shipmentId }, data: { status: "RETURNED", decision: "RETURN" } });
+      // Still at the sending branch: it leaves its flight batch (like a cancelled item). Before, it stayed in the
+      // batch: the batch never went "At airport" by itself, and the arrival branch saw its box as missing.
+      const atSender = now.status === "SAVED" || now.status === "IN_BATCH";
+      if (atSender && now.boxes.some((b) => b.airportOutAt))
+        fail(
+          400,
+          "A box of this item is already with the airline. It cannot be returned now. Ask again when it arrives.",
+        );
+      await tx.shipment.update({
+        where: { id: rq.shipmentId },
+        data: { status: "RETURNED", decision: "RETURN", ...(atSender ? { batchId: null } : {}) },
+      });
+      if (atSender) leftBatch = now.batchId;
     }
     if (d.decision === "KEEP") await tx.shipment.update({ where: { id: rq.shipmentId }, data: { decision: "KEEP" } });
   });
@@ -98,6 +117,8 @@ export const POST = route({ perm: "requests.decide", feature: "requests" }, asyn
     after: d,
     branchId: rq.branchId,
   });
+  // The item left its batch: the boxes left may all be with the airline already.
+  if (leftBatch) await atAirportIfAllOut(leftBatch, user);
   await addAlert({
     type: "request_answer",
     level: "info",

@@ -125,6 +125,37 @@ export async function alertMissing(batchId: string, code: string, branchId: stri
 }
 
 /** The batch was given to the airline: batch, items and boxes move to "At airport". */
+/**
+ * The batch is "At airport" by itself when every box in it is with the airline.
+ * Called after the last box is scanned, and also after an item is taken out of the batch
+ * (cancelled, returned, or taken out by the manager): the boxes left may all be with the airline already.
+ * Returns true when this call moved the batch.
+ */
+export async function atAirportIfAllOut(
+  batchId: string,
+  user: CurrentUser,
+  batch?: { code: string; branchId: string; status: string },
+) {
+  const b = batch ?? (await db.batch.findUnique({ where: { id: batchId } }));
+  if (!b || b.status !== "AT_BRANCH") return false;
+  const all = await missingBoxes(batchId, null);
+  if (!all.length || !all.every((x) => x.out)) return false;
+  // Two last boxes scanned at the same moment: only one moves the batch (and logs it).
+  const moved = await markAtAirport(batchId);
+  if (moved)
+    await logActivity({
+      user,
+      action: "batch.status",
+      entity: "batch",
+      entityId: batchId,
+      summary: `Batch ${b.code}: all boxes given to the airline`,
+      before: { status: "AT_BRANCH" },
+      after: { status: "AT_AIRPORT" },
+      branchId: b.branchId,
+    });
+  return moved;
+}
+
 export async function markAtAirport(batchId: string, at = new Date()) {
   return db.$transaction(async (tx) => {
     // Lock the batch's items first, so a change that is being saved right now finishes before they leave
