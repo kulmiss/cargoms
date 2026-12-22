@@ -580,6 +580,7 @@ model MessageLog {
   sendingAt    DateTime? // when the last try started (a try that never ends is "stuck" 2 minutes later)
 
   @@index([status, nextTryAt])
+  @@index([status, sentAt]) // speed: "messages sent in the last 30 minutes" (outside alerts, every 2 minutes)
   @@index([createdAt])
   @@index([shipmentId])
 }
