@@ -55,8 +55,8 @@ $C down -v --remove-orphans >/dev/null 2>&1
 rm -rf staging-backups/*.dump staging-backups/*.tar.gz staging-backups/last-backup.json staging-backups/second-copy
 mkdir -p staging-backups/second-copy
 if [ -z "${SKIP_BUILD:-}" ]; then
-  echo "Building the app image (a few minutes)..."
-  $C build app || { say "FAIL  build the app image"; exit 1; }
+  echo "Building the app and backup images (a few minutes)..."
+  $C build app backup || { say "FAIL  build the app and backup images"; exit 1; }
 fi
 $C up -d db || exit 1
 wait_for 60 $C exec -T db pg_isready -U postgres || { say "FAIL  database did not start"; exit 1; }
