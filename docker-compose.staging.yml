@@ -12,7 +12,7 @@ services:
       - "127.0.0.1:5433:5432"
   app:
     environment:
-      DATABASE_URL: postgresql://postgres:postgres@db:5432/cargoms_test
+      DATABASE_URL: postgresql://postgres:${DB_PASSWORD:-postgres}@db:5432/cargoms_test
       SUPERADMIN_PHONE: "+251900000000"
       SUPERADMIN_PASSWORD: demo1234
       TWILIO_ACCOUNT_SID: ACtest
@@ -33,8 +33,10 @@ services:
   backup:
     environment:
       DATABASES: cargoms_test cargoms_demo
+      COPY_TO_FOLDER: ./staging-backups/second-copy # the second copy is tested with a folder
     volumes: !override
       - ./staging-backups:/backups
+      - ./staging-backups/second-copy:/backup-copy
       - ./docker/backup.sh:/backup.sh:ro
       - ./docker/restore.sh:/restore.sh:ro
       - uploads:/uploads

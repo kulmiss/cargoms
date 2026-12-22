@@ -30,6 +30,8 @@ notepad .env
 3. Notepad opens the settings file. Change these lines:
    - `SUPERADMIN_PHONE` — your phone, like `+251911223344`
    - `SUPERADMIN_PASSWORD` — a strong password
+   - `DB_PASSWORD` — a password for the database (letters and numbers only, 20 or more). You never type it anywhere else.
+     If CargoMS already runs on this laptop, you can still add it: your data stays.
 4. Save and close Notepad.
 
 ## Start CargoMS
@@ -50,8 +52,12 @@ notepad .env
 
 ## Backups
 
-- A copy of both databases is made every day in the `backups` folder.
+- A copy of both databases and the photos is made every day in the `backups` folder.
 - The last 14 days are kept.
+- **Second copy:** if this laptop breaks or is stolen, the `backups` folder is lost too.
+  So send each copy to a second place as well. In `.env` set `BACKUP_COPY_DIR` to a USB disk or to your
+  OneDrive or Google Drive folder, like `BACKUP_COPY_DIR="C:/Users/YourName/OneDrive/CargoMS-backups"`
+  (use `/`, not `\`). Then double-click **start.bat** again. See "Second copy" in [GOING-LIVE.md](GOING-LIVE.md).
 
 ## Problems?
 

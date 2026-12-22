@@ -6,15 +6,18 @@ services:
     image: postgres:16
     restart: unless-stopped
     environment:
-      POSTGRES_PASSWORD: postgres
+      # The database password. Set DB_PASSWORD in .env (letters and numbers only). Without it, it is "postgres".
+      # You can change it at any time: the health check below changes the password inside the database too.
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
       POSTGRES_DB: cargoms
     volumes:
       - dbdata:/var/lib/postgresql/data
       - ./docker/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+      - ./docker/db-ready.sh:/db-ready.sh:ro
     ports:
       - "127.0.0.1:5432:5432" # only this laptop can reach the database
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD", "sh", "/db-ready.sh"]
       interval: 3s
       retries: 20
 
@@ -28,7 +31,7 @@ services:
       - path: .env
         required: false
     environment:
-      DATABASE_URL: postgresql://postgres:postgres@db:5432/cargoms
+      DATABASE_URL: postgresql://postgres:${DB_PASSWORD:-postgres}@db:5432/cargoms
       APP_URL: ${APP_URL:-http://localhost:3000}
       DEMO_MODE: "false"
       UPLOAD_DIR: /app/uploads
@@ -60,7 +63,7 @@ services:
       db: { condition: service_healthy }
       app: { condition: service_started }
     environment:
-      DATABASE_URL: postgresql://postgres:postgres@db:5432/cargoms_demo
+      DATABASE_URL: postgresql://postgres:${DB_PASSWORD:-postgres}@db:5432/cargoms_demo
       APP_URL: http://localhost:3001
       DEMO_MODE: "true"
       UPLOAD_DIR: /app/uploads-demo
@@ -73,14 +76,33 @@ services:
       - "3001:3000"
 
   backup:
-    image: postgres:16
+    build:
+      context: .
+      dockerfile: docker/backup.Dockerfile
+    image: cargoms-backup
     restart: unless-stopped
     depends_on:
       db: { condition: service_healthy }
     environment:
-      PGPASSWORD: postgres
+      PGPASSWORD: ${DB_PASSWORD:-postgres}
+      # Second copy, outside this computer (see "Second copy" in docs/GOING-LIVE.md). Both are optional.
+      # 1) A folder, like a USB disk or a OneDrive / Google Drive folder:
+      COPY_TO_FOLDER: ${BACKUP_COPY_DIR:-}
+      # 2) Cloud storage (Cloudflare R2, Amazon S3, ...):
+      COPY_BUCKET: ${BACKUP_S3_BUCKET:-}
+      RCLONE_CONFIG_CLOUD_TYPE: s3
+      RCLONE_CONFIG_CLOUD_PROVIDER: ${BACKUP_S3_PROVIDER:-Other}
+      RCLONE_CONFIG_CLOUD_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      RCLONE_CONFIG_CLOUD_REGION: ${BACKUP_S3_REGION:-auto}
+      RCLONE_CONFIG_CLOUD_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY:-}
+      RCLONE_CONFIG_CLOUD_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_KEY:-}
+      RCLONE_S3_NO_CHECK_BUCKET: "true"
+      COPY_KEEP_DAYS: ${BACKUP_COPY_KEEP_DAYS:-30}
     volumes:
       - ./backups:/backups
+      # The folder for the second copy. When BACKUP_COPY_DIR is empty, this is the normal backups
+      # folder again, and no second copy is made (COPY_TO_FOLDER is empty).
+      - ${BACKUP_COPY_DIR:-./backups}:/backup-copy
       - ./docker/backup.sh:/backup.sh:ro
       - ./docker/restore.sh:/restore.sh:ro
       - uploads:/uploads # photos are backed up too (and put back by restore.sh)

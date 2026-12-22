@@ -1,5 +1,5 @@
 // What counts as a problem for the phone alerts. No database here, so it is easy to test.
-import type { BackupState } from "@/lib/backup";
+import type { BackupState, CopyState } from "@/lib/backup";
 
 export type Facts = {
   dbOk: boolean;
@@ -7,6 +7,9 @@ export type Facts = {
   messages: { sent: number; failed: number; stuck: number } | null;
   backup: BackupState;
   backupHoursAgo: number | null;
+  /** The second backup copy (outside the server). Missing or "off" = not set up, no alert. */
+  backupCopy?: CopyState;
+  backupCopyHoursAgo?: number | null;
   /** Free disk space where photos are kept. */
   disk: { freeGb: number; freePct: number } | null;
   /** Server errors (5xx) in the last health check. */
@@ -49,6 +52,16 @@ export function findProblems(f: Facts): Problem[] {
         f.backupHoursAgo != null
           ? `The last good backup was ${f.backupHoursAgo} hours ago.`
           : "No good backup was found.",
+    });
+  if (f.backupCopy === "failed" || f.backupCopy === "old")
+    out.push({
+      key: "backup-copy",
+      fixed: "The second backup copy works again.",
+      title: "The second backup copy is not working",
+      help:
+        f.backupCopyHoursAgo != null
+          ? `The backup was not sent to the second place. The last good copy there was ${f.backupCopyHoursAgo} hours ago.`
+          : "The backup was never sent to the second place. Check the BACKUP_ values in .env.",
     });
   if (f.disk && (f.disk.freePct < 10 || f.disk.freeGb < 2))
     out.push({

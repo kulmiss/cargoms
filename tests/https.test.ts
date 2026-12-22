@@ -1,6 +1,6 @@
 // Security round 2, phase 2: HTTPS is required on the real website.
 import { describe, it, expect } from "vitest";
-import { appUrlProblem, httpsCheck, ipFrom } from "@/lib/https";
+import { appUrlProblem, dbPasswordProblem, httpsCheck, ipFrom } from "@/lib/https";
 
 const H = (h: Record<string, string>) => (n: string) => h[n.toLowerCase()] ?? null;
 const SITE = { APP_URL: "https://cargo.example.com", TRUST_PROXY: "true" };
@@ -53,5 +53,26 @@ describe("start-up check", () => {
   });
   it("asks for TRUST_PROXY with an https address", () => {
     expect(appUrlProblem({ APP_URL: "https://cargo.example.com", NODE_ENV: "production" })).toMatch(/TRUST_PROXY/);
+  });
+});
+
+describe("database password on a real web address", () => {
+  const real = { NODE_ENV: "production", APP_URL: "https://cargo.example.com", TRUST_PROXY: "true" };
+  const db = (pw: string) => `postgresql://postgres:${pw}@db:5432/cargoms`;
+  it("stops the app when the password is still 'postgres'", () => {
+    expect(dbPasswordProblem({ ...real, DATABASE_URL: db("postgres") })).toMatch(/DB_PASSWORD/);
+    expect(dbPasswordProblem({ ...real, DATABASE_URL: "postgresql://postgres@db:5432/cargoms" })).toMatch(
+      /DB_PASSWORD/,
+    );
+  });
+  it("allows a strong password", () => {
+    expect(dbPasswordProblem({ ...real, DATABASE_URL: db("k3Jx9-pQw2zR7vT1") })).toBeNull();
+  });
+  it("allows 'postgres' on this computer, the office network and the staging copy", () => {
+    for (const u of ["http://localhost:3000", "http://192.168.1.20:3000", "https://cargoms.localhost"])
+      expect(dbPasswordProblem({ NODE_ENV: "production", APP_URL: u, DATABASE_URL: db("postgres") }), u).toBeNull();
+  });
+  it("does nothing when not in production (development)", () => {
+    expect(dbPasswordProblem({ ...real, NODE_ENV: "development", DATABASE_URL: db("postgres") })).toBeNull();
   });
 });
