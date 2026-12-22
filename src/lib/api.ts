@@ -61,13 +61,7 @@ export function route<T>(opts: Opts, h: (c: Ctx) => Promise<T>): Handler<T> {
       }
       if (e instanceof ZodError) {
         status = 400;
-        const i = e.issues[0];
-        return json(
-          {
-            error: i?.message && !i.message.startsWith("Invalid") ? i.message : `Please check "${i?.path.join(".")}".`,
-          },
-          400,
-        );
+        return json({ error: zodText(e) }, 400);
       }
       // Prisma "record not found" (P2025): the thing does not exist, or someone just removed it.
       if ((e as { code?: string })?.code === "P2025" || (e as Error)?.name === "NotFoundError") {
@@ -189,4 +183,53 @@ export function dayParam(value: string | null, endOfDay = false, timeZone = "Afr
 /** The visitor's address, or "" when it can't be known safely (see src/lib/https.ts). */
 export function clientIp(req: Request) {
   return ipFrom((n) => req.headers.get(n));
+}
+
+// Easy names for fields that have no message of their own. Other names are split into words ("phoneLength" -> "phone length").
+const FIELD_NAMES: Record<string, string> = {
+  description: "What is inside",
+  declaredValue: "Value",
+  lat: "Map place (latitude)",
+  lng: "Map place (longitude)",
+  amount: "Price",
+  counted: "Counted money",
+  airlineCost: "Airline cost",
+  qty: "Number",
+  awbNumber: "Air waybill number",
+};
+function fieldName(path: PropertyKey[]) {
+  const key = [...path].reverse().find((p) => typeof p === "string") as string | undefined;
+  if (!key) return "this box";
+  return FIELD_NAMES[key] ?? key.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+}
+
+/**
+ * The error text for a form that did not pass the check. A rule with its own easy message shows that message.
+ * A rule without one showed the library's words before, like 'Too small: expected string to have >=2 characters'
+ * (not easy English). Now it says which box and what to do.
+ */
+export function zodText(e: ZodError) {
+  const i = e.issues[0];
+  if (!i) return "Please check the form.";
+  const own = i.message && !/^(Invalid|Too small|Too big)\b/.test(i.message);
+  if (own) return i.message;
+  const name = fieldName(i.path);
+  const Name = name.charAt(0).toUpperCase() + name.slice(1);
+  if (i.code === "too_small" || i.code === "too_big") {
+    const n = Number(i.code === "too_small" ? i.minimum : i.maximum);
+    const exact = i.inclusive !== false;
+    if (i.origin === "string")
+      return i.code === "too_small"
+        ? n <= 1
+          ? `Please type the ${name}.`
+          : `${Name} is too short. Please type at least ${n} letters.`
+        : `${Name} is too long (${n} letters max).`;
+    if (i.origin === "number" || i.origin === "bigint")
+      return i.code === "too_small"
+        ? `${Name} must be ${exact ? `${n} or more` : `more than ${n}`}.`
+        : `${Name} must be ${exact ? `${n} or less` : `less than ${n}`}.`;
+    if (i.origin === "array")
+      return i.code === "too_small" ? `Please add at least ${n} in "${name}".` : `${Name}: ${n} at most.`;
+  }
+  return `Please check "${name}".`;
 }

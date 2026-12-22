@@ -75,7 +75,9 @@ test("manager makes a flight batch and adds the waiting item", async ({ browser 
   await page.getByRole("button", { name: "New batch" }).click();
   await page.getByRole("combobox", { name: /To city/ }).selectOption({ label: "Dire Dawa (DIR)" });
   await page.getByRole("textbox", { name: /Flight number/ }).fill("ET 123");
-  await page.getByRole("button", { name: "Make batch" }).click();
+  // An empty batch first (all waiting items are ticked at the start).
+  await page.getByRole("checkbox", { name: /waiting$/ }).uncheck();
+  await page.getByRole("button", { name: "Make batch", exact: true }).click();
   await expect(page).toHaveURL(/\/batches\/[a-z0-9]+$/);
   await page.getByRole("button", { name: /Add items/ }).click();
   // All waiting items are ticked at first. Untick all, then tick only our item.

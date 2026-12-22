@@ -18,11 +18,16 @@ export const DEFAULT_SETTINGS = {
     savedReceiver: "{company}: An item {code} is coming for you. Pick up at {branch}. Track: {link}",
     ready: "{company}: Your item {code} is ready. Come to {branch} with this code and your ID.",
     pickedUp: "{company}: Your item {code} was picked up at {branch}. Thank you!",
+    returned: "{company}: Your item is coming back to {branch}. New code: {code}. Track: {link}",
+    reminder: "{company}: Your item {code} still waits for you at {branch}. Please bring this code and your ID.",
     resetCode: "{company}: Your code to set a new password is {code}. Do not share it.",
   },
   forbiddenItems: ["Weapons", "Drugs", "Fire or gas", "Cash money", "Batteries (loose)"] as string[],
   maxWeightKg: 50,
   notPickedUpDays: 14,
+  reminderDays: 0, // days after "ready" to remind the receiver one time. 0 = off (each message costs money)
+  // Daily summary on Telegram (it is free). hour = local hour in Ethiopia, like 20 = 8 in the evening.
+  dailySummary: { on: false, hour: 20 },
   idleLogoutMinutes: 30,
   // Login safety. Only the super admin can change it (Settings > Login safety).
   loginLimits: { wrongPasswords: 5, lockMinutes: 60 },

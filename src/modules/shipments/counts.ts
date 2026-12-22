@@ -33,12 +33,12 @@ export async function customerShipmentCounts(customerIds: string[], scope: Prism
   const [sent, received] = await Promise.all([
     db.shipment.groupBy({
       by: ["senderId"],
-      where: { AND: [{ senderId: { in: customerIds } }, scope] },
+      where: { AND: [{ senderId: { in: customerIds }, returnOfId: null }, scope] }, // a trip back is not a new item
       _count: { _all: true },
     }),
     db.shipment.groupBy({
       by: ["receiverId"],
-      where: { AND: [{ receiverId: { in: customerIds } }, scope] },
+      where: { AND: [{ receiverId: { in: customerIds }, returnOfId: null }, scope] },
       _count: { _all: true },
     }),
   ]);

@@ -169,7 +169,7 @@ export const HELP_TOPICS: HelpTopic[] = [
           ["Ready", "At the pickup branch. The receiver can pick it up."],
           ["Picked up", "Given to the receiver. Finished."],
           ["Cancelled", "Stopped by the branch. It does not travel."],
-          ["Returned", "Sent back or given back to the sender."],
+          ["Returned", "Given back to the sender, or on its way back with a new code. Open it to see the new code."],
         ],
       },
       { p: "Two red warnings can show too:" },
@@ -194,6 +194,8 @@ export const HELP_TOPICS: HelpTopic[] = [
           "When the shipment is saved: the sender and the receiver get the code.",
           'When all boxes are at the pickup branch: the receiver gets "ready to pick up".',
           "When the receiver picks it up: the sender is told.",
+          "When an item goes back: the sender gets the new code.",
+          "When the item waits too long: the receiver gets one reminder. This is only sent if the owner turned it on.",
         ],
       },
       { p: "WhatsApp is tried first. If it does not work, an SMS is sent." },
@@ -260,7 +262,7 @@ export const HELP_TOPICS: HelpTopic[] = [
           'Press the blue "New shipment" button at the top of the menu.',
           "Where to: pick the pickup city, then the pickup branch.",
           "Sender: type the phone number. If we know this customer, the name fills in by itself. Check the name.",
-          "Receiver: type the phone number and the full name. The name must match the receiver's ID card.",
+          "Receiver: type the phone number and the full name. The name must match the receiver's ID card. Did this sender send before? Then you see the last receivers. Press one to fill it in.",
           'Boxes: for each box, pick the type (category) and write what is inside, like "clothes, shoes". Type the weight if the price is per kg. Type the value (what it is worth).',
           'More boxes? Press "Add box". To remove a box, press the bin button.',
           'Payment: pick "Sender pays now" or "Receiver pays at pickup".',
@@ -271,13 +273,19 @@ export const HELP_TOPICS: HelpTopic[] = [
       { p: "After saving, you see the code in big letters. Then:" },
       {
         steps: [
-          'Press "Print receipt" and give it to the sender.',
-          'Press "Print stickers". Put one sticker on each box. Each box has its own sticker.',
+          'Press "Print receipt and stickers". The receipt comes first, then one sticker for each box.',
+          "Give the receipt to the sender. Put one sticker on each box. Each box has its own sticker.",
           'Press "New shipment" for the next customer.',
         ],
       },
       {
         warn: 'A yellow warning can show, like "may be a forbidden item" or "over the max weight". Read it and check the box. You can still save, but the warning is kept with the shipment.',
+      },
+      {
+        p: 'The first time on a computer: press "Print receipt". Pick "Label printer" or "A4 paper" at the top. This computer remembers it.',
+      },
+      {
+        tip: 'The same sender sends the same thing again? Open the old shipment and press "Copy to a new shipment". Check it, then save.',
       },
       { tip: "On a computer: Alt + A adds a box. Ctrl + Enter saves." },
     ],
@@ -435,7 +443,10 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       { p: 'You can change a shipment only while it is "Saved" or "In batch" (still at the branch).' },
       {
-        warn: "To change the city, the box type or the weight (things that change the price), the manager must cancel the shipment. Then save a new one.",
+        p: "A branch manager can also change the box type (category) and the weight. The new price shows at once. If the sender must pay more, take the money now. If the sender paid too much, the system asks for a refund. Wait for a yes or no.",
+      },
+      {
+        warn: 'To change the city, the manager must cancel the shipment. Then open it, press "Copy to a new shipment", and pick the new city.',
       },
     ],
   },
@@ -474,6 +485,15 @@ export const HELP_TOPICS: HelpTopic[] = [
       {
         p: "If the answer to a refund is yes: give the money back from your branch, in the same money type. It shows as minus in your money check.",
       },
+      { p: "If the answer to a return is yes:" },
+      {
+        list: [
+          "The item is still at the sending branch: give it back to the sender there.",
+          "The item is at the pickup branch: the system makes a trip back with a new code. Put it in a flight batch to the sending city. You do not need new stickers. The old stickers still work.",
+          "The item is still on the way: scan it in when it arrives. Then the trip back starts by itself.",
+          "The sender gets one message with the new code. The trip back is free.",
+        ],
+      },
     ],
   },
   {
@@ -488,7 +508,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       {
         steps: [
           'Open "Pick up" in the menu.',
-          "Type the code, scan the sticker, or type the receiver's phone. You can also click an item in the list.",
+          "Type the code, scan the sticker, or type the receiver's phone. On a phone, press the camera button and scan the sticker or the receipt. You can also click an item in the list.",
           "Step 1: look at the ID card. The name and photo must match the person. Tick the box.",
           "Step 2: who picks up? The receiver, or someone else.",
           "Step 3 (only if money is still to pay): take the money. Take a photo of the proof if needed.",
@@ -543,12 +563,14 @@ export const HELP_TOPICS: HelpTopic[] = [
     sub: "See what is on the way to you.",
     page: { href: "/incoming", label: "Open Coming to my branch" },
     blocks: [
-      { p: "This page shows items on the way to your branch. It checks for new items every 20 seconds, with a sound." },
+      {
+        p: "This page shows items on the way to your branch. When new items come, you hear a sound and see a short message on every page.",
+      },
       {
         list: [
           '"Boxes in" shows how many boxes are already scanned in, like 2/3.',
           'Press "Scan in" to go to the Scan page.',
-          "You can turn the sound on or off.",
+          "You can turn the sound on or off here. This computer remembers it.",
         ],
       },
     ],
@@ -605,13 +627,13 @@ export const HELP_TOPICS: HelpTopic[] = [
     blocks: [
       {
         steps: [
-          'Open "Flight batches" in the menu. Press "New batch".',
-          "Pick the city. One batch goes to one city only.",
+          'Open "Flight batches" in the menu. At the top you see the items that wait, for each city. Press "Make batch" next to the city. (Or press "New batch" and pick the city.)',
+          "One batch goes to one city only. All waiting items are added by themselves. Do not want this? Take the tick away.",
           "Type the flight number, like ET 108. You can add it later, but it is needed before the airport.",
           "Type the air waybill number if you have it. The driver can also type it at the airport.",
           "Pick the driver to the airport. You can pick later.",
           'Press "Make batch".',
-          'In the batch, press "Add items" and tick the shipments. Only "Saved" shipments from your branch, going to that city, can be added.',
+          'To add more later: in the batch, press "Add items" and tick the shipments. Only "Saved" shipments from your branch, going to that city, can be added.',
           'Press "Print item list" and give it to the driver.',
         ],
       },
@@ -674,6 +696,34 @@ export const HELP_TOPICS: HelpTopic[] = [
       { warn: "A confirmed day is locked. Nobody can change it. If there is a difference, it will be reported." },
       { p: "Money given back (refunds) shows as minus on the day you gave it." },
       { p: '"Past checks" shows the days before.' },
+    ],
+  },
+  {
+    id: "money-out",
+    part: "role",
+    perm: ["moneyout.view", "moneyout.add"],
+    feature: "money_out",
+    title: "Money out",
+    sub: "Write down costs, and the cash you take to the bank.",
+    page: { href: "/money-out", label: "Open Money out" },
+    blocks: [
+      {
+        steps: [
+          'Open "Money out" in the menu. Press "Add money out".',
+          'Pick "A cost" (rent, fuel, tea) or "To the bank".',
+          "Type what it was for and the amount.",
+          'Take a photo of the paper if you have one. Press "Save".',
+        ],
+      },
+      { p: "It is always saved for today." },
+      {
+        p: 'Typed it wrong? Press "Remove" and write why. Then add it again. A branch can do this only on the same day.',
+      },
+      {
+        p: "Did you pay a cost from today's cash? The money check tells you. Add that money to the cash you counted, so it matches.",
+      },
+      { p: 'Reports, then "Branch money left", shows: money taken in, costs, money to the bank, and what is left.' },
+      { warn: "Do not write refunds here. The system counts refunds by itself." },
     ],
   },
   {
@@ -851,6 +901,9 @@ export const HELP_TOPICS: HelpTopic[] = [
       {
         p: 'You see: items by day and by hour, the busiest routes, the slowest branches, and the average time from saving to "ready to pick up".',
       },
+      {
+        p: '"Profit per route" can show a yellow warning: some flight batches have no airline cost. Then the profit is too high. Open these batches and type the airline cost.',
+      },
     ],
   },
   {
@@ -950,6 +1003,9 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         p: "The branch is told at once. A refund is given back by the branch that took the money, in the same money type. It shows as minus in that branch's money check.",
+      },
+      {
+        p: "If you say yes to a return, the item goes back to the sender with a new code. The trip back is free. You can follow it like any other item.",
       },
     ],
   },
@@ -1100,6 +1156,9 @@ export const HELP_TOPICS: HelpTopic[] = [
         ],
       },
       { tip: '"Copy from route" takes all prices from another route. Then change only what is different.' },
+      {
+        p: 'To raise or lower many prices at once, press "Change all prices". Type how many percent (%). You see the new prices first. Nothing changes until you press the button.',
+      },
       { p: "New prices are used for new shipments only. Old shipments keep their price." },
     ],
   },
@@ -1139,7 +1198,7 @@ export const HELP_TOPICS: HelpTopic[] = [
           ["Branding", "Company name, slogan, logo, brand color, and the picture on the login page."],
           [
             "Rules",
-            'Max weight per box, forbidden items, days before "not picked up", late item alert, auto logout time, and the calendar for dates (normal or Ethiopian).',
+            'Max weight per box, forbidden items, days before "not picked up", late item alert, auto logout time, the calendar for dates (normal or Ethiopian), the pick up reminder, and the daily message.',
           ],
           ["Message texts", "The words of the SMS and WhatsApp messages."],
           [
@@ -1154,6 +1213,8 @@ export const HELP_TOPICS: HelpTopic[] = [
           "Message texts: at most 500 letters each. Keep them short: one SMS is 160 letters.",
           "In message texts you can use these words: {code}, {branch}, {phone}, {company}, {link}. The system fills them in for each customer.",
           "Two payment types cannot have the same name.",
+          "Pick up reminder: one message to the receiver when an item waits too long. 0 = off. Each message costs money.",
+          "Daily message: the numbers of the day on your phone, with Telegram. It is free. Telegram is a chat app.",
         ],
       },
     ],

@@ -238,3 +238,37 @@ The owner said yes to this plan.
 - **Speed:** each customer keeps 2 saved numbers (shipments counted, rewards used). The counter reads them; it never counts old shipments.
 - No SMS, and nothing on the public tracking page.
 - **Starting numbers (seeded):** every 10th shipment; Bronze from 1 (10%), Silver from 50 (15%), Gold from 100 (20%). Real system: off until the owner turns it on. Demo: on, and the demo items are counted so badges show at once. A saved owner choice is never changed by the seed.
+
+## Returned items and flight batches (21 Dec 2026)
+
+The owner said: "Do what you recommend."
+
+- **A returned item leaves its flight batch.** When the owner says yes to a return and the item is still at the sending branch, it is taken out of its flight batch, like a cancelled item. Why: before, it stayed in the batch. The batch never went "At airport" by itself, and the arrival branch saw its box as missing.
+- **If a box is already with the airline, the return waits.** The owner's "yes" is refused with an easy message, and the question stays open. The item flies, and the owner can decide again when it arrives.
+- **The batch goes "At airport" by itself** also when an item is cancelled, returned or taken out, and every box left in the batch is already with the airline.
+
+## Fewer clicks, returns, money out, reminders (22 Dec 2026)
+
+The owner said: "Do all the recommended."
+
+- **Printing:** one button prints the receipt and all stickers. Each computer remembers its paper (label printer or A4).
+- **Flight batch:** the Flight batches page shows the items that wait, for each city. "Make batch" adds all of them.
+- **Change all prices:** by a percent, for all or for one category or money type. The new prices show first. A second click never adds the percent two times. Saved items keep their price.
+- **Wrong category or weight:** a branch manager can fix it before the item leaves (the same right as "Cancel shipments"). Price up: the sender pays the rest now, or the receiver pays the new price at pickup. Price down: the system asks the owner for a refund of the difference. No money moves without the owner's yes.
+- **Returned items get a trip back.** It is a new shipment with its own code, from the pickup branch to the sending branch, and it is free. Why a new shipment: batches, drivers, scans, tracking and pick up all work with no special rules, and the money of the first trip does not change. The old stickers still work. The sender gets one message with the new code.
+- **A return of an item on the way waits until it arrives.** Then the trip back starts by itself, and the receiver gets no "ready" message.
+- **A trip back is not counted** as a new item (home page, workers report, customer counts, loyalty). A trip back cannot be returned again or cancelled.
+- **Money out:** branches write down costs and cash taken to the bank. Always for today. Nothing is deleted: a wrong line is "removed" with a reason and stays in the list. It does not change the daily money check. The money check only shows how much cash went out that day.
+- **Report "Branch money left"** = money taken in, minus costs, minus money to the bank, for the picked days.
+- **Profit report** warns when a batch that left has no airline cost.
+- **New-items sound** works on every page, for workers of a branch. It asks the server every 30 seconds with a very small call.
+- **Pick up reminder:** off until the owner sets the days, because each message costs money. One message for each item, only from 8:00 to 20:00 at the pickup branch.
+- **Daily summary on Telegram:** off until the owner turns it on. It is free. It uses the same Telegram as the phone alerts.
+
+## Customer website (22 Dec 2026)
+- The owner picked the "City to city" look: warm yellow, drawings of the cities and people, long Home page. It is only for the public pages. The staff screens do not change.
+- Pages: Home, Track, How it works, Branches, What you can't send, About us, Help and contact. No public prices (Q121).
+- Everything comes from the system: name, logo, slogan and color (Settings > Branding), branches and cities (Places), the list of forbidden items, the most a box can weigh and the days to pick up (Settings > Rules), and the message texts. "Tracking" or "Public branch list" OFF hides those links and buttons.
+- The tracking example on Home has the word "Example". It uses the names of two real branches, not a real customer.
+- "What people say" shows only real customer words from Settings. There are no more example reviews.
+- Seven cities have their own drawing. A new city gets a general drawing, so nothing breaks.

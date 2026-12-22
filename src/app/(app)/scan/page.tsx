@@ -7,6 +7,7 @@ import { api, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { beep } from "@/lib/sound";
 import { Alert, Button, PageHeader, clsx } from "@/components/ui";
+import { CameraScanner } from "@/modules/scan/camera";
 import { ReportDamageByCode } from "@/modules/damage/ui";
 import type { ApiData } from "@/lib/api-types";
 import type { POST as ScanPost } from "@/app/api/v1/scan/route";
@@ -44,6 +45,7 @@ type Result = {
   progress?: Scanned["progress"];
   ready?: boolean;
   already?: boolean;
+  goesBack?: boolean; // do not give it out: it must go back to the sender
 };
 
 export default function ScanPage() {
@@ -81,7 +83,7 @@ export default function ScanPage() {
     busy.current = true;
     try {
       const r = await api<ApiData<typeof ScanPost>>("/scan", { body: { text: t, step } });
-      beep(r.already ? "alert" : "ok");
+      beep(r.already || r.goesBack ? "alert" : "ok");
       if (r.progress) setLastBatch({ id: r.progress.batchId, code: r.progress.batch });
       setResults((x) =>
         [
@@ -94,6 +96,7 @@ export default function ScanPage() {
             progress: r.progress,
             ready: r.ready,
             already: r.already,
+            goesBack: !!r.goesBack,
           },
           ...x,
         ].slice(0, 50),
@@ -219,14 +222,14 @@ export default function ScanPage() {
               r.ok
                 ? r.ready
                   ? "border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/40"
-                  : r.already
+                  : r.already || r.goesBack
                     ? "border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40"
                     : "border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"
                 : "border-red-300 bg-red-50 dark:border-red-900 dark:bg-red-950/40",
             )}
           >
             {r.ok ? (
-              r.already ? (
+              r.already || r.goesBack ? (
                 <Info className="h-5 w-5 shrink-0 text-amber-600" />
               ) : (
                 <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
@@ -269,56 +272,6 @@ export default function ScanPage() {
         ))}
       </div>
       {damage && <ReportDamageByCode code={damage} onClose={() => setDamage(null)} />}
-    </div>
-  );
-}
-
-function CameraScanner({ onCode }: { onCode: (t: string) => void }) {
-  const video = useRef<HTMLVideoElement>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const cb = useRef(onCode);
-  cb.current = onCode;
-  useEffect(() => {
-    let stop = () => {};
-    let cancelled = false;
-    (async () => {
-      try {
-        const { BrowserQRCodeReader } = await import("@zxing/browser");
-        const reader = new BrowserQRCodeReader(undefined, { delayBetweenScanAttempts: 150 });
-        const controls = await reader.decodeFromConstraints(
-          { video: { facingMode: "environment" } },
-          video.current!,
-          (res) => {
-            if (res) cb.current(res.getText());
-          },
-        );
-        if (cancelled) controls.stop();
-        stop = () => controls.stop();
-      } catch (e) {
-        setErr(
-          (e as { name?: string } | null)?.name === "NotAllowedError"
-            ? "The camera is blocked. Please allow the camera for this website, then try again."
-            : "We could not open the camera. Use a USB scanner, or type the box code.",
-        );
-      }
-    })();
-    return () => {
-      cancelled = true;
-      stop();
-    };
-  }, []);
-  return (
-    <div className="mt-3">
-      {err ? (
-        <Alert kind="danger">{err}</Alert>
-      ) : (
-        <div className="relative overflow-hidden rounded-lg bg-black">
-          <video ref={video} className="mx-auto max-h-[50vh] w-full object-cover" muted playsInline />
-          <div className="pointer-events-none absolute inset-0 grid place-items-center">
-            <div className="h-48 w-48 rounded-xl border-4 border-white/80" />
-          </div>
-        </div>
-      )}
     </div>
   );
 }

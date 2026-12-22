@@ -86,6 +86,8 @@ const Schema = z.object({
   flightNumber: z.string().trim().max(20, "The flight number is too long.").default(""),
   awbNumber: z.string().trim().max(40, "The waybill number is too long.").default(""),
   shipmentIds: z.array(z.string()).default([]),
+  // Add every item that waits for this city (one click, no list to tick).
+  allWaiting: z.boolean().default(false),
   driverOutId: z.string().nullable().optional(),
 });
 
@@ -100,7 +102,7 @@ export const POST = route({ perm: "batches.manage", feature: "batches" }, async 
     fail(400, "This city does not exist. Please pick the city again.");
   const ok = await db.shipment.findMany({
     where: {
-      id: { in: d.shipmentIds },
+      ...(d.allWaiting ? {} : { id: { in: d.shipmentIds } }),
       originBranchId: branch.id,
       toCityId: d.toCityId,
       status: "SAVED",

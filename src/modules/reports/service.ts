@@ -14,6 +14,8 @@ export type Report = {
   type: string;
   title: string;
   note: string;
+  /** Something that makes the numbers wrong. Shown in yellow above the table. */
+  warning?: string;
   columns: ReportColumn[];
   rows: ReportRow[];
   from: string;
@@ -23,6 +25,12 @@ export type Report = {
 
 export const REPORT_TYPES = [
   { key: "money", label: "Money per branch", note: "Money taken in each branch. Refunds are taken away." },
+  {
+    key: "branch_money",
+    label: "Branch money left",
+    note: "Money taken in, minus costs, minus cash taken to the bank.",
+    feature: "money_out",
+  },
   { key: "items", label: "Items per branch", note: "Items sent from and received in each branch." },
   { key: "workers", label: "Workers", note: "Items saved and money taken by each worker." },
   { key: "not_picked_up", label: "Not picked up", note: "Items that are ready but nobody came to take them." },
@@ -134,21 +142,82 @@ export async function buildReport(user: CurrentUser, input: ReportInput): Promis
     };
   }
 
+  if (meta.key === "branch_money") {
+    const where = { dayKey: { gte: r.from, lte: r.to }, ...(r.branchId ? { branchId: r.branchId } : {}) };
+    const [taken, out, types] = await Promise.all([
+      db.payment.groupBy({ by: ["branchId", "currency", "paymentTypeId"], where, _sum: { amount: true } }),
+      db.moneyOut.groupBy({
+        by: ["branchId", "currency", "paymentTypeId", "kind"],
+        where: { ...where, removedAt: null },
+        _sum: { amount: true },
+      }),
+      db.paymentType.findMany({ select: { id: true, name: true } }),
+    ]);
+    const lines = new Map<
+      string,
+      { branch: string; currency: string; payType: string; taken: number; cost: number; bank: number }
+    >();
+    const line = (x: { branchId: string; currency: string; paymentTypeId: string }) => {
+      const k = `${x.branchId}|${x.currency}|${x.paymentTypeId}`;
+      const l = lines.get(k) ?? {
+        branch: bName(x.branchId),
+        currency: x.currency,
+        payType: types.find((t) => t.id === x.paymentTypeId)?.name ?? "-",
+        taken: 0,
+        cost: 0,
+        bank: 0,
+      };
+      lines.set(k, l);
+      return l;
+    };
+    for (const x of taken) line(x).taken = round2(toNum(x._sum.amount));
+    for (const x of out) line(x)[x.kind === "BANK" ? "bank" : "cost"] = round2(toNum(x._sum.amount));
+    const rows = [...lines.values()]
+      .map((l) => ({ ...l, left: round2(l.taken - l.cost - l.bank) }))
+      .sort(
+        (a, b) =>
+          a.branch.localeCompare(b.branch) ||
+          a.currency.localeCompare(b.currency) ||
+          a.payType.localeCompare(b.payType),
+      );
+    return {
+      ...base,
+      note: `${meta.note} Refunds are taken away. Only the days you picked are counted.`,
+      columns: [
+        { key: "branch", label: "Branch" },
+        { key: "payType", label: "Payment type" },
+        { key: "currency", label: "Currency" },
+        { key: "taken", label: "Money taken", type: "money" },
+        { key: "cost", label: "Costs", type: "money" },
+        { key: "bank", label: "To the bank", type: "money" },
+        { key: "left", label: "Left", type: "money" },
+      ],
+      rows: withTotals(rows, ["taken", "cost", "bank", "left"], "currency"),
+    };
+  }
+
   if (meta.key === "items") {
     const bf = r.branchId
       ? Prisma.sql`AND (s."originBranchId" = ${r.branchId} OR s."destBranchId" = ${r.branchId})`
       : Prisma.empty;
     // force_custom_plan: the database plans this query for the real dates. A plan made without the dates was 2 times slower.
-    const [, sent] = await db.$transaction([
+    // Speed: items and boxes are counted in 2 simple searches. One search with "count(DISTINCT ...)" had to sort every
+    // box of the year (about 3 times slower with 100,000 items). The numbers are the same.
+    const [, counts, boxRows] = await db.$transaction([
       db.$executeRaw`SET LOCAL plan_cache_mode = force_custom_plan`,
-      db.$queryRaw<{ b: string; n: bigint; boxes: bigint; kg: number | null; cancelled: bigint }[]>`
-      -- Speed: one join with the boxes (not 2 small searches for every item). Same numbers, about 4 times faster.
-      SELECT s."originBranchId" AS b, count(DISTINCT s.id) FILTER (WHERE s.status <> 'CANCELLED') AS n,
-        count(x.id) FILTER (WHERE s.status <> 'CANCELLED') AS boxes,
-        sum(x."weightKg") FILTER (WHERE s.status <> 'CANCELLED')::float AS kg,
-        count(DISTINCT s.id) FILTER (WHERE s.status = 'CANCELLED') AS cancelled
-      FROM "Shipment" s LEFT JOIN "Box" x ON x."shipmentId" = s.id WHERE s."createdAt" >= ${r.start} AND s."createdAt" < ${r.end} ${bf} GROUP BY 1`,
+      db.$queryRaw<{ b: string; n: bigint; cancelled: bigint }[]>`
+      SELECT s."originBranchId" AS b, count(*) FILTER (WHERE s.status <> 'CANCELLED') AS n,
+        count(*) FILTER (WHERE s.status = 'CANCELLED') AS cancelled
+      FROM "Shipment" s WHERE s."createdAt" >= ${r.start} AND s."createdAt" < ${r.end} ${bf} GROUP BY 1`,
+      db.$queryRaw<{ b: string; boxes: bigint; kg: number | null }[]>`
+      SELECT s."originBranchId" AS b, count(x.id) AS boxes, sum(x."weightKg")::float AS kg
+      FROM "Shipment" s JOIN "Box" x ON x."shipmentId" = s.id
+      WHERE s."createdAt" >= ${r.start} AND s."createdAt" < ${r.end} AND s.status <> 'CANCELLED' ${bf} GROUP BY 1`,
     ]);
+    const sent = counts.map((c) => {
+      const x = boxRows.find((y) => y.b === c.b);
+      return { b: c.b, n: c.n, cancelled: c.cancelled, boxes: x?.boxes ?? 0n, kg: x?.kg ?? null };
+    });
     const [arrived, picked] = await Promise.all([
       db.shipment.groupBy({
         by: ["destBranchId"],
@@ -203,6 +272,7 @@ export async function buildReport(user: CurrentUser, input: ReportInput): Promis
         where: {
           createdAt: inRange,
           status: { not: "CANCELLED" },
+          returnOfId: null, // a trip back is made by the system, not saved by a worker
           ...(r.branchId ? { originBranchId: r.branchId } : {}),
         },
         _count: true,
@@ -460,7 +530,7 @@ export async function buildReport(user: CurrentUser, input: ReportInput): Promis
   const cities = await db.city.findMany({ select: { id: true, name: true } });
   const cName = (id: string) => cities.find((c) => c.id === id)?.name ?? "-";
   const branchCity = (id: string) => branches.find((b) => b.id === id)?.cityId ?? "";
-  const [income, batches] = await Promise.all([
+  const [income, batches, noCost] = await Promise.all([
     db.shipment.groupBy({
       by: ["fromCityId", "toCityId", "currency"],
       where: {
@@ -475,7 +545,23 @@ export async function buildReport(user: CurrentUser, input: ReportInput): Promis
       where: { createdAt: inRange, airlineCost: { not: null }, ...(r.branchId ? { branchId: r.branchId } : {}) },
       select: { branchId: true, toCityId: true, airlineCost: true, costCurrency: true },
     }),
+    // Batches that already left, but nobody typed what the airline costs.
+    db.batch.findMany({
+      where: {
+        createdAt: inRange,
+        airlineCost: null,
+        status: { not: "AT_BRANCH" },
+        shipments: { some: {} },
+        ...(r.branchId ? { branchId: r.branchId } : {}),
+      },
+      select: { code: true },
+      orderBy: { createdAt: "desc" },
+    }),
   ]);
+  const few = noCost.slice(0, 5).map((b) => b.code);
+  const warning = noCost.length
+    ? `${noCost.length === 1 ? "1 flight batch has" : `${noCost.length} flight batches have`} no airline cost: ${few.join(", ")}${noCost.length > few.length ? ` and ${noCost.length - few.length} more` : ""}. So the profit here is too high. Open the batch and type the airline cost.`
+    : undefined;
   const map = new Map<
     string,
     { route: string; currency: string; items: number; income: number; cost: number; batches: number }
@@ -510,6 +596,7 @@ export async function buildReport(user: CurrentUser, input: ReportInput): Promis
   return {
     ...base,
     note: meta.note + " Airline cost comes from flight batches.",
+    warning,
     columns: [
       { key: "route", label: "Route" },
       { key: "currency", label: "Currency" },

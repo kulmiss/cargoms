@@ -1,10 +1,22 @@
 "use client";
 import { useState } from "react";
 import useSWR from "swr";
-import { Printer, Pencil, XCircle, Wallet, Send, ArrowRight, AlertTriangle, Image as ImageIcon } from "lucide-react";
+import {
+  Copy,
+  Printer,
+  Pencil,
+  XCircle,
+  Wallet,
+  Send,
+  ArrowRight,
+  AlertTriangle,
+  Image as ImageIcon,
+} from "lucide-react";
 import { api, fetcher, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
-import { formatMoney } from "@/lib/money";
+import Link from "next/link";
+import { boxPrice, formatMoney, round2 } from "@/lib/money";
+import { loyaltyDiscount } from "@/lib/loyalty";
 import { SHIPMENT_STATUS } from "@/lib/status";
 import {
   Alert,
@@ -25,6 +37,7 @@ import { PhotoPick } from "./new-form";
 import { ReportDamage, DamageOnShipment, DAMAGE_CLOSED } from "@/modules/damage/ui";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as BranchesGet } from "@/app/api/v1/branches/route";
+import type { GET as RoutePricesGet } from "@/app/api/v1/prices/route-prices/route";
 import type { GET as PaymentTypesGet } from "@/app/api/v1/payment-types/route";
 import type { GET as ShipmentsOneGet } from "@/app/api/v1/shipments/[id]/route";
 import type { POST as ShipmentsOneCancelPost } from "@/app/api/v1/shipments/[id]/cancel/route";
@@ -64,6 +77,8 @@ const MSG_LABEL: Record<string, string> = {
   SAVED_RECEIVER: "Saved → receiver",
   READY: "Ready → receiver",
   PICKED_UP: "Picked up → sender",
+  RETURN: "Goes back → sender",
+  REMINDER: "Reminder → receiver",
 };
 
 export function ShipmentPanel({
@@ -159,16 +174,26 @@ export function ShipmentPanel({
                 Take payment
               </Button>
             )}
-            {editable && can("shipments.cancel") && (
+            {editable && !s.returnOfId && can("shipments.cancel") && (
               <Button variant="danger" size="sm" icon={<XCircle className="h-4 w-4" />} onClick={() => setCancel(true)}>
                 Cancel
               </Button>
             )}
-            {on("requests") && can("requests.ask") && !["CANCELLED", "RETURNED", "PICKED_UP"].includes(s.status) && (
-              <Button variant="secondary" size="sm" onClick={() => setAsk(true)}>
-                Ask for refund or return
-              </Button>
+            {can("shipments.create") && !s.returnOfId && (user.allBranches || user.branchId === s.originBranchId) && (
+              <Link href={`/shipments/new?copy=${s.id}`}>
+                <Button variant="secondary" size="sm" icon={<Copy className="h-4 w-4" />}>
+                  Copy to a new shipment
+                </Button>
+              </Link>
             )}
+            {on("requests") &&
+              can("requests.ask") &&
+              !s.returnOfId &&
+              !["CANCELLED", "RETURNED", "PICKED_UP"].includes(s.status) && (
+                <Button variant="secondary" size="sm" onClick={() => setAsk(true)}>
+                  Ask for refund or return
+                </Button>
+              )}
             {on("damage") && can("damage.report") && !DAMAGE_CLOSED.includes(s.status) && (
               <Button
                 variant="secondary"
@@ -192,6 +217,30 @@ export function ShipmentPanel({
               {s.warnings.map((w: string) => (
                 <div key={w}>{w}</div>
               ))}
+            </Alert>
+          )}
+          {s.returnOf && (
+            <Alert kind="warn">
+              This is the trip back of{" "}
+              <Link href={`/shipments?open=${s.returnOf.id}`} className="font-mono font-semibold underline">
+                {s.returnOf.code}
+              </Link>
+              . It goes back to the sender. It is free. The old sticker still works.
+            </Alert>
+          )}
+          {s.returnTrip && (
+            <Alert kind="warn">
+              This item goes back to {s.originBranch.name}. Its new code is{" "}
+              <Link href={`/shipments?open=${s.returnTrip.id}`} className="font-mono font-semibold underline">
+                {s.returnTrip.code}
+              </Link>{" "}
+              ({(SHIPMENT_STATUS[s.returnTrip.status]?.label ?? s.returnTrip.status).toLowerCase()}).
+            </Alert>
+          )}
+          {s.decision === "RETURN" && !["RETURNED", "PICKED_UP", "CANCELLED"].includes(s.status) && (
+            <Alert kind="warn">
+              This item must go back to the sender. When all its boxes are scanned in at {s.destBranch.name}, the trip
+              back starts by itself.
             </Alert>
           )}
           {s.status === "CANCELLED" && <Alert kind="danger">Cancelled: {s.cancelReason}</Alert>}
@@ -490,26 +539,85 @@ export function ShipmentPanel({
   );
 }
 
+type EditBox = {
+  id: string;
+  number: number;
+  description: string;
+  declaredValue: number | string; // a number at first, then text while the person types
+  photoUrl: string | null;
+  categoryId: string;
+  weightKg: string;
+};
+
 function EditShipment({ s, onClose, onSaved }: { s: Shipment; onClose: () => void; onSaved: () => void }) {
+  const { can } = useApp();
+  // Category and weight change the price: only a branch manager (the same right as Cancel). The server checks too.
+  const canPrice = can("shipments.cancel") && can("shipments.create") && !s.returnOfId;
   const { data: br } = useSWR<ApiData<typeof BranchesGet>>("/branches", fetcher);
+  const { data: rp } = useSWR<ApiData<typeof RoutePricesGet>>(
+    canPrice ? `/prices/route-prices?from=${s.fromCityId}&to=${s.toCityId}` : null,
+    fetcher,
+  );
+  const { data: pt } = useSWR<ApiData<typeof PaymentTypesGet>>(canPrice ? "/payment-types" : null, fetcher);
   const [receiver, setReceiver] = useState({ phone: s.receiver.phone, name: s.receiver.name });
   const [destBranchId, setDest] = useState(s.destBranchId);
   const [note, setNote] = useState(s.note);
-  // declaredValue is a number at first, then text while the person types.
-  const [boxes, setBoxes] = useState<
-    { id: string; number: number; description: string; declaredValue: number | string; photoUrl: string | null }[]
-  >(
+  const [boxes, setBoxes] = useState<EditBox[]>(
     s.boxes.map((b) => ({
       id: b.id,
       number: b.number,
       description: b.description,
       declaredValue: b.declaredValue,
       photoUrl: b.photoUrl,
+      categoryId: b.categoryId,
+      weightKg: b.weightKg == null ? "" : String(b.weightKg),
     })),
   );
+  const [typeId, setTypeId] = useState("");
+  const [proof, setProof] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const same = (br?.branches ?? []).filter((b) => b.cityId === s.toCityId && b.active);
+  const setBox = (id: string, patch: Partial<EditBox>) =>
+    setBoxes((all) => all.map((x) => (x.id === id ? { ...x, ...patch } : x)));
+
+  // The new price, live. Same rules as the server (src/modules/shipments/reprice.ts), which checks it again.
+  const weight = (b: EditBox) => (Number(b.weightKg) > 0 ? round2(Number(b.weightKg)) : null);
+  const changedBox = (b: EditBox) => {
+    const old = s.boxes.find((x) => x.id === b.id)!;
+    return b.categoryId !== old.categoryId || (weight(b) ?? 0) !== (old.weightKg ?? 0);
+  };
+  const priceChanged = canPrice && boxes.some(changedBox);
+  const lines = boxes.map((b) => {
+    const old = s.boxes.find((x) => x.id === b.id)!;
+    if (!changedBox(b)) return { price: old.price, problem: null };
+    const cat = rp?.categories.find((c) => c.id === b.categoryId);
+    if (!cat) return { price: null, problem: rp ? "This category is turned off. Please pick another one." : null };
+    if (b.categoryId === old.categoryId && cat.mode !== "KG") return { price: old.price, problem: null };
+    const amount = rp?.prices[b.categoryId]?.[s.currency] ?? null;
+    const price = boxPrice({ categoryId: b.categoryId, mode: cat.mode, amount, weightKg: weight(b) });
+    return {
+      price,
+      problem:
+        amount == null
+          ? `No price for "${cat.name}" on this route in ${s.currency}.`
+          : price == null
+            ? "Type the weight (price is per kg)."
+            : null,
+    };
+  });
+  const ready = lines.every((l) => l.price != null);
+  const subtotal = round2(lines.reduce((t, l) => t + (l.price ?? 0), 0));
+  const loyaltyOff = s.loyaltyUsed ? loyaltyDiscount(subtotal, s.loyaltyPercent ?? 0) : 0;
+  const total = round2(subtotal - loyaltyOff - s.discount);
+  const newPrice = priceChanged && ready && total !== s.total;
+  const more = newPrice && s.payer === "SENDER" ? round2(Math.max(0, total - s.paidAmount)) : 0;
+  const back = newPrice ? round2(Math.max(0, s.paidAmount - total)) : 0;
+  const types = (pt?.types ?? []).filter(
+    (t) => t.active && (!t.countryId || t.countryId === s.originBranch.city.countryId),
+  );
+  const payType = types.find((t) => t.id === (typeId || types[0]?.id));
+
   const save = async () => {
     setBusy(true);
     try {
@@ -524,10 +632,15 @@ function EditShipment({ s, onClose, onSaved }: { s: Shipment; onClose: () => voi
             description: b.description,
             declaredValue: Number(b.declaredValue) || 0,
             photoUrl: b.photoUrl,
+            ...(canPrice && changedBox(b) ? { categoryId: b.categoryId, weightKg: weight(b) } : {}),
           })),
+          ...(priceChanged ? { expectTotal: total } : {}),
+          ...(more > 0 ? { payment: { paymentTypeId: payType?.id ?? "", proofUrl: proof } } : {}),
         },
       });
       if (r?.warnings?.length) toast.error(`Saved. Please check: ${r.warnings.join(" ")}`);
+      else if (r.price && r.price.total !== r.price.oldTotal)
+        toast.ok("Changes saved. The price changed: please print the receipt again.");
       else toast.ok("Changes saved.");
       onSaved();
     } catch (e) {
@@ -547,14 +660,20 @@ function EditShipment({ s, onClose, onSaved }: { s: Shipment; onClose: () => voi
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button loading={busy} onClick={save}>
+          <Button
+            loading={busy}
+            onClick={save}
+            disabled={priceChanged && (!ready || (more > 0 && (!payType || (payType.needsPhoto && !proof))))}
+          >
             Save changes
           </Button>
         </>
       }
     >
       <Alert className="mb-3">
-        To change the city, category or weight (things that change the price), cancel this shipment and save a new one.
+        {canPrice
+          ? 'To change the city: cancel this shipment. Then open it and press "Copy to a new shipment".'
+          : "Only a branch manager can change the category or weight, because the price changes. To change the city, cancel this shipment and save a new one."}
       </Alert>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Receiver phone">
@@ -573,22 +692,100 @@ function EditShipment({ s, onClose, onSaved }: { s: Shipment; onClose: () => voi
           </Select>
         </Field>
       </div>
-      <div className="mt-4 space-y-2">
+      <div className="mt-4 space-y-3">
         {boxes.map((b, i) => (
-          <div key={b.id} className="grid grid-cols-[auto_1fr_120px] items-center gap-2">
-            <span className="text-xs font-semibold text-slate-500">Box {b.number}</span>
-            <Input
-              value={b.description}
-              onChange={(e) => setBoxes(boxes.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)))}
-            />
-            <Input
-              value={b.declaredValue}
-              onChange={(e) => setBoxes(boxes.map((x, j) => (j === i ? { ...x, declaredValue: e.target.value } : x)))}
-              placeholder="Value"
-            />
+          <div key={b.id} className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+            <div className="mb-2 flex justify-between text-xs font-semibold text-slate-500">
+              <span>Box {b.number}</span>
+              {canPrice && lines[i].price != null && <span>{formatMoney(lines[i].price, s.currency)}</span>}
+            </div>
+            <div className="grid gap-2 sm:grid-cols-[1fr_120px]">
+              <Input
+                aria-label={`Box ${b.number}: what is inside`}
+                value={b.description}
+                onChange={(e) => setBox(b.id, { description: e.target.value })}
+              />
+              <Input
+                aria-label={`Box ${b.number}: value`}
+                value={b.declaredValue}
+                onChange={(e) => setBox(b.id, { declaredValue: e.target.value })}
+                placeholder="Value"
+              />
+              {canPrice && (
+                <>
+                  <Select
+                    aria-label={`Box ${b.number}: category`}
+                    value={b.categoryId}
+                    onChange={(e) => setBox(b.id, { categoryId: e.target.value })}
+                  >
+                    {rp && !rp.categories.some((c) => c.id === b.categoryId) && (
+                      <option value={b.categoryId}>(category turned off)</option>
+                    )}
+                    {rp?.categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                        {c.mode === "KG" ? " (per kg)" : ""}
+                      </option>
+                    ))}
+                  </Select>
+                  <Input
+                    aria-label={`Box ${b.number}: weight in kg`}
+                    inputMode="decimal"
+                    value={b.weightKg}
+                    onChange={(e) => setBox(b.id, { weightKg: e.target.value })}
+                    placeholder="Weight kg"
+                  />
+                </>
+              )}
+            </div>
+            {lines[i].problem && (
+              <div className="mt-2 text-xs text-amber-700 dark:text-amber-400">{lines[i].problem}</div>
+            )}
           </div>
         ))}
       </div>
+      {newPrice && (
+        <div className="mt-3 space-y-3 rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-800/60" data-testid="new-price">
+          <div className="flex justify-between">
+            <span>Old total</span>
+            <span>{formatMoney(s.total, s.currency)}</span>
+          </div>
+          <div className="flex justify-between text-base font-semibold">
+            <span>New total</span>
+            <span>{formatMoney(total, s.currency)}</span>
+          </div>
+          {more > 0 && (
+            <>
+              <Alert kind="warn">Take {formatMoney(more, s.currency)} more from the sender now.</Alert>
+              <Field label="How does the sender pay?">
+                <Select
+                  value={payType?.id ?? ""}
+                  onChange={(e) => {
+                    setTypeId(e.target.value);
+                    setProof(null);
+                  }}
+                >
+                  {types.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              {payType?.needsPhoto && (
+                <PhotoPick label="Photo of payment proof (needed)" value={proof} onChange={setProof} folder="proof" />
+              )}
+            </>
+          )}
+          {back > 0 && (
+            <Alert kind="warn">
+              {formatMoney(back, s.currency)} was paid too much. When you save, we ask for a refund. Do not give money
+              back yet. Wait for a yes or no.
+            </Alert>
+          )}
+          {s.payer === "RECEIVER" && back === 0 && <p>The receiver pays the new price at pickup.</p>}
+        </div>
+      )}
       <Field label="Note" className="mt-3">
         <Textarea value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>

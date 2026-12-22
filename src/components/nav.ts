@@ -25,6 +25,7 @@ import {
   BookOpen,
   Radio,
   Boxes,
+  Banknote,
 } from "lucide-react";
 
 export type NavItem = {
@@ -88,6 +89,7 @@ export const NAV: NavGroup[] = [
         perm: ["moneycheck.do", "moneycheck.view"],
         feature: "money_check",
       },
+      { href: "/money-out", label: "Money out", icon: Banknote, perm: "moneyout.view", feature: "money_out" },
       {
         href: "/requests",
         label: "Refunds and returns",

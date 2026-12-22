@@ -4,6 +4,8 @@ import type { CurrentUser } from "@/lib/auth";
 import { canSeeBranch } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
 import { notifyReady } from "../messages/notify";
+import { loadShipment } from "../shipments/service";
+import { makeReturnTrip, tellReturnTrip } from "../returns/service";
 import { addAlert } from "@/lib/alerts";
 
 export const STEP_ORDER = ["AT_BRANCH", "AT_AIRPORT", "ARRIVED", "DONE"] as const;
@@ -52,16 +54,39 @@ export async function refreshBatch(batchId: string) {
 }
 
 /** A shipment is READY when all its boxes are scanned in at the pickup branch. */
-export async function checkReady(shipmentId: string, user: CurrentUser) {
-  const s = await db.shipment.findUnique({ where: { id: shipmentId }, include: { boxes: true } });
+export async function checkReady(shipmentId: string, user: CurrentUser): Promise<boolean> {
+  const s = await loadShipment(shipmentId);
   if (!s || ["READY", "PICKED_UP", "CANCELLED", "RETURNED"].includes(s.status)) return false;
   if (s.boxes.every((b) => b.branchInAt)) {
+    // The owner said "send it back" while it was on the way. It is here now: it does not become READY
+    // (the receiver gets no message), the trip back starts.
+    if (s.decision === "RETURN") {
+      const trip = await db.$transaction(async (tx) => {
+        const won = await tx.shipment.updateMany({
+          where: { id: s.id, status: { notIn: ["READY", "PICKED_UP", "CANCELLED", "RETURNED"] } },
+          data: { status: "RETURNED" },
+        });
+        return won.count ? makeReturnTrip(tx, s, user) : null;
+      });
+      if (trip) await tellReturnTrip(s, trip, user);
+      return false;
+    }
     // Only one scan may make it READY (two last boxes can be scanned at the same moment).
     const won = await db.shipment.updateMany({
-      where: { id: s.id, status: { notIn: ["READY", "PICKED_UP", "CANCELLED", "RETURNED"] } },
+      where: {
+        id: s.id,
+        status: { notIn: ["READY", "PICKED_UP", "CANCELLED", "RETURNED"] },
+        // "Send it back" was said at this same moment: do it again, the other way.
+        OR: [{ decision: null }, { decision: { not: "RETURN" } }],
+      },
       data: { status: "READY", readyAt: new Date() },
     });
-    if (!won.count) return false;
+    if (!won.count) {
+      const now = await db.shipment.findUnique({ where: { id: s.id }, select: { decision: true, status: true } });
+      if (now?.decision === "RETURN" && ["AT_AIRPORT", "FLYING", "ARRIVED"].includes(now.status))
+        return checkReady(shipmentId, user);
+      return false;
+    }
     await logActivity({
       user,
       action: "shipment.ready",
@@ -125,6 +150,37 @@ export async function alertMissing(batchId: string, code: string, branchId: stri
 }
 
 /** The batch was given to the airline: batch, items and boxes move to "At airport". */
+/**
+ * The batch is "At airport" by itself when every box in it is with the airline.
+ * Called after the last box is scanned, and also after an item is taken out of the batch
+ * (cancelled, returned, or taken out by the manager): the boxes left may all be with the airline already.
+ * Returns true when this call moved the batch.
+ */
+export async function atAirportIfAllOut(
+  batchId: string,
+  user: CurrentUser,
+  batch?: { code: string; branchId: string; status: string },
+) {
+  const b = batch ?? (await db.batch.findUnique({ where: { id: batchId } }));
+  if (!b || b.status !== "AT_BRANCH") return false;
+  const all = await missingBoxes(batchId, null);
+  if (!all.length || !all.every((x) => x.out)) return false;
+  // Two last boxes scanned at the same moment: only one moves the batch (and logs it).
+  const moved = await markAtAirport(batchId);
+  if (moved)
+    await logActivity({
+      user,
+      action: "batch.status",
+      entity: "batch",
+      entityId: batchId,
+      summary: `Batch ${b.code}: all boxes given to the airline`,
+      before: { status: "AT_BRANCH" },
+      after: { status: "AT_AIRPORT" },
+      branchId: b.branchId,
+    });
+  return moved;
+}
+
 export async function markAtAirport(batchId: string, at = new Date()) {
   return db.$transaction(async (tx) => {
     // Lock the batch's items first, so a change that is being saved right now finishes before they leave

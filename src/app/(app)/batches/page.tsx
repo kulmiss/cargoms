@@ -11,6 +11,7 @@ import { BATCH_STATUS } from "@/lib/status";
 import {
   Badge,
   Button,
+  Checkbox,
   Empty,
   Field,
   Input,
@@ -25,6 +26,7 @@ import { DataTable } from "@/components/data-table";
 import { useServerTable } from "@/lib/use-server-table";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as BatchesGet } from "@/app/api/v1/batches/route";
+import type { GET as WaitingGet } from "@/app/api/v1/batches/waiting/route";
 import type { GET as BranchesGet } from "@/app/api/v1/branches/route";
 import type { GET as CitiesGet } from "@/app/api/v1/cities/route";
 import type { POST as BatchesPost } from "@/app/api/v1/batches/route";
@@ -35,7 +37,12 @@ export default function BatchesPage() {
   const [step, setStep] = useState("");
   const list = useServerTable<ApiData<typeof BatchesGet>>("batches", "/batches", { status: tab, step });
   const data = list.data;
-  const [open, setOpen] = useState(false);
+  const manage = can("batches.manage") && !!(user.branchId || user.allBranches);
+  const { data: w } = useSWR<ApiData<typeof WaitingGet>>(manage ? "/batches/waiting" : null, fetcher, {
+    refreshInterval: 60_000,
+  });
+  // The "New batch" form. With "to", the city (and branch) are already picked.
+  const [open, setOpen] = useState<null | { branchId?: string; toCityId?: string }>(null);
   const router = useRouter();
   return (
     <div>
@@ -43,14 +50,44 @@ export default function BatchesPage() {
         title="Flight batches"
         sub="Items for one flight to one city. The branch manager makes the batch."
         actions={
-          can("batches.manage") &&
-          (user.branchId || user.allBranches) && (
-            <Button icon={<Plus className="h-4 w-4" />} onClick={() => setOpen(true)}>
+          manage && (
+            <Button icon={<Plus className="h-4 w-4" />} onClick={() => setOpen({})}>
               New batch
             </Button>
           )
         }
       />
+      {!!w?.waiting.length && (
+        <section className="card mb-4 p-4" aria-label="Waiting for a flight">
+          <h2 className="text-sm font-semibold">Waiting for a flight</h2>
+          <p className="mb-3 text-xs text-slate-500">Saved items that are not in a batch yet.</p>
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {w.waiting.map((x) => (
+              <div
+                key={`${x.branchId}>${x.toCityId}`}
+                className="flex items-center gap-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-semibold">
+                    {user.allBranches ? `${x.branchName} → ${x.cityName}` : `To ${x.cityName}`}
+                  </div>
+                  <div className="text-xs text-slate-500">
+                    {x.count} {x.count === 1 ? "item" : "items"} · oldest from {date(x.oldest)}
+                  </div>
+                </div>
+                <Button
+                  size="sm"
+                  icon={<Plane className="h-3.5 w-3.5" />}
+                  aria-label={`Make batch: ${user.allBranches ? `${x.branchName} to ` : "to "}${x.cityName}`}
+                  onClick={() => setOpen({ branchId: x.branchId, toCityId: x.toCityId })}
+                >
+                  Make batch
+                </Button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       <Tabs
         tabs={[
           { key: "OPEN" as const, label: "Not finished" },
@@ -114,17 +151,36 @@ export default function BatchesPage() {
         ]}
         defaultSort={null}
       />
-      {open && <NewBatch onClose={() => setOpen(false)} onMade={(id) => router.push(`/batches/${id}`)} />}
+      {open && (
+        <NewBatch
+          start={open}
+          waiting={w?.waiting ?? []}
+          onClose={() => setOpen(null)}
+          onMade={(id) => router.push(`/batches/${id}`)}
+        />
+      )}
     </div>
   );
 }
 
-function NewBatch({ onClose, onMade }: { onClose: () => void; onMade: (id: string) => void }) {
+function NewBatch({
+  start,
+  waiting,
+  onClose,
+  onMade,
+}: {
+  start: { branchId?: string; toCityId?: string };
+  waiting: ApiData<typeof WaitingGet>["waiting"];
+  onClose: () => void;
+  onMade: (id: string) => void;
+}) {
   const { user, on } = useApp();
   const { data: c } = useSWR<ApiData<typeof CitiesGet>>("/cities", fetcher);
   const { data: br } = useSWR<ApiData<typeof BranchesGet>>(user.allBranches ? "/branches" : null, fetcher);
-  const [branchId, setBranchId] = useState(user.branchId ?? "");
-  const [toCityId, setTo] = useState("");
+  const [branchId, setBranchId] = useState(start.branchId ?? user.branchId ?? "");
+  const [toCityId, setTo] = useState(start.toCityId ?? "");
+  const [allWaiting, setAll] = useState(true);
+  const count = waiting.find((x) => x.branchId === branchId && x.toCityId === toCityId)?.count ?? 0;
   const [flightNumber, setFlight] = useState("");
   const [awbNumber, setAwb] = useState("");
   const [driverOutId, setDriver] = useState("");
@@ -144,9 +200,16 @@ function NewBatch({ onClose, onMade }: { onClose: () => void; onMade: (id: strin
             setBusy(true);
             try {
               const r = await api<ApiData<typeof BatchesPost>>("/batches", {
-                body: { branchId, toCityId, flightNumber, awbNumber, driverOutId: driverOutId || null },
+                body: {
+                  branchId,
+                  toCityId,
+                  flightNumber,
+                  awbNumber,
+                  driverOutId: driverOutId || null,
+                  allWaiting: allWaiting && count > 0,
+                },
               });
-              toast.ok(`Batch ${r.batch.code} made.`);
+              toast.ok(`Batch ${r.batch.code} made${r.added ? ` with ${r.added} item(s)` : ""}.`);
               onMade(r.batch.id);
             } catch (e) {
               toast.error(errorText(e));
@@ -184,6 +247,13 @@ function NewBatch({ onClose, onMade }: { onClose: () => void; onMade: (id: strin
               ))}
           </Select>
         </Field>
+        {count > 0 && (
+          <Checkbox
+            checked={allWaiting}
+            onChange={setAll}
+            label={<b>{count === 1 ? "Add the 1 item that is waiting" : `Add all ${count} items that are waiting`}</b>}
+          />
+        )}
         <Field label="Flight number" hint="You can add it later. Needed before going to the airport.">
           <Input value={flightNumber} onChange={(e) => setFlight(e.target.value.toUpperCase())} placeholder="ET 108" />
         </Field>

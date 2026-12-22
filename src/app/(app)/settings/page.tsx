@@ -70,7 +70,7 @@ export default function SettingsPage() {
       ) : (
         <>
           {tab === "branding" && <Branding s={data.settings} onSaved={mutate} />}
-          {tab === "rules" && <Rules s={data.settings} onSaved={mutate} />}
+          {tab === "rules" && <Rules s={data.settings} info={data} onSaved={mutate} />}
           {tab === "loyalty" && <Loyalty s={data.settings} onSaved={mutate} />}
           {tab === "messages" && <Texts s={data.settings} defaults={data.defaults} onSaved={mutate} />}
           {tab === "payments" && <PaymentTypes />}
@@ -212,11 +212,18 @@ function Branding({ s, onSaved }: { s: Settings["settings"]; onSaved: () => void
   );
 }
 
-function Rules({ s, onSaved }: { s: Settings["settings"]; onSaved: () => void }) {
+// An empty box is sent as "nothing" (null), so the server asks for a number. Before, Number("") made it 0:
+// an empty "Auto logout" box quietly turned auto logout off.
+const numberOrEmpty = (v: number | string) => (String(v).trim() === "" ? null : Number(v));
+
+function Rules({ s, info, onSaved }: { s: Settings["settings"]; info: Settings; onSaved: () => void }) {
   // The number fields hold text while the person types.
   const [f, setF] = useState<{
     maxWeightKg: number | string;
     notPickedUpDays: number | string;
+    reminderDays: number | string;
+    summaryOn: boolean;
+    summaryHour: number;
     idleLogoutMinutes: number | string;
     calendar: string;
     lateFactor: number | string;
@@ -224,12 +231,17 @@ function Rules({ s, onSaved }: { s: Settings["settings"]; onSaved: () => void })
   }>({
     maxWeightKg: s.maxWeightKg,
     notPickedUpDays: s.notPickedUpDays,
+    reminderDays: s.reminderDays,
+    summaryOn: s.dailySummary.on,
+    summaryHour: s.dailySummary.hour,
     idleLogoutMinutes: s.idleLogoutMinutes,
     calendar: s.calendar,
     lateFactor: s.lateFactor,
     forbidden: s.forbiddenItems.join("\n"),
   });
   const { busy, save } = useSave(onSaved);
+  const days = Number(f.reminderDays);
+  const remindNow = days > 0 ? info.waitingDays.filter((d) => d >= days).length : 0;
   return (
     <div className="card max-w-2xl space-y-4 p-5">
       <div className="grid gap-4 sm:grid-cols-2">
@@ -242,6 +254,23 @@ function Rules({ s, onSaved }: { s: Settings["settings"]; onSaved: () => void })
             value={f.notPickedUpDays}
             onChange={(e) => setF({ ...f, notPickedUpDays: e.target.value })}
           />
+        </Field>
+        <Field
+          label="Pick up reminder after (days)"
+          hint="One message to the receiver if the item still waits. Each message costs money. 0 = no reminder."
+        >
+          <Input
+            type="number"
+            min={0}
+            value={f.reminderDays}
+            onChange={(e) => setF({ ...f, reminderDays: e.target.value })}
+          />
+          {remindNow > 0 && (
+            <Alert kind="warn" className="mt-2">
+              {remindNow === 1 ? "1 item waits" : `${remindNow} items wait`} that long already.{" "}
+              {remindNow === 1 ? "Its receiver gets" : "Their receivers get"} a message soon after you save.
+            </Alert>
+          )}
         </Field>
         <Field label="Auto logout after (minutes)" hint="If nobody uses the system. 0 = never.">
           <Input
@@ -265,6 +294,35 @@ function Rules({ s, onSaved }: { s: Settings["settings"]; onSaved: () => void })
           />
         </Field>
       </div>
+      <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+        <div className="flex items-center gap-3">
+          <Toggle
+            checked={f.summaryOn}
+            onChange={(v) => setF({ ...f, summaryOn: v })}
+            label="Send me the day in one message"
+          />
+          <span className="text-sm font-medium">Send me the day in one message (Telegram, free)</span>
+        </div>
+        <p className="mt-1 text-xs text-slate-500">
+          Every day: new items, picked up items, money taken, costs, and what waits for your answer.
+        </p>
+        {f.summaryOn && (
+          <Field label="At what time? (Ethiopia time)" className="mt-3">
+            <Select value={String(f.summaryHour)} onChange={(e) => setF({ ...f, summaryHour: Number(e.target.value) })}>
+              {Array.from({ length: 24 }, (_, h) => (
+                <option key={h} value={h}>
+                  {String(h).padStart(2, "0")}:00
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
+        {f.summaryOn && !info.telegramReady && (
+          <Alert kind="warn" className="mt-3">
+            Telegram is not set up yet, so nothing can be sent. Ask your IT person to set it up first.
+          </Alert>
+        )}
+      </div>
       <Field
         label="Forbidden items"
         hint="One per line. Workers see a warning if the item text matches. They are not blocked."
@@ -276,11 +334,13 @@ function Rules({ s, onSaved }: { s: Settings["settings"]; onSaved: () => void })
           loading={busy}
           onClick={() =>
             save({
-              maxWeightKg: Number(f.maxWeightKg),
-              notPickedUpDays: Number(f.notPickedUpDays),
-              idleLogoutMinutes: Number(f.idleLogoutMinutes),
+              maxWeightKg: numberOrEmpty(f.maxWeightKg),
+              notPickedUpDays: numberOrEmpty(f.notPickedUpDays),
+              reminderDays: numberOrEmpty(f.reminderDays),
+              dailySummary: { on: f.summaryOn, hour: f.summaryHour },
+              idleLogoutMinutes: numberOrEmpty(f.idleLogoutMinutes),
               calendar: f.calendar,
-              lateFactor: Number(f.lateFactor),
+              lateFactor: numberOrEmpty(f.lateFactor),
               forbiddenItems: f.forbidden
                 .split("\n")
                 .map((x: string) => x.trim())
@@ -479,6 +539,8 @@ const TEXT_LABELS: Record<string, string> = {
   savedReceiver: "1. Saved — to the receiver (no sender name)",
   ready: "2. Ready to pick up — to the receiver",
   pickedUp: "3. Picked up — to the sender",
+  returned: "Item goes back — to the sender",
+  reminder: "Pick up reminder — to the receiver (only if reminders are on)",
   resetCode: "Password reset code — to the worker",
 };
 

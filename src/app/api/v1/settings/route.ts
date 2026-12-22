@@ -2,12 +2,17 @@ import { z } from "zod";
 import { route, body, fail } from "@/lib/api";
 import { LOGIN_LIMITS_RANGE as R } from "@/lib/login-guard";
 import { getSettings, saveSetting, DEFAULT_SETTINGS, type SettingKey } from "@/lib/settings";
+import { telegramReady } from "@/modules/outside-alerts/telegram";
+import { waitingDays } from "@/modules/reminders";
 import { logActivity } from "@/lib/activity";
 import { LOYALTY_COLOR_KEYS, LOYALTY_LIMITS as LL, loyaltyProblem, sortLevels, type LoyaltyColor } from "@/lib/loyalty";
 
 export const GET = route({ perm: "settings.manage" }, async () => ({
   settings: await getSettings(),
   defaults: DEFAULT_SETTINGS,
+  /** For the pick up reminder: how many days each item waits that got no reminder yet. */
+  waitingDays: await waitingDays(),
+  telegramReady: telegramReady(),
 }));
 
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Color must look like #2563eb.");
@@ -34,6 +39,8 @@ const Schema = z.object({
       savedReceiver: msgText,
       ready: msgText,
       pickedUp: msgText,
+      returned: msgText.optional(),
+      reminder: msgText.optional(),
       resetCode: msgText.includes("{code}", { message: "The reset message must have {code} in it." }),
     })
     .optional(),
@@ -41,17 +48,50 @@ const Schema = z.object({
     .array(z.string().trim().min(1).max(60, "Each item that is not allowed: 60 letters max."))
     .max(100, "You can have 100 items that are not allowed, not more.")
     .optional(),
-  maxWeightKg: z.number().positive().max(10000).optional(),
-  notPickedUpDays: z.number().int().min(1).max(365).optional(),
+  // Every number has an easy message. Before, an empty or wrong box showed words like
+  // 'Too small: expected number to be >0' or 'Please check "notPickedUpDays"'.
+  maxWeightKg: z
+    .number({ error: "Max weight: please type a number, like 50." })
+    .positive("Max weight must be more than 0 kg.")
+    .max(10000, "Max weight: 10000 kg or less.")
+    .optional(),
+  notPickedUpDays: z
+    .number({ error: "Days before 'not picked up': please type a number, like 14." })
+    .int("Days before 'not picked up': please type a whole number.")
+    .min(1, "Days before 'not picked up': 1 or more.")
+    .max(365, "Days before 'not picked up': 365 or less.")
+    .optional(),
+  reminderDays: z
+    .number({ error: "Reminder: please type a number of days. Type 0 for no reminder." })
+    .int("Reminder: please type a whole number of days.")
+    .min(0, "Reminder: 0 or more days. Type 0 for no reminder.")
+    .max(60, "Reminder: 60 days or less.")
+    .optional(),
+  dailySummary: z
+    .object({
+      on: z.boolean(),
+      hour: z
+        .number({ error: "Daily summary: please pick the hour." })
+        .int("Daily summary: please pick a whole hour.")
+        .min(0, "Daily summary: the hour is from 0 to 23.")
+        .max(23, "Daily summary: the hour is from 0 to 23."),
+    })
+    .optional(),
   idleLogoutMinutes: z
-    .number()
-    .int()
-    .min(0)
-    .max(24 * 60)
+    .number({ error: "Auto logout: please type a number of minutes. Type 0 for never." })
+    .int("Auto logout: please type a whole number of minutes.")
+    .min(0, "Auto logout: 0 or more minutes. Type 0 for never.")
+    .max(24 * 60, "Auto logout: 1440 minutes (1 day) or less.")
     .optional(),
   calendar: z.enum(["gregorian", "ethiopian"]).optional(),
-  lateFactor: z.number().min(1).max(10).optional(),
-  messageCost: z.record(z.string(), z.number().min(0)).optional(),
+  lateFactor: z
+    .number({ error: "Late item alert: please type a number, like 1.5." })
+    .min(1, "Late item alert: 1 or more.")
+    .max(10, "Late item alert: 10 or less.")
+    .optional(),
+  messageCost: z
+    .record(z.string(), z.number({ error: "Message price: please type a number." }).min(0, "Message price: 0 or more."))
+    .optional(),
   loginLimits: z
     .object({
       wrongPasswords: z

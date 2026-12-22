@@ -2,7 +2,7 @@ import { z } from "zod";
 import { route, body, fail } from "@/lib/api";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
-import { loadBatch } from "@/modules/batches/service";
+import { loadBatch, atAirportIfAllOut } from "@/modules/batches/service";
 
 const Schema = z.object({ add: z.array(z.string()).default([]), remove: z.array(z.string()).default([]) });
 
@@ -50,6 +50,8 @@ export const POST = route({ perm: "batches.manage", feature: "batches" }, async 
       after: d,
       branchId: batch.branchId,
     });
+  // The items left may all be with the airline already: then the batch is "At airport" by itself.
+  if (removed.count) await atAirportIfAllOut(batch.id, user);
   // Items with a box already given to the airline stay in the batch.
   const kept = d.remove.length - removed.count;
   return {

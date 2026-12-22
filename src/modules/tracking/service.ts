@@ -25,6 +25,7 @@ export async function publicTrack(code: string) {
         },
       },
       batch: { select: { atAirportAt: true, arrivedAt: true } },
+      returnTrip: { select: { code: true } },
       scans: { select: { step: true, at: true }, orderBy: { at: "asc" } },
     },
   });
@@ -40,6 +41,8 @@ export async function publicTrack(code: string) {
   return {
     code: s.code,
     status: s.status,
+    /** Returned: the code of the trip back. */
+    backCode: s.returnTrip?.code ?? null,
     boxes: await db.box.count({ where: { shipmentId: s.id } }),
     from: { city: s.originBranch.city.name, country: s.originBranch.city.country.name, branch: s.originBranch.name },
     to: {

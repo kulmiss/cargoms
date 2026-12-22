@@ -301,6 +301,24 @@ export default function MoneyCheckPage() {
                   </div>
                 </div>
               )}
+              {data.cashOut.length > 0 && (
+                <div
+                  className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-sm dark:border-amber-900 dark:bg-amber-950/40"
+                  data-testid="cash-out"
+                >
+                  <div className="font-medium">Cash that went out this day</div>
+                  {data.cashOut.map((x) => (
+                    <div key={x.currency} className="flex justify-between text-xs">
+                      <span>Costs and bank</span>
+                      <span>{formatMoney(round2(x.cost + x.bank), x.currency)}</span>
+                    </div>
+                  ))}
+                  <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                    This cash is not in the cash box any more. If it came from this day&apos;s money, add it to the cash
+                    you counted.
+                  </div>
+                </div>
+              )}
               <Field label="Note" className="mt-3">
                 <Textarea
                   rows={2}
@@ -356,7 +374,7 @@ export default function MoneyCheckPage() {
               rel="noreferrer"
               className="block rounded-lg border border-slate-200 p-1 dark:border-slate-700"
             >
-              <img src={p.url} alt="" className="h-40 w-full rounded object-cover" />
+              <img src={p.url} alt="" loading="lazy" decoding="async" className="h-40 w-full rounded object-cover" />
               <div className="mt-1 flex justify-between px-1 text-xs">
                 <span className="font-mono">{p.code}</span>
                 <span>{p.amount}</span>

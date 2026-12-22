@@ -53,7 +53,7 @@ After 5 wrong passwords the account is locked. A manager or the owner can unlock
 
 **Flight batch (branch manager)**
 
-1. `POST /api/v1/batches` with `toCityId, flightNumber, awbNumber, shipmentIds[]`.
+1. `POST /api/v1/batches` with `toCityId, flightNumber, awbNumber, shipmentIds[]`. Or `allWaiting: true` to add every item that waits for this city (`GET /api/v1/batches/waiting` counts them).
 2. `POST /api/v1/batches/{id}/items` with `add[]` / `remove[]`.
 3. `POST /api/v1/batches/{id}/status` with `to: "AT_AIRPORT"` (only when no driver scanned the boxes).
 
@@ -76,6 +76,22 @@ When the last box is in at the branch, the item becomes READY and the receiver g
 1. `GET /api/v1/pickup?q=CODE-or-phone`
 2. `POST /api/v1/shipments/{id}/pickup` with `idChecked: true, who: "receiver"` (or `"other"` with `otherName` and `approvedHow`), and `payment` if the receiver must pay.
 
+**Change the category or weight (branch manager)**
+
+`PATCH /api/v1/shipments/{id}` with `boxes[{id, description, declaredValue, categoryId, weightKg}]`. Send `expectTotal` (the new total you showed; the server answers 409 if it is different) and `payment{paymentTypeId, proofUrl}` if the sender must pay more. The answer has `price{oldTotal, total, took, refund}`.
+
+**Change all prices**
+
+`POST /api/v1/prices/change-all` with `percent, roundTo, categoryId, currency`. Without `stamp` nothing is saved: you get `count`, `examples` and a `stamp`. Send the same again with the `stamp` to save. 409 = the prices changed, check again.
+
+**Returned items**
+
+When the owner says yes to a return, an item at the pickup branch gets a trip back: a new shipment with `returnOfId`, its own code, and total 0. The first shipment is `RETURNED` and has `returnTrip{id, code, status}`. An item that is still on the way gets `decision: "RETURN"`, and the trip back starts when its last box is scanned in (`goesBack` in the scan answer). Old stickers work for the trip back.
+
+**Money out**
+
+`POST /api/v1/money-out` with `kind` (`COST` or `BANK`), `what, amount, currency, paymentTypeId, note, photoUrl, formKey`. `formKey` is any text you make once for each form: the same one is saved only once. The day is always today.
+
 **Photos**
 
 `POST /api/v1/uploads?folder=items` (form data, field `file`; folder is `items` or `proof`). Returns a `url` you can put in `photoUrl` / `proofUrl`.
@@ -88,7 +104,7 @@ When the last box is in at the branch, the item becomes READY and the receiver g
 
 ## 6. Background work
 
-The server runs background work every minute by itself (message retries, late items, Watchdog, not picked up, health check, archive).
+The server runs background work every minute by itself (message retries, late items, Watchdog, not picked up, health check, archive, pick up reminders, daily summary).
 If you host on a service that cannot run all the time, call `GET /api/v1/cron` every 5 minutes with `Authorization: Bearer <CRON_SECRET>`.
 
 `GET /api/health` (no login) answers `{ "ok": true }` when the system and database work. Use it for uptime monitors.
@@ -110,6 +126,7 @@ If you host on a service that cannot run all the time, call `GET /api/v1/cron` e
 | POST | `/api/v1/auth/reset` | none (public) |
 | GET | `/api/v1/batches` | [batches.view, batches.manage] |
 | POST | `/api/v1/batches` | batches.manage |
+| GET | `/api/v1/batches/waiting` | batches.manage |
 | GET | `/api/v1/batches/{id}` | [batches.view, batches.manage] |
 | PATCH | `/api/v1/batches/{id}` | batches.manage |
 | POST | `/api/v1/batches/{id}/driver` | batches.manage |
@@ -143,6 +160,7 @@ If you host on a service that cannot run all the time, call `GET /api/v1/cron` e
 | GET | `/api/v1/features/history` | features.manage |
 | GET | `/api/v1/files/{path...}` | logged in (branding pictures: public) |
 | GET | `/api/v1/incoming` | batches.view |
+| GET | `/api/v1/incoming/ids` | batches.view |
 | PATCH | `/api/v1/me/prefs` | (logged in) |
 | GET | `/api/v1/messages` | messages.view |
 | GET | `/api/v1/messages/stats` | messages.view |
@@ -153,12 +171,16 @@ If you host on a service that cannot run all the time, call `GET /api/v1/cron` e
 | PUT | `/api/v1/money-check` | moneycheck.do |
 | POST | `/api/v1/money-check/confirm` | moneycheck.do |
 | GET | `/api/v1/money-check/history` | [moneycheck.do, moneycheck.view] |
+| GET | `/api/v1/money-out` | moneyout.view |
+| POST | `/api/v1/money-out` | moneyout.add |
+| POST | `/api/v1/money-out/{id}/remove` | moneyout.add |
 | GET | `/api/v1/payment-types` | (logged in) |
 | POST | `/api/v1/payment-types` | settings.manage |
 | PATCH | `/api/v1/payment-types/{id}` | settings.manage |
 | GET | `/api/v1/pickup` | pickup.do |
 | GET | `/api/v1/prices` | prices.manage |
 | PUT | `/api/v1/prices` | prices.manage |
+| POST | `/api/v1/prices/change-all` | prices.manage |
 | POST | `/api/v1/prices/copy` | prices.manage |
 | GET | `/api/v1/prices/route-prices` | shipments.create |
 | GET | `/api/v1/reports` | reports.view |

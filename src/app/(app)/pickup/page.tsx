@@ -1,8 +1,18 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import useSWR from "swr";
 import { useSearchParams } from "next/navigation";
-import { HandHelping, ScanLine, IdCard, CheckCircle2, UserCheck, Users, Camera, AlertTriangle } from "lucide-react";
+import {
+  HandHelping,
+  ScanLine,
+  IdCard,
+  CheckCircle2,
+  UserCheck,
+  Users,
+  Camera,
+  CameraOff,
+  AlertTriangle,
+} from "lucide-react";
 import { api, fetcher, errorText } from "@/lib/client";
 import { beep } from "@/lib/sound";
 import { useApp } from "@/components/app-context";
@@ -23,6 +33,8 @@ import {
 } from "@/components/ui";
 import { StatusBadge, ShipmentPanel } from "@/modules/shipments/detail";
 import { PhotoPick } from "@/modules/shipments/new-form";
+import { CameraScanner } from "@/modules/scan/camera";
+import { parseScan } from "@/modules/scan/parse";
 import { ReportDamage } from "@/modules/damage/ui";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as PaymentTypesGet } from "@/app/api/v1/payment-types/route";
@@ -38,7 +50,19 @@ export default function PickupPage() {
   const [pick, setPick] = useState<string | null>(null);
   // Enter was pressed, but the search for the typed text has not come back yet: open it when it comes.
   const [enterWaiting, setEnterWaiting] = useState(false);
+  const [camera, setCamera] = useState(false);
+  const [camError, setCamError] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+  // The camera read a sticker or a receipt: put the code in the box. If it is one item, it opens by itself.
+  const fromCamera = useCallback((text: string) => {
+    const p = parseScan(text);
+    if (!p) return setCamError("This is not our QR code. Scan the sticker on the box or the receipt.");
+    beep("ok");
+    setCamError("");
+    setCamera(false);
+    setQ(p.code);
+    setEnterWaiting(true);
+  }, []);
   useEffect(() => {
     const t = setTimeout(() => setDeb(q.trim()), 200);
     return () => clearTimeout(t);
@@ -63,7 +87,8 @@ export default function PickupPage() {
       data?.shipments?.length === 1 &&
       deb &&
       deb === q.trim() &&
-      data.shipments[0].code === deb.toUpperCase().slice(0, 9)
+      // The old code of a returned item finds its trip back.
+      [data.shipments[0].code, data.shipments[0].returnOf?.code].includes(deb.toUpperCase().slice(0, 9))
     )
       setPick(data.shipments[0].id);
   }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -85,28 +110,50 @@ export default function PickupPage() {
     <div className="mx-auto max-w-3xl">
       <PageHeader title="Pick up" sub="The receiver brings the code and an ID card." />
       <div className="card p-4">
-        <div className="relative">
-          <ScanLine className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-          <input
-            ref={inputRef}
-            autoFocus
-            className="input h-14 pl-11 font-mono text-lg"
-            value={q}
-            onChange={(e) => {
-              setQ(e.target.value);
-              setEnterWaiting(false);
+        <div className="flex gap-2">
+          <div className="relative flex-1">
+            <ScanLine className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+            <input
+              ref={inputRef}
+              autoFocus
+              className="input h-14 pl-11 font-mono text-lg"
+              value={q}
+              onChange={(e) => {
+                setQ(e.target.value);
+                setEnterWaiting(false);
+              }}
+              placeholder="Code (ADD-48213), scan, or receiver phone"
+              onKeyDown={(e) => {
+                // Before, Enter used the list on screen, even when it was still the OLD list (the search for the
+                // new text had not come back yet). With one item waiting, a wrong code + Enter opened THAT item.
+                if (e.key !== "Enter") return;
+                if (fresh) {
+                  if (data!.shipments.length === 1) setPick(data!.shipments[0].id);
+                } else setEnterWaiting(true);
+              }}
+            />
+          </div>
+          <Button
+            type="button"
+            size="lg"
+            className="h-14"
+            variant={camera ? "danger" : "secondary"}
+            onClick={() => {
+              setCamError("");
+              setCamera(!camera);
             }}
-            placeholder="Code (ADD-48213), scan, or receiver phone"
-            onKeyDown={(e) => {
-              // Before, Enter used the list on screen, even when it was still the OLD list (the search for the
-              // new text had not come back yet). With one item waiting, a wrong code + Enter opened THAT item.
-              if (e.key !== "Enter") return;
-              if (fresh) {
-                if (data!.shipments.length === 1) setPick(data!.shipments[0].id);
-              } else setEnterWaiting(true);
-            }}
-          />
+            icon={camera ? <CameraOff className="h-5 w-5" /> : <Camera className="h-5 w-5" />}
+            aria-label={camera ? "Stop the camera" : "Scan with the camera"}
+          >
+            <span className="hidden sm:inline">{camera ? "Stop" : "Camera"}</span>
+          </Button>
         </div>
+        {camera && <CameraScanner onCode={fromCamera} />}
+        {camera && camError && (
+          <Alert kind="warn" className="mt-2">
+            {camError}
+          </Alert>
+        )}
       </div>
       <div className="card mt-4">
         <div className="border-b border-slate-200 px-4 py-2 text-sm font-semibold dark:border-slate-800">
@@ -217,7 +264,8 @@ function PickupFlow({ id, onDone }: { id: string; onDone: () => void }) {
         <CheckCircle2 className="mx-auto h-16 w-16 text-emerald-500" />
         <h1 className="mt-3 text-xl font-semibold">Done. Item given out.</h1>
         <p className="mt-1 text-slate-500">
-          <span className="font-mono">{s.code}</span> — the sender gets a message.
+          <span className="font-mono">{s.code}</span>
+          {s.returnOfId ? " is back with the sender." : " — the sender gets a message."}
         </p>
         <Button size="lg" className="mt-6" onClick={onDone}>
           Next pick up

@@ -15,7 +15,8 @@ export const GET = route({ perm: "pickup.do", feature: "pickup" }, async ({ req,
   if (q) {
     const p = parseScan(q);
     const digits = searchDigits(q);
-    if (p) where.code = p.code;
+    if (p)
+      where.OR = [{ code: p.code }, { returnOf: { code: p.code } }]; // the old code finds the trip back too
     else if (digits.length >= 4 && /^[\d\s+-]+$/.test(q)) where.receiver = { phone: { contains: digits } };
     else where.OR = [{ code: { contains: q.toUpperCase() } }, { receiverName: { contains: q, mode: "insensitive" } }];
   } else where.status = "READY";
@@ -28,6 +29,7 @@ export const GET = route({ perm: "pickup.do", feature: "pickup" }, async ({ req,
       code: true,
       status: true,
       readyAt: true,
+      returnOf: { select: { code: true } },
       notPickedUpAt: true,
       decision: true,
       payer: true,

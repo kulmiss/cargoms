@@ -29,7 +29,7 @@ Background work (message retries, late alerts, Watchdog) runs by itself. Photos 
    cp .env.example .env
    nano .env
    ```
-   Fill in: `SUPERADMIN_PHONE`, `SUPERADMIN_PASSWORD`, `DOMAIN`, `DEMO_DOMAIN`, `CRON_SECRET` (any long random text), `SETTINGS_KEY` (any long random text, 32 letters or more; never change it), and Twilio if you have it (or type the Twilio keys later in Settings > Messages (Twilio)).
+   Fill in: `SUPERADMIN_PHONE`, `SUPERADMIN_PASSWORD`, `DB_PASSWORD` (see "Database password" below), `DOMAIN`, `DEMO_DOMAIN`, `CRON_SECRET` (any long random text), `SETTINGS_KEY` (any long random text, 32 letters or more; never change it), and Twilio if you have it (or type the Twilio keys later in Settings > Messages (Twilio)).
 5. Start:
    ```
    docker compose -f docker-compose.yml -f docker-compose.server.yml up -d --build
@@ -38,22 +38,54 @@ Background work (message retries, late alerts, Watchdog) runs by itself. Photos 
 
 **Update later:** `git pull` then the same `docker compose ... up -d --build` command.
 
-**Backups:** a copy of the databases AND the photos is made every day in the `backups` folder on the server. Copies are kept 14 days. Also copy that folder to another place (for example your own laptop or cloud storage) every week. A backup on the same server is not enough if the server breaks.
+**Backups:** a copy of the databases AND the photos is made every day in the `backups` folder on the server. Copies are kept 14 days. A backup on the same server is not enough if the server breaks, so also set up the **second copy** (below). Then it is sent to another place by itself every day.
 
 - If a backup does not work, the owner sees a red alert in the system ("The daily backup is not working"). `https://your-domain/api/health` also shows `"backup": "ok"`, `"failed"` or `"old"`.
 - A broken day never deletes good copies. Old copies are removed only after a new good copy is made.
+
+### Second copy (in another place, by itself)
+
+Every day, right after the backup, CargoMS can send the copy to a second place. Use one or both:
+
+**A. Cloud storage (best for a server).** We suggest **Cloudflare R2** (the first 10 GB are free; Amazon S3 also works).
+1. In Cloudflare: R2 > **Create bucket**. Name it, for example, `cargoms-backups`. Use a new bucket only for backups (not the photos bucket).
+2. R2 > **Manage API tokens** > **Create API token**. Choose "Object Read & Write", only for this bucket. Copy the **Access Key ID**, the **Secret Access Key** and the address (endpoint) `https://<account id>.r2.cloudflarestorage.com`.
+3. In `.env` fill in:
+   ```
+   BACKUP_S3_BUCKET="cargoms-backups"
+   BACKUP_S3_ENDPOINT="https://<account id>.r2.cloudflarestorage.com"
+   BACKUP_S3_PROVIDER="Cloudflare"
+   BACKUP_S3_REGION="auto"
+   BACKUP_S3_ACCESS_KEY="..."
+   BACKUP_S3_SECRET_KEY="..."
+   ```
+   For Amazon S3: leave `BACKUP_S3_ENDPOINT` empty, `BACKUP_S3_PROVIDER="AWS"`, and your region, like `eu-central-1`.
+
+**B. A folder (best for a laptop).** A USB disk, or your OneDrive / Google Drive folder (they send it to the cloud by themselves).
+In `.env`: `BACKUP_COPY_DIR="D:/CargoMS-backups"` (on Windows use `/`, not `\`).
+
+Then run the start command again (`start.bat`, or the `docker compose ... up -d --build` command). To test at once:
+`docker compose exec backup env ONCE=1 sh /backup.sh` . It prints "Second copy ... done".
+
+- The files are kept **30 days** in the second place (change it with `BACKUP_COPY_KEEP_DAYS`). Old ones are removed only after a good new copy.
+- Space: each day has a full copy of the photos. 30 days × the size of your photos is needed. Check the size in your cloud account after a few weeks.
+- If the second copy does not work, the owner gets a red alert ("The second backup copy is not working"), also on Telegram. `https://your-domain/api/health` shows `"backupCopy": "ok"`, `"failed"`, `"old"` or `"off"` (not set up).
+- To put back a copy from the second place: download the files into the `backups` folder on the server, then follow "Put a backup back" below.
 
 **Put a backup back (restore):**
 1. Look at the file names: `ls backups`
 2. Stop the app: `docker compose stop app demo`
 3. Put the copy back (use your file names):
-   `docker compose run --rm -e PGPASSWORD=postgres backup sh /restore.sh cargoms_2026-12-16_0300.dump photos-uploads_2026-12-16_0300.tar.gz`
+   `docker compose run --rm --entrypoint sh backup /restore.sh cargoms_2026-12-16_0300.dump photos-uploads_2026-12-16_0300.tar.gz`
 4. Start the app: `docker compose start app demo`
 5. Log in and check the newest items.
 
 Practice this once before you go live (for example on the demo database: `cargoms_demo_....dump`), so you know it works.
 
-**Database password:** the database is only reachable inside the server. If you want, change `postgres` to a strong password in `docker-compose.yml` (in 3 places) before the first start.
+**Database password:** set `DB_PASSWORD` in `.env` to a long password (letters, numbers, `-` and `_` only, 20 or more). You never type it anywhere else.
+- On a real web address the app **will not start** while the password is still `postgres`. It prints why.
+- You can change it at any time, also when the database already has data: change `DB_PASSWORD` in `.env` and run the start command again. The database gets the new password by itself. Nothing is lost.
+- If you lose it: just type a new one in `.env` and start again.
 
 ## Option B: Vercel + managed database
 
@@ -85,6 +117,8 @@ The owner, the super admin and every worker whose role **sees all branches** log
 
 ## Before you open it to all branches (checklist)
 
+- [ ] `DB_PASSWORD` is set in `.env` (not `postgres`).
+- [ ] The second backup copy is set up (cloud or folder), and the files show up there.
 - [ ] Log in as super admin. Set up the authenticator app and save the backup codes. Change the password.
 - [ ] Settings: company name, logo, color, rules, message texts.
 - [ ] Countries, cities, branches (with map location).

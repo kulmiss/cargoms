@@ -30,6 +30,8 @@ const KIND: Record<string, string> = {
   SAVED_RECEIVER: "Saved → receiver",
   READY: "Ready → receiver",
   PICKED_UP: "Picked up → sender",
+  RETURN: "Goes back → sender",
+  REMINDER: "Reminder → receiver",
   TEST: "Test",
 };
 const STATUS: Record<string, { label: string; color: BadgeColor }> = {

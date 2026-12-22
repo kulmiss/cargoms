@@ -1,4 +1,5 @@
 import { redirect, notFound } from "next/navigation";
+import { cookies } from "next/headers";
 import QRCode from "qrcode";
 import { getCurrentUser, canSeeBranch, can } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
@@ -9,6 +10,7 @@ import { formatMoney, toNum } from "@/lib/money";
 import { loadShipment, itemNames } from "@/modules/shipments/service";
 import { trackLink } from "@/modules/messages/notify";
 import { PrintBar } from "./print-bar";
+import { PRINT_SIZE_COOKIE } from "@/lib/print-size";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Print" };
@@ -20,7 +22,7 @@ export default async function PrintPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ doc?: string; size?: string }>;
+  searchParams: Promise<{ doc?: string; size?: string; go?: string }>;
 }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
@@ -29,8 +31,10 @@ export default async function PrintPage({
   if (!(await isOn("printing"))) return <p className="p-6">Printing is turned off.</p>;
   const { id } = await params;
   const sp = await searchParams;
-  const doc = sp.doc === "stickers" ? "stickers" : "receipt";
-  const size = sp.size === "a4" ? "a4" : "label";
+  // "all" = the receipt and the stickers together (one press of Print).
+  const doc = sp.doc === "stickers" ? "stickers" : sp.doc === "all" ? "all" : "receipt";
+  // The paper picked last time on this computer (each computer has its own printer).
+  const size = (sp.size ?? (await cookies()).get(PRINT_SIZE_COOKIE)?.value) === "a4" ? "a4" : "label";
   const raw = await loadShipment(id);
   const s = raw ? itemNames(raw) : null;
   if (!s || !(canSeeBranch(user, s.originBranchId) || canSeeBranch(user, s.destBranchId))) notFound();
@@ -52,15 +56,17 @@ export default async function PrintPage({
   return (
     <div className="min-h-screen bg-slate-200 py-6 text-black print:bg-white print:py-0">
       <style>{`${pageCss} @media print { .print-area { position: static !important; } body * { visibility: visible !important; } } .sheet { background: white; }`}</style>
-      <PrintBar id={s.id} doc={doc} size={size} code={s.code} />
+      <PrintBar id={s.id} doc={doc} size={size} code={s.code} go={sp.go === "1"} />
       <div className="print-area mx-auto" style={{ width: size === "label" ? "100mm" : "210mm" }}>
-        {doc === "receipt" ? (
+        {doc !== "stickers" && (
           <div
             className="sheet mx-auto p-[5mm] text-[11px] leading-snug shadow print:shadow-none"
             style={{
               width: size === "label" ? "100mm" : "190mm",
-              minHeight: size === "label" ? "150mm" : undefined,
+              // Together with the stickers: a bit shorter than the paper, so no empty page comes between them.
+              minHeight: size === "label" ? (doc === "all" ? "140mm" : "150mm") : undefined,
               fontSize: size === "a4" ? 13 : 11,
+              breakAfter: doc === "all" ? "page" : undefined,
             }}
           >
             <div className="flex items-center gap-2 border-b border-black pb-2">
@@ -160,7 +166,8 @@ export default async function PrintPage({
               <p>Served by: {creator?.name ?? user.name}</p>
             </div>
           </div>
-        ) : (
+        )}
+        {doc !== "receipt" && (
           <div
             className={
               size === "a4"
@@ -176,7 +183,16 @@ export default async function PrintPage({
                     ? "sheet mx-auto flex flex-col items-center justify-between p-[4mm] shadow print:shadow-none"
                     : "flex flex-col items-center border border-dashed border-gray-400 p-[4mm]"
                 }
-                style={size === "label" ? { width: "100mm", height: "142mm", breakAfter: "page" } : { height: "64mm" }}
+                style={
+                  size === "label"
+                    ? {
+                        width: "100mm",
+                        // A little less than the paper (150 mm minus the edges), so nothing spills on an empty label.
+                        height: "141mm",
+                        breakAfter: i < s.boxes.length - 1 ? "page" : undefined,
+                      }
+                    : { height: "64mm" }
+                }
               >
                 <div className="w-full text-center">
                   <div className="text-xs font-bold">{b.name}</div>

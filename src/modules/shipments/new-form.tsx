@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import useSWR from "swr";
 import {
@@ -35,6 +36,7 @@ import {
   useToast,
 } from "@/components/ui";
 import { LoyaltyBadge } from "@/components/loyalty-badge";
+import { PrintAll } from "./print-all";
 import { loyaltyDiscount } from "@/lib/loyalty";
 import type { LoyaltyInfo } from "@/modules/loyalty/service";
 import type { ApiData } from "@/lib/api-types";
@@ -42,6 +44,9 @@ import type { GET as PricesRoutePricesGet } from "@/app/api/v1/prices/route-pric
 import type { GET as ShipmentsFormDataGet } from "@/app/api/v1/shipments/form-data/route";
 import type { GET as CustomersLookupGet } from "@/app/api/v1/customers/lookup/route";
 import type { POST as ShipmentsPost } from "@/app/api/v1/shipments/route";
+import type { GET as ShipmentsOneGet } from "@/app/api/v1/shipments/[id]/route";
+
+type LastReceiver = NonNullable<ApiData<typeof CustomersLookupGet>["receivers"]>[number];
 
 type Category = ApiData<typeof ShipmentsFormDataGet>["categories"][number];
 
@@ -93,6 +98,8 @@ export default function NewShipmentForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<null | { id: string; code: string; warnings: string[] }>(null);
+  // The people this sender sent to before. One tap fills in the receiver, city and branch.
+  const [lastReceivers, setLastReceivers] = useState<{ phone: string; list: LastReceiver[] } | null>(null);
   const keyRef = useRef(2);
   const senderPhoneRef = useRef<HTMLInputElement>(null);
 
@@ -125,6 +132,41 @@ export default function NewShipmentForm() {
       setBoxes((bx) => bx.map((b) => (b.categoryId ? b : { ...b, categoryId: fd.categories[0].id })));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fd]);
+
+  // "Copy to a new shipment": ?copy=<id> fills the form with everything from an old item (photos and money are not copied).
+  const router = useRouter();
+  const copyId = useSearchParams().get("copy");
+  const copied = useRef<string | null>(null);
+  useEffect(() => {
+    if (!fd || !copyId || copied.current === copyId) return;
+    copied.current = copyId;
+    api<ApiData<typeof ShipmentsOneGet>>(`/shipments/${encodeURIComponent(copyId)}`)
+      .then(({ shipment: s }) => {
+        if (user.allBranches && fd.branches.some((b) => b.id === s.originBranchId)) setOriginId(s.originBranchId);
+        if (fd.branches.some((b) => b.id === s.destBranchId)) {
+          setCityId(s.toCityId);
+          setDestId(s.destBranchId);
+        }
+        setSender({ phone: s.sender.phone, name: s.sender.name });
+        setReceiver({ phone: s.receiver.phone, name: s.receiver.name });
+        setBoxes(
+          s.boxes.map((b) => ({
+            ...emptyBox(keyRef.current++, cats[b.categoryId] ? b.categoryId : fd.categories[0]?.id),
+            description: b.description,
+            declaredValue: b.declaredValue ? String(b.declaredValue) : "",
+            weightKg: b.weightKg ? String(b.weightKg) : "",
+          })),
+        );
+        if (s.payer === "RECEIVER" || takesMoney) setPayer(s.payer === "RECEIVER" ? "RECEIVER" : "SENDER");
+        setNote(s.note);
+        if (loyaltyOn) lookupSender(s.sender.phone).catch(() => {});
+        toast.info(`Copied from ${s.code}. Check everything, then save.`);
+      })
+      .catch((e) => toast.error(errorText(e)));
+    // Take "?copy=" out of the address, so a refresh does not fill the form again.
+    router.replace("/shipments/new");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fd, copyId]);
 
   useEffect(() => {
     if (destBranches.length === 1) setDestId(destBranches[0].id);
@@ -203,6 +245,7 @@ export default function NewShipmentForm() {
       const { customer } = r;
       if (customer && on("customers"))
         setSender((s) => (s.phone === phone ? { ...s, name: s.name || customer.name } : s));
+      setLastReceivers({ phone, list: r.receivers ?? [] });
       const loyalty = "loyalty" in r ? r.loyalty : undefined;
       const info = loyalty ? { ...loyalty, phone } : null;
       setLoy(info);
@@ -210,6 +253,16 @@ export default function NewShipmentForm() {
     },
     [originId, on],
   );
+
+  const fillReceiver = (x: LastReceiver) => {
+    setReceiver({ phone: x.phone, name: x.name });
+    // The branch may be turned off now, or in this same city: then the worker picks another one.
+    const b = branches.find((y) => y.id === x.destBranchId);
+    if (b && b.cityId !== origin?.cityId) {
+      setCityId(b.cityId);
+      setDestId(b.id);
+    }
+  };
 
   const addBox = useCallback(() => {
     setBoxes((b) => [...b, emptyBox(keyRef.current++, b[b.length - 1]?.categoryId ?? fd?.categories?.[0]?.id ?? "")]);
@@ -224,6 +277,7 @@ export default function NewShipmentForm() {
     setDiscount("");
     setDiscountReason("");
     setLoy(null);
+    setLastReceivers(null);
     setLoyRemove(false);
     setLoyReason("");
     setNote("");
@@ -370,8 +424,9 @@ export default function NewShipmentForm() {
         <div className="mt-6 grid gap-2 sm:grid-cols-2">
           {on("printing") && (
             <>
+              <PrintAll id={done.id} className="w-full sm:col-span-2" />
               <a href={`/print/${done.id}?doc=receipt`} target="_blank" rel="noreferrer">
-                <Button size="lg" className="w-full" icon={<Printer className="h-5 w-5" />}>
+                <Button size="lg" variant="secondary" className="w-full" icon={<Printer className="h-5 w-5" />}>
                   Print receipt
                 </Button>
               </a>
@@ -507,11 +562,7 @@ export default function NewShipmentForm() {
                         setSender({ ...sender, phone: e.target.value });
                         setLoyRemove(false);
                       }}
-                      onBlur={() =>
-                        loyaltyOn
-                          ? lookupSender(sender.phone).catch(() => {})
-                          : lookup(sender.phone, originId, (n) => setSender((s) => ({ ...s, name: s.name || n })))
-                      }
+                      onBlur={() => void lookupSender(sender.phone).catch(() => {})}
                       placeholder="0911 223 344"
                     />
                   </Field>
@@ -541,6 +592,27 @@ export default function NewShipmentForm() {
               title: "Receiver",
               children: (
                 <div className="space-y-3">
+                  {/* Only for the phone in the box now, and only until the receiver is typed. */}
+                  {lastReceivers?.phone === sender.phone && lastReceivers.list.length > 0 && !receiver.phone && (
+                    <div data-testid="last-receivers">
+                      <div className="mb-1 text-xs text-slate-500">Sent to before. Press to fill in:</div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {lastReceivers.list.map((x) => (
+                          <button
+                            key={`${x.phone}|${x.destBranchId}`}
+                            type="button"
+                            onClick={() => fillReceiver(x)}
+                            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-left text-xs hover:border-brand dark:border-slate-600 dark:bg-slate-900"
+                          >
+                            <span className="block font-semibold">{x.name}</span>
+                            <span className="block text-slate-500 dark:text-slate-400">
+                              {x.phone} · {x.branchName}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <Field
                     label="Phone"
                     hint={

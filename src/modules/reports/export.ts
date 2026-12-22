@@ -37,7 +37,9 @@ export async function reportToXlsx(r: Report, company: string) {
   ws.addRow([`${company} - ${r.title}`]).font = { bold: true, size: 14 };
   ws.addRow([`${r.branchName}. From ${r.from} to ${r.to}.`]);
   ws.addRow([r.note]).font = { italic: true, color: { argb: "FF64748B" } };
-  ws.addRow([]);
+  // The empty line above the table (the table always starts on line 5), or the warning.
+  if (r.warning) ws.addRow([r.warning]).font = { bold: true, color: { argb: "FFB45309" } };
+  else ws.addRow([]);
   const head = ws.addRow(r.columns.map((c) => c.label));
   head.font = { bold: true, color: { argb: "FFFFFFFF" } };
   head.eachCell((c) => (c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF2563EB" } }));
@@ -133,6 +135,10 @@ export async function reportToPdf(r: Report, company: string) {
   doc.fontSize(10).fillColor("#475569");
   write(`${r.branchName}. From ${r.from} to ${r.to}.`, false);
   write(r.note, false);
+  if (r.warning) {
+    doc.fillColor("#b45309").font("Helvetica-Bold").text(r.warning, 36, doc.y, { width: W });
+    doc.fillColor("#475569");
+  }
   doc.moveDown(0.8);
 
   const n = r.columns.length;

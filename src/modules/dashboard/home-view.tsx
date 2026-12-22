@@ -99,7 +99,13 @@ export default function HomeView() {
                 value={data.role === "worker" ? (c.mine ?? 0) : c.savedToday}
                 label={data.role === "worker" ? "Items I saved today" : "Items saved today"}
               />
-              <Tile tone="amber" icon={Clock} value={c.waitingBatch} label="Waiting for a batch" />
+              <Tile
+                tone="amber"
+                icon={Clock}
+                value={c.waitingBatch}
+                label="Waiting for a batch"
+                href={can("batches.manage") && on("batches") ? "/batches" : "/shipments?status=SAVED"}
+              />
               <Tile
                 tone="purple"
                 icon={PlaneLanding}

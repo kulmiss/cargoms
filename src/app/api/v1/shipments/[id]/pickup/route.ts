@@ -84,6 +84,7 @@ export const POST = route({ perm: "pickup.do", feature: "pickup" }, async ({ req
     branchId: sh.destBranchId,
   });
   if (sh.batchId) await refreshBatch(sh.batchId);
-  void notifyPickedUp(sh.id).catch((e) => console.error("notify picked up", e));
+  // A trip back: the person who sent it back does not need a message.
+  if (!sh.returnOfId) void notifyPickedUp(sh.id).catch((e) => console.error("notify picked up", e));
   return { ok: true, took: due > 0 ? due : 0 };
 });

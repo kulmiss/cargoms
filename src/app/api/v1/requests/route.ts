@@ -98,6 +98,10 @@ export const POST = route({ perm: "requests.ask", feature: "requests" }, async (
     fail(404, "Shipment not found.");
   if (["PICKED_UP", "CANCELLED", "RETURNED"].includes(s!.status))
     fail(400, "This item is picked up, cancelled or returned. You cannot ask about it now.");
+  if (d.type === "RETURN" && s!.returnOfId)
+    fail(400, "This item is already on its trip back to the sender. You cannot return it again.");
+  if (d.type === "RETURN" && s!.decision === "RETURN")
+    fail(400, "The answer was already yes. This item goes back when it arrives.");
   if (await db.ownerRequest.findFirst({ where: { shipmentId: s!.id, type: d.type, status: "WAITING" } }))
     fail(400, "There is already a question waiting for an answer about this.");
   const paid = round2(s!.payments.reduce((t, p) => t + toNum(p.amount), 0));
