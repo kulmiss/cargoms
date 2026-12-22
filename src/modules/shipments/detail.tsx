@@ -169,11 +169,15 @@ export function ShipmentPanel({
                 Change
               </Button>
             )}
-            {due > 0 && can("payments.take") && payHere && !["CANCELLED", "RETURNED"].includes(s.status) && (
-              <Button size="sm" icon={<Wallet className="h-4 w-4" />} onClick={() => setPay(true)}>
-                Take payment
-              </Button>
-            )}
+            {due > 0 &&
+              can("payments.take") &&
+              payHere &&
+              s.decision !== "RETURN" &&
+              !["CANCELLED", "RETURNED"].includes(s.status) && (
+                <Button size="sm" icon={<Wallet className="h-4 w-4" />} onClick={() => setPay(true)}>
+                  Take payment
+                </Button>
+              )}
             {editable && !s.returnOfId && can("shipments.cancel") && (
               <Button variant="danger" size="sm" icon={<XCircle className="h-4 w-4" />} onClick={() => setCancel(true)}>
                 Cancel

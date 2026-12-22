@@ -1,6 +1,6 @@
 // Bugs found in the bug hunt of 22 Dec 2026.
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { BASE, call, login, PHONES, mustSave, readyItem, shipment } from "./helpers";
+import { BASE, call, login, PHONES, mustSave, payType, readyItem, sendToAirport, shipment } from "./helpers";
 import { testDb } from "./db";
 import { fake, startFakeTwilio, stopFakeTwilio } from "./fake-twilio";
 
@@ -138,5 +138,22 @@ describe("Checks from a hidden browser tab", () => {
     await new Promise((r) => setTimeout(r, 4500));
     await call(t, "GET", "/incoming/ids");
     expect((await testDb.session.findUnique({ where }))!.lastSeenAt.getTime()).toBeGreaterThan(old.getTime());
+  });
+});
+
+describe("An item that must go back to the sender", () => {
+  it("takes no payment while it is on the way", async () => {
+    const s = await mustSave(await login(PHONES.boleCounter), { payer: "RECEIVER" });
+    await sendToAirport([s.id]);
+    const d = await login(PHONES.direManager);
+    const rq = await call(d, "POST", "/requests", { type: "RETURN", shipmentId: s.id, reason: "wrong address" });
+    expect(rq.status, JSON.stringify(rq.data)).toBe(200);
+    const yes = await call(await login(PHONES.owner), "POST", `/requests/${rq.data.request.id}`, { answer: "YES" });
+    expect(yes.status, JSON.stringify(yes.data)).toBe(200);
+    expect((await shipment(s.id)).decision).toBe("RETURN");
+    const pay = await call(d, "POST", `/shipments/${s.id}/pay`, { paymentTypeId: (await payType("Cash")).id });
+    expect(pay.status).toBe(400);
+    expect(pay.data.error).toMatch(/must go back/);
+    expect(await testDb.payment.count({ where: { shipmentId: s.id } })).toBe(0);
   });
 });

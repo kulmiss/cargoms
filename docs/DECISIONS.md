@@ -285,3 +285,4 @@ The owner said: "Fix all 10."
 - **"Not picked up" question:** closes by itself when the item is picked up or goes back.
 - **New-items sound:** also checks while the worker looks at another tab. These checks do not count as work, so the auto logout and "Online now" stay the same. After the auto logout there is no sound.
 - **A country that is turned off** does not show on the public pages.
+- **An item that must go back to the sender:** branches cannot take payment for it. Why: after it is returned, nobody can ask for a refund.
