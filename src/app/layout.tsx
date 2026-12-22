@@ -14,8 +14,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#0b1220" };
 
-// Public pages (/track, /t/CODE, /branches, /welcome) always stay light.
-const themeScript = `try{var p=location.pathname;var t=localStorage.getItem('theme');if(!/^\\/(track|t\\/|branches|welcome)/.test(p)&&(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches)))document.documentElement.classList.add('dark')}catch(e){}`;
+// Public pages (/track, /t/CODE, /branches, /welcome, /how-it-works, ...) always stay light.
+const themeScript = `try{var p=location.pathname;var t=localStorage.getItem('theme');if(!/^\\/(track|t\\/|branches|welcome|how-it-works|cannot-send|about|contact)/.test(p)&&(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches)))document.documentElement.classList.add('dark')}catch(e){}`;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const s = await getSettings().catch(() => null);

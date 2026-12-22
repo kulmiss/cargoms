@@ -264,3 +264,11 @@ The owner said: "Do all the recommended."
 - **New-items sound** works on every page, for workers of a branch. It asks the server every 30 seconds with a very small call.
 - **Pick up reminder:** off until the owner sets the days, because each message costs money. One message for each item, only from 8:00 to 20:00 at the pickup branch.
 - **Daily summary on Telegram:** off until the owner turns it on. It is free. It uses the same Telegram as the phone alerts.
+
+## Customer website (22 Dec 2026)
+- The owner picked the "City to city" look: warm yellow, drawings of the cities and people, long Home page. It is only for the public pages. The staff screens do not change.
+- Pages: Home, Track, How it works, Branches, What you can't send, About us, Help and contact. No public prices (Q121).
+- Everything comes from the system: name, logo, slogan and color (Settings > Branding), branches and cities (Places), the list of forbidden items, the most a box can weigh and the days to pick up (Settings > Rules), and the message texts. "Tracking" or "Public branch list" OFF hides those links and buttons.
+- The tracking example on Home has the word "Example". It uses the names of two real branches, not a real customer.
+- "What people say" shows only real customer words from Settings. There are no more example reviews.
+- Seven cities have their own drawing. A new city gets a general drawing, so nothing breaks.

@@ -25,7 +25,7 @@ src/
   app/
     (app)/        Staff screens (each folder is one page, for example shipments/page.tsx)
     (auth)/       Login and "forgot password"
-    (public)/     Pages for customers (tracking, branches, welcome)
+    (public)/     Pages for customers (home, tracking, branches, help). Their look is in site.css, their drawings in drawings.tsx
     print/        Receipts, stickers and batch lists for the printer
     api/v1/       The API. Each folder has a route.ts (GET, POST, PATCH...)
   modules/        The work of each feature (shipments, batches, money-check, loyalty...)

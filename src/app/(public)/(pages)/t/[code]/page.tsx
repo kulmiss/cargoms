@@ -1,91 +1,37 @@
 import { ipFrom } from "@/lib/https";
 import { headers } from "next/headers";
-import {
-  Check,
-  MapPin,
-  Phone,
-  Package,
-  ArrowRight,
-  Navigation,
-  IdCard,
-  SearchX,
-  ShieldQuestion,
-  Warehouse,
-  Layers,
-  Plane,
-  PlaneLanding,
-  Store,
-  PackageCheck,
-  XCircle,
-  Undo2,
-} from "lucide-react";
+import { Navigation, Phone } from "lucide-react";
 import { isOn } from "@/lib/features";
 import { getSettings } from "@/lib/settings";
 import { formatDate } from "@/lib/dates";
 import { publicTrack } from "@/modules/tracking/service";
 import { needsCaptcha, addWrong, clearWrong, newCaptcha, checkCaptcha, mustWait } from "@/modules/tracking/guard";
 import { TrackSearch, TrackingOff } from "../../track/search-bar";
+import { TripPicture } from "../../../drawings";
+import { Steps } from "../../../parts";
 import { mapLink } from "../../../map-link";
 
 export const metadata = { title: "Track your item", robots: { index: false } };
 
-type Look = { title: string; text: string; icon: typeof Check };
-const TONE = {
-  blue: "bg-blue-50 text-blue-900 ring-blue-200",
-  green: "bg-emerald-50 text-emerald-900 ring-emerald-200",
-  violet: "bg-violet-50 text-violet-900 ring-violet-200",
-  red: "bg-red-50 text-red-900 ring-red-200",
-};
-const ICON_BG = { blue: "bg-blue-600", green: "bg-emerald-600", violet: "bg-violet-600", red: "bg-red-600" };
-
-function look(status: string, city: string): Look & { color: keyof typeof TONE } {
+// The words for each step.
+function look(status: string, city: string): { title: string; text: string } {
   switch (status) {
     case "SAVED":
-      return {
-        title: "Saved at the branch",
-        text: "We have your item. It will go on a flight soon.",
-        icon: Warehouse,
-        color: "blue",
-      };
+      return { title: "Saved at the branch", text: "We have your item. It will go on a flight soon." };
     case "IN_BATCH":
-      return {
-        title: "Waiting for the flight",
-        text: "Your item is packed and waits for the flight.",
-        icon: Layers,
-        color: "blue",
-      };
+      return { title: "Waiting for the flight", text: "Your item is packed and waits for the flight." };
     case "AT_AIRPORT":
-      return {
-        title: "At the airport",
-        text: "Your item is with the airline. It is on the way.",
-        icon: Plane,
-        color: "blue",
-      };
+      return { title: "At the airport", text: "Your item is with the airline. It is on the way." };
     case "ARRIVED":
-      return {
-        title: `Arrived in ${city}`,
-        text: "Your item is going to the pickup branch now.",
-        icon: PlaneLanding,
-        color: "blue",
-      };
+      return { title: `Arrived in ${city}`, text: "Your item is going to the pickup branch now." };
     case "READY":
-      return {
-        title: "Ready to pick up",
-        text: "Come to the branch with this code and your ID card.",
-        icon: Store,
-        color: "green",
-      };
+      return { title: "Ready to pick up", text: "Come to the branch with this code and your ID card." };
     case "PICKED_UP":
-      return { title: "Picked up", text: "This item was picked up. Thank you!", icon: PackageCheck, color: "violet" };
+      return { title: "Picked up", text: "This item was picked up. Thank you!" };
     case "CANCELLED":
-      return {
-        title: "Cancelled",
-        text: "This item was cancelled. Please call the branch.",
-        icon: XCircle,
-        color: "red",
-      };
+      return { title: "Cancelled", text: "This item was cancelled. Please call the branch." };
     default:
-      return { title: "Returned", text: "This item was sent back. Please call the branch.", icon: Undo2, color: "red" };
+      return { title: "Returned", text: "This item was sent back. Please call the branch." };
   }
 }
 
@@ -108,51 +54,31 @@ export default async function TrackCode({
   const h = await headers();
   const ip = ipFrom((n) => h.get(n)) || "local";
 
-  if (await mustWait(ip)) {
+  if (await mustWait(ip))
     return (
-      <div>
-        <TrackSearch code={code} />
-        <div className="card mx-auto mt-3 max-w-sm p-6 text-center">
-          <ShieldQuestion className="mx-auto h-10 w-10 text-brand" />
-          <h1 className="mt-3 text-lg font-semibold">Please wait 15 minutes</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Too many wrong tries. This keeps our customers safe. Please try again later.
-          </p>
-        </div>
-      </div>
+      <Note code={code}>
+        <h1>Please wait 15 minutes</h1>
+        <p className="lead">Too many wrong tries. This keeps our customers safe. Please try again later.</p>
+      </Note>
     );
-  }
 
   if (await needsCaptcha(ip)) {
     if (await checkCaptcha(sp.ct, sp.ca, ip)) await clearWrong(ip);
     else {
       const c = newCaptcha();
       return (
-        <div>
-          <TrackSearch code={code} />
-          <div className="card mx-auto mt-3 max-w-sm p-6 text-center">
-            <ShieldQuestion className="mx-auto h-10 w-10 text-brand" />
-            <h1 className="mt-3 text-lg font-semibold">Please answer this first</h1>
-            <p className="mt-1 text-sm text-slate-500">Many wrong codes were typed. This keeps our customers safe.</p>
-            <form className="mt-4 space-y-3" method="get">
-              <div className="text-3xl font-bold">{c.question} = ?</div>
-              <input type="hidden" name="ct" value={c.token} />
-              {sp.b && <input type="hidden" name="b" value={sp.b} />}
-              <input
-                name="ca"
-                inputMode="numeric"
-                required
-                autoFocus
-                aria-label="Your answer"
-                className="input h-12 text-center text-lg"
-              />
-              <button className="h-12 w-full rounded-xl bg-brand font-semibold text-white hover:bg-brand-600">
-                Continue
-              </button>
-              {sp.ca && <p className="text-sm text-red-600">Wrong answer. Try again.</p>}
-            </form>
-          </div>
-        </div>
+        <Note code={code}>
+          <h1>Please answer this first</h1>
+          <p className="lead">Many wrong codes were typed. This keeps our customers safe.</p>
+          <form className="sum" method="get">
+            <label htmlFor="sum-answer">{c.question} = ?</label>
+            <input type="hidden" name="ct" value={c.token} />
+            {sp.b && <input type="hidden" name="b" value={sp.b} />}
+            <input id="sum-answer" name="ca" inputMode="numeric" required autoFocus aria-label="Your answer" />
+            <button className="btn">Continue</button>
+          </form>
+          {sp.ca && <p className="bad">Wrong answer. Try again.</p>}
+        </Note>
       );
     }
   }
@@ -161,19 +87,12 @@ export default async function TrackCode({
   if (!t) {
     await addWrong(ip);
     return (
-      <div>
-        <TrackSearch code={code} />
-        <div className="card mt-3 px-6 py-10 text-center">
-          <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-red-50 text-red-600">
-            <SearchX className="h-7 w-7" />
-          </div>
-          <h1 className="mt-4 text-xl font-semibold">We can not find this code</h1>
-          <p className="mx-auto mt-1 max-w-sm text-slate-500">
-            Please check <span className="font-mono font-semibold text-slate-700">{code}</span> on your receipt. Fix it
-            in the box above and press Track.
-          </p>
-        </div>
-      </div>
+      <Note code={code}>
+        <h1>We can not find this code</h1>
+        <p className="lead">
+          Please check <b>{code}</b> on your receipt. Fix it in the box above and press Track.
+        </p>
+      </Note>
     );
   }
 
@@ -188,138 +107,90 @@ export default async function TrackCode({
   const phone = t.to.phone?.replace(/\s/g, "");
   const mapUrl = mapLink({ lat: t.to.lat, lng: t.to.lng, address: t.to.address, name: t.to.branch, city: t.to.city });
 
-  return (
-    <div className="space-y-3">
-      <TrackSearch code={t.code} />
+  const reached = (key: string) => lastIdx >= t.steps.findIndex((x) => x.key === key);
+  // How far the box is on the drawing, from 0 (first branch) to 1 (pickup branch).
+  const part = reached("READY") ? 1 : reached("ARRIVED") ? 0.78 : reached("AT_AIRPORT") ? 0.34 : 0;
 
-      {/* Status: the most important part, at the top */}
-      <section className={`rounded-2xl p-5 ring-1 ${TONE[L.color]}`}>
-        <div className="flex items-start gap-4">
-          <div className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl text-white ${ICON_BG[L.color]}`}>
-            <L.icon className="h-6 w-6" />
-          </div>
-          <div className="min-w-0">
-            <div className="font-mono text-sm font-semibold tracking-wider opacity-70">{t.code}</div>
-            <h1 className="text-2xl font-bold leading-tight">{L.title}</h1>
-            <p className="mt-1 text-sm opacity-80">
-              {t.backCode ? `Your item goes back to ${t.from.branch}, ${t.from.city}. It has a new code.` : L.text}
+  return (
+    <>
+      <TrackSearch code={t.code} />
+      <section className="band pull">
+        <div className="scr wide">
+          {!done && <TripPicture from={t.from.city} to={t.to.city} part={part} flying={part > 0 && part < 1} />}
+
+          {/* Status: the most important part, at the top */}
+          <div className={done ? "now stop" : "now"}>
+            <div>
+              <h1>{L.title}</h1>
+              <p>
+                {t.backCode ? `Your item goes back to ${t.from.branch}, ${t.from.city}. It has a new code.` : L.text}
+              </p>
+              {t.backCode && (
+                <div className="acts">
+                  <a href={`/t/${t.backCode}`} className="btn">
+                    Track {t.backCode}
+                  </a>
+                </div>
+              )}
+            </div>
+            <p>
+              <b className="id">{t.code}</b>
+              {done && `${t.from.city} to ${t.to.city}, `}
+              {showBox ? `This is box ${boxNo} of ${t.boxes}` : t.boxes === 1 ? "1 box" : `${t.boxes} boxes`}
             </p>
-            {t.backCode && (
-              <a
-                href={`/t/${t.backCode}`}
-                className="mt-3 inline-flex h-11 items-center gap-2 rounded-xl bg-red-600 px-4 font-semibold text-white hover:bg-red-700"
-              >
-                Track {t.backCode}
-                <ArrowRight className="h-4 w-4" />
-              </a>
-            )}
           </div>
-        </div>
-        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-current/10 pt-3 text-sm">
-          <span className="flex items-center gap-1.5 font-medium">
-            {t.from.city}
-            <ArrowRight className="h-4 w-4 opacity-50" />
-            {t.to.city}
-          </span>
-          <span className="flex items-center gap-1.5 opacity-80">
-            <Package className="h-4 w-4" />
-            {t.boxes === 1 ? "1 box" : `${t.boxes} boxes`}
-          </span>
-          {showBox && (
-            <span className="rounded-full bg-white/70 px-2.5 py-0.5 text-xs font-semibold">
-              This is box {boxNo} of {t.boxes}
-            </span>
+
+          {!done && (
+            <div>
+              <Steps
+                steps={t.steps.map((x, i) => ({
+                  label: x.key === "ARRIVED" ? `Arrived in ${t.to.city}` : x.label,
+                  time: fmt(x.at),
+                  state: allDone || i < lastIdx ? "done" : i === lastIdx ? "now" : "next",
+                }))}
+              />
+            </div>
+          )}
+
+          {/* Pickup branch. Not for an item that goes back: its new code shows the right branch. */}
+          {!t.backCode && (
+            <div className="pick">
+              <div>
+                <h2 className="soft">Pickup branch</h2>
+                <h3>{t.to.branch}</h3>
+                <p>{[t.to.address, t.to.city].filter(Boolean).join(", ")}</p>
+                {!done && !allDone && <p className="soft">To pick up, bring this code and your ID card.</p>}
+              </div>
+              <div className="acts">
+                {phone && (
+                  <a href={`tel:${phone}`} className="btn">
+                    <Phone className="ic" aria-hidden />
+                    {t.to.phone}
+                  </a>
+                )}
+                <a href={mapUrl} target="_blank" rel="noopener noreferrer" className="btn line">
+                  <Navigation className="ic" aria-hidden />
+                  Open map
+                </a>
+              </div>
+            </div>
           )}
         </div>
       </section>
+    </>
+  );
+}
 
-      {/* Steps */}
-      {!done && (
-        <section className="card p-5">
-          <h2 className="mb-4 text-sm font-semibold text-slate-500">Steps</h2>
-          <ol>
-            {/* Newest step on top, first step at the bottom */}
-            {t.steps
-              .map((x, i) => ({ x, i }))
-              .reverse()
-              .map(({ x, i }) => {
-                const isDone = allDone || i < lastIdx;
-                const isNow = !allDone && i === lastIdx;
-                const last = i === 0;
-                return (
-                  <li key={x.key} className="relative flex gap-4 pb-5 last:pb-0">
-                    {!last && (
-                      <span
-                        className={`absolute left-[13px] top-7 h-[calc(100%-1.75rem)] w-0.5 ${i <= lastIdx || allDone ? "bg-emerald-500" : "bg-slate-200"}`}
-                      />
-                    )}
-                    <span
-                      className={`relative grid h-7 w-7 shrink-0 place-items-center rounded-full ${isDone ? "bg-emerald-500 text-white" : isNow ? "bg-brand text-white ring-4 ring-brand/20" : "border-2 border-slate-200 bg-white"}`}
-                    >
-                      {isDone ? (
-                        <Check className="h-4 w-4" strokeWidth={3} />
-                      ) : isNow ? (
-                        <span className="h-2.5 w-2.5 rounded-full bg-white" />
-                      ) : null}
-                    </span>
-                    <div className="min-w-0 pt-0.5">
-                      <div
-                        className={`flex flex-wrap items-center gap-2 ${isDone || isNow ? "font-semibold" : "text-slate-400"}`}
-                      >
-                        {x.label}
-                        {isNow && (
-                          <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand dark:bg-slate-800">
-                            Now
-                          </span>
-                        )}
-                      </div>
-                      {x.at && <div className="text-sm text-slate-500">{fmt(x.at)}</div>}
-                    </div>
-                  </li>
-                );
-              })}
-          </ol>
-        </section>
-      )}
-
-      {/* Pickup branch. Not for an item that goes back: its new code shows the right branch. */}
-      {!t.backCode && (
-        <section className="card p-5">
-          <h2 className="text-sm font-semibold text-slate-500">Pickup branch</h2>
-          <div className="mt-1 text-lg font-semibold">{t.to.branch}</div>
-          <div className="flex items-start gap-2 text-sm text-slate-600">
-            <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
-            <span>{[t.to.address, t.to.city].filter(Boolean).join(", ")}</span>
-          </div>
-          <div className="mt-4 grid grid-cols-2 gap-2">
-            {phone ? (
-              <a
-                href={`tel:${phone}`}
-                className="flex h-12 items-center justify-center gap-2 rounded-xl bg-brand font-semibold text-white hover:bg-brand-600"
-              >
-                <Phone className="h-5 w-5" />
-                Call
-              </a>
-            ) : null}
-            <a
-              href={mapUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`flex h-12 items-center justify-center gap-2 rounded-xl border border-slate-200 font-semibold hover:bg-slate-50 ${phone ? "" : "col-span-2"}`}
-            >
-              <Navigation className="h-5 w-5" />
-              Open map
-            </a>
-          </div>
-          {t.to.phone && <div className="mt-2 text-center text-sm text-slate-500">{t.to.phone}</div>}
-          {!done && t.status !== "PICKED_UP" && (
-            <div className="mt-4 flex items-center gap-3 rounded-xl bg-slate-50 p-3 text-sm">
-              <IdCard className="h-5 w-5 shrink-0 text-slate-400" />
-              <span>To pick up, bring this code and your ID card.</span>
-            </div>
-          )}
-        </section>
-      )}
-    </div>
+/** A white box under the code box, for a short text (wrong code, wait, small question). */
+function Note({ code, children }: { code: string; children: React.ReactNode }) {
+  return (
+    <>
+      <TrackSearch code={code} />
+      <section className="band pull">
+        <div className="scr">
+          <div>{children}</div>
+        </div>
+      </section>
+    </>
   );
 }
