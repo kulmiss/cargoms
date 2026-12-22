@@ -49,7 +49,13 @@ export function PhotoList({ value, onChange }: { value: string[]; onChange: (v: 
     <div className="flex flex-wrap gap-2">
       {value.map((u, i) => (
         <div key={u} className="relative">
-          <img src={u} alt={`Damage photo ${i + 1}`} className="h-20 w-20 rounded-lg object-cover" />
+          <img
+            src={u}
+            alt={`Damage photo ${i + 1}`}
+            loading="lazy"
+            decoding="async"
+            className="h-20 w-20 rounded-lg object-cover"
+          />
           <button
             type="button"
             onClick={() => onChange(value.filter((x) => x !== u))}
@@ -207,7 +213,7 @@ export function DamageOnShipment({
             <div className="mt-2 flex flex-wrap gap-2">
               {r.photos.map((u: string, i: number) => (
                 <button key={u} onClick={() => onPhoto(u)} aria-label={`See damage photo ${i + 1}`}>
-                  <img src={u} alt="" className="h-14 w-14 rounded object-cover" />
+                  <img src={u} alt="" loading="lazy" decoding="async" className="h-14 w-14 rounded object-cover" />
                 </button>
               ))}
             </div>
