@@ -161,7 +161,9 @@ export default function RequestsPage() {
                     {r.type === "NOT_PICKED_UP"
                       ? r.decision === "RETURN"
                         ? "Return it"
-                        : "Keep it"
+                        : r.decision === "KEEP"
+                          ? "Keep it"
+                          : "Closed"
                       : r.status === "YES"
                         ? "Yes"
                         : "No"}

@@ -8,6 +8,7 @@ import { loadShipment } from "@/modules/shipments/service";
 import { checkPaymentType, recordPayment } from "@/modules/payments/service";
 import { notifyPickedUp } from "@/modules/messages/notify";
 import { refreshBatch } from "@/modules/batches/service";
+import { closeNotPickedUp } from "@/modules/returns/not-picked-up";
 
 const Schema = z.object({
   idChecked: z.literal(true, { message: "Please check the ID card first." }),
@@ -59,6 +60,7 @@ export const POST = route({ perm: "pickup.do", feature: "pickup" }, async ({ req
       data: { status: "PICKED_UP", pickedUpAt: now, pickedUpBy, paid: true },
     });
     if (!upd.count) fail(409, "This item was just picked up or paid by someone else. Please open it again.");
+    await closeNotPickedUp(tx, { shipmentId: sh.id }, "The item was picked up.");
     if (due > 0)
       await recordPayment(tx, {
         shipmentId: sh.id,

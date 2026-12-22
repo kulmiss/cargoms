@@ -3,7 +3,7 @@
 // It runs on every page (see components/shell.tsx), not only on "Coming to my branch".
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import useSWR from "swr";
-import { fetcher } from "@/lib/client";
+import { backgroundFetcher } from "@/lib/client";
 import { beep } from "@/lib/sound";
 import { useApp } from "@/components/app-context";
 import { useToast } from "@/components/ui";
@@ -66,8 +66,9 @@ export function useNewItems(ids: string[] | undefined, scope: string) {
 export function IncomingWatcher() {
   const { user, can, on } = useApp();
   const active = !!user.branchId && on("incoming") && can("batches.view");
-  const { data } = useSWR<ApiData<typeof IncomingIdsGet>>(active ? "/incoming/ids" : null, fetcher, {
+  const { data } = useSWR<ApiData<typeof IncomingIdsGet>>(active ? "/incoming/ids" : null, backgroundFetcher, {
     refreshInterval: 30_000,
+    refreshWhenHidden: true, // the sound must also come when the worker looks at another tab
   });
   useNewItems(data?.ids, user.branchId ?? "");
   return null;

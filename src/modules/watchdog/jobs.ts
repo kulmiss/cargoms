@@ -183,7 +183,7 @@ export async function watchdogCheck() {
   }
   // Price list changes (money edits)
   const edits = await db.activityLog.findMany({
-    where: { action: { in: ["price.update", "price.copy"] }, at: { gte: recent } },
+    where: { action: { in: ["price.update", "price.copy", "price.change_all"] }, at: { gte: recent } },
     select: { id: true, userName: true, summary: true },
   });
   for (const e of edits) {

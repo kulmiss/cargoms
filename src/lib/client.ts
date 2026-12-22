@@ -12,11 +12,11 @@ export class ClientError extends Error {
 
 export async function api<T = unknown>(
   path: string,
-  opts: { method?: string; body?: unknown; form?: FormData } = {},
+  opts: { method?: string; body?: unknown; form?: FormData; headers?: Record<string, string> } = {},
 ): Promise<T> {
   const res = await fetch(path.startsWith("/api") ? path : `/api/v1${path}`, {
     method: opts.method ?? (opts.body || opts.form ? "POST" : "GET"),
-    headers: opts.body !== undefined ? { "Content-Type": "application/json" } : undefined,
+    headers: { ...(opts.body !== undefined ? { "Content-Type": "application/json" } : {}), ...opts.headers },
     body: opts.form ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
     credentials: "same-origin",
   });
@@ -40,6 +40,13 @@ export function errorStatus(e: unknown): number | undefined {
 }
 
 export const fetcher = <T>(url: string) => api<T>(url);
+
+/**
+ * For a check that also runs while the worker looks at another tab. Then it says "x-background", so the server does
+ * not count it as work: the auto logout and "Online now" stay right (see getUserByToken).
+ */
+export const backgroundFetcher = <T>(url: string) =>
+  api<T>(url, document.hidden ? { headers: { "x-background": "1" } } : {});
 
 export async function upload(file: File, folder: "proof" | "items" | "branding" | "damage") {
   const small = await shrinkImage(file);

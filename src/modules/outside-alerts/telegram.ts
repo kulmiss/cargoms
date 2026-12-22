@@ -8,8 +8,8 @@ export function telegramReady() {
   return !!(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID);
 }
 
-/** Sends one text to every chat. Never throws. */
-export async function sendTelegram(text: string): Promise<{ ok: boolean; error?: string }> {
+/** Sends one text to every chat. Never throws. `sent` = how many chats got it. */
+export async function sendTelegram(text: string): Promise<{ ok: boolean; sent: number; error?: string }> {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const chats = (process.env.TELEGRAM_CHAT_ID ?? "")
     .split(",")
@@ -18,6 +18,7 @@ export async function sendTelegram(text: string): Promise<{ ok: boolean; error?:
   if (!token || !chats.length)
     return {
       ok: false,
+      sent: 0,
       error: "Telegram is not set up. Add TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID to the .env file.",
     };
   const base = (process.env.TELEGRAM_API_URL || "https://api.telegram.org").replace(/\/$/, "");
@@ -41,5 +42,6 @@ export async function sendTelegram(text: string): Promise<{ ok: boolean; error?:
     }
   }
   if (errors.length) console.error("Telegram alert failed:", errors.join("; "));
-  return errors.length ? { ok: false, error: errors.join("; ") } : { ok: true };
+  const sent = chats.length - errors.length;
+  return errors.length ? { ok: false, sent, error: errors.join("; ") } : { ok: true, sent };
 }

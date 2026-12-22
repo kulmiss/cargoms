@@ -3,10 +3,13 @@ import { getSettings } from "@/lib/settings";
 import { isOn } from "@/lib/features";
 import { addAlert } from "@/lib/alerts";
 import { logActivity } from "@/lib/activity";
+import { closeNotPickedUp } from "@/modules/returns/not-picked-up";
 
 /** Find items waiting too long at the pickup branch. The owner decides: return or keep. */
 export async function markNotPickedUp() {
   if (!(await isOn("not_picked_up"))) return 0;
+  // Questions about items that already left the branch need no answer any more.
+  await closeNotPickedUp(db, { shipment: { status: { not: "READY" } } }, "The item is not at the branch any more.");
   const s = await getSettings();
   const limit = new Date(Date.now() - s.notPickedUpDays * 864e5);
   const late = await db.shipment.findMany({
@@ -19,7 +22,7 @@ export async function markNotPickedUp() {
     // Take the item first: if the job runs twice at the same moment (two servers, or the cron link too),
     // only one run asks the owner about it.
     const took = await db.shipment.updateMany({
-      where: { id: sh.id, notPickedUpAt: null },
+      where: { id: sh.id, status: "READY", notPickedUpAt: null },
       data: { notPickedUpAt: new Date() },
     });
     if (!took.count) continue;

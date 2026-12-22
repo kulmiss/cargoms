@@ -10,7 +10,8 @@
 # After each good backup, the copies are also sent to (both optional, set in .env):
 # - a folder (COPY_TO_FOLDER, mounted at /backup-copy): a USB disk, or a OneDrive / Google Drive folder
 # - cloud storage (COPY_BUCKET, with rclone): Cloudflare R2, Amazon S3, ...
-# Copies there are kept COPY_KEEP_DAYS days (default 30). Old ones are removed only after a good new copy.
+# Copies there are kept COPY_KEEP_DAYS days (default 30). Old ones are removed only on a day when the backup itself
+# worked and was sent. So if backups stop working for a long time, the last good copies stay there.
 # The result is written to last-backup.json too ("copy"), so the app warns the owner if it stops working.
 DB_HOST="${DB_HOST:-db}"
 BACKUP_DIR="${BACKUP_DIR:-/backups}"
@@ -38,7 +39,7 @@ copy_away() {
           rm -f "$COPY_DIR/$N.part"; C_OK=0; echo "SECOND COPY FAILED (folder): $N" >&2
         fi
       done
-      [ "$C_OK" = 1 ] && find "$COPY_DIR" -maxdepth 1 \( -name "*.dump" -o -name "photos-*.tar.gz" \) -mtime +"$COPY_KEEP_DAYS" -exec rm -f {} \;
+      [ "$C_OK" = 1 ] && [ "$OK" = 1 ] && find "$COPY_DIR" -maxdepth 1 \( -name "*.dump" -o -name "photos-*.tar.gz" \) -mtime +"$COPY_KEEP_DAYS" -exec rm -f {} \;
     else
       C_OK=0; echo "SECOND COPY FAILED: the folder $COPY_TO_FOLDER cannot be used (is the disk there?)" >&2
     fi
@@ -48,7 +49,7 @@ copy_away() {
     if rclone copy "$BACKUP_DIR" "cloud:$COPY_BUCKET/cargoms-backups" --include "*.dump" --include "photos-*.tar.gz" \
       --retries 5 --low-level-retries 20 --stats 0 >&2; then
       echo "Second copy (cloud): done" >&2
-      rclone delete "cloud:$COPY_BUCKET/cargoms-backups" --min-age "${COPY_KEEP_DAYS}d" >&2 || true
+      [ "$OK" = 1 ] && rclone delete "cloud:$COPY_BUCKET/cargoms-backups" --min-age "${COPY_KEEP_DAYS}d" >&2
     else
       C_OK=0; echo "SECOND COPY FAILED (cloud): please check the BACKUP_S3_ values in .env" >&2
     fi
@@ -95,7 +96,8 @@ backup_once() {
   fi
   # The second copy also sends the good files of earlier days, if they were not sent yet.
   COPY=$(copy_away)
-  [ "$COPY" = ok ] && COPY_GOOD="$NOW"
+  # Only a new backup that was sent counts as a good second copy (sending the old files again does not).
+  [ "$COPY" = ok ] && [ "$OK" = 1 ] && COPY_GOOD="$NOW"
   [ "$OK" = 1 ] && OKJ=true || OKJ=false
   echo "{\"ok\":$OKJ,\"at\":\"$NOW\",\"lastGoodAt\":\"${LAST_GOOD}\",\"files\":\"$(echo $FILES)\",\"copy\":\"$COPY\",\"copyGoodAt\":\"${COPY_GOOD}\"}" > "$BACKUP_DIR/last-backup.json"
 }

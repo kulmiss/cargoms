@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import useSWR from "swr";
 import { PlaneLanding, Volume2, VolumeX, ScanLine } from "lucide-react";
-import { fetcher } from "@/lib/client";
+import { backgroundFetcher, fetcher } from "@/lib/client";
 import { beep } from "@/lib/sound";
 import { useApp } from "@/components/app-context";
 import { BATCH_STATUS } from "@/lib/status";
@@ -23,8 +23,9 @@ export default function IncomingPage() {
   const { data: br } = useSWR<ApiData<typeof BranchesGet>>(user.allBranches ? "/branches" : null, fetcher);
   const { data } = useSWR<ApiData<typeof IncomingGet>>(
     branchId || !user.allBranches ? `/incoming?branchId=${branchId}` : null,
-    fetcher,
-    { refreshInterval: 20_000 },
+    backgroundFetcher,
+    // With no branch of my own, the sound comes from here, so it must also check while the tab is hidden.
+    { refreshInterval: 20_000, refreshWhenHidden: !user.branchId },
   );
   const [sound, setSound] = useIncomingSound();
   const [openId, setOpenId] = useState<string | null>(null);

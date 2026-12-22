@@ -272,3 +272,16 @@ The owner said: "Do all the recommended."
 - The tracking example on Home has the word "Example". It uses the names of two real branches, not a real customer.
 - "What people say" shows only real customer words from Settings. There are no more example reviews.
 - Seven cities have their own drawing. A new city gets a general drawing, so nothing breaks.
+
+## Bug hunt fixes (22 Dec 2026)
+
+The owner said: "Fix all 10."
+
+- **Second backup copy:** old copies there are removed only on a day when the backup itself worked. If backups stop, the last good copies stay.
+- **Cancel a paid item while "Refunds and returns" is off:** the refund question is still made and waits. The alert says to turn the feature on to answer. Why: the money must not be forgotten.
+- **Numbers with a comma:** "1,000" is 1000 and "12,5" is 12.5, in every box for money or weight. A number that is not clear is not saved. Before, it was saved as 0 or empty.
+- **Change all prices:** also makes a Watchdog alert. Rounding never turns the change around: if a lower price would be rounded up, the price stays the same.
+- **Daily summary:** if nobody got it (Telegram down), the next run tries again. If one of several people got it, it is not sent again.
+- **"Not picked up" question:** closes by itself when the item is picked up or goes back.
+- **New-items sound:** also checks while the worker looks at another tab. These checks do not count as work, so the auto logout and "Online now" stay the same. After the auto logout there is no sound.
+- **A country that is turned off** does not show on the public pages.

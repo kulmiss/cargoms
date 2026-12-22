@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { api, fetcher, upload, errorStatus, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
-import { boxPrice, formatMoney, round2 } from "@/lib/money";
+import { BAD_NUMBER, typedNumber, boxPrice, formatMoney, round2 } from "@/lib/money";
 import { forbiddenHits } from "@/lib/rules";
 import {
   Alert,
@@ -199,10 +199,12 @@ export default function NewShipmentForm() {
   const lines = boxes.map((b) => {
     const cat = cats[b.categoryId];
     const amount = rp?.prices?.[b.categoryId]?.[currency] ?? null;
-    const w = b.weightKg ? round2(Number(b.weightKg)) : null; // same 2 decimals as the server
+    const typed = typedNumber(b.weightKg);
+    const w = typed ? round2(typed) : null; // same 2 decimals as the server
     const price = cat ? boxPrice({ categoryId: b.categoryId, mode: cat.mode, amount, weightKg: w }) : null;
     let problem: string | null = null;
-    if (cat && amount == null && rp) problem = `No price for "${cat.name}" on this route in ${currency}.`;
+    if (Number.isNaN(typed) || Number.isNaN(typedNumber(b.declaredValue))) problem = BAD_NUMBER;
+    else if (cat && amount == null && rp) problem = `No price for "${cat.name}" on this route in ${currency}.`;
     else if (cat?.mode === "KG" && !w) problem = "Type the weight (price is per kg).";
     return { price, problem, cat };
   });
@@ -210,11 +212,11 @@ export default function NewShipmentForm() {
   // Same rule as the server: the loyalty % comes off the whole price first, then the manager's discount.
   const loyNow = loy && loy.phone === sender.phone ? loy : null;
   const loyOff = loyNow?.ready && !loyRemove ? loyaltyDiscount(subtotal, loyNow.percent) : 0;
-  const disc = Math.min(Number(discount) || 0, round2(subtotal - loyOff));
+  const disc = Math.min(typedNumber(discount) || 0, round2(subtotal - loyOff));
   const total = round2(subtotal - loyOff - disc);
   const warnings: string[] = [];
   boxes.forEach((b, i) => {
-    if (fd && b.weightKg && Number(b.weightKg) > fd.maxWeightKg)
+    if (fd && (typedNumber(b.weightKg) ?? 0) > fd.maxWeightKg)
       warnings.push(`Box ${i + 1} is over the max weight (${fd.maxWeightKg} kg).`);
     const hits = fd ? forbiddenHits(b.description, fd.forbiddenItems) : [];
     if (hits.length) warnings.push(`Box ${i + 1} may be a forbidden item: ${hits.join(", ")}.`);
@@ -295,6 +297,10 @@ export default function NewShipmentForm() {
   const saving = useRef(false);
   const save = useCallback(async () => {
     if (busy || saving.current) return;
+    // A number we cannot read must never be saved as 0 or empty.
+    const bad = boxes.findIndex((b) => [b.weightKg, b.declaredValue].some((v) => Number.isNaN(typedNumber(v))));
+    if (bad >= 0) return setError(`Box ${bad + 1}, weight or value: ${BAD_NUMBER}`);
+    if (Number.isNaN(typedNumber(discount))) return setError(`Discount: ${BAD_NUMBER}`);
     saving.current = true;
     setBusy(true);
     setError(null);
@@ -320,8 +326,8 @@ export default function NewShipmentForm() {
           boxes: boxes.map((b) => ({
             categoryId: b.categoryId,
             description: b.description,
-            declaredValue: Number(b.declaredValue) || 0,
-            weightKg: b.weightKg ? Number(b.weightKg) : null,
+            declaredValue: typedNumber(b.declaredValue) ?? 0,
+            weightKg: typedNumber(b.weightKg) || null,
             photoUrl: b.photoUrl,
           })),
           payer,
@@ -362,6 +368,7 @@ export default function NewShipmentForm() {
     payer,
     currency,
     disc,
+    discount,
     discountReason,
     note,
     packs,
@@ -817,7 +824,7 @@ export default function NewShipmentForm() {
                       <Input
                         value={discountReason}
                         onChange={(e) => setDiscountReason(e.target.value)}
-                        disabled={!Number(discount)}
+                        disabled={!typedNumber(discount)}
                         placeholder="Why?"
                       />
                     </Field>

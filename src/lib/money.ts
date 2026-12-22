@@ -6,6 +6,19 @@ export function toNum(v: unknown): number {
   return Number(String(v));
 }
 
+/**
+ * Reads a number a person typed. "1,000" and "1,000.50" are thousands, "12,5" is 12.5.
+ * Empty = null. Not a clear number = NaN (then show BAD_NUMBER, never save it as 0 or empty).
+ */
+export function typedNumber(v: unknown): number | null {
+  const s = String(v ?? "").replace(/\s/g, "");
+  if (!s) return null;
+  if (/^-?[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/.test(s)) return Number(s.replace(/,/g, ""));
+  if (/^-?\d*[.,]?\d+$|^-?\d+[.,]$/.test(s)) return Number(s.replace(",", "."));
+  return NaN;
+}
+export const BAD_NUMBER = "Please type a clear number, like 1000 or 12.5.";
+
 /** Round to 2 decimals, half up. The tiny extra fixes float errors (83.325 is really 83.32499999...). */
 export function round2(n: number) {
   return Math.round((n + Math.sign(n) * 1e-9) * 100) / 100;

@@ -20,7 +20,11 @@ export const GET = route({ perm: "shipments.create" }, async ({ req, user }) => 
         (await db.branch.findUnique({ where: { id: branchId }, include: { city: { include: { country: true } } } }))
           ?.city.country,
       ].filter(Boolean)
-    : await db.country.findMany();
+    : // My own country first. The database gives no fixed order: after a country was changed, "09..." was read
+      // with the rules of another country and the customer was not found.
+      (await db.country.findMany({ orderBy: { name: "asc" } })).sort(
+        (a, b) => Number(b.id === user.countryId) - Number(a.id === user.countryId),
+      );
   for (const c of countries) {
     const p = normalizePhone(phone, c!);
     if (p) {

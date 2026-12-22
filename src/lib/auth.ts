@@ -85,7 +85,9 @@ export async function getUserByToken(token: string): Promise<CurrentUser | null>
     await db.session.delete({ where: { id: s.id } }).catch(() => {});
     return null;
   }
-  if (Date.now() - s.lastSeenAt.getTime() > 30_000) {
+  // A check from a hidden browser tab is not the worker doing something (see backgroundFetcher).
+  const background = (await headers()).get("x-background") === "1";
+  if (!background && Date.now() - s.lastSeenAt.getTime() > 30_000) {
     await db.session.update({ where: { id: s.id }, data: { lastSeenAt: new Date() } }).catch(() => {});
   }
   const u = s.user;

@@ -65,7 +65,7 @@ export default function BatchesPage() {
             {w.waiting.map((x) => (
               <div
                 key={`${x.branchId}>${x.toCityId}`}
-                className="flex items-center gap-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700"
+                className="flex min-w-0 items-center gap-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700"
               >
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-semibold">

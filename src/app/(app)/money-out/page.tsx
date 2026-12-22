@@ -5,7 +5,7 @@ import { Banknote, Image as ImageIcon, Plus } from "lucide-react";
 import { api, fetcher, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { dayKey } from "@/lib/dates";
-import { formatMoney } from "@/lib/money";
+import { BAD_NUMBER, typedNumber, formatMoney } from "@/lib/money";
 import {
   Alert,
   Badge,
@@ -259,7 +259,8 @@ function AddMoneyOut({
       t.active && (!t.countryId || t.countryId === branch?.city.countryId) && (kind === "COST" || t.kind === "CASH"),
   );
   const type = types.find((t) => t.id === typeId) ?? types.find((t) => t.kind === "CASH") ?? types[0];
-  const ok = !!branch && !!type && Number(amount) > 0 && (kind === "BANK" || what.trim().length >= 2);
+  const typed = typedNumber(amount);
+  const ok = !!branch && !!type && (typed ?? 0) > 0 && (kind === "BANK" || what.trim().length >= 2);
 
   const save = async () => {
     setBusy(true);
@@ -269,7 +270,7 @@ function AddMoneyOut({
           branchId,
           kind,
           what,
-          amount: Number(amount),
+          amount: typed,
           currency: cur,
           paymentTypeId: type?.id ?? "",
           note,
@@ -347,7 +348,7 @@ function AddMoneyOut({
           />
         </Field>
         <div className="grid grid-cols-[1fr_110px] gap-2">
-          <Field label="Amount">
+          <Field label="Amount" error={Number.isNaN(typed) ? BAD_NUMBER : null}>
             <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
           </Field>
           <Field label="Money type">
