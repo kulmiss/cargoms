@@ -15,7 +15,6 @@ import {
 } from "./helpers";
 import { testDb } from "./db";
 import { fake, startFakeTwilio, stopFakeTwilio } from "./fake-twilio";
-import { isDaytime, sendReminders } from "@/modules/reminders";
 
 beforeAll(async () => {
   fake.mode = "ok";
@@ -67,9 +66,10 @@ describe("Money out", () => {
   it("two clicks on Save make one line", async () => {
     const m = await login(PHONES.direManager);
     const formKey = key();
-    const all = await Promise.all([1, 2, 3].map(() => cost(m, { formKey, what: "Two clicks" })));
+    const what = `Two clicks ${formKey}`;
+    const all = await Promise.all([1, 2, 3].map(() => cost(m, { formKey, what })));
     expect(new Set(all.map((r) => r.data.id)).size).toBe(1);
-    expect(await testDb.moneyOut.count({ where: { what: "Two clicks" } })).toBe(1);
+    expect(await testDb.moneyOut.count({ where: { what } })).toBe(1);
   });
 
   it("a wrong line is removed with a reason: it stays in the list but is not counted", async () => {
@@ -155,6 +155,10 @@ describe("Pick up reminder", () => {
     await cron();
     expect(await count(s.id)).toBe(0);
 
+    // This part runs the job here, not in the test app, so it needs the address of the test database.
+    process.env.DATABASE_URL ??=
+      process.env.TEST_DATABASE_URL ?? "postgresql://postgres:postgres@localhost:5432/cargoms_test";
+    const { isDaytime, sendReminders } = await import("@/modules/reminders");
     // The rule itself, at 10:00 and at 23:00 in Ethiopia (run here, so the hour of the test does not matter).
     const day = new Date();
     day.setUTCHours(7, 0, 0, 0); // 10:00 in Ethiopia
