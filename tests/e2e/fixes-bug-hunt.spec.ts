@@ -36,13 +36,15 @@ test("new items are checked while the worker looks at another tab", async ({ bro
     Object.defineProperty(document, "hidden", { get: () => true });
     Object.defineProperty(document, "visibilityState", { get: () => "hidden" });
   });
-  await page.goto("/");
-  const r = await page.waitForRequest((x) => x.url().includes("/incoming/ids") && x.headers()["x-background"] === "1", {
-    timeout: 45_000,
+  // Count from before the page opens: the first check can be sent while the page still loads.
+  const checks: string[] = [];
+  page.on("request", (x) => {
+    if (x.url().includes("/incoming/ids")) checks.push(x.headers()["x-background"] ?? "");
   });
-  expect(r).toBeTruthy();
-  // and again 30 seconds later
-  await page.waitForRequest((x) => x.url().includes("/incoming/ids"), { timeout: 45_000 });
+  await page.goto("/");
+  // One check at once, and the next one 30 seconds later.
+  await expect.poll(() => checks.length, { timeout: 45_000 }).toBeGreaterThanOrEqual(2);
+  expect(new Set(checks)).toEqual(new Set(["1"]));
 });
 
 test("Batches and Prices fit on a small phone", async ({ browser }) => {
