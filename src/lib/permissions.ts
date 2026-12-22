@@ -26,6 +26,13 @@ export const PERMISSION_GROUPS: PermGroup[] = [
     ],
   },
   {
+    group: "Money out",
+    perms: [
+      { key: "moneyout.view", label: "See costs and money taken to the bank" },
+      { key: "moneyout.add", label: "Write down costs and money taken to the bank" },
+    ],
+  },
+  {
     group: "Flights and scanning",
     perms: [
       { key: "batches.view", label: "See flight batches" },
@@ -117,6 +124,8 @@ const MANAGER = [
   "batches.manage",
   "moneycheck.do",
   "moneycheck.view",
+  "moneyout.view",
+  "moneyout.add",
   "requests.ask",
   "users.view",
   "users.unlock",
@@ -189,6 +198,7 @@ export const NEEDS: Record<string, string[]> = {
   "customers.edit": ["customers.view"],
   "requests.ask": ["shipments.view"],
   "damage.report": ["shipments.view"],
+  "moneyout.add": ["moneyout.view"],
   "messages.resend": ["shipments.view"],
   "reports.export": ["reports.view"],
   "users.manage": ["users.view"],

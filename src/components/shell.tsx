@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { AppProvider, useApp, type AppData } from "./app-context";
 import { NAV } from "./nav";
+import { IncomingWatcher } from "@/modules/incoming/new-items";
 import { api, fetcher, errorText } from "@/lib/client";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as AlertsGet } from "@/app/api/v1/alerts/route";
@@ -34,6 +35,7 @@ export function AppShell({ value, children }: { value: AppData; children: ReactN
   return (
     <AppProvider value={value}>
       <ToastProvider>
+        <IncomingWatcher />
         <Frame>{children}</Frame>
       </ToastProvider>
     </AppProvider>

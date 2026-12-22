@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Prisma } from "@prisma/client";
 import { route, body, fail } from "@/lib/api";
 import { SHIPMENT_STATUS } from "@/lib/status";
 import { db } from "@/lib/db";
@@ -13,6 +14,7 @@ import {
   atAirportIfAllOut,
   loadBatch,
 } from "@/modules/batches/service";
+import { returnTripOf } from "@/modules/returns/service";
 
 const Schema = z.object({ text: z.string().min(1), step: z.enum(["AIRPORT_OUT", "AIRPORT_IN", "BRANCH_IN", "CHECK"]) });
 
@@ -21,6 +23,12 @@ const STEP_TEXT: Record<string, string> = {
   AIRPORT_IN: "Collected at airport",
   BRANCH_IN: "In at branch",
 };
+const scanInclude = {
+  boxes: { orderBy: { number: "asc" } },
+  destBranch: { select: { name: true } },
+  originBranch: { select: { name: true } },
+  batch: { select: { id: true, code: true, status: true, driverOutId: true, driverInId: true } },
+} satisfies Prisma.ShipmentInclude;
 const statusText = (st: string) => SHIPMENT_STATUS[st]?.label ?? st;
 
 // One scan of a QR sticker (phone camera or USB scanner).
@@ -30,15 +38,10 @@ export const POST = route({ perm: ["scan.do", "trips.drive"], feature: "scan" },
   const p = parseScan(text);
   if (!p)
     fail(400, "We cannot read this code. Please scan the QR sticker on a box, or type the box code, like ADD-48213-1.");
-  const s = await db.shipment.findUnique({
-    where: { code: p!.code },
-    include: {
-      boxes: { orderBy: { number: "asc" } },
-      destBranch: { select: { name: true } },
-      originBranch: { select: { name: true } },
-      batch: { select: { id: true, code: true, status: true, driverOutId: true, driverInId: true } },
-    },
-  });
+  let s = await db.shipment.findUnique({ where: { code: p!.code }, include: scanInclude });
+  // A returned item: the old sticker now means its trip back.
+  if (s?.status === "RETURNED")
+    s = (await db.shipment.findUnique({ where: { returnOfId: s.id }, include: scanInclude })) ?? s;
   if (!s) fail(404, `${p!.code}: no item has this code. Check the code and try again.`);
   const sh = s!;
   const info = {
@@ -64,6 +67,9 @@ export const POST = route({ perm: ["scan.do", "trips.drive"], feature: "scan" },
     };
   }
   if (sh.status === "CANCELLED") fail(400, `STOP: ${sh.code} is cancelled. Do not send it. Put it to the side.`);
+  // Returned before it left the sending branch: there is no trip back, the sender takes it there.
+  if (sh.status === "RETURNED")
+    fail(400, `STOP: ${sh.code} is returned. Do not send it. Give it back to the sender at ${sh.originBranch.name}.`);
   if (sh.status === "PICKED_UP") fail(400, `${sh.code} was already picked up by the receiver.`);
   const boxNo = p!.box ?? (sh.boxes.length === 1 ? 1 : null);
   if (boxNo == null)
@@ -133,6 +139,7 @@ export const POST = route({ perm: ["scan.do", "trips.drive"], feature: "scan" },
     }
   }
   let ready = false;
+  let back: { code: string } | null = null; // the trip back that started with this scan
   if (!already) {
     await db.scan.create({
       data: { shipmentId: sh.id, boxNumber: boxNo, step, branchId, userId: user.id, userName: user.name },
@@ -145,7 +152,10 @@ export const POST = route({ perm: ["scan.do", "trips.drive"], feature: "scan" },
       summary: `Scanned ${sh.code} box ${boxNo}: ${STEP_TEXT[step]}`,
       branchId,
     });
-    if (step === "BRANCH_IN") ready = await checkReady(sh.id, user);
+    if (step === "BRANCH_IN") {
+      ready = await checkReady(sh.id, user);
+      if (!ready) back = await returnTripOf(sh.id);
+    }
     if (sh.batchId) await refreshBatch(sh.batchId);
   }
   // Last box given to the airline: the whole batch is "At airport" by itself.
@@ -170,13 +180,16 @@ export const POST = route({ perm: ["scan.do", "trips.drive"], feature: "scan" },
     ? `You scanned this box before. Nothing changed. ${boxText}`
     : ready
       ? `${message} ${boxText} All boxes of ${sh.code} are here. It is READY. The receiver gets a message.`
-      : batchAtAirport
-        ? `${message} ${boxText} All boxes of batch ${sh.batch?.code} are now with the airline.`
-        : `${message} ${boxText}`;
+      : back
+        ? `STOP: ${sh.code} must go back to ${sh.originBranch.name}. Do not give it out. Put it in a flight batch. Its new code is ${back.code}. The old sticker still works.`
+        : batchAtAirport
+          ? `${message} ${boxText} All boxes of batch ${sh.batch?.code} are now with the airline.`
+          : `${message} ${boxText}`;
   return {
     ok: true,
     already,
     ready,
+    goesBack: back?.code ?? null,
     message: reply,
     batchAtAirport,
     info,

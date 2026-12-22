@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import useSWR from "swr";
-import { ArrowRight, Copy, Plus, ArrowLeftRight } from "lucide-react";
+import useSWR, { useSWRConfig } from "swr";
+import { ArrowRight, Copy, Percent, Plus, ArrowLeftRight } from "lucide-react";
 import { api, fetcher, errorText } from "@/lib/client";
 import {
   Alert,
@@ -22,6 +22,9 @@ import type { GET as CategoriesGet } from "@/app/api/v1/categories/route";
 import type { GET as CitiesGet } from "@/app/api/v1/cities/route";
 import type { GET as PricesGet } from "@/app/api/v1/prices/route";
 import type { POST as PricesCopyPost } from "@/app/api/v1/prices/copy/route";
+import type { POST as ChangeAllPost } from "@/app/api/v1/prices/change-all/route";
+import { ROUND_STEPS } from "@/lib/price-change";
+import { formatMoney } from "@/lib/money";
 import type { PUT as PricesPut } from "@/app/api/v1/prices/route";
 
 /** Without from and to, the answer is the list of routes. With them, it is the prices of one route. */
@@ -32,6 +35,7 @@ type Category = ApiData<typeof CategoriesGet>["categories"][number];
 const MODE_LABEL: Record<string, string> = { ITEM: "Per box", KG: "Per kg", FIXED: "Fixed price" };
 
 export default function PricesPage() {
+  const { mutate: mutateAll } = useSWRConfig();
   const { data: cityData } = useSWR<ApiData<typeof CitiesGet>>("/cities", fetcher);
   const { data: catData, mutate: mutateCats } = useSWR<ApiData<typeof CategoriesGet>>("/categories", fetcher);
   const { data: overview, mutate: mutateOverview } = useSWR<Extract<Prices, { routes: unknown }>>("/prices", fetcher);
@@ -40,6 +44,8 @@ export default function PricesPage() {
   const [to, setTo] = useState("");
   const [catOpen, setCatOpen] = useState(false);
   const [copyOpen, setCopyOpen] = useState(false);
+  const [allOpen, setAllOpen] = useState(false);
+  const [version, setVersion] = useState(0); // +1 after "change all": the price table loads again
   useEffect(() => {
     if (cities.length >= 2 && !from) {
       setFrom(cities[0].id);
@@ -57,6 +63,9 @@ export default function PricesPage() {
         sub="Only the owner and super admin can change prices. Prices can be different for each route."
         actions={
           <>
+            <Button icon={<Percent className="h-4 w-4" />} onClick={() => setAllOpen(true)} disabled={!has.size}>
+              Change all prices
+            </Button>
             <Button variant="secondary" icon={<Plus className="h-4 w-4" />} onClick={() => setCatOpen(true)}>
               Categories
             </Button>
@@ -113,7 +122,7 @@ export default function PricesPage() {
               </Alert>
             ) : catData && fromCity && toCity ? (
               <PriceTable
-                key={`${from}>${to}`}
+                key={`${from}>${to}#${version}`}
                 from={fromCity}
                 to={toCity}
                 categories={catData.categories}
@@ -154,6 +163,19 @@ export default function PricesPage() {
       )}
       {catOpen && (
         <Categories categories={catData?.categories ?? []} onClose={() => setCatOpen(false)} onChanged={mutateCats} />
+      )}
+      {allOpen && (
+        <ChangeAll
+          categories={catData?.categories ?? []}
+          currencies={[...new Set(cities.flatMap((c) => c.country.currencies))].sort()}
+          onClose={() => setAllOpen(false)}
+          onDone={() => {
+            setAllOpen(false);
+            // Every route changed: forget all saved price answers, then load again.
+            void mutateAll((k) => typeof k === "string" && k.startsWith("/prices"), undefined, { revalidate: true });
+            setVersion((v) => v + 1);
+          }}
+        />
       )}
       {copyOpen && (
         <CopyRoute
@@ -413,6 +435,168 @@ function CopyRoute({
           </Select>
         </div>
         <Checkbox label={`Also copy to the way back (${n(to)} → ${n(from)})`} checked={back} onChange={setBack} />
+      </div>
+    </Modal>
+  );
+}
+
+/** Raise or lower many prices at once. First shows what will change, then saves. */
+function ChangeAll({
+  categories,
+  currencies,
+  onClose,
+  onDone,
+}: {
+  categories: Category[];
+  currencies: string[];
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [up, setUp] = useState(true);
+  const [percent, setPercent] = useState("");
+  const [categoryId, setCategoryId] = useState("");
+  const [currency, setCurrency] = useState("");
+  const [roundTo, setRoundTo] = useState(0.01);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  type Check = Extract<ApiData<typeof ChangeAllPost>, { stamp: string }>;
+  const [check, setCheck] = useState<{ for: string; r: Check } | null>(null);
+  const toast = useToast();
+  const n = Number(percent);
+  const body = {
+    percent: up ? n : -n,
+    roundTo,
+    categoryId: categoryId || null,
+    currency: currency || null,
+  };
+  const key = JSON.stringify(body);
+  const ok = percent.trim() !== "" && n > 0;
+  // Show the new prices a moment after the typing stops. An old answer never replaces a newer one.
+  useEffect(() => {
+    setError(null);
+    if (!ok) return;
+    let live = true;
+    const t = setTimeout(async () => {
+      try {
+        const r = await api<ApiData<typeof ChangeAllPost>>("/prices/change-all", { body: JSON.parse(key) });
+        if (live && "stamp" in r) setCheck({ for: key, r: r as Check });
+      } catch (e) {
+        if (live) setError(errorText(e));
+      }
+    }, 350);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [key, ok]);
+  const now = ok && check?.for === key ? check.r : null;
+  const save = async () => {
+    if (!now) return;
+    setBusy(true);
+    try {
+      const r = await api<ApiData<typeof ChangeAllPost>>("/prices/change-all", { body: { ...body, stamp: now.stamp } });
+      toast.ok(`${r.count} price(s) changed.`);
+      onDone();
+    } catch (e) {
+      setCheck(null);
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Change all prices"
+      wide
+      footer={
+        <Button loading={busy} disabled={!now || !now.count} onClick={save}>
+          {now ? `Change ${now.count} price(s)` : "Change prices"}
+        </Button>
+      }
+    >
+      <div className="space-y-3">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Up or down?">
+            <Select value={up ? "up" : "down"} onChange={(e) => setUp(e.target.value === "up")}>
+              <option value="up">Raise prices (more money)</option>
+              <option value="down">Lower prices (less money)</option>
+            </Select>
+          </Field>
+          <Field label="By how many %?" hint="Example: 10 = a price of 100 becomes 110 (raise) or 90 (lower).">
+            <Input
+              inputMode="decimal"
+              autoFocus
+              value={percent}
+              onChange={(e) => setPercent(e.target.value.replace(/[^\d.]/g, ""))}
+              placeholder="10"
+            />
+          </Field>
+          <Field label="Which category?">
+            <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+              <option value="">All categories</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Which money type?">
+            <Select value={currency} onChange={(e) => setCurrency(e.target.value)}>
+              <option value="">All money types</option>
+              {currencies.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field
+            label="Round the new price to"
+            hint="1 = whole numbers, like 105. Do not use 1 for dollars: the change is too big."
+          >
+            <Select value={roundTo} onChange={(e) => setRoundTo(Number(e.target.value))}>
+              {ROUND_STEPS.map((x) => (
+                <option key={x} value={x}>
+                  {x === 0.01 ? "0.01 (no rounding)" : x}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+        {error && <Alert kind="danger">{error}</Alert>}
+        {ok && !error && !now && <Skeleton rows={3} />}
+        {now && !now.count && <Alert>No price changes with these choices.</Alert>}
+        {now && now.count > 0 && (
+          <>
+            <Alert kind="warn">
+              {now.count} price(s) on {now.routes} route(s) will change. Items that are already saved keep their old
+              price.
+            </Alert>
+            <div className="overflow-x-auto">
+              <table className="w-full" aria-label="Examples">
+                <thead className="border-b border-slate-200 dark:border-slate-800">
+                  <tr>
+                    <th className="th">Example</th>
+                    <th className="th">Category</th>
+                    <th className="th">Now</th>
+                    <th className="th">New</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {now.examples.map((x) => (
+                    <tr key={x.category + x.currency}>
+                      <td className="td">{x.route}</td>
+                      <td className="td">{x.category}</td>
+                      <td className="td">{formatMoney(x.old, x.currency)}</td>
+                      <td className="td font-semibold">{formatMoney(x.new, x.currency)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
       </div>
     </Modal>
   );

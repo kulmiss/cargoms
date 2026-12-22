@@ -24,6 +24,7 @@ export const POST = route({ perm: "shipments.cancel" }, async ({ req, user, para
   const s = await loadShipment(params.id);
   if (!s || !canSeeBranch(user, s.originBranchId)) fail(404, "Shipment not found.");
   const sh = s!;
+  if (sh.returnOfId) fail(400, "This is a trip back to the sender. It cannot be cancelled. Please send it.");
   if (!isEditable(sh.status)) fail(400, "This shipment has left the branch. It cannot be cancelled now.");
   if (sh.boxes.some((b) => b.airportOutAt))
     fail(400, "A box of this item is already with the airline. It cannot be cancelled now.");
@@ -48,6 +49,12 @@ export const POST = route({ perm: "shipments.cancel" }, async ({ req, user, para
       where: { shipmentId: sh.id, type: "REFUND", status: "WAITING" },
       select: { id: true },
     });
+    // A smaller refund may be waiting (the price was made lower). Now all the money should go back.
+    if (paid > 0 && waiting)
+      await tx.ownerRequest.updateMany({
+        where: { id: waiting.id, status: "WAITING" },
+        data: { amount: paid, reason: `Cancelled: ${reason}` },
+      });
     if (paid > 0 && !waiting && requestsOn) {
       await tx.ownerRequest.create({
         data: {

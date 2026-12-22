@@ -201,7 +201,18 @@ export default async function TrackCode({
           <div className="min-w-0">
             <div className="font-mono text-sm font-semibold tracking-wider opacity-70">{t.code}</div>
             <h1 className="text-2xl font-bold leading-tight">{L.title}</h1>
-            <p className="mt-1 text-sm opacity-80">{L.text}</p>
+            <p className="mt-1 text-sm opacity-80">
+              {t.backCode ? `Your item goes back to ${t.from.branch}, ${t.from.city}. It has a new code.` : L.text}
+            </p>
+            {t.backCode && (
+              <a
+                href={`/t/${t.backCode}`}
+                className="mt-3 inline-flex h-11 items-center gap-2 rounded-xl bg-red-600 px-4 font-semibold text-white hover:bg-red-700"
+              >
+                Track {t.backCode}
+                <ArrowRight className="h-4 w-4" />
+              </a>
+            )}
           </div>
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-current/10 pt-3 text-sm">
@@ -271,42 +282,44 @@ export default async function TrackCode({
         </section>
       )}
 
-      {/* Pickup branch */}
-      <section className="card p-5">
-        <h2 className="text-sm font-semibold text-slate-500">Pickup branch</h2>
-        <div className="mt-1 text-lg font-semibold">{t.to.branch}</div>
-        <div className="flex items-start gap-2 text-sm text-slate-600">
-          <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
-          <span>{[t.to.address, t.to.city].filter(Boolean).join(", ")}</span>
-        </div>
-        <div className="mt-4 grid grid-cols-2 gap-2">
-          {phone ? (
-            <a
-              href={`tel:${phone}`}
-              className="flex h-12 items-center justify-center gap-2 rounded-xl bg-brand font-semibold text-white hover:bg-brand-600"
-            >
-              <Phone className="h-5 w-5" />
-              Call
-            </a>
-          ) : null}
-          <a
-            href={mapUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`flex h-12 items-center justify-center gap-2 rounded-xl border border-slate-200 font-semibold hover:bg-slate-50 ${phone ? "" : "col-span-2"}`}
-          >
-            <Navigation className="h-5 w-5" />
-            Open map
-          </a>
-        </div>
-        {t.to.phone && <div className="mt-2 text-center text-sm text-slate-500">{t.to.phone}</div>}
-        {!done && t.status !== "PICKED_UP" && (
-          <div className="mt-4 flex items-center gap-3 rounded-xl bg-slate-50 p-3 text-sm">
-            <IdCard className="h-5 w-5 shrink-0 text-slate-400" />
-            <span>To pick up, bring this code and your ID card.</span>
+      {/* Pickup branch. Not for an item that goes back: its new code shows the right branch. */}
+      {!t.backCode && (
+        <section className="card p-5">
+          <h2 className="text-sm font-semibold text-slate-500">Pickup branch</h2>
+          <div className="mt-1 text-lg font-semibold">{t.to.branch}</div>
+          <div className="flex items-start gap-2 text-sm text-slate-600">
+            <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+            <span>{[t.to.address, t.to.city].filter(Boolean).join(", ")}</span>
           </div>
-        )}
-      </section>
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            {phone ? (
+              <a
+                href={`tel:${phone}`}
+                className="flex h-12 items-center justify-center gap-2 rounded-xl bg-brand font-semibold text-white hover:bg-brand-600"
+              >
+                <Phone className="h-5 w-5" />
+                Call
+              </a>
+            ) : null}
+            <a
+              href={mapUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`flex h-12 items-center justify-center gap-2 rounded-xl border border-slate-200 font-semibold hover:bg-slate-50 ${phone ? "" : "col-span-2"}`}
+            >
+              <Navigation className="h-5 w-5" />
+              Open map
+            </a>
+          </div>
+          {t.to.phone && <div className="mt-2 text-center text-sm text-slate-500">{t.to.phone}</div>}
+          {!done && t.status !== "PICKED_UP" && (
+            <div className="mt-4 flex items-center gap-3 rounded-xl bg-slate-50 p-3 text-sm">
+              <IdCard className="h-5 w-5 shrink-0 text-slate-400" />
+              <span>To pick up, bring this code and your ID card.</span>
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }

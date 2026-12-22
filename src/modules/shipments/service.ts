@@ -31,6 +31,8 @@ export const shipmentInclude = {
   },
   requests: { orderBy: { createdAt: "desc" } },
   damages: { orderBy: { createdAt: "desc" } },
+  returnOf: { select: { id: true, code: true } },
+  returnTrip: { select: { id: true, code: true, status: true } },
 } satisfies Prisma.ShipmentInclude;
 
 export type FullShipment = Prisma.ShipmentGetPayload<{ include: typeof shipmentInclude }>;

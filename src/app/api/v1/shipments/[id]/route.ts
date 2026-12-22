@@ -10,6 +10,9 @@ import { getSettings } from "@/lib/settings";
 import { forbiddenHits } from "@/lib/rules";
 import { getLoyalty } from "@/modules/loyalty/service";
 import { levelFor } from "@/lib/loyalty";
+import { addAlert } from "@/lib/alerts";
+import { BoxSchema } from "@/modules/shipments/schema";
+import { changeBoxPrices, readPricing, type PriceChange } from "@/modules/shipments/reprice";
 
 export const GET = route({ perm: "shipments.view" }, async ({ user, params }) => {
   const s = await loadShipment(params.id);
@@ -41,13 +44,20 @@ const Schema = z.object({
         description: z.string().trim().min(2).max(MAX_TEXT),
         declaredValue: money("The value"),
         photoUrl: photoUrl(),
+        // These two change the price. Only a branch manager can change them (see changeBoxPrices).
+        categoryId: z.string().optional(),
+        weightKg: BoxSchema.shape.weightKg,
       }),
     )
     .optional(),
+  // The new total the worker saw. The save stops if the real one is different (prices just changed).
+  expectTotal: z.number().optional(),
+  // "Sender pays" and the new price is higher: how the sender pays the rest now.
+  payment: z.object({ paymentTypeId: z.string().min(1), proofUrl: photoUrl() }).optional(),
 });
 
 // Workers can change a shipment until it leaves for the airport.
-// Things that change the price (category, weight, city) cannot be changed: cancel and save again.
+// A branch manager can also fix the category and weight (the price changes). To change the city: cancel and save again.
 export const PATCH = route({ perm: "shipments.edit" }, async ({ req, user, params }) => {
   const data = await body(req, Schema);
   const s = await loadShipment(params.id);
@@ -60,6 +70,9 @@ export const PATCH = route({ perm: "shipments.edit" }, async ({ req, user, param
   // A changed "what is inside" is checked for forbidden items, the same as a new item.
   const forbidden = (await getSettings()).forbiddenItems;
   const newWarnings: string[] = [];
+  // Read before the transaction: inside it, only "tx" may use the database (see createShipment).
+  const pricing = await readPricing(user, sh, data.boxes ?? [], data.payment);
+  let priced: PriceChange | null = null;
   await db.$transaction(async (tx) => {
     // Lock the item and check again: the batch may be given to the airline at this same moment.
     await tx.$executeRaw`SELECT id FROM "Shipment" WHERE id = ${sh.id} FOR UPDATE`;
@@ -125,8 +138,20 @@ export const PATCH = route({ perm: "shipments.edit" }, async ({ req, user, param
         after[`box${old.number}`] = { description: b.description, declaredValue: b.declaredValue };
       }
     }
+    if (pricing) {
+      priced = await changeBoxPrices(tx, user, sh, data.boxes ?? [], pricing, data.expectTotal);
+      if (priced) {
+        Object.assign(before, priced.before);
+        Object.assign(after, priced.after);
+      }
+    }
     const add = newWarnings.filter((w) => !sh.warnings.includes(w));
-    if (add.length) await tx.shipment.update({ where: { id: sh.id }, data: { warnings: [...sh.warnings, ...add] } });
+    // A changed weight replaces the old "over the max weight" warning of that box.
+    const p = priced as PriceChange | null;
+    const kept = p ? sh.warnings.filter((w) => !p.dropWarnings.some((d) => w.startsWith(d))) : sh.warnings;
+    const warnings = [...kept, ...add, ...(p?.warnings ?? [])];
+    if (warnings.join("|") !== sh.warnings.join("|"))
+      await tx.shipment.update({ where: { id: sh.id }, data: { warnings } });
   });
   if (Object.keys(after).length)
     await logActivity({
@@ -139,6 +164,22 @@ export const PATCH = route({ perm: "shipments.edit" }, async ({ req, user, param
       after,
       branchId: sh.originBranchId,
     });
+  const p = priced as PriceChange | null;
+  if (p?.refund)
+    await addAlert({
+      type: "refund",
+      level: "warn",
+      title: `Refund asked: ${sh.code}`,
+      body: `The price is now lower. ${p.refund} ${sh.currency} should go back to the customer. Please say yes or no.`,
+      link: "/requests",
+      permission: "requests.decide",
+    });
   const fresh = await loadShipment(sh.id);
-  return { shipment: publicShipment(fresh!), canEdit: can(user, "shipments.edit"), warnings: newWarnings };
+  return {
+    shipment: publicShipment(fresh!),
+    canEdit: can(user, "shipments.edit"),
+    warnings: [...newWarnings, ...(p?.warnings ?? [])],
+    // What happened with the money: "took" more now, or a "refund" question for the owner.
+    price: p ? { oldTotal: p.oldTotal, total: p.total, took: p.took, refund: p.refund } : null,
+  };
 });

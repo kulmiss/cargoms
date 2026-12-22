@@ -46,6 +46,12 @@ export const FEATURES: FeatureDef[] = [
     description: "End of day: check each worker's money, then the branch total.",
     needs: ["shipments"],
   },
+  {
+    key: "money_out",
+    name: "Money out",
+    description: "Branches write down their costs and the cash they take to the bank.",
+    needs: ["shipments"],
+  },
 
   {
     key: "scan",

@@ -54,6 +54,7 @@ model Branch {
   sentShipments     Shipment[] @relation("originBranch")
   incomingShipments Shipment[] @relation("destBranch")
   batches           Batch[]
+  moneyOut          MoneyOut[]
 
   @@index([cityId])
 }
@@ -258,14 +259,15 @@ model RoutePrice {
 }
 
 model PaymentType {
-  id         String    @id @default(cuid())
+  id         String     @id @default(cuid())
   name       String // Cash, telebirr, CBE Birr, Bank transfer...
   kind       String // CASH, MOBILE, BANK
   countryId  String?
-  country    Country?  @relation(fields: [countryId], references: [id])
-  needsPhoto Boolean   @default(true)
-  active     Boolean   @default(true)
+  country    Country?   @relation(fields: [countryId], references: [id])
+  needsPhoto Boolean    @default(true)
+  active     Boolean    @default(true)
   payments   Payment[]
+  moneyOut   MoneyOut[]
 }
 
 // ---------- Shipments ----------
@@ -331,6 +333,12 @@ model Shipment {
   decision         String? // RETURN or KEEP (owner decides)
   lateAlertAt      DateTime?
   archived         Boolean        @default(false)
+  remindedAt       DateTime? // when the "please pick up" reminder was sent (only one for each item)
+  // The trip back of a returned item is its own shipment (from the pickup branch to the sending branch).
+  // returnOfId = the item it brings back.
+  returnOfId       String?        @unique
+  returnOf         Shipment?      @relation("returnTrip", fields: [returnOfId], references: [id])
+  returnTrip       Shipment?      @relation("returnTrip")
   boxes            Box[]
   payments         Payment[]
   scans            Scan[]
@@ -421,6 +429,40 @@ model MoneyCheck {
   updatedAt   DateTime  @updatedAt
 
   @@unique([branchId, dayKey])
+}
+
+// ---------- Branch money out ----------
+// Money that leaves a branch: costs (fuel, rent...) and money taken to the bank.
+// Never deleted: a mistake is marked "removed" with a reason, and does not count any more.
+
+enum MoneyOutKind {
+  COST
+  BANK
+}
+
+model MoneyOut {
+  id            String       @id @default(cuid())
+  branchId      String
+  branch        Branch       @relation(fields: [branchId], references: [id])
+  dayKey        String // local day, like 2026-12-22
+  kind          MoneyOutKind
+  what          String // fuel, rent... (for BANK: the bank)
+  amount        Decimal      @db.Decimal(14, 2)
+  currency      String
+  paymentTypeId String
+  paymentType   PaymentType  @relation(fields: [paymentTypeId], references: [id])
+  note          String       @default("")
+  photoUrl      String?
+  formKey       String       @unique // one key for each opened form: a double click saves only once
+  userId        String
+  userName      String
+  at            DateTime     @default(now())
+  removedAt     DateTime?
+  removedBy     String?
+  removedReason String?
+
+  @@index([branchId, dayKey])
+  @@index([dayKey])
 }
 
 // ---------- Flight batches ----------

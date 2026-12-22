@@ -1,15 +1,16 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import useSWR from "swr";
 import { PlaneLanding, Volume2, VolumeX, ScanLine } from "lucide-react";
 import { fetcher } from "@/lib/client";
 import { beep } from "@/lib/sound";
 import { useApp } from "@/components/app-context";
 import { BATCH_STATUS } from "@/lib/status";
-import { Badge, Button, Empty, PageHeader, Select, Skeleton, useToast } from "@/components/ui";
+import { Badge, Button, Empty, PageHeader, Select, Skeleton } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
 import { ShipmentPanel, StatusBadge } from "@/modules/shipments/detail";
+import { useIncomingSound, useNewItems } from "@/modules/incoming/new-items";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as BranchesGet } from "@/app/api/v1/branches/route";
 import type { GET as IncomingGet } from "@/app/api/v1/incoming/route";
@@ -25,28 +26,13 @@ export default function IncomingPage() {
     fetcher,
     { refreshInterval: 20_000 },
   );
-  const [sound, setSound] = useState(true);
+  const [sound, setSound] = useIncomingSound();
   const [openId, setOpenId] = useState<string | null>(null);
   const [batch, setBatch] = useState("");
-  const seen = useRef<Set<string> | null>(null);
-  const toast = useToast();
 
-  // Live sound and pop-up when new items start coming.
-  useEffect(() => {
-    if (!data) return;
-    const moving = data.shipments.filter((s) => s.status !== "IN_BATCH");
-    const ids = new Set<string>(moving.map((s) => s.id));
-    if (seen.current) {
-      const fresh = [...ids].filter((i) => !seen.current!.has(i));
-      if (fresh.length) {
-        if (sound) beep("alert");
-        toast.info(`${fresh.length} new item(s) are coming to your branch.`);
-        if (typeof Notification !== "undefined" && Notification.permission === "granted")
-          new Notification("New items coming", { body: `${fresh.length} new item(s) are on the way to your branch.` });
-      }
-    }
-    seen.current = ids;
-  }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
+  // My own branch: the sound comes on every page (see IncomingWatcher). Here only for another branch I picked.
+  const ids = useMemo(() => data?.shipments.filter((s) => s.status !== "IN_BATCH").map((s) => s.id), [data]);
+  useNewItems(!user.branchId && data?.branchId === branchId ? ids : undefined, branchId);
 
   const groups = new Map<string, { batch: Item["batch"]; items: Item[] }>();
   for (const s of data?.shipments ?? []) {
@@ -60,7 +46,7 @@ export default function IncomingPage() {
     <div>
       <PageHeader
         title="Coming to my branch"
-        sub="Items on the way to your branch. This page checks for new items every 20 seconds."
+        sub="Items on the way to your branch. You hear a sound on every page when new items come."
         actions={
           <>
             <Button

@@ -29,7 +29,12 @@ export const GET = route({ perm: "shipments.view" }, async ({ user }) => {
   const [savedToday, onTheWay, ready, notPicked, late, waitingBatch, payToday, perDayItems, perDayMoney] =
     await Promise.all([
       db.shipment.count({
-        where: { ...originWhere, createdAt: { gte: startOfLocalDay(tz) }, status: { not: "CANCELLED" } },
+        where: {
+          ...originWhere,
+          createdAt: { gte: startOfLocalDay(tz) },
+          status: { not: "CANCELLED" },
+          returnOfId: null,
+        },
       }),
       db.shipment.count({ where: { ...destWhere, status: { in: ["AT_AIRPORT", "FLYING", "ARRIVED"] } } }),
       db.shipment.count({ where: { ...destWhere, status: "READY" } }),
@@ -50,7 +55,7 @@ export const GET = route({ perm: "shipments.view" }, async ({ user }) => {
       }),
       db.$queryRaw<{ day: string; n: bigint }[]>`
       SELECT to_char(("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${tz}, 'YYYY-MM-DD') AS day, count(*) AS n FROM "Shipment"
-      WHERE "createdAt" >= ${since} AND status <> 'CANCELLED' AND (${all} OR "originBranchId" = ${b}) AND (${!isWorker} OR "createdById" = ${user.id})
+      WHERE "createdAt" >= ${since} AND status <> 'CANCELLED' AND "returnOfId" IS NULL AND (${all} OR "originBranchId" = ${b}) AND (${!isWorker} OR "createdById" = ${user.id})
       GROUP BY 1`,
       db.payment.groupBy({
         by: ["dayKey", "currency"],
@@ -65,7 +70,9 @@ export const GET = route({ perm: "shipments.view" }, async ({ user }) => {
     values: days.map((d) => round2(toNum(perDayMoney.find((r) => r.dayKey === d && r.currency === c)?._sum.amount))),
   }));
   const mine = isWorker
-    ? await db.shipment.count({ where: { createdById: user.id, createdAt: { gte: startOfLocalDay(tz) } } })
+    ? await db.shipment.count({
+        where: { createdById: user.id, createdAt: { gte: startOfLocalDay(tz) }, returnOfId: null },
+      })
     : null;
 
   // Map: branches and items on the way between cities (owner only)

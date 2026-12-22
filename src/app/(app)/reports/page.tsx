@@ -5,7 +5,7 @@ import { Download, FileSpreadsheet, Lightbulb } from "lucide-react";
 import { fetcher } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { BarChart } from "@/components/charts";
-import { Button, Empty, Field, Input, PageHeader, Select, Skeleton, Tabs, clsx } from "@/components/ui";
+import { Alert, Button, Empty, Field, Input, PageHeader, Select, Skeleton, Tabs, clsx } from "@/components/ui";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as BranchesGet } from "@/app/api/v1/branches/route";
 import type { GET as ReportsGet } from "@/app/api/v1/reports/route";
@@ -148,6 +148,11 @@ function Table({ type, qs, canExport }: { type: string; qs: string; canExport: b
           </div>
         )}
       </div>
+      {data.warning && (
+        <Alert kind="warn" className="m-3">
+          {data.warning}
+        </Alert>
+      )}
       {!data.rows.length ? (
         <Empty title="No data" text="There is nothing for these dates. Try other dates." />
       ) : (
@@ -171,7 +176,7 @@ function Table({ type, qs, canExport }: { type: string; qs: string; canExport: b
                       className={clsx(
                         "td whitespace-nowrap",
                         c.type && "text-right tabular-nums",
-                        c.key === "profit" && Number(r[c.key]) < 0 && "text-red-600",
+                        (c.key === "profit" || c.key === "left") && Number(r[c.key]) < 0 && "text-red-600",
                       )}
                     >
                       {r._total && j === 0 ? "Total" : fmt(r[c.key], c.type)}

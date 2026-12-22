@@ -7,6 +7,8 @@ import { addAlert } from "@/lib/alerts";
 import { dayKey } from "@/lib/dates";
 import { toNum, round2 } from "@/lib/money";
 import { atAirportIfAllOut } from "@/modules/batches/service";
+import { loadShipment } from "@/modules/shipments/service";
+import { makeReturnTrip, tellReturnTrip, type ReturnTrip } from "@/modules/returns/service";
 
 const Schema = z.object({
   answer: z.enum(["YES", "NO"]),
@@ -34,6 +36,10 @@ export const POST = route({ perm: "requests.decide", feature: "requests" }, asyn
     include: { city: { include: { country: true } } },
   });
   let leftBatch: string | null = null;
+  const giveBack = (rq.type === "RETURN" && d.answer === "YES") || d.decision === "RETURN";
+  // Read before the transaction: inside it, only "tx" may use the database (see createShipment).
+  const full = giveBack ? await loadShipment(rq.shipmentId) : null;
+  let trip: ReturnTrip | null = null;
   await db.$transaction(async (tx) => {
     // Only one answer counts, even if "Yes" is clicked twice (no double refund).
     const won = await tx.ownerRequest.updateMany({
@@ -54,6 +60,7 @@ export const POST = route({ perm: "requests.decide", feature: "requests" }, asyn
       select: {
         status: true,
         batchId: true,
+        total: true,
         payments: { select: { amount: true } },
         boxes: { select: { airportOutAt: true } },
       },
@@ -78,12 +85,16 @@ export const POST = route({ perm: "requests.decide", feature: "requests" }, asyn
           dayKey: dayKey(new Date(), branch.city.country.timeZone),
         },
       });
-      await tx.shipment.update({ where: { id: rq.shipmentId }, data: { paid: false } });
+      // A part refund (the price was made lower) leaves the item paid.
+      const stillPaid = now.status !== "CANCELLED" && left - amount > 0 && round2(left - amount) >= toNum(now.total);
+      await tx.shipment.update({ where: { id: rq.shipmentId }, data: { paid: stillPaid } });
     }
-    if ((rq.type === "RETURN" && d.answer === "YES") || d.decision === "RETURN") {
+    if (giveBack) {
       // The receiver may have taken it while the owner was deciding.
       if (["PICKED_UP", "CANCELLED", "RETURNED"].includes(now.status))
         fail(400, "This item is already picked up, cancelled or returned. It cannot be returned now.");
+      if (full?.returnOfId)
+        fail(400, "This item already came back to the sending branch. It cannot be returned again.");
       // Still at the sending branch: it leaves its flight batch (like a cancelled item). Before, it stayed in the
       // batch: the batch never went "At airport" by itself, and the arrival branch saw its box as missing.
       const atSender = now.status === "SAVED" || now.status === "IN_BATCH";
@@ -92,11 +103,19 @@ export const POST = route({ perm: "requests.decide", feature: "requests" }, asyn
           400,
           "A box of this item is already with the airline. It cannot be returned now. Ask again when it arrives.",
         );
+      // Still on the way: it must arrive first. When all its boxes are scanned in, the trip back starts by itself
+      // (see checkReady). Until then it keeps its step, so the pickup branch still sees it coming.
+      const onTheWay = !atSender && now.status !== "READY";
       await tx.shipment.update({
         where: { id: rq.shipmentId },
-        data: { status: "RETURNED", decision: "RETURN", ...(atSender ? { batchId: null } : {}) },
+        data: {
+          decision: "RETURN",
+          ...(onTheWay ? {} : { status: "RETURNED" as const }),
+          ...(atSender ? { batchId: null } : {}),
+        },
       });
       if (atSender) leftBatch = now.batchId;
+      if (now.status === "READY") trip = await makeReturnTrip(tx, full!, user);
     }
     if (d.decision === "KEEP") await tx.shipment.update({ where: { id: rq.shipmentId }, data: { decision: "KEEP" } });
   });
@@ -117,6 +136,7 @@ export const POST = route({ perm: "requests.decide", feature: "requests" }, asyn
     after: d,
     branchId: rq.branchId,
   });
+  if (trip) await tellReturnTrip(full!, trip, user);
   // The item left its batch: the boxes left may all be with the airline already.
   if (leftBatch) await atAirportIfAllOut(leftBatch, user);
   await addAlert({

@@ -3,6 +3,8 @@ import { MAX_MONEY } from "@/lib/limits";
 import { route, body, query, fail } from "@/lib/api";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
+import { isOn } from "@/lib/features";
+import { moneyOutOnDay } from "@/modules/money-out/service";
 import {
   buildDay,
   checkDay,
@@ -19,9 +21,10 @@ export const GET = route(
     const q = query(req);
     const b = await resolveBranch(user, q.get("branchId"));
     const day = checkDay(q.get("day") || today(b.city.country.timeZone), b.city.country.timeZone);
-    const [{ check, lines, late }, loyalty] = await Promise.all([
+    const [{ check, lines, late }, loyalty, cashOut] = await Promise.all([
       buildDay(b.id, day),
       loyaltyOnDay(b.id, day, b.city.country.timeZone),
+      isOn("money_out").then((on) => (on ? moneyOutOnDay(b.id, day, true) : [])),
     ]);
     return {
       branch: { id: b.id, name: b.name, timeZone: b.city.country.timeZone },
@@ -33,6 +36,7 @@ export const GET = route(
       totals: totals(lines),
       late,
       loyalty,
+      cashOut, // cash that left the cash box this day (costs, bank). Only to show: it changes no line
     };
   },
 );

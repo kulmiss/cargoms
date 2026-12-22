@@ -2,12 +2,17 @@ import { z } from "zod";
 import { route, body, fail } from "@/lib/api";
 import { LOGIN_LIMITS_RANGE as R } from "@/lib/login-guard";
 import { getSettings, saveSetting, DEFAULT_SETTINGS, type SettingKey } from "@/lib/settings";
+import { telegramReady } from "@/modules/outside-alerts/telegram";
+import { waitingDays } from "@/modules/reminders";
 import { logActivity } from "@/lib/activity";
 import { LOYALTY_COLOR_KEYS, LOYALTY_LIMITS as LL, loyaltyProblem, sortLevels, type LoyaltyColor } from "@/lib/loyalty";
 
 export const GET = route({ perm: "settings.manage" }, async () => ({
   settings: await getSettings(),
   defaults: DEFAULT_SETTINGS,
+  /** For the pick up reminder: how many days each item waits that got no reminder yet. */
+  waitingDays: await waitingDays(),
+  telegramReady: telegramReady(),
 }));
 
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Color must look like #2563eb.");
@@ -34,6 +39,8 @@ const Schema = z.object({
       savedReceiver: msgText,
       ready: msgText,
       pickedUp: msgText,
+      returned: msgText.optional(),
+      reminder: msgText.optional(),
       resetCode: msgText.includes("{code}", { message: "The reset message must have {code} in it." }),
     })
     .optional(),
@@ -53,6 +60,22 @@ const Schema = z.object({
     .int("Days before 'not picked up': please type a whole number.")
     .min(1, "Days before 'not picked up': 1 or more.")
     .max(365, "Days before 'not picked up': 365 or less.")
+    .optional(),
+  reminderDays: z
+    .number({ error: "Reminder: please type a number of days. Type 0 for no reminder." })
+    .int("Reminder: please type a whole number of days.")
+    .min(0, "Reminder: 0 or more days. Type 0 for no reminder.")
+    .max(60, "Reminder: 60 days or less.")
+    .optional(),
+  dailySummary: z
+    .object({
+      on: z.boolean(),
+      hour: z
+        .number({ error: "Daily summary: please pick the hour." })
+        .int("Daily summary: please pick a whole hour.")
+        .min(0, "Daily summary: the hour is from 0 to 23.")
+        .max(23, "Daily summary: the hour is from 0 to 23."),
+    })
     .optional(),
   idleLogoutMinutes: z
     .number({ error: "Auto logout: please type a number of minutes. Type 0 for never." })

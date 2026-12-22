@@ -13,7 +13,7 @@ import { twilioSend, twilioReady, channelsReady } from "./twilio";
 export const MAX_TRIES = 3;
 const RETRY_MINUTES = [2, 10, 30];
 
-type Kind = "SAVED_SENDER" | "SAVED_RECEIVER" | "READY" | "PICKED_UP" | "RESET_CODE" | "TEST";
+type Kind = "SAVED_SENDER" | "SAVED_RECEIVER" | "READY" | "PICKED_UP" | "RETURN" | "REMINDER" | "RESET_CODE" | "TEST";
 
 function callbackUrl() {
   const base = process.env.APP_URL;
