@@ -374,7 +374,7 @@ export default function MoneyCheckPage() {
               rel="noreferrer"
               className="block rounded-lg border border-slate-200 p-1 dark:border-slate-700"
             >
-              <img src={p.url} alt="" className="h-40 w-full rounded object-cover" />
+              <img src={p.url} alt="" loading="lazy" decoding="async" className="h-40 w-full rounded object-cover" />
               <div className="mt-1 flex justify-between px-1 text-xs">
                 <span className="font-mono">{p.code}</span>
                 <span>{p.amount}</span>

@@ -152,7 +152,7 @@ export default function DamagePage() {
               <div className="flex gap-1">
                 {r.photos.map((u: string, i: number) => (
                   <button key={u} onClick={() => setPhoto(u)} aria-label={`See photo ${i + 1} of ${r.shipment.code}`}>
-                    <img src={u} alt="" className="h-10 w-10 rounded object-cover" />
+                    <img src={u} alt="" loading="lazy" decoding="async" className="h-10 w-10 rounded object-cover" />
                   </button>
                 ))}
               </div>
@@ -280,7 +280,7 @@ function DecideModal({
           <div className="mt-2 flex flex-wrap gap-2">
             {r.photos.map((u: string, i: number) => (
               <button key={u} onClick={() => onPhoto(u)} aria-label={`See photo ${i + 1}`}>
-                <img src={u} alt="" className="h-16 w-16 rounded object-cover" />
+                <img src={u} alt="" loading="lazy" decoding="async" className="h-16 w-16 rounded object-cover" />
               </button>
             ))}
           </div>
