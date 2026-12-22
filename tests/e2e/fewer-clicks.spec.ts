@@ -6,7 +6,9 @@ import { call, login, PHONES, mustSave, readyItem, shipment } from "../api/helpe
 const pdfPages = async (page: Page) =>
   ((await page.pdf({ preferCSSPageSize: true })).toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length;
 
-test("print: receipt and stickers together, with no empty page", async ({ browser }) => {
+test("print: receipt and stickers together, with no empty page", async ({ browser, browserName }) => {
+  // Only Chrome can make a PDF in a test, so only there we count the pages. Firefox and Safari check the rest.
+  const canCount = browserName === "chromium";
   const s = await mustSave(await login(PHONES.boleCounter), { boxes: 3 });
   const page = await loginAs(browser, "0911000011");
   const want = {
@@ -19,14 +21,16 @@ test("print: receipt and stickers together, with no empty page", async ({ browse
   };
   for (const [q, n] of Object.entries(want)) {
     await page.goto(`/print/${s.id}?${q}`);
-    expect(await pdfPages(page), q).toBe(n);
+    await expect(page.locator(".print-area")).toBeVisible();
+    if (canCount) expect(await pdfPages(page), q).toBe(n);
   }
   // The paper is remembered on this computer.
   await page.goto(`/print/${s.id}?doc=all`);
   await page.getByRole("link", { name: "A4 paper" }).click();
   await expect(page).toHaveURL(/size=a4/);
   await page.goto(`/print/${s.id}?doc=all`);
-  expect(await pdfPages(page)).toBe(2);
+  await expect(page.getByRole("link", { name: "Receipt" })).toHaveAttribute("href", /size=a4/);
+  if (canCount) expect(await pdfPages(page)).toBe(2);
 });
 
 test("after saving: one press opens the print window for both", async ({ browser }) => {
