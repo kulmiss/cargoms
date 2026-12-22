@@ -8,3 +8,14 @@ export function closeNotPickedUp(tx: Prisma.TransactionClient, where: Prisma.Own
     data: { status: "YES", answeredBy: "System", answeredAt: new Date(), answerNote: note },
   });
 }
+
+/**
+ * Closes the open "Return it?" question of an item that cannot be returned any more
+ * (it was cancelled or picked up). Before, the question waited for ever and "Yes" gave an error.
+ */
+export function closeReturnAsk(tx: Prisma.TransactionClient, shipmentId: string, note: string) {
+  return tx.ownerRequest.updateMany({
+    where: { shipmentId, type: "RETURN", status: "WAITING" },
+    data: { status: "NO", answeredBy: "System", answeredAt: new Date(), answerNote: note },
+  });
+}

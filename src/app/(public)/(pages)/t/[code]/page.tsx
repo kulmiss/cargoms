@@ -14,7 +14,7 @@ import { mapLink } from "../../../map-link";
 export const metadata = { title: "Track your item", robots: { index: false } };
 
 // The words for each step.
-function look(status: string, city: string): { title: string; text: string } {
+function look(status: string, city: string, branch: string): { title: string; text: string } {
   switch (status) {
     case "SAVED":
       return { title: "Saved at the branch", text: "We have your item. It will go on a flight soon." };
@@ -29,9 +29,9 @@ function look(status: string, city: string): { title: string; text: string } {
     case "PICKED_UP":
       return { title: "Picked up", text: "This item was picked up. Thank you!" };
     case "CANCELLED":
-      return { title: "Cancelled", text: "This item was cancelled. Please call the branch." };
+      return { title: "Cancelled", text: `This item was cancelled. Please call ${branch}.` };
     default:
-      return { title: "Returned", text: "This item was sent back. Please call the branch." };
+      return { title: "Returned", text: `This item was sent back. Please call ${branch}.` };
   }
 }
 
@@ -101,11 +101,15 @@ export default async function TrackCode({
   const done = t.status === "CANCELLED" || t.status === "RETURNED";
   const lastIdx = t.steps.reduce((m, x, i) => (x.at ? i : m), 0);
   const allDone = t.status === "PICKED_UP";
-  const L = look(t.status, t.to.city);
+  // A cancelled item, or an item returned before its flight, is at the SENDER's branch: show that branch.
+  // Before, the page showed the pickup branch, in another country, and said "call the branch".
+  const stopped = done && t.atSender;
+  const br = stopped ? t.from : t.to;
+  const L = look(t.status, t.to.city, br.branch);
   const boxNo = Number(sp.b);
   const showBox = Number.isInteger(boxNo) && boxNo >= 1 && boxNo <= t.boxes && t.boxes > 1;
-  const phone = t.to.phone?.replace(/\s/g, "");
-  const mapUrl = mapLink({ lat: t.to.lat, lng: t.to.lng, address: t.to.address, name: t.to.branch, city: t.to.city });
+  const phone = br.phone?.replace(/\s/g, "");
+  const mapUrl = mapLink({ lat: br.lat, lng: br.lng, address: br.address, name: br.branch, city: br.city });
 
   const reached = (key: string) => lastIdx >= t.steps.findIndex((x) => x.key === key);
   // How far the box is on the drawing, from 0 (first branch) to 1 (pickup branch).
@@ -156,16 +160,16 @@ export default async function TrackCode({
           {!t.backCode && (
             <div className="pick">
               <div>
-                <h2 className="soft">Pickup branch</h2>
-                <h3>{t.to.branch}</h3>
-                <p>{[t.to.address, t.to.city].filter(Boolean).join(", ")}</p>
+                <h2 className="soft">{stopped ? "The item is at this branch" : "Pickup branch"}</h2>
+                <h3>{br.branch}</h3>
+                <p>{[br.address, br.city].filter(Boolean).join(", ")}</p>
                 {!done && !allDone && <p className="soft">To pick up, bring this code and your ID card.</p>}
               </div>
               <div className="acts">
                 {phone && (
                   <a href={`tel:${phone}`} className="btn">
                     <Phone className="ic" aria-hidden />
-                    {t.to.phone}
+                    {br.phone}
                   </a>
                 )}
                 <a href={mapUrl} target="_blank" rel="noopener noreferrer" className="btn line">

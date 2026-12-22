@@ -219,9 +219,11 @@ function AnswerModal({ r, onClose, onDone }: { r: OwnerRequest; onClose: () => v
             <Button variant="secondary" loading={busy} onClick={() => send("YES", "KEEP")}>
               Keep it at the branch
             </Button>
-            <Button loading={busy} onClick={() => send("YES", "RETURN")}>
-              Return it
-            </Button>
+            {!r.shipment.returnOfId && (
+              <Button loading={busy} onClick={() => send("YES", "RETURN")}>
+                Return it
+              </Button>
+            )}
           </>
         ) : (
           <>
@@ -236,6 +238,12 @@ function AnswerModal({ r, onClose, onDone }: { r: OwnerRequest; onClose: () => v
       }
     >
       <p className="text-sm">{r.reason}</p>
+      {r.type === "NOT_PICKED_UP" && r.shipment.returnOfId && (
+        <p className="mt-2 text-sm" data-testid="trip-back-note">
+          This item already came back to the sender&apos;s branch. It cannot be sent back again. Please ask the branch
+          to call the sender.
+        </p>
+      )}
       {r.type === "REFUND" && (
         <p className="mt-2 text-sm">
           If you say <b>Yes</b>, the branch gives back <b>{formatMoney(r.amount, r.shipment.currency)}</b>. It shows as

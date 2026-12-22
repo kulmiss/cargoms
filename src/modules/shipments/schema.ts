@@ -37,6 +37,9 @@ export const ShipmentSchema = z.object({
   payer: z.enum(["SENDER", "RECEIVER"]),
   currency: z.string().length(3),
   discount: money("The discount").default(0),
+  // The total the worker saw on the screen. The save stops if the real one is different (a price changed
+  // after the form was opened), so the customer never pays another amount than the one that is written down.
+  expectTotal: z.number().optional(),
   discountReason: z.string().trim().max(MAX_TEXT).optional(),
   // Loyalty reward. expectPercent = the % the worker saw on the screen (the save stops if it changed).
   // remove = the worker sets the loyalty discount to 0 (needs the right and a reason). The reward moves to the next shipment.

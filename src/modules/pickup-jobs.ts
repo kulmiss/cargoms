@@ -33,7 +33,7 @@ export async function markNotPickedUp() {
           type: "NOT_PICKED_UP",
           shipmentId: sh.id,
           branchId: sh.destBranchId,
-          reason: `Not picked up after ${s.notPickedUpDays} days.`,
+          reason: `Not picked up after ${s.notPickedUpDays} days.${sh.returnOfId ? " It came back to the sender, and the sender did not take it." : ""}`,
           askedById: "system",
           askedByName: "System",
         },

@@ -71,7 +71,7 @@ export default function NewShipmentForm() {
   const { user, on, can } = useApp();
   // A role without "Take payments" can only save "Receiver pays" items.
   const takesMoney = can("payments.take");
-  const { data: fd } = useSWR<ApiData<typeof ShipmentsFormDataGet>>("/shipments/form-data", fetcher, {
+  const { data: fd, mutate: loadForm } = useSWR<ApiData<typeof ShipmentsFormDataGet>>("/shipments/form-data", fetcher, {
     revalidateOnFocus: false,
   });
   const toast = useToast();
@@ -181,7 +181,7 @@ export default function NewShipmentForm() {
     if (!currencies.includes(currency)) setCurrency(currencies[0] ?? "");
   }, [currencies.join(","), currency]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const { data: rp } = useSWR<ApiData<typeof PricesRoutePricesGet>>(
+  const { data: rp, mutate: loadPrices } = useSWR<ApiData<typeof PricesRoutePricesGet>>(
     origin && cityId ? `/prices/route-prices?from=${origin.cityId}&to=${cityId}` : null,
     fetcher,
     { revalidateOnFocus: false },
@@ -212,7 +212,8 @@ export default function NewShipmentForm() {
   // Same rule as the server: the loyalty % comes off the whole price first, then the manager's discount.
   const loyNow = loy && loy.phone === sender.phone ? loy : null;
   const loyOff = loyNow?.ready && !loyRemove ? loyaltyDiscount(subtotal, loyNow.percent) : 0;
-  const disc = Math.min(typedNumber(discount) || 0, round2(subtotal - loyOff));
+  // 2 decimals, like the server: the total on the screen must be the total that is saved.
+  const disc = round2(Math.min(typedNumber(discount) || 0, round2(subtotal - loyOff)));
   const total = round2(subtotal - loyOff - disc);
   const warnings: string[] = [];
   boxes.forEach((b, i) => {
@@ -333,6 +334,8 @@ export default function NewShipmentForm() {
           payer,
           currency,
           discount: disc,
+          // The total on the screen. If a price changed since the form was opened, the server stops the save.
+          expectTotal: total,
           discountReason: disc ? discountReason : undefined,
           loyalty: {
             expectPercent: info?.ready ? info.percent : 0,
@@ -353,6 +356,11 @@ export default function NewShipmentForm() {
       setError(errorText(e));
       // The loyalty discount changed (another branch saved for this customer, or the owner changed it): load it again.
       if (errorStatus(e) === 409 && loyaltyOn) lookupSender(sender.phone).catch(() => {});
+      // A price changed (the owner changed the price list while this form was open): load the prices again.
+      if (errorStatus(e) === 409) {
+        void loadPrices();
+        void loadForm(); // a category may be priced another way now (per box or per kg)
+      }
     } finally {
       saving.current = false;
       setBusy(false);
@@ -368,6 +376,9 @@ export default function NewShipmentForm() {
     payer,
     currency,
     disc,
+    total,
+    loadPrices,
+    loadForm,
     discount,
     discountReason,
     note,

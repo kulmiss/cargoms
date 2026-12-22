@@ -49,7 +49,8 @@ const Schema = z.object({
       userId: z.string(),
       paymentTypeId: z.string(),
       currency: z.string(),
-      counted: z.number().min(0).max(MAX_MONEY).nullable(),
+      // A line can be a minus: money given back (a refund) by a worker who took less than that on this day.
+      counted: z.number().min(-MAX_MONEY).max(MAX_MONEY).nullable(),
     }),
   ),
   note: z.string().max(500, "The note is too long (500 letters max).").default(""),

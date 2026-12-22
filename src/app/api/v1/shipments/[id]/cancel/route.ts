@@ -9,6 +9,7 @@ import { toNum, round2 } from "@/lib/money";
 import { loadShipment, isEditable } from "@/modules/shipments/service";
 import { uncountShipment } from "@/modules/loyalty/service";
 import { atAirportIfAllOut } from "@/modules/batches/service";
+import { closeReturnAsk } from "@/modules/returns/not-picked-up";
 
 const Schema = z.object({
   reason: z
@@ -30,6 +31,9 @@ export const POST = route({ perm: "shipments.cancel" }, async ({ req, user, para
     fail(400, "A box of this item is already with the airline. It cannot be cancelled now.");
   let paid = 0;
   await db.$transaction(async (tx) => {
+    // Lock the item first: a box may be scanned out to the airline at this same moment. The check below
+    // then sees that scan (before, both could win: a cancelled item with a box at the airline).
+    await tx.$executeRaw`SELECT id FROM "Shipment" WHERE id = ${sh.id} FOR UPDATE`;
     // Only one click can cancel (no second refund request).
     // Not when a box was just given to the airline.
     const won = await tx.shipment.updateMany({
@@ -39,6 +43,8 @@ export const POST = route({ perm: "shipments.cancel" }, async ({ req, user, para
     if (!won.count) fail(409, "This shipment was just changed by someone else. Please open it again.");
     // Loyalty: a cancelled shipment does not count. If it used a reward, the customer gets it back.
     await uncountShipment(tx, sh);
+    // A "Return it?" question that still waits has no meaning now: close it.
+    await closeReturnAsk(tx, sh.id, "The item was cancelled. It does not need to be returned.");
     // Count the money AFTER the cancel won: a payment may have been taken at this same moment.
     const pays = await tx.payment.findMany({ where: { shipmentId: sh.id }, select: { amount: true } });
     paid = round2(pays.reduce((t, p) => t + toNum(p.amount), 0));

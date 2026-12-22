@@ -8,7 +8,7 @@ import { loadShipment } from "@/modules/shipments/service";
 import { checkPaymentType, recordPayment } from "@/modules/payments/service";
 import { notifyPickedUp } from "@/modules/messages/notify";
 import { refreshBatch } from "@/modules/batches/service";
-import { closeNotPickedUp } from "@/modules/returns/not-picked-up";
+import { closeNotPickedUp, closeReturnAsk } from "@/modules/returns/not-picked-up";
 
 const Schema = z.object({
   idChecked: z.literal(true, { message: "Please check the ID card first." }),
@@ -45,6 +45,13 @@ export const POST = route({ perm: "pickup.do", feature: "pickup" }, async ({ req
         403,
         `This item is not paid yet (${due} ${sh.currency}). You are not allowed to take money. Ask a coworker who can take money.`,
       );
+    // Rule (16 Dec 2026): a branch takes money only in its own country's money type. This happens when the sender
+    // paid in the sending country and the owner said yes to a refund: the money must be taken there again.
+    if (!sh.destBranch.city.country.currencies.includes(sh.currency))
+      fail(
+        400,
+        `This item is not paid yet (${due} ${sh.currency}). ${sh.destBranch.name} cannot take ${sh.currency}. Ask ${sh.originBranch.name} to take the payment first.`,
+      );
     if (!d.payment) fail(400, `Please take the payment first: ${due} ${sh.currency}.`);
     await checkPaymentType(d.payment!.paymentTypeId, sh.destBranch.city.countryId, d.payment!.proofUrl);
   }
@@ -61,6 +68,7 @@ export const POST = route({ perm: "pickup.do", feature: "pickup" }, async ({ req
     });
     if (!upd.count) fail(409, "This item was just picked up or paid by someone else. Please open it again.");
     await closeNotPickedUp(tx, { shipmentId: sh.id }, "The item was picked up.");
+    await closeReturnAsk(tx, sh.id, "The item was picked up. It cannot be returned now.");
     if (due > 0)
       await recordPayment(tx, {
         shipmentId: sh.id,

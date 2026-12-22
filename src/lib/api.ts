@@ -152,11 +152,24 @@ export async function body<T>(req: Request, schema: ZodType<T>): Promise<T> {
   const text = await readSmall(req);
   let data: unknown;
   try {
-    data = JSON.parse(text);
+    data = noZeroBytes(JSON.parse(text));
   } catch {
     fail(400, "Bad request.");
   }
   return schema.parse(data);
+}
+
+/**
+ * Takes the zero byte (\u0000) out of every text and name in a form. The database cannot store it:
+ * before, one zero byte in any text box (a bad scanner or a copy and paste can type one) gave "Something went wrong".
+ * The address values are cleaned the same way (see query()).
+ */
+export function noZeroBytes(v: unknown): unknown {
+  if (typeof v === "string") return v.includes("\u0000") ? v.replace(/\u0000/g, "") : v;
+  if (Array.isArray(v)) return v.map(noZeroBytes);
+  if (v && typeof v === "object")
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [noZeroBytes(k) as string, noZeroBytes(x)]));
+  return v;
 }
 
 /** The values after "?" in the address. A zero byte (%00) is taken out: the database cannot store it. */

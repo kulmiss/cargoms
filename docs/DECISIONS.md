@@ -286,3 +286,20 @@ The owner said: "Fix all 10."
 - **New-items sound:** also checks while the worker looks at another tab. These checks do not count as work, so the auto logout and "Online now" stay the same. After the auto logout there is no sound.
 - **A country that is turned off** does not show on the public pages.
 - **An item that must go back to the sender:** branches cannot take payment for it. Why: after it is returned, nobody can ask for a refund.
+
+## Deep bug hunt fixes (23 Dec 2026)
+
+The owner said: "Deep bug hunting and fix. No room for mistake."
+
+- **Pickup in another country after a refund:** the pickup branch cannot take money that is not the money of its country (the rule of 16 Dec). The screen says which branch must take the payment first. Before, Mogadishu could take birr.
+- **Money check and money given back:** a line can be a minus number (a refund). The manager types it with a minus, and the screen says so. Before, a minus could not be typed, so the day always showed a false "money difference".
+- **Price changed while the new item form was open:** the form sends the total that the worker sees. If the server's total is not the same, nothing is saved and no money is taken. The form loads the new price, and the worker saves again.
+- **A trip back that the sender does not pick up:** the owner's question says it is a trip back. The answer is only "Keep it at the branch" (a trip back cannot be returned again). The branch calls the sender.
+- **Sticker date:** uses the calendar from Settings (Ethiopian or Gregorian), like the receipt.
+- **Receipt of a free item or a trip back:** says "Nothing to pay". Before, it said "NOT PAID".
+- **Tracking page of a cancelled item (or one returned before the flight):** shows the sender's branch, because the item is there. Before, it showed the pickup branch in the other city.
+- **Pick up page:** a 6-number code or a scanned link opens the item by itself, like a 5-number code.
+- **Scan "given to airline" at the same moment as cancel or "take out of batch":** the two now wait for each other, so only one wins. Before, both could win: a cancelled item with a box "with the airline".
+- **A "Return it?" question that still waits when the item is cancelled or picked up:** the system closes it with a note. Before, it waited for ever.
+- **A zero byte in any text box** (a bad scanner can type one): it is taken out. Before, the save gave "Something went wrong".
+- **Home page, "saved by me today":** does not count cancelled items, like the other numbers.

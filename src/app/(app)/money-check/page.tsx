@@ -223,9 +223,15 @@ export default function MoneyCheckPage() {
                           <div className="text-sm">
                             <span className="text-xs text-slate-500">Should be </span>
                             <b>{formatMoney(l.expected, l.currency)}</b>
+                            {l.expected < 0 && !locked && (
+                              <div className="text-xs text-slate-500" data-testid="minus-hint">
+                                Money given back. Type it with a minus: {l.expected}
+                              </div>
+                            )}
                           </div>
                           <Input
-                            inputMode="decimal"
+                            // Money given back is typed with a minus. The number keys of a phone have no minus.
+                            inputMode={l.expected < 0 ? "text" : "decimal"}
                             disabled={!canDo}
                             value={counted[k] ?? ""}
                             onChange={(e) => setCounted({ ...counted, [k]: e.target.value })}
