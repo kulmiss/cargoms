@@ -278,6 +278,22 @@ export async function healthCheck() {
       link: "/watchdog",
     });
   }
+  // The second copy (outside the server): warn when it did not work, or no good copy for 30 hours.
+  if (bk.copy === "failed" || bk.copy === "old") {
+    await addAlert({
+      type: "health",
+      level: "danger",
+      permission: "watchdog.view",
+      key: "health:backup-copy",
+      onceHours: 6,
+      title: "The second backup copy is not working",
+      body:
+        bk.copyHoursAgo != null
+          ? `The backup was not sent to the second place. The last good copy there was ${bk.copyHoursAgo} hours ago. Please tell your IT person.`
+          : "The backup was never sent to the second place. Please tell your IT person.",
+      link: "/watchdog",
+    });
+  }
   // keep 30 days
   if (Math.random() < 0.05) {
     const old = new Date(Date.now() - 30 * 864e5);

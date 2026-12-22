@@ -9,9 +9,10 @@
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 export DOMAIN="${STAGING_DOMAIN:-cargoms.localhost}" DEMO_DOMAIN="${STAGING_DEMO_DOMAIN:-demo.cargoms.localhost}" COMPOSE_PROJECT_NAME="cargoms-staging"
+export DB_PASSWORD="${STAGING_DB_PASSWORD:-staging-db-pass-7Kq2}" # the same as run.sh
 C="docker compose -f docker-compose.yml -f docker-compose.server.yml -f docker-compose.staging.yml"
 OUT="staging-backups/load-results.txt"
-export TEST_BASE_URL="https://$DOMAIN" TEST_DATABASE_URL="postgresql://postgres:postgres@localhost:5433/cargoms_test"
+export TEST_BASE_URL="https://$DOMAIN" TEST_DATABASE_URL="postgresql://postgres:$DB_PASSWORD@localhost:5433/cargoms_test"
 export NODE_EXTRA_CA_CERTS="$PWD/staging-backups/all-ca.crt" NO_PROXY="${NO_PROXY:-},$DOMAIN" no_proxy="${no_proxy:-},$DOMAIN"
 curl -sf --noproxy '*' --cacert staging-backups/caddy-root.crt "$TEST_BASE_URL/api/health" >/dev/null || { echo "Start the staging copy first: bash scripts/staging/run.sh"; exit 1; }
 

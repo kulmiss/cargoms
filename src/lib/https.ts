@@ -48,3 +48,24 @@ export function appUrlProblem(env: Env = process.env): string | null {
   if (LOCAL.test(url.hostname)) return null; // this computer or the office network
   return `APP_URL is ${url.origin}. A real web address must use https. Use docker-compose.server.yml, which adds https.`;
 }
+
+const WEAK_DB_PASSWORDS = new Set(["", "postgres", "password", "123456", "admin"]);
+
+/**
+ * On a real web address (not this computer or the office network), the database password must not be
+ * the easy default "postgres". A problem that must stop the app from starting, or null when all is fine.
+ */
+export function dbPasswordProblem(env: Env = process.env): string | null {
+  if (env.NODE_ENV !== "production") return null;
+  let host: string;
+  let password: string;
+  try {
+    host = new URL(env.APP_URL ?? "").hostname;
+    password = decodeURIComponent(new URL(env.DATABASE_URL ?? "").password);
+  } catch {
+    return null; // appUrlProblem tells about a wrong APP_URL; Prisma tells about a wrong DATABASE_URL
+  }
+  if (LOCAL.test(host)) return null;
+  if (!WEAK_DB_PASSWORDS.has(password)) return null;
+  return 'The database password is too easy. Set DB_PASSWORD in .env to a long password (letters and numbers only), then run the start command again. See "Database password" in docs/GOING-LIVE.md.';
+}

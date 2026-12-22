@@ -21,6 +21,7 @@ It takes about 15 minutes. You need: a phone with Telegram, and access to the se
 | ⚠️ The database is not answering | Workers can not save or find items. | Tell your IT person now. Often `docker compose restart db` fixes it. |
 | ⚠️ SMS and WhatsApp are not working | Messages fail, none were sent in 30 minutes. | Open your Twilio account. Check that it has money and is turned on. |
 | ⚠️ The daily backup is not working | No good backup for more than 30 hours. | Tell your IT person. See "Backups" in GOING-LIVE.md. |
+| ⚠️ The second backup copy is not working | The backup was not sent to the second place (cloud or folder) for more than 30 hours. | Tell your IT person. Check the `BACKUP_` values in `.env`, or that the USB disk is there. |
 | ⚠️ The server disk is almost full | Less than 10% (or 2 GB) is free. | Tell your IT person to free space or buy a bigger disk. |
 | ⚠️ Many errors in the system | Workers may see "Something went wrong". | Open Watchdog > System health. Tell your IT person. |
 | ✅ ... fixed now | The problem is gone. | Nothing. |

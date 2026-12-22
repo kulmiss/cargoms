@@ -26,6 +26,12 @@ describe("phone alerts: what is a problem", () => {
     expect(keys({ backup: "old", backupHoursAgo: null })).toEqual(["backup"]);
     expect(keys({ backup: "unknown" })).toEqual([]);
   });
+  it("second backup copy failed or too old = alert; off (not set up) = no alert", () => {
+    expect(keys({ backupCopy: "failed", backupCopyHoursAgo: 40 })).toEqual(["backup-copy"]);
+    expect(keys({ backupCopy: "old", backupCopyHoursAgo: null })).toEqual(["backup-copy"]);
+    expect(keys({ backupCopy: "off" })).toEqual([]);
+    expect(keys({ backupCopy: "ok", backupCopyHoursAgo: 3 })).toEqual([]);
+  });
   it("disk almost full", () => {
     expect(keys({ disk: { freeGb: 30, freePct: 8 } })).toEqual(["disk"]);
     expect(keys({ disk: { freeGb: 1.5, freePct: 40 } })).toEqual(["disk"]);

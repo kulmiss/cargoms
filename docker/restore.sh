@@ -1,7 +1,7 @@
 #!/bin/sh
 # Puts a backup back (restore). Run on the server, in the cargoms folder:
 #   docker compose stop app demo
-#   docker compose run --rm -e PGPASSWORD=postgres backup sh /restore.sh cargoms_2026-12-16_0300.dump
+#   docker compose run --rm --entrypoint sh backup /restore.sh cargoms_2026-12-16_0300.dump
 #   docker compose start app demo
 # The database named in the file (cargoms or cargoms_demo) is replaced by the backup.
 # Photos: add the photos file too, like:  sh /restore.sh cargoms_2026-12-16_0300.dump photos-uploads_2026-12-16_0300.tar.gz

@@ -30,6 +30,8 @@ async function collectFacts(): Promise<Facts> {
   const bk = await backupStatus();
   f.backup = bk.state;
   f.backupHoursAgo = bk.hoursAgo;
+  f.backupCopy = bk.copy;
+  f.backupCopyHoursAgo = bk.copyHoursAgo;
   if (!dbOk) return f;
   if ((await isOn("messages")) && (await twilioReady())) {
     const since = new Date(Date.now() - 30 * 60_000);
