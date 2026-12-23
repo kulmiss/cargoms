@@ -9,6 +9,7 @@ import { dayKey } from "@/lib/dates";
 import { logActivity } from "@/lib/activity";
 import { takeStats } from "@/lib/health";
 import { round2, toNum } from "@/lib/money";
+import { sendTelegram, telegramReady } from "@/modules/outside-alerts/telegram";
 
 const ACTIVE = ["SAVED", "IN_BATCH", "AT_AIRPORT", "FLYING", "ARRIVED"] as const;
 const DEFAULT_HOURS = 72; // used when a route has too little history
@@ -83,6 +84,13 @@ export async function watchdogCheck() {
   const recent = new Date(Date.now() - 30 * 60000);
   const found: string[] = [];
   const perm = "watchdog.view";
+  // Money given back, big discounts and locked accounts also go to the owner's phone (Telegram),
+  // one time each, when the alert is new. On or off: Settings > Rules.
+  const settings = await getSettings();
+  const phone = async (isNew: boolean, title: string, body: string) => {
+    if (isNew && settings.watchOnTelegram && telegramReady())
+      await sendTelegram(`🔔 ${settings.branding.name}: ${title}\n${body}`);
+  };
 
   // 1. Many cancels by one person in a day
   const cancels = await db.activityLog.groupBy({
@@ -114,16 +122,19 @@ export async function watchdogCheck() {
     const a = (d.after ?? {}) as { discount?: number; subtotal?: number };
     if (a.subtotal && a.discount && a.discount / a.subtotal > 0.2) {
       found.push("discount");
-      await addAlert({
+      const title = `Big discount by ${d.userName}`;
+      const text = `${Math.round((a.discount / a.subtotal) * 100)}% off. ${d.summary}`;
+      const isNew = await addAlert({
         type: "watchdog",
         level: "warn",
         permission: perm,
         key: `wd:disc:${d.id}`,
         onceHours: 24 * 30,
-        title: `Big discount by ${d.userName}`,
-        body: `${Math.round((a.discount / a.subtotal) * 100)}% off. ${d.summary}`,
+        title,
+        body: text,
         link: `/activity?entityId=${d.entityId}`,
       });
+      await phone(isNew, title, text);
     }
   }
 
@@ -170,16 +181,19 @@ export async function watchdogCheck() {
   });
   for (const r of refunds) {
     found.push("refund");
-    await addAlert({
+    const title = `Money given back: ${r.shipment.code}`;
+    const text = `${-round2(toNum(r.amount))} ${r.currency} given back by ${r.userName}.`;
+    const isNew = await addAlert({
       type: "watchdog",
       level: "info",
       permission: perm,
       key: `wd:refund:${r.id}`,
       onceHours: 24 * 30,
-      title: `Money given back: ${r.shipment.code}`,
-      body: `${-round2(toNum(r.amount))} ${r.currency} given back by ${r.userName}.`,
+      title,
+      body: text,
       link: `/shipments?q=${r.shipment.code}`,
     });
+    await phone(isNew, title, text);
   }
   // Price list changes (money edits)
   const edits = await db.activityLog.findMany({
@@ -204,16 +218,19 @@ export async function watchdogCheck() {
   const locked = await db.user.findMany({ where: { lockedAt: { gte: recent } }, select: { id: true, name: true } });
   for (const u of locked) {
     found.push("locked");
-    await addAlert({
+    const title = `Account locked: ${u.name}`;
+    const text = "Too many wrong passwords. Someone may be guessing the password.";
+    const isNew = await addAlert({
       type: "watchdog",
       level: "warn",
       permission: perm,
       key: `wd:lock:${u.id}`,
       onceHours: 6,
-      title: `Account locked: ${u.name}`,
-      body: "Too many wrong passwords. Someone may be guessing the password.",
+      title,
+      body: text,
       link: "/workers",
     });
+    await phone(isNew, title, text);
   }
   return found.length ? found.join(", ") : "all good";
 }

@@ -224,6 +224,9 @@ function Rules({ s, info, onSaved }: { s: Settings["settings"]; info: Settings; 
     reminderDays: number | string;
     summaryOn: boolean;
     summaryHour: number;
+    backupMessage: boolean;
+    backupFile: boolean;
+    watchOnTelegram: boolean;
     idleLogoutMinutes: number | string;
     calendar: string;
     lateFactor: number | string;
@@ -234,6 +237,9 @@ function Rules({ s, info, onSaved }: { s: Settings["settings"]; info: Settings; 
     reminderDays: s.reminderDays,
     summaryOn: s.dailySummary.on,
     summaryHour: s.dailySummary.hour,
+    backupMessage: s.backupOnTelegram.message,
+    backupFile: s.backupOnTelegram.file,
+    watchOnTelegram: s.watchOnTelegram,
     idleLogoutMinutes: s.idleLogoutMinutes,
     calendar: s.calendar,
     lateFactor: s.lateFactor,
@@ -323,6 +329,61 @@ function Rules({ s, info, onSaved }: { s: Settings["settings"]; info: Settings; 
           </Alert>
         )}
       </div>
+      <div className="space-y-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+        <p className="text-sm font-semibold">More on Telegram (free)</p>
+        <div>
+          <div className="flex items-center gap-3">
+            <Toggle
+              checked={f.backupMessage}
+              onChange={(v) => setF({ ...f, backupMessage: v })}
+              label="Tell me when the daily backup worked"
+            />
+            <span className="text-sm font-medium">Tell me when the daily backup worked</span>
+          </div>
+          <p className="mt-1 text-xs text-slate-500">
+            One short message after each good backup. If a backup does not work, you always get an alert.
+          </p>
+        </div>
+        <div>
+          <div className="flex items-center gap-3">
+            <Toggle
+              checked={f.backupFile}
+              onChange={(v) => setF({ ...f, backupFile: v })}
+              label="Send me the backup file"
+            />
+            <span className="text-sm font-medium">Send me the backup file</span>
+          </div>
+          <p className="mt-1 text-xs text-slate-500">
+            The database file, locked with your backup password. Only one person gets it. Photos are not sent. A file
+            over 50 MB is too big for Telegram.
+          </p>
+          {f.backupFile && info.backupLocked === false && (
+            <Alert kind="warn" className="mt-2">
+              The backup files have no password yet, so the file is not sent. Ask your IT person to set BACKUP_PASSWORD.
+            </Alert>
+          )}
+        </div>
+        <div>
+          <div className="flex items-center gap-3">
+            <Toggle
+              checked={f.watchOnTelegram}
+              onChange={(v) => setF({ ...f, watchOnTelegram: v })}
+              label="Tell me about money given back, big discounts and locked accounts"
+            />
+            <span className="text-sm font-medium">
+              Tell me about money given back, big discounts and locked accounts
+            </span>
+          </div>
+          <p className="mt-1 text-xs text-slate-500">
+            You get a message at most 15 minutes after it happens. The same alerts are on the Watchdog page.
+          </p>
+        </div>
+        {(f.backupMessage || f.backupFile || f.watchOnTelegram) && !info.telegramReady && (
+          <Alert kind="warn">
+            Telegram is not set up yet, so nothing can be sent. Ask your IT person to set it up first.
+          </Alert>
+        )}
+      </div>
       <Field
         label="Forbidden items"
         hint="One per line. Workers see a warning if the item text matches. They are not blocked."
@@ -338,6 +399,8 @@ function Rules({ s, info, onSaved }: { s: Settings["settings"]; info: Settings; 
               notPickedUpDays: numberOrEmpty(f.notPickedUpDays),
               reminderDays: numberOrEmpty(f.reminderDays),
               dailySummary: { on: f.summaryOn, hour: f.summaryHour },
+              backupOnTelegram: { message: f.backupMessage, file: f.backupFile },
+              watchOnTelegram: f.watchOnTelegram,
               idleLogoutMinutes: numberOrEmpty(f.idleLogoutMinutes),
               calendar: f.calendar,
               lateFactor: numberOrEmpty(f.lateFactor),

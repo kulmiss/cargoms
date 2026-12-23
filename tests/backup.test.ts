@@ -3,6 +3,7 @@ import { mkdtempSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { backupStatus } from "../src/lib/backup";
+import { realDumps, reportText } from "../src/modules/outside-alerts/backup-report";
 
 const dir = (json?: object) => {
   const d = mkdtempSync(join(tmpdir(), "bk-"));
@@ -26,6 +27,56 @@ describe("backup status (the app warns the owner when backups stop)", () => {
   });
   it("folder there but no backup ever: old", async () => {
     expect((await backupStatus(dir(), now)).state).toBe("old");
+  });
+});
+
+describe("password lock and file names", () => {
+  const good = { ok: true, lastGoodAt: "2026-12-16T03:00:00Z", at: "2026-12-16T03:00:00Z" };
+  it("no password: not locked", async () => {
+    expect((await backupStatus(dir(good), now)).locked).toBe(false);
+    expect((await backupStatus(undefined, now)).locked).toBe(false);
+  });
+  it("with a password: locked, and the file names are read", async () => {
+    const s = await backupStatus(
+      dir({ ...good, locked: true, files: "cargoms_x.dump.gpg photos-uploads_x.tar.gz.gpg" }),
+      now,
+    );
+    expect(s.locked).toBe(true);
+    expect(s.files).toEqual(["cargoms_x.dump.gpg", "photos-uploads_x.tar.gz.gpg"]);
+    expect(s.at).toBe("2026-12-16T03:00:00Z");
+  });
+  it("a strange file name can never point outside the backup folder", async () => {
+    const s = await backupStatus(dir({ ...good, files: "../../etc/passwd /etc/shadow .env good.dump" }), now);
+    expect(s.files).toEqual(["good.dump"]);
+  });
+});
+
+describe("the Telegram backup message", () => {
+  const base = {
+    name: "My Cargo",
+    at: "2026-12-16T00:05:00Z",
+    dbBytes: 5 * 1024 * 1024,
+    photoBytes: 100,
+    fileNote: "",
+  };
+  it("says when (Ethiopia time), how big, the password and the second copy", () => {
+    const t = reportText({ ...base, locked: true, copy: "ok" });
+    expect(t).toContain("My Cargo: the daily backup worked");
+    expect(t).toContain("03:05 (Ethiopia time)");
+    expect(t).toContain("database 5 MB, photos less than 1 MB");
+    expect(t).toContain("Locked with a password: yes");
+    expect(t).toContain("Second copy in another place: yes");
+  });
+  it("warns when there is no password or the second copy does not work", () => {
+    const t = reportText({ ...base, locked: false, copy: "failed" });
+    expect(t).toContain("Locked with a password: NO");
+    expect(t).toContain("Second copy in another place: NOT working");
+    expect(reportText({ ...base, locked: true, copy: "off" })).toContain("not set up");
+  });
+  it("only the real database is sent, never the demo or the photos", () => {
+    expect(
+      realDumps(["cargoms_1.dump.gpg", "cargoms_demo_1.dump.gpg", "photos-uploads_1.tar.gz.gpg", "cargoms_2.dump"]),
+    ).toEqual(["cargoms_1.dump.gpg", "cargoms_2.dump"]);
   });
 });
 

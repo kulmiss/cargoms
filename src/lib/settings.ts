@@ -28,6 +28,11 @@ export const DEFAULT_SETTINGS = {
   reminderDays: 0, // days after "ready" to remind the receiver one time. 0 = off (each message costs money)
   // Daily summary on Telegram (it is free). hour = local hour in Ethiopia, like 20 = 8 in the evening.
   dailySummary: { on: false, hour: 20 },
+  // After each good daily backup, on Telegram: message = "the backup worked", file = the locked database file.
+  // The file is sent only when the backup has a password (BACKUP_PASSWORD in .env).
+  backupOnTelegram: { message: true, file: true },
+  // Also send these Watchdog alerts to Telegram: money given back, big discounts, locked accounts.
+  watchOnTelegram: true,
   idleLogoutMinutes: 30,
   // Login safety. Only the super admin can change it (Settings > Login safety).
   loginLimits: { wrongPasswords: 5, lockMinutes: 60 },

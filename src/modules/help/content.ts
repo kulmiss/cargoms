@@ -1216,6 +1216,7 @@ export const HELP_TOPICS: HelpTopic[] = [
           "Two payment types cannot have the same name.",
           "Pick up reminder: one message to the receiver when an item waits too long. 0 = off. Each message costs money.",
           "Daily message: the numbers of the day on your phone, with Telegram. It is free. Telegram is a chat app.",
+          "More on Telegram: a message when the daily backup worked, the locked backup file, and alerts about money given back, big discounts and locked accounts.",
         ],
       },
     ],
