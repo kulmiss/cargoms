@@ -18,7 +18,10 @@ async function view() {
     on: c.on,
     source: c.source,
     accountSid: c.accountSid,
-    authToken: c.authToken,
+    // The token itself is never sent to the browser. Before, it was: also the one from the .env file.
+    // Anyone at the super admin's open computer could read it. Now the screen only knows that one is saved.
+    authToken: "",
+    hasToken: !!c.authToken,
     smsFrom: c.smsFrom,
     whatsappFrom: c.whatsappFrom,
     templates: c.templates,
@@ -75,7 +78,8 @@ const Schema = z
   })
   .superRefine((v, ctx) => {
     if (!v.accountSid) return;
-    if (v.authToken.length < 8)
+    // An empty token means "keep the saved token" (checked in PUT below).
+    if (v.authToken.length > 0 && v.authToken.length < 8)
       ctx.addIssue({ code: "custom", path: ["authToken"], message: "Please type the Auth Token." });
     if (!v.smsFrom && !v.whatsappFrom)
       ctx.addIssue({
@@ -94,6 +98,12 @@ export const PUT = route({ perm: "settings.manage" }, async ({ req, user }) => {
       "The server needs SETTINGS_KEY (16 letters or more) to keep the token safe. With Docker, update and start the system again: it makes the key by itself. Without Docker, add it to the .env file, start again, then save.",
     );
   const before = await getTwilioConfig();
+  const typedToken = data.authToken !== "";
+  // No token typed: keep the saved one. It must belong to the same account (same Account SID).
+  if (data.accountSid && !typedToken) {
+    if (!before.authToken || before.accountSid !== data.accountSid) fail(400, "Please type the Auth Token.");
+    data.authToken = before.authToken;
+  }
   await saveTwilioConfig(data);
   // Never write the token in the activity log. Only say if it changed.
   const hide = (c: { on: boolean; accountSid: string; smsFrom: string; whatsappFrom: string; templates: unknown }) => ({
@@ -109,7 +119,7 @@ export const PUT = route({ perm: "settings.manage" }, async ({ req, user }) => {
     entity: "setting",
     entityId: "twilio",
     summary: data.accountSid
-      ? `Changed the Twilio keys${data.authToken !== before.authToken ? " (new token)" : ""}. Messages: ${data.on ? "on" : "off"}.`
+      ? `Changed the Twilio keys${typedToken && data.authToken !== before.authToken ? " (new token)" : ""}. Messages: ${data.on ? "on" : "off"}.`
       : `Removed the Twilio keys from Settings (the .env file is used). Messages: ${data.on ? "on" : "off"}.`,
     before: hide(before),
     after: hide(data),

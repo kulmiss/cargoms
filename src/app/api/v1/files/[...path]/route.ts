@@ -16,7 +16,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ path: string[]
         "Content-Type": typeOf(name),
         "Cache-Control": "private, max-age=31536000, immutable",
         "X-Content-Type-Options": "nosniff",
-        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
+        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
       },
     });
   } catch {

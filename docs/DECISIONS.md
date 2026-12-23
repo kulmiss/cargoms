@@ -303,3 +303,15 @@ The owner said: "Deep bug hunting and fix. No room for mistake."
 - **A "Return it?" question that still waits when the item is cancelled or picked up:** the system closes it with a note. Before, it waited for ever.
 - **A zero byte in any text box** (a bad scanner can type one): it is taken out. Before, the save gave "Something went wrong".
 - **Home page, "saved by me today":** does not count cancelled items, like the other numbers.
+
+## Security hunt 3 (23 Dec 2026)
+
+- **Logo and login picture:** only a picture uploaded in Settings. A link to another website is refused. Before, any link was saved, and that website was loaded on the login page, the customer pages and every receipt.
+- **Twilio Auth Token:** it is never sent to the browser again, also not the one from the .env file. The screen says "A token is saved". Leave the box empty to keep it, or type a new one.
+- **"Send again" for messages:** the same message goes out 4 times in one hour at most. One worker can press "Send again" 30 times in one hour at most. Before, there was no limit (each message costs money).
+- **Page after login:** only a page of our own system. Before, a made-up login link could send the worker to another website right after login.
+- **First super admin password:** on a real web address the setup refuses the example password `change-me-now` and passwords under 10 letters. This computer and the office network are not checked.
+- **"Forgot password":** the SMS is sent after the answer, so the answer takes the same time for a phone with an account and a phone without one.
+- **SVG logo:** the whole file is checked for scripts. Before, only the first 200,000 letters were.
+- **A new password** also stops a half-done login with the old password (one that waits for the app code).
+- **Safety headers:** forms can only send to our own site, and old plugins are not allowed.

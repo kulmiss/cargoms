@@ -19,6 +19,8 @@ export const POST = route({}, async ({ req, user }) => {
   await db.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(password) } });
   // A new password logs out all OTHER phones and computers (someone may know the old password). This one stays in.
   await db.session.deleteMany({ where: { userId: user.id, id: { not: user.sessionId } } });
+  // A half-done login with the OLD password (waiting for the app code) stops too.
+  await db.loginTicket.deleteMany({ where: { userId: user.id } });
   forgetSessions(user.id);
   await logActivity({
     user,

@@ -43,16 +43,18 @@ describe("Twilio keys in Settings", () => {
     expect(JSON.stringify(s.data)).not.toMatch(/test-token|twilio/i);
   });
 
-  it("at the start the keys come from the .env file, and the super admin sees them", async () => {
+  it("at the start the keys come from the .env file. The super admin sees them, but never the token itself", async () => {
     const r = await call(await login(PHONES.superAdmin), "GET", "/settings/twilio");
     expect(r.status).toBe(200);
     expect(r.data).toMatchObject({
       on: true,
       source: "env",
       accountSid: "ACtest",
-      authToken: "test-token",
+      authToken: "",
+      hasToken: true,
       canSave: true,
     });
+    expect(JSON.stringify(r.data)).not.toContain("test-token");
   });
 
   it("wrong keys are refused with a clear message", async () => {
@@ -78,9 +80,11 @@ describe("Twilio keys in Settings", () => {
     expect(r.data).toMatchObject({
       source: "settings",
       accountSid: SID,
-      authToken: TOKEN,
+      authToken: "",
+      hasToken: true,
       ready: { SMS: true, WHATSAPP: false },
     });
+    expect(JSON.stringify(r.data)).not.toContain(TOKEN);
     const row = await testDb.setting.findUnique({ where: { key: "twilio" } });
     expect(JSON.stringify(row?.value)).not.toContain(TOKEN);
     expect((row?.value as { authTokenLocked?: string } | undefined)?.authTokenLocked).toMatch(/^v1:/);
@@ -110,7 +114,26 @@ describe("Twilio keys in Settings", () => {
     expect(t.data.error).toMatch(/turned off/);
     expect(fake.calls.length).toBe(0);
     const g = await call(sa, "GET", "/settings/twilio");
-    expect(g.data).toMatchObject({ on: false, accountSid: SID, authToken: TOKEN });
+    expect(g.data).toMatchObject({ on: false, accountSid: SID, authToken: "", hasToken: true });
+  });
+
+  it("S3-2 an empty token keeps the saved token, but only for the same account", async () => {
+    const sa = await login(PHONES.superAdmin);
+    // Same Account SID and no token typed: the saved token stays, and messages still work.
+    const keep = await call(sa, "PUT", "/settings/twilio", { ...keys, authToken: "" });
+    expect(keep.status).toBe(200);
+    fake.mode = "ok";
+    fake.calls.length = 0;
+    expect((await call(sa, "POST", "/messages/test", { to: "+251911223344" })).data.ok).toBe(true);
+    expect(fake.calls.at(-1)!.auth).toBe(`${SID}:${TOKEN}`);
+    // Another account needs its own token: the saved one is never used for it.
+    const other = await call(sa, "PUT", "/settings/twilio", {
+      ...keys,
+      accountSid: "AC" + "9".repeat(32),
+      authToken: "",
+    });
+    expect(other.status).toBe(400);
+    expect(other.data.error).toMatch(/Auth Token/);
   });
 
   it("an empty Account SID goes back to the .env keys", async () => {
