@@ -13,7 +13,10 @@ import { sendTelegram, sendTelegramFile, telegramReady, TELEGRAM_FILE_LIMIT } fr
 
 const KEY = "_backupReport"; // a row in the Setting table (not shown in Settings): what we sent for which backup
 const MAX_TRIES = 12; // the job runs every 10 minutes, so it tries for about 2 hours when Telegram cannot be reached
-type State = { at: string; message: boolean; file: boolean; tries: number };
+// busyUntil: one run is sending right now. Another run that starts in this time does nothing, so nothing is sent
+// two times. It is longer than the longest send (a big file on a slow line). After a crash, the next try waits for it.
+type State = { at: string; message: boolean; file: boolean; tries: number; busyUntil?: number };
+const BUSY_MS = 15 * 60_000;
 
 const mb = (bytes: number) => (bytes < 1024 * 1024 ? "less than 1 MB" : `${Math.round(bytes / 1024 / 1024)} MB`);
 const size = async (path: string) => (await stat(path).catch(() => null))?.size ?? 0;
@@ -67,9 +70,11 @@ export async function backupReport(dir = process.env.BACKUP_DIR, now = Date.now(
   const old = row?.value as State | undefined;
   const st: State = old?.at === bk.at ? { ...old } : { at: bk.at, message: false, file: false, tries: 0 };
   if (st.message && st.file) return "already sent";
+  if ((st.busyUntil ?? 0) > Date.now()) return "another run is sending it";
   if (st.tries >= MAX_TRIES) return "gave up (Telegram could not be reached)";
   // Take this try first, in one step, so two runs at the same moment never send the same thing two times.
   st.tries++;
+  st.busyUntil = Date.now() + BUSY_MS;
   const next = JSON.stringify(st);
   const took = row
     ? await db.$executeRaw`UPDATE "Setting" SET value = ${next}::jsonb, "updatedAt" = now()
@@ -138,6 +143,7 @@ export async function backupReport(dir = process.env.BACKUP_DIR, now = Date.now(
     st.file = ok;
     if (ok) out.push("file sent");
   }
+  delete st.busyUntil;
   await db.setting.update({ where: { key: KEY }, data: { value: st as unknown as Prisma.InputJsonValue } });
   return out.join(", ") || "nothing to send";
 }

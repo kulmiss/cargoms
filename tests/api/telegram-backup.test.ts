@@ -182,9 +182,13 @@ describe("the daily backup on Telegram", () => {
 });
 
 describe("more alerts on Telegram: locked accounts", () => {
-  const said = () => fake.telegram.filter((t) => t.text.includes("Account locked:"));
+  // Only this worker: other test files lock other accounts too.
+  let name = "";
+  const said = () => fake.telegram.filter((t) => t.text.includes(`Account locked: ${name}`));
   const lock = async (on: boolean) => {
-    await testDb.alert.deleteMany({ where: { key: { startsWith: "wd:lock:" } } });
+    const u = await testDb.user.findUniqueOrThrow({ where: { phone: PHONES.direDriver } });
+    name = u.name;
+    await testDb.alert.deleteMany({ where: { key: `wd:lock:${u.id}` } });
     await testDb.user.updateMany({ where: { phone: PHONES.direDriver }, data: { lockedAt: on ? new Date() : null } });
   };
 
@@ -216,7 +220,7 @@ describe("more alerts on Telegram: locked accounts", () => {
       fake.telegram.length = 0;
       await runJobs();
       expect(said()).toHaveLength(0);
-      expect(await testDb.alert.count({ where: { key: { startsWith: "wd:lock:" } } })).toBeGreaterThan(0);
+      expect(await testDb.alert.count({ where: { title: `Account locked: ${name}` } })).toBeGreaterThan(0);
     } finally {
       await lock(false);
       await call(o, "PATCH", "/settings", { watchOnTelegram: true });
