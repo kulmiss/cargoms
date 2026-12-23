@@ -52,6 +52,25 @@ Background work (message retries, late alerts, Watchdog) runs by itself. Photos 
 - If a backup does not work, the owner sees a red alert in the system ("The daily backup is not working"). `https://your-domain/api/health` also shows `"backup": "ok"`, `"failed"` or `"old"`.
 - A broken day never deletes good copies. Old copies are removed only after a new good copy is made.
 
+### Password for the backup files
+
+The backup files hold customer names and phone numbers. Lock them with a password, so nobody else can read them.
+
+1. In `.env` set `BACKUP_PASSWORD="..."`. Use 20 or more letters and numbers.
+2. **Write the password on paper and keep it in a safe place** (not only on this computer).
+   If you lose it, nobody can open the backups. There is no other way in.
+3. Run the start command again (`update.bat` or `start.bat` on Windows).
+
+- From the next backup, each file is locked and its name ends with `.gpg`, like `cargoms_2026-12-16_0300.dump.gpg`.
+- Older files in the `backups` folder are locked at the next backup too.
+- A folder second copy: an old open file is removed there when its locked copy has arrived. Cloud storage: old open files stay until they are 30 days old. Delete them by hand if you want them gone sooner.
+- To put a locked backup back, `BACKUP_PASSWORD` in `.env` must be the password the file was locked with. Use the full file name with `.gpg`.
+- Do not change the password without a reason. Files made with the old password still need the old password.
+- The Watchdog page shows "Backup files have a password".
+- With a password, CargoMS can also send the locked database file to your Telegram after each backup (see [ALERTS.md](ALERTS.md)).
+
+(For the IT person: the lock is `gpg --symmetric` with AES-256. Open one by hand with `gpg -d file.gpg > file`.)
+
 ### Second copy (in another place, by itself)
 
 Every day, right after the backup, CargoMS can send the copy to a second place. Use one or both:

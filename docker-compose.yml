@@ -96,6 +96,8 @@ services:
       db: { condition: service_healthy }
     environment:
       PGPASSWORD: ${DB_PASSWORD:-postgres}
+      # Locks every backup file with this password (see "Password for the backup files" in docs/GOING-LIVE.md).
+      BACKUP_PASSWORD: ${BACKUP_PASSWORD:-}
       # Second copy, outside this computer (see "Second copy" in docs/GOING-LIVE.md). Both are optional.
       # 1) A folder, like a USB disk or a OneDrive / Google Drive folder:
       COPY_TO_FOLDER: ${BACKUP_COPY_DIR:-}

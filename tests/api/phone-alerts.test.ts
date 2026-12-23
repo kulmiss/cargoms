@@ -66,7 +66,7 @@ describe("phone alerts (Telegram)", () => {
     fake.telegram.length = 0;
     expect((await runJobs()).status).toBe(200);
     expect(said("SMS and WhatsApp are not working")).toBe(true);
-    expect(fake.telegram.filter((t) => t.chat === "111").length).toBe(1);
+    expect(fake.telegram.filter((t) => t.chat === "111" && t.text.includes("SMS")).length).toBe(1);
     // Next check: still broken, but no second message (it repeats only every 6 hours).
     fake.telegram.length = 0;
     await runJobs();

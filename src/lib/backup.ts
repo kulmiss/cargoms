@@ -23,14 +23,23 @@ export async function backupStatus(
   hoursAgo: number | null;
   copy: CopyState;
   copyHoursAgo: number | null;
+  /** The files have a password (BACKUP_PASSWORD in .env). */
+  locked: boolean;
+  /** When the last try was, and the names of the files it made. */
+  at: string | null;
+  files: string[];
 }> {
-  if (!dir) return { state: "unknown", lastGoodAt: null, hoursAgo: null, copy: "off", copyHoursAgo: null };
+  const none = { locked: false, at: null, files: [] as string[] };
+  if (!dir) return { state: "unknown", lastGoodAt: null, hoursAgo: null, copy: "off", copyHoursAgo: null, ...none };
   try {
     const s = JSON.parse(await readFile(join(dir, "last-backup.json"), "utf8")) as {
       ok?: boolean;
       lastGoodAt?: string;
       copy?: string;
       copyGoodAt?: string;
+      locked?: boolean;
+      at?: string;
+      files?: string;
     };
     const hoursAgo = hoursSince(s.lastGoodAt, now);
     const copyHoursAgo = hoursSince(s.copyGoodAt, now);
@@ -39,11 +48,22 @@ export async function backupStatus(
       if (copyHoursAgo == null || copyHoursAgo > 30) copy = "old";
       else copy = s.copy;
     }
-    const base = { lastGoodAt: s.lastGoodAt || null, hoursAgo, copy, copyHoursAgo };
+    const base = {
+      lastGoodAt: s.lastGoodAt || null,
+      hoursAgo,
+      copy,
+      copyHoursAgo,
+      locked: s.locked === true,
+      at: s.at || null,
+      // Only plain file names (no folders), so a strange name can never point outside the backup folder.
+      files: String(s.files ?? "")
+        .split(" ")
+        .filter((n) => /^[\w.-]+$/.test(n) && !n.startsWith(".")),
+    };
     if (hoursAgo == null || hoursAgo > 30) return { state: "old", ...base };
     return { state: s.ok ? "ok" : "failed", ...base };
   } catch {
     // the folder is there, but no backup was ever written
-    return { state: "old", lastGoodAt: null, hoursAgo: null, copy: "off", copyHoursAgo: null };
+    return { state: "old", lastGoodAt: null, hoursAgo: null, copy: "off", copyHoursAgo: null, ...none };
   }
 }

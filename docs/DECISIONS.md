@@ -265,6 +265,12 @@ The owner said: "Do all the recommended."
 - **Pick up reminder:** off until the owner sets the days, because each message costs money. One message for each item, only from 8:00 to 20:00 at the pickup branch.
 - **Daily summary on Telegram:** off until the owner turns it on. It is free. It uses the same Telegram as the phone alerts.
 
+## Backups and alerts on Telegram (23 Dec 2026)
+- The owner asked for backups and alert reports on Telegram, and for a password on the backup files.
+- **Password:** `BACKUP_PASSWORD` in `.env` locks every backup file (gpg, AES-256). No password = files stay open, as before.
+- **"Backup worked" message and the backup file:** on at first (the owner asked for them). The file is sent only when it is locked, to one person only, and only the database (photos are too big). Telegram's limit for a bot is 50 MB.
+- **Money given back, big discounts, locked accounts:** also sent to Telegram, on at first. Other Watchdog alerts stay in the app only, so the phone is not flooded.
+
 ## Customer website (22 Dec 2026)
 - The owner picked the "City to city" look: warm yellow, drawings of the cities and people, long Home page. It is only for the public pages. The staff screens do not change.
 - Pages: Home, Track, How it works, Branches, What you can't send, About us, Help and contact. No public prices (Q121).

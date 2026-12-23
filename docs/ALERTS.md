@@ -30,6 +30,15 @@ It takes about 15 minutes. You need: a phone with Telegram, and access to the se
 A problem that stays is sent again every 6 hours, so your phone is not flooded.
 The same alerts also show in the bell and on the **Watchdog** page in the app.
 
+You can also get (turn them on or off in **Settings > Rules**):
+
+| Message | What it means |
+|---|---|
+| ✅ The daily backup worked | One short message after each good backup: the time, the size, if it has a password, and if the second copy worked. |
+| 🔒 The backup file | The database file itself, locked with your backup password. See "The backup file on Telegram" below. |
+| 🔔 Money given back, big discount, account locked | Someone gave money back, gave more than 20% off, or an account was locked after wrong passwords. At most 15 minutes after it happens. |
+| 📊 The day in one message | The numbers of the day. This one is off at first. |
+
 ---
 
 ## Part 1: Alerts from the app (Telegram bot)
@@ -73,6 +82,18 @@ You should get a Telegram message in a few seconds.
 
 ---
 
+## The backup file on Telegram
+
+After each good daily backup, CargoMS can send the database file to your Telegram. Then you have a copy on your phone.
+
+- **It is sent only when it is locked.** Set `BACKUP_PASSWORD` in `.env` first (see "Password for the backup files" in [GOING-LIVE.md](GOING-LIVE.md)). Without a password, no file is sent, and the message tells you why.
+- **Only one person gets the file:** the first one in `TELEGRAM_CHAT_ID`. To choose another person, set `TELEGRAM_BACKUP_CHAT_ID="123456789"`. Do not use a group for the file.
+- **Size:** a Telegram bot can send a file of 50 MB at most. A bigger file is not sent, and the message tells you. Photos are never sent (too big). So also set up the **second copy** in GOING-LIVE.md. Telegram is an extra copy, not the main one.
+- If Telegram cannot be reached, CargoMS tries again for about 2 hours.
+- To put the file back: download it on the server into the `backups` folder, then follow "Put a backup back" in GOING-LIVE.md.
+
+---
+
 ## Part 2: The outside checker (healthchecks.io)
 
 We use **healthchecks.io**. It has a free plan. (Please check their price page yourself before you start.
@@ -106,7 +127,8 @@ database work. Please check their free plan rules, because they may change.
 ## For the IT person
 
 - Code: `src/modules/outside-alerts/` (checks every 2 minutes, job `outside.alerts`).
-- Settings in `.env`: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` (comma list), `HEARTBEAT_URL`.
+- The backup message and file: `src/modules/outside-alerts/backup-report.ts` (job `backup.report`, every 10 minutes).
+- Settings in `.env`: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` (comma list), `TELEGRAM_BACKUP_CHAT_ID`, `HEARTBEAT_URL`.
   All are optional. Without them, alerts only show in the bell and on the Watchdog page.
 - The heartbeat is a plain GET request, sent only when the app AND the database work.
 - Repeats: a problem is sent again after 6 hours if it is still there (saved as a bell alert with key

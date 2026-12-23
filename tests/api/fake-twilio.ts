@@ -8,6 +8,8 @@ export const fake = {
   mode: "ok" as Mode,
   calls: [] as { to: string; body: string; from?: string; account?: string; auth?: string }[],
   telegram: [] as { chat: string; text: string }[],
+  /** Files sent to the fake Telegram (the backup file). */
+  files: [] as { chat: string; name: string; caption: string; body: string }[],
 };
 let server: http.Server | null = null;
 
@@ -24,6 +26,18 @@ export function startFakeTwilio(port = 4010) {
           fake.telegram.push({ chat: String(j.chat_id), text: String(j.text) });
           res.setHeader("content-type", "application/json");
           return res.writeHead(200).end(JSON.stringify({ ok: true, result: { message_id: fake.telegram.length } }));
+        }
+        if (req.url?.endsWith("/sendDocument")) {
+          if (fake.mode === "down") return req.socket.destroy();
+          const part = (n: string) => raw.match(new RegExp(`name="${n}"\\r\\n\\r\\n([\\s\\S]*?)\\r\\n--`))?.[1] ?? "";
+          fake.files.push({
+            chat: part("chat_id"),
+            caption: part("caption"),
+            name: raw.match(/filename="([^"]+)"/)?.[1] ?? "",
+            body: raw.match(/filename="[^"]+"\r\n[^\r]*\r\n\r\n([\s\S]*?)\r\n--/)?.[1] ?? "",
+          });
+          res.setHeader("content-type", "application/json");
+          return res.writeHead(200).end(JSON.stringify({ ok: true, result: { message_id: 1 } }));
         }
         const p = new URLSearchParams(raw);
         // account = the Account SID in the address; auth = "SID:token" the app used (to check Settings keys).
