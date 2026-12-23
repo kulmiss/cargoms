@@ -36,7 +36,16 @@ Background work (message retries, late alerts, Watchdog) runs by itself. Photos 
    ```
 6. Open `https://your-domain`. HTTPS (the lock) is made by itself in about 1 minute.
 
-**Update later:** `git pull` then the same `docker compose ... up -d --build` command.
+**Update later:** run `bash update.sh` in the cargoms folder. It makes a backup first, gets the newest code, restarts, and checks that the app answers.
+
+**Make the server safe (do this once, right after you make the server):**
+- Turn on the firewall (the wall that blocks other doors). Only 3 doors stay open: 22 (your login to the server), 80 and 443 (the website):
+  ```
+  sudo ufw allow 22 && sudo ufw allow 80 && sudo ufw allow 443 && sudo ufw enable
+  ```
+- Turn on automatic safety updates for Ubuntu: `sudo apt install unattended-upgrades && sudo dpkg-reconfigure -plow unattended-upgrades`
+- Log in to the server with an SSH key, not a password, if your server company offers it.
+- Logs cannot fill the disk: each box keeps at most 50 MB of logs.
 
 **Backups:** a copy of the databases AND the photos is made every day in the `backups` folder on the server. Copies are kept 14 days. A backup on the same server is not enough if the server breaks, so also set up the **second copy** (below). Then it is sent to another place by itself every day.
 

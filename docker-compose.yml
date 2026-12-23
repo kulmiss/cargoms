@@ -1,8 +1,16 @@
 # One command to start everything:  docker compose up -d --build
 # Real system:  http://localhost:3000
 # Demo website: http://localhost:3001
+# Log limit for every box: at most 5 files of 10 MB each. Without it the logs grow for months and fill the disk.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   db:
+    logging: *logging
     image: postgres:16
     restart: unless-stopped
     environment:
@@ -22,6 +30,7 @@ services:
       retries: 20
 
   app:
+    logging: *logging
     build: .
     image: cargoms-app
     restart: unless-stopped
@@ -57,6 +66,7 @@ services:
       start_period: 120s
 
   demo:
+    logging: *logging
     image: cargoms-app
     restart: unless-stopped
     depends_on:
@@ -76,6 +86,7 @@ services:
       - "3001:3000"
 
   backup:
+    logging: *logging
     build:
       context: .
       dockerfile: docker/backup.Dockerfile
