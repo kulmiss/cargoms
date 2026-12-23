@@ -44,6 +44,8 @@ export const POST = route({ public: true }, async ({ req }) => {
       data: { passwordHash: await hashPassword(password), failedLogins: 0, lockedAt: null },
     }),
     db.session.deleteMany({ where: { userId: user!.id } }),
+    // A half-done login with the OLD password (waiting for the app code) stops too.
+    db.loginTicket.deleteMany({ where: { userId: user!.id } }),
   ]);
   forgetSessions(user!.id);
   await logActivity({

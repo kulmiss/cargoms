@@ -229,7 +229,11 @@ function BranchForm({
   const save = async () => {
     setBusy(true);
     try {
-      const body = { ...f, lat: f.lat === "" ? null : Number(f.lat), lng: f.lng === "" ? null : Number(f.lng) };
+      // "9,0108" is 9.0108. Anything else that is not a number must not be saved as empty.
+      const spot = (v: number | string) => (String(v).trim() === "" ? null : Number(String(v).replace(",", ".")));
+      const body = { ...f, lat: spot(f.lat), lng: spot(f.lng) };
+      if (Number.isNaN(body.lat) || Number.isNaN(body.lng))
+        throw new Error("Latitude and longitude must be numbers, like 9.0108.");
       if (branch.id) await api(`/branches/${branch.id}`, { method: "PATCH", body: { ...body, cityId: undefined } });
       else await api("/branches", { body });
       toast.ok("Branch saved.");

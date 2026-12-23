@@ -69,3 +69,25 @@ export function dbPasswordProblem(env: Env = process.env): string | null {
   if (!WEAK_DB_PASSWORDS.has(password)) return null;
   return 'The database password is too easy. Set DB_PASSWORD in .env to a long password (letters and numbers only), then run the start command again. See "Database password" in docs/GOING-LIVE.md.';
 }
+
+const WEAK_ADMIN_PASSWORDS = new Set(["change-me-now", "demo1234", "password", "12345678", "admin123"]);
+
+/**
+ * The first super admin is made from SUPERADMIN_PASSWORD in the .env file. On a real web address it must not be
+ * the example password "change-me-now" (it is written in the public guide) or a very short one: the first person
+ * who logs in also sets up the authenticator app, so a stranger who knows the password would own the system.
+ * A problem that must stop the setup, or null when all is fine. The demo website is not checked (its password is public).
+ */
+export function adminPasswordProblem(env: Env = process.env): string | null {
+  if (env.NODE_ENV !== "production" || env.DEMO_MODE === "true") return null;
+  let host: string;
+  try {
+    host = new URL(env.APP_URL ?? "").hostname;
+  } catch {
+    return null; // appUrlProblem tells about a wrong APP_URL
+  }
+  if (LOCAL.test(host)) return null;
+  const p = env.SUPERADMIN_PASSWORD ?? "";
+  if (p.length >= 10 && !WEAK_ADMIN_PASSWORDS.has(p.toLowerCase())) return null;
+  return "SUPERADMIN_PASSWORD in .env is too easy. Set it to your own long password (10 letters and numbers or more), then run the start command again.";
+}

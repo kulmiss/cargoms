@@ -88,7 +88,8 @@ export default function PickupPage() {
       deb &&
       deb === q.trim() &&
       // The old code of a returned item finds its trip back.
-      [data.shipments[0].code, data.shipments[0].returnOf?.code].includes(deb.toUpperCase().slice(0, 9))
+      // (parseScan reads a code, a box code like ADD-48213-2, a code with 6 numbers, and the link on a sticker.)
+      [data.shipments[0].code, data.shipments[0].returnOf?.code].includes(parseScan(deb)?.code)
     )
       setPick(data.shipments[0].id);
   }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -228,9 +229,11 @@ function PickupFlow({ id, onDone }: { id: string; onDone: () => void }) {
         : `This item is ${s.status.toLowerCase().replace("_", " ")}.`
       : s.decision === "RETURN"
         ? "This item must be sent BACK. Do not give it out."
-        : due > 0 && !can("payments.take")
-          ? "This item is not paid yet. You are not allowed to take money. Ask a coworker who can take money."
-          : null;
+        : due > 0 && !s.destBranch.city.country.currencies.includes(s.currency)
+          ? `This item is not paid yet (${formatMoney(due, s.currency)}). ${s.destBranch.name} cannot take ${s.currency}. Ask ${s.originBranch.name} to take the payment first.`
+          : due > 0 && !can("payments.take")
+            ? "This item is not paid yet. You are not allowed to take money. Ask a coworker who can take money."
+            : null;
   const canFinish =
     !blocked &&
     idOk &&

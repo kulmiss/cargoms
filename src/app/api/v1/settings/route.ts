@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { route, body, fail } from "@/lib/api";
 import { LOGIN_LIMITS_RANGE as R } from "@/lib/login-guard";
+import { isOurFile } from "@/lib/storage";
 import { getSettings, saveSetting, DEFAULT_SETTINGS, type SettingKey } from "@/lib/settings";
 import { telegramReady } from "@/modules/outside-alerts/telegram";
 import { waitingDays } from "@/modules/reminders";
@@ -15,6 +16,17 @@ export const GET = route({ perm: "settings.manage" }, async () => ({
   telegramReady: telegramReady(),
 }));
 
+// The logo and the login picture must be files uploaded to our own system (the "branding" folder).
+// Before, any link was saved: a link to another website was then loaded on the login page, the customer
+// pages and every receipt, so that website could see every visitor.
+const brandPicture = (what: string) =>
+  z
+    .string()
+    .max(500)
+    .refine(
+      (u) => u === "" || ((u.startsWith("/api/v1/files/branding/") || !u.startsWith("/")) && isOurFile(u)),
+      `${what}: please upload the picture here. A link to another website is not allowed.`,
+    );
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Color must look like #2563eb.");
 // A message is sent as SMS. A long text costs many SMS, so we keep it short.
 const msgText = z
@@ -28,8 +40,8 @@ const Schema = z.object({
     .object({
       name: z.string().trim().min(1, "Please type the company name. It can not be empty.").max(40),
       slogan: z.string().max(80),
-      logoUrl: z.string(),
-      loginImageUrl: z.string(),
+      logoUrl: brandPicture("Logo"),
+      loginImageUrl: brandPicture("Login picture"),
       brandColor: color,
     })
     .optional(),

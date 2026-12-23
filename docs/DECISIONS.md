@@ -272,3 +272,46 @@ The owner said: "Do all the recommended."
 - The tracking example on Home has the word "Example". It uses the names of two real branches, not a real customer.
 - "What people say" shows only real customer words from Settings. There are no more example reviews.
 - Seven cities have their own drawing. A new city gets a general drawing, so nothing breaks.
+
+## Bug hunt fixes (22 Dec 2026)
+
+The owner said: "Fix all 10."
+
+- **Second backup copy:** old copies there are removed only on a day when the backup itself worked. If backups stop, the last good copies stay.
+- **Cancel a paid item while "Refunds and returns" is off:** the refund question is still made and waits. The alert says to turn the feature on to answer. Why: the money must not be forgotten.
+- **Numbers with a comma:** "1,000" is 1000 and "12,5" is 12.5, in every box for money or weight. A number that is not clear is not saved. Before, it was saved as 0 or empty.
+- **Change all prices:** also makes a Watchdog alert. Rounding never turns the change around: if a lower price would be rounded up, the price stays the same.
+- **Daily summary:** if nobody got it (Telegram down), the next run tries again. If one of several people got it, it is not sent again.
+- **"Not picked up" question:** closes by itself when the item is picked up or goes back.
+- **New-items sound:** also checks while the worker looks at another tab. These checks do not count as work, so the auto logout and "Online now" stay the same. After the auto logout there is no sound.
+- **A country that is turned off** does not show on the public pages.
+- **An item that must go back to the sender:** branches cannot take payment for it. Why: after it is returned, nobody can ask for a refund.
+
+## Deep bug hunt fixes (23 Dec 2026)
+
+The owner said: "Deep bug hunting and fix. No room for mistake."
+
+- **Pickup in another country after a refund:** the pickup branch cannot take money that is not the money of its country (the rule of 16 Dec). The screen says which branch must take the payment first. Before, Mogadishu could take birr.
+- **Money check and money given back:** a line can be a minus number (a refund). The manager types it with a minus, and the screen says so. Before, a minus could not be typed, so the day always showed a false "money difference".
+- **Price changed while the new item form was open:** the form sends the total that the worker sees. If the server's total is not the same, nothing is saved and no money is taken. The form loads the new price, and the worker saves again.
+- **A trip back that the sender does not pick up:** the owner's question says it is a trip back. The answer is only "Keep it at the branch" (a trip back cannot be returned again). The branch calls the sender.
+- **Sticker date:** uses the calendar from Settings (Ethiopian or Gregorian), like the receipt.
+- **Receipt of a free item or a trip back:** says "Nothing to pay". Before, it said "NOT PAID".
+- **Tracking page of a cancelled item (or one returned before the flight):** shows the sender's branch, because the item is there. Before, it showed the pickup branch in the other city.
+- **Pick up page:** a 6-number code or a scanned link opens the item by itself, like a 5-number code.
+- **Scan "given to airline" at the same moment as cancel or "take out of batch":** the two now wait for each other, so only one wins. Before, both could win: a cancelled item with a box "with the airline".
+- **A "Return it?" question that still waits when the item is cancelled or picked up:** the system closes it with a note. Before, it waited for ever.
+- **A zero byte in any text box** (a bad scanner can type one): it is taken out. Before, the save gave "Something went wrong".
+- **Home page, "saved by me today":** does not count cancelled items, like the other numbers.
+
+## Security hunt 3 (23 Dec 2026)
+
+- **Logo and login picture:** only a picture uploaded in Settings. A link to another website is refused. Before, any link was saved, and that website was loaded on the login page, the customer pages and every receipt.
+- **Twilio Auth Token:** it is never sent to the browser again, also not the one from the .env file. The screen says "A token is saved". Leave the box empty to keep it, or type a new one.
+- **"Send again" for messages:** the same message goes out 4 times in one hour at most. One worker can press "Send again" 30 times in one hour at most. Before, there was no limit (each message costs money).
+- **Page after login:** only a page of our own system. Before, a made-up login link could send the worker to another website right after login.
+- **First super admin password:** on a real web address the setup refuses the example password `change-me-now` and passwords under 10 letters. This computer and the office network are not checked.
+- **"Forgot password":** the SMS is sent after the answer, so the answer takes the same time for a phone with an account and a phone without one.
+- **SVG logo:** the whole file is checked for scripts. Before, only the first 200,000 letters were.
+- **A new password** also stops a half-done login with the old password (one that waits for the app code).
+- **Safety headers:** forms can only send to our own site, and old plugins are not allowed.

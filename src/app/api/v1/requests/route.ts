@@ -60,6 +60,7 @@ export const GET = route({ perm: ["requests.decide", "requests.ask"], feature: "
             currency: true,
             total: true,
             status: true,
+            returnOfId: true, // a trip back cannot be returned again (the answer screen hides "Return it")
             senderName: true,
             receiverName: true,
             sender: { select: { name: true, phone: true } },

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { after } from "next/server";
 import { route, body, fail } from "@/lib/api";
 import { db } from "@/lib/db";
 import { isOn } from "@/lib/features";
@@ -29,29 +30,42 @@ export const POST = route({ public: true }, async ({ req }) => {
   });
   const s = await getSettings();
   const text = s.messageTexts.resetCode.replace("{company}", s.branding.name).replace("{code}", code);
-  const sent = await sendNow({
-    to: user.phone,
-    body: text,
-    kind: "RESET_CODE",
-    smsOnly: true,
-    branchId: user.branchId,
-  });
-  await logActivity({
-    user,
-    action: "password.reset_code",
-    entity: "user",
-    entityId: user.id,
-    summary: "Asked for a password reset code",
-  });
   // On the demo site there are no real messages, so we show the code.
-  if (demo) return { ok: true, demoCode: code };
-  if (!sent)
+  if (demo) {
     await logActivity({
       user,
-      action: "password.reset_code_failed",
+      action: "password.reset_code",
       entity: "user",
       entityId: user.id,
-      summary: "The reset code SMS could not be sent",
+      summary: "Asked for a password reset code",
     });
+    return { ok: true, demoCode: code };
+  }
+  // The SMS is sent AFTER the answer. Before, the answer waited for the SMS, so it came later for a phone
+  // that has an account than for one that has none: a stranger could measure the time and find the accounts.
+  after(async () => {
+    const sent = await sendNow({
+      to: user.phone,
+      body: text,
+      kind: "RESET_CODE",
+      smsOnly: true,
+      branchId: user.branchId,
+    });
+    await logActivity({
+      user,
+      action: "password.reset_code",
+      entity: "user",
+      entityId: user.id,
+      summary: "Asked for a password reset code",
+    });
+    if (!sent)
+      await logActivity({
+        user,
+        action: "password.reset_code_failed",
+        entity: "user",
+        entityId: user.id,
+        summary: "The reset code SMS could not be sent",
+      });
+  });
   return { ok: true };
 });

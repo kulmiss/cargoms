@@ -12,7 +12,14 @@ export async function publicTrack(code: string) {
       readyAt: true,
       pickedUpAt: true,
       originBranch: {
-        select: { name: true, city: { select: { name: true, country: { select: { name: true, timeZone: true } } } } },
+        select: {
+          name: true,
+          address: true,
+          phone: true,
+          lat: true,
+          lng: true,
+          city: { select: { name: true, country: { select: { name: true, timeZone: true } } } },
+        },
       },
       destBranch: {
         select: {
@@ -44,7 +51,17 @@ export async function publicTrack(code: string) {
     /** Returned: the code of the trip back. */
     backCode: s.returnTrip?.code ?? null,
     boxes: await db.box.count({ where: { shipmentId: s.id } }),
-    from: { city: s.originBranch.city.name, country: s.originBranch.city.country.name, branch: s.originBranch.name },
+    from: {
+      city: s.originBranch.city.name,
+      country: s.originBranch.city.country.name,
+      branch: s.originBranch.name,
+      address: s.originBranch.address,
+      phone: s.originBranch.phone,
+      lat: s.originBranch.lat,
+      lng: s.originBranch.lng,
+    },
+    /** True: the item never left the sender's branch (cancelled, or returned before the flight). */
+    atSender: !s.batch?.atAirportAt && !s.scans.some((x) => x.step !== "PICKED_UP"),
     to: {
       city: s.destBranch.city.name,
       country: s.destBranch.city.country.name,

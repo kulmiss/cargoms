@@ -5,7 +5,7 @@ import useSWR from "swr";
 import { Lock, CheckCircle2, Image as ImageIcon, History } from "lucide-react";
 import { api, fetcher, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
-import { formatMoney, round2 } from "@/lib/money";
+import { BAD_NUMBER, typedNumber, formatMoney, round2 } from "@/lib/money";
 import {
   Alert,
   Badge,
@@ -73,7 +73,7 @@ export default function MoneyCheckPage() {
     return [...m.values()];
   }, [data]);
 
-  const num = (k: string) => (counted[k] === "" || counted[k] == null ? null : Number(counted[k]));
+  const num = (k: string) => typedNumber(counted[k]);
   const liveTotals = useMemo(() => {
     const t = new Map<
       string,
@@ -84,8 +84,8 @@ export default function MoneyCheckPage() {
       const x = t.get(k) ?? { typeName: l.typeName, currency: l.currency, expected: 0, counted: 0, missing: false };
       x.expected = round2(x.expected + l.expected);
       const c = num(`${l.userId}|${l.paymentTypeId}|${l.currency}`);
-      if (c == null) x.missing = true;
-      x.counted = round2(x.counted + (c ?? 0));
+      if (c == null || Number.isNaN(c)) x.missing = true;
+      x.counted = round2(x.counted + (c || 0));
       t.set(k, x);
     }
     return [...t.values()];
@@ -93,6 +93,10 @@ export default function MoneyCheckPage() {
 
   const save = async (silent = false) => {
     if (!data) return false; // the buttons show only when the day is loaded
+    if (data.lines.some((l) => Number.isNaN(num(`${l.userId}|${l.paymentTypeId}|${l.currency}`)))) {
+      toast.error(BAD_NUMBER);
+      return false;
+    }
     setBusy(true);
     try {
       await api("/money-check", {
@@ -200,7 +204,7 @@ export default function MoneyCheckPage() {
                     {w.lines.map((l) => {
                       const k = `${l.userId}|${l.paymentTypeId}|${l.currency}`;
                       const c = num(k);
-                      const diff = c == null ? null : round2(c - l.expected);
+                      const diff = c == null || Number.isNaN(c) ? null : round2(c - l.expected);
                       return (
                         <div key={k} className="grid items-center gap-2 px-4 py-3 sm:grid-cols-[1fr_150px_160px_110px]">
                           <div>
@@ -219,9 +223,15 @@ export default function MoneyCheckPage() {
                           <div className="text-sm">
                             <span className="text-xs text-slate-500">Should be </span>
                             <b>{formatMoney(l.expected, l.currency)}</b>
+                            {l.expected < 0 && !locked && (
+                              <div className="text-xs text-slate-500" data-testid="minus-hint">
+                                Money given back. Type it with a minus: {l.expected}
+                              </div>
+                            )}
                           </div>
                           <Input
-                            inputMode="decimal"
+                            // Money given back is typed with a minus. The number keys of a phone have no minus.
+                            inputMode={l.expected < 0 ? "text" : "decimal"}
                             disabled={!canDo}
                             value={counted[k] ?? ""}
                             onChange={(e) => setCounted({ ...counted, [k]: e.target.value })}

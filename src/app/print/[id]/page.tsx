@@ -153,8 +153,23 @@ export default async function PrintPage({
                 <span>{formatMoney(s.total, s.currency)}</span>
               </div>
               <div className="flex justify-between">
-                <span>{s.payer === "SENDER" ? "Paid by sender" : "Receiver pays at pickup"}</span>
-                <span>{paid > 0 ? `Paid: ${formatMoney(paid, s.currency)}` : "NOT PAID"}</span>
+                {/* A free item (a trip back to the sender, or a price of 0) has nothing to pay: never "NOT PAID". */}
+                <span>
+                  {toNum(s.total) === 0
+                    ? s.returnOfId
+                      ? "Trip back to the sender"
+                      : "Free"
+                    : s.payer === "SENDER"
+                      ? "Paid by sender"
+                      : "Receiver pays at pickup"}
+                </span>
+                <span>
+                  {toNum(s.total) === 0
+                    ? "Nothing to pay"
+                    : paid > 0
+                      ? `Paid: ${formatMoney(paid, s.currency)}`
+                      : "NOT PAID"}
+                </span>
               </div>
               {s.payments[0] && (
                 <div className="text-[10px]">Paid with: {s.payments.map((p) => p.paymentType.name).join(", ")}</div>
@@ -219,7 +234,7 @@ export default async function PrintPage({
                 >
                   <b>{s.destBranch.city.code}</b> · {s.destBranch.name}
                   <div style={{ fontSize: size === "label" ? 12 : 9 }}>
-                    From {s.originBranch.city.code} · {formatDate(s.createdAt, { timeZone: tz })}
+                    From {s.originBranch.city.code} · {formatDate(s.createdAt, { timeZone: tz, calendar: st.calendar })}
                   </div>
                 </div>
               </div>

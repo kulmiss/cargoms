@@ -29,7 +29,8 @@ export function sniffImage(data: Buffer, allowSvg = false): string | null {
   )
     return "image/webp";
   if (allowSvg) {
-    const t = data.toString("utf8").slice(0, 200_000).toLowerCase();
+    // The WHOLE file is checked. Before, only the first 200,000 letters were: a script after that passed.
+    const t = data.toString("utf8").toLowerCase();
     const looksSvg = startsWithSvgTag(t);
     const unsafe =
       /<script|<foreignobject|javascript:|\son[a-z]+\s*=|<iframe|<embed|<object|xlink:href\s*=\s*["']?(?!#)/.test(t);

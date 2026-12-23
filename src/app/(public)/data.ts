@@ -9,7 +9,7 @@ export const publicData = cache(async () => {
     getSettings(),
     getFeatures(),
     db.branch.findMany({
-      where: { active: true, city: { active: true } },
+      where: { active: true, city: { active: true, country: { active: true } } },
       orderBy: [{ city: { name: "asc" } }, { name: "asc" }],
       select: {
         id: true,

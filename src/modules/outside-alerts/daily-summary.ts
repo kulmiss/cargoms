@@ -73,5 +73,8 @@ export async function dailySummary(now = new Date()) {
     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, "updatedAt" = now() WHERE "Setting".value <> EXCLUDED.value`;
   if (!took) return "already sent today";
   const r = await sendTelegram(text);
+  // Nobody got it (no internet, Telegram down): give the day back, so the next run tries again.
+  // If one person got it, we do not try again: that person would get it many times.
+  if (!r.sent) await db.$executeRaw`DELETE FROM "Setting" WHERE key = ${SENT_KEY} AND value = to_jsonb(${day}::text)`;
   return r.ok ? "sent" : `not sent: ${r.error}`;
 }

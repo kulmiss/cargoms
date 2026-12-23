@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { api, fetcher, upload, errorStatus, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
-import { boxPrice, formatMoney, round2 } from "@/lib/money";
+import { BAD_NUMBER, typedNumber, boxPrice, formatMoney, round2 } from "@/lib/money";
 import { forbiddenHits } from "@/lib/rules";
 import {
   Alert,
@@ -71,7 +71,7 @@ export default function NewShipmentForm() {
   const { user, on, can } = useApp();
   // A role without "Take payments" can only save "Receiver pays" items.
   const takesMoney = can("payments.take");
-  const { data: fd } = useSWR<ApiData<typeof ShipmentsFormDataGet>>("/shipments/form-data", fetcher, {
+  const { data: fd, mutate: loadForm } = useSWR<ApiData<typeof ShipmentsFormDataGet>>("/shipments/form-data", fetcher, {
     revalidateOnFocus: false,
   });
   const toast = useToast();
@@ -181,7 +181,7 @@ export default function NewShipmentForm() {
     if (!currencies.includes(currency)) setCurrency(currencies[0] ?? "");
   }, [currencies.join(","), currency]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const { data: rp } = useSWR<ApiData<typeof PricesRoutePricesGet>>(
+  const { data: rp, mutate: loadPrices } = useSWR<ApiData<typeof PricesRoutePricesGet>>(
     origin && cityId ? `/prices/route-prices?from=${origin.cityId}&to=${cityId}` : null,
     fetcher,
     { revalidateOnFocus: false },
@@ -199,10 +199,12 @@ export default function NewShipmentForm() {
   const lines = boxes.map((b) => {
     const cat = cats[b.categoryId];
     const amount = rp?.prices?.[b.categoryId]?.[currency] ?? null;
-    const w = b.weightKg ? round2(Number(b.weightKg)) : null; // same 2 decimals as the server
+    const typed = typedNumber(b.weightKg);
+    const w = typed ? round2(typed) : null; // same 2 decimals as the server
     const price = cat ? boxPrice({ categoryId: b.categoryId, mode: cat.mode, amount, weightKg: w }) : null;
     let problem: string | null = null;
-    if (cat && amount == null && rp) problem = `No price for "${cat.name}" on this route in ${currency}.`;
+    if (Number.isNaN(typed) || Number.isNaN(typedNumber(b.declaredValue))) problem = BAD_NUMBER;
+    else if (cat && amount == null && rp) problem = `No price for "${cat.name}" on this route in ${currency}.`;
     else if (cat?.mode === "KG" && !w) problem = "Type the weight (price is per kg).";
     return { price, problem, cat };
   });
@@ -210,11 +212,12 @@ export default function NewShipmentForm() {
   // Same rule as the server: the loyalty % comes off the whole price first, then the manager's discount.
   const loyNow = loy && loy.phone === sender.phone ? loy : null;
   const loyOff = loyNow?.ready && !loyRemove ? loyaltyDiscount(subtotal, loyNow.percent) : 0;
-  const disc = Math.min(Number(discount) || 0, round2(subtotal - loyOff));
+  // 2 decimals, like the server: the total on the screen must be the total that is saved.
+  const disc = round2(Math.min(typedNumber(discount) || 0, round2(subtotal - loyOff)));
   const total = round2(subtotal - loyOff - disc);
   const warnings: string[] = [];
   boxes.forEach((b, i) => {
-    if (fd && b.weightKg && Number(b.weightKg) > fd.maxWeightKg)
+    if (fd && (typedNumber(b.weightKg) ?? 0) > fd.maxWeightKg)
       warnings.push(`Box ${i + 1} is over the max weight (${fd.maxWeightKg} kg).`);
     const hits = fd ? forbiddenHits(b.description, fd.forbiddenItems) : [];
     if (hits.length) warnings.push(`Box ${i + 1} may be a forbidden item: ${hits.join(", ")}.`);
@@ -295,6 +298,10 @@ export default function NewShipmentForm() {
   const saving = useRef(false);
   const save = useCallback(async () => {
     if (busy || saving.current) return;
+    // A number we cannot read must never be saved as 0 or empty.
+    const bad = boxes.findIndex((b) => [b.weightKg, b.declaredValue].some((v) => Number.isNaN(typedNumber(v))));
+    if (bad >= 0) return setError(`Box ${bad + 1}, weight or value: ${BAD_NUMBER}`);
+    if (Number.isNaN(typedNumber(discount))) return setError(`Discount: ${BAD_NUMBER}`);
     saving.current = true;
     setBusy(true);
     setError(null);
@@ -320,13 +327,15 @@ export default function NewShipmentForm() {
           boxes: boxes.map((b) => ({
             categoryId: b.categoryId,
             description: b.description,
-            declaredValue: Number(b.declaredValue) || 0,
-            weightKg: b.weightKg ? Number(b.weightKg) : null,
+            declaredValue: typedNumber(b.declaredValue) ?? 0,
+            weightKg: typedNumber(b.weightKg) || null,
             photoUrl: b.photoUrl,
           })),
           payer,
           currency,
           discount: disc,
+          // The total on the screen. If a price changed since the form was opened, the server stops the save.
+          expectTotal: total,
           discountReason: disc ? discountReason : undefined,
           loyalty: {
             expectPercent: info?.ready ? info.percent : 0,
@@ -347,6 +356,11 @@ export default function NewShipmentForm() {
       setError(errorText(e));
       // The loyalty discount changed (another branch saved for this customer, or the owner changed it): load it again.
       if (errorStatus(e) === 409 && loyaltyOn) lookupSender(sender.phone).catch(() => {});
+      // A price changed (the owner changed the price list while this form was open): load the prices again.
+      if (errorStatus(e) === 409) {
+        void loadPrices();
+        void loadForm(); // a category may be priced another way now (per box or per kg)
+      }
     } finally {
       saving.current = false;
       setBusy(false);
@@ -362,6 +376,10 @@ export default function NewShipmentForm() {
     payer,
     currency,
     disc,
+    total,
+    loadPrices,
+    loadForm,
+    discount,
     discountReason,
     note,
     packs,
@@ -817,7 +835,7 @@ export default function NewShipmentForm() {
                       <Input
                         value={discountReason}
                         onChange={(e) => setDiscountReason(e.target.value)}
-                        disabled={!Number(discount)}
+                        disabled={!typedNumber(discount)}
                         placeholder="Why?"
                       />
                     </Field>

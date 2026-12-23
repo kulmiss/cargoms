@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { api, errorStatus, errorText } from "@/lib/client";
+import { safeNext } from "@/lib/safe-next";
 import { Alert, Button, Field } from "@/components/ui";
 import type { ApiData } from "@/lib/api-types";
 import type { POST as Auth2faSetupPost } from "@/app/api/v1/auth/2fa/setup/route";
@@ -44,7 +45,7 @@ export default function LoginForm({
   const [backupCodes, setBackupCodes] = useState<string[]>([]);
   const [fewLeft, setFewLeft] = useState<number | null>(null);
 
-  const goIn = () => (location.href = next && next.startsWith("/") && !next.startsWith("//") ? next : "/");
+  const goIn = () => (location.href = safeNext(next));
   const backToPassword = (msg: string) => {
     setStep("password");
     setCode("");

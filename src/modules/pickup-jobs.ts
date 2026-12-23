@@ -3,10 +3,13 @@ import { getSettings } from "@/lib/settings";
 import { isOn } from "@/lib/features";
 import { addAlert } from "@/lib/alerts";
 import { logActivity } from "@/lib/activity";
+import { closeNotPickedUp } from "@/modules/returns/not-picked-up";
 
 /** Find items waiting too long at the pickup branch. The owner decides: return or keep. */
 export async function markNotPickedUp() {
   if (!(await isOn("not_picked_up"))) return 0;
+  // Questions about items that already left the branch need no answer any more.
+  await closeNotPickedUp(db, { shipment: { status: { not: "READY" } } }, "The item is not at the branch any more.");
   const s = await getSettings();
   const limit = new Date(Date.now() - s.notPickedUpDays * 864e5);
   const late = await db.shipment.findMany({
@@ -19,7 +22,7 @@ export async function markNotPickedUp() {
     // Take the item first: if the job runs twice at the same moment (two servers, or the cron link too),
     // only one run asks the owner about it.
     const took = await db.shipment.updateMany({
-      where: { id: sh.id, notPickedUpAt: null },
+      where: { id: sh.id, status: "READY", notPickedUpAt: null },
       data: { notPickedUpAt: new Date() },
     });
     if (!took.count) continue;
@@ -30,7 +33,7 @@ export async function markNotPickedUp() {
           type: "NOT_PICKED_UP",
           shipmentId: sh.id,
           branchId: sh.destBranchId,
-          reason: `Not picked up after ${s.notPickedUpDays} days.`,
+          reason: `Not picked up after ${s.notPickedUpDays} days.${sh.returnOfId ? " It came back to the sender, and the sender did not take it." : ""}`,
           askedById: "system",
           askedByName: "System",
         },

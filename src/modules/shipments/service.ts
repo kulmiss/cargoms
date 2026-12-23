@@ -181,6 +181,8 @@ export async function createShipment(user: CurrentUser, input: ShipmentInput) {
     if (discount > round2(subtotal - loyaltyOff))
       fail(400, "The discount and the loyalty discount together cannot be more than the price.");
     total = round2(subtotal - loyaltyOff - discount);
+    if (input.expectTotal !== undefined && round2(input.expectTotal) !== total)
+      fail(409, `The price is now ${total} ${input.currency}. Please check the new price and save again.`);
     const code = await newCode(o.city.code, tx);
     const s = await tx.shipment.create({
       data: {

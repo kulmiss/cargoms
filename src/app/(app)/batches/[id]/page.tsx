@@ -1,4 +1,5 @@
 "use client";
+import { BAD_NUMBER, typedNumber } from "@/lib/money";
 import { use, useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
@@ -458,10 +459,12 @@ function CostModal({ b, onClose, onSaved }: { b: Batch["batch"]; onClose: () => 
       footer={
         <Button
           onClick={async () => {
+            const airlineCost = typedNumber(f.airlineCost);
+            if (Number.isNaN(airlineCost)) return toast.error(BAD_NUMBER);
             try {
               await api(`/batches/${b.id}`, {
                 method: "PATCH",
-                body: { ...f, airlineCost: f.airlineCost === "" ? null : Number(f.airlineCost) },
+                body: { ...f, airlineCost },
               });
               toast.ok("Saved.");
               onSaved();

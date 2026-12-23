@@ -148,7 +148,11 @@ test("Settings > Messages (Twilio): the super admin sees it, the owner does not"
   await expect(token).toHaveAttribute("type", "password");
   await sa.getByRole("button", { name: "Show the token" }).click();
   await expect(token).toHaveAttribute("type", "text");
-  await expect(token).toHaveValue("test-token");
+  // S3-2: the saved token is never sent to the browser. The box is empty and says that a token is saved.
+  await expect(token).toHaveValue("");
+  await expect(token).toHaveAttribute("placeholder", "Saved (hidden)");
+  await expect(sa.getByText("A token is saved. It is never shown again.", { exact: false })).toBeVisible();
+  expect(await sa.content()).not.toContain("test-token");
   const owner = await loginAs(browser, "0911000001");
   await owner.goto("/settings");
   await expect(owner.getByRole("button", { name: "Login safety" })).toBeVisible();

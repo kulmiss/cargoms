@@ -8,6 +8,7 @@ import { dayKey } from "@/lib/dates";
 import { toNum, round2 } from "@/lib/money";
 import { atAirportIfAllOut } from "@/modules/batches/service";
 import { loadShipment } from "@/modules/shipments/service";
+import { closeNotPickedUp } from "@/modules/returns/not-picked-up";
 import { makeReturnTrip, tellReturnTrip, type ReturnTrip } from "@/modules/returns/service";
 
 const Schema = z.object({
@@ -114,6 +115,7 @@ export const POST = route({ perm: "requests.decide", feature: "requests" }, asyn
           ...(atSender ? { batchId: null } : {}),
         },
       });
+      await closeNotPickedUp(tx, { shipmentId: rq.shipmentId }, "The item goes back to the sender.");
       if (atSender) leftBatch = now.batchId;
       if (now.status === "READY") trip = await makeReturnTrip(tx, full!, user);
     }

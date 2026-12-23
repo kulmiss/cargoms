@@ -8,6 +8,7 @@ import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { READY_ROLES } from "../src/lib/permissions";
 import { DEFAULT_LOYALTY } from "../src/lib/loyalty";
+import { adminPasswordProblem } from "../src/lib/https";
 
 const db = new PrismaClient();
 
@@ -35,6 +36,10 @@ export async function baseSeed() {
   if (!anySuper) {
     if (!phone || !password) {
       console.log("No super admin yet. Set SUPERADMIN_PHONE and SUPERADMIN_PASSWORD in .env and run again.");
+    } else if (adminPasswordProblem()) {
+      // Only when the first super admin is made. A system that already has one is never stopped here.
+      console.error(`The super admin was NOT made: ${adminPasswordProblem()}`);
+      process.exitCode = 1;
     } else {
       const role = await db.role.findUniqueOrThrow({ where: { key: "super_admin" } });
       await db.user.create({

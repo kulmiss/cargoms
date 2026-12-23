@@ -101,8 +101,20 @@ export const POST = route({ perm: ["scan.do", "trips.drive"], feature: "scan" },
       fail(400, `${sh.code} has already left. Now: ${statusText(sh.status)}.`);
     branchId = sh.originBranchId;
     // Only one scan can win, even if the same sticker is scanned twice at the same moment.
-    already = !(await db.box.updateMany({ where: { id: box!.id, airportOutAt: null }, data: { airportOutAt: now } }))
-      .count;
+    // The item may be cancelled or taken out of the batch at this same moment. Lock it and look again,
+    // so only one of the two can win (before: a cancelled item could have a box "with the airline").
+    const boxId = box!.id;
+    already = await db.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT id FROM "Shipment" WHERE id = ${sh.id} FOR UPDATE`;
+      const fresh = await tx.shipment.findUniqueOrThrow({
+        where: { id: sh.id },
+        select: { status: true, batchId: true },
+      });
+      if (!["IN_BATCH", "AT_AIRPORT"].includes(fresh.status) || fresh.batchId !== sh.batchId)
+        fail(409, `${sh.code} was just changed by someone else. Please scan it again.`);
+      const won = await tx.box.updateMany({ where: { id: boxId, airportOutAt: null }, data: { airportOutAt: now } });
+      return !won.count;
+    });
     message = `Given to the airline.`;
   } else {
     const okIn = step === "AIRPORT_IN" && driverIn;

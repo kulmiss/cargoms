@@ -804,7 +804,7 @@ function TwilioForm({ d, onSaved }: { d: ApiData<typeof SettingsTwilioGet>; onSa
   const [f, setF] = useState({
     on: d.on,
     accountSid: d.accountSid,
-    authToken: d.authToken,
+    authToken: "", // the saved token is never sent to the browser: empty = keep it
     smsFrom: d.smsFrom,
     whatsappFrom: d.whatsappFrom,
     templates,
@@ -818,6 +818,7 @@ function TwilioForm({ d, onSaved }: { d: ApiData<typeof SettingsTwilioGet>; onSa
     setBusy(true);
     try {
       await api("/settings/twilio", { method: "PUT", body: f });
+      setF((x) => ({ ...x, authToken: "" })); // the token is saved: do not keep it on the screen
       toast.ok("Saved.");
       onSaved();
     } catch (e) {
@@ -880,7 +881,14 @@ function TwilioForm({ d, onSaved }: { d: ApiData<typeof SettingsTwilioGet>; onSa
               spellCheck={false}
             />
           </Field>
-          <Field label="Auth Token" hint="Secret. It is locked (encrypted) when saved.">
+          <Field
+            label="Auth Token"
+            hint={
+              d.hasToken
+                ? "A token is saved. It is never shown again. Leave this empty to keep it, or type a new one."
+                : "Secret. It is locked (encrypted) when saved."
+            }
+          >
             <div className="flex gap-2">
               <Input
                 type={show ? "text" : "password"}
@@ -888,6 +896,7 @@ function TwilioForm({ d, onSaved }: { d: ApiData<typeof SettingsTwilioGet>; onSa
                 onChange={(e) => setF({ ...f, authToken: e.target.value })}
                 autoComplete="new-password"
                 spellCheck={false}
+                placeholder={d.hasToken ? "Saved (hidden)" : ""}
               />
               <Button
                 variant="secondary"

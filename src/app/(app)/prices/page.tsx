@@ -24,7 +24,7 @@ import type { GET as PricesGet } from "@/app/api/v1/prices/route";
 import type { POST as PricesCopyPost } from "@/app/api/v1/prices/copy/route";
 import type { POST as ChangeAllPost } from "@/app/api/v1/prices/change-all/route";
 import { ROUND_STEPS } from "@/lib/price-change";
-import { formatMoney } from "@/lib/money";
+import { BAD_NUMBER, typedNumber, formatMoney } from "@/lib/money";
 import type { PUT as PricesPut } from "@/app/api/v1/prices/route";
 
 /** Without from and to, the answer is the list of routes. With them, it is the prices of one route. */
@@ -76,7 +76,7 @@ export default function PricesPage() {
         <Alert>First add at least 2 cities on the Branches page.</Alert>
       ) : (
         <div className="grid gap-4 xl:grid-cols-[1fr_320px]">
-          <div className="card p-4">
+          <div className="card min-w-0 p-4">
             <div className="flex flex-wrap items-end gap-2">
               <Field label="From city" className="min-w-40 flex-1">
                 <Select value={from} onChange={(e) => setFrom(e.target.value)}>
@@ -223,10 +223,10 @@ function PriceTable({
     try {
       const items = Object.entries(vals).map(([k, v]) => {
         const [categoryId, currency] = k.split("|");
-        return { categoryId, currency, amount: v.trim() === "" ? null : Number(v) };
+        return { categoryId, currency, amount: typedNumber(v) };
       });
       if (items.some((i) => i.amount != null && (isNaN(i.amount) || i.amount < 0)))
-        throw new Error("Prices must be numbers.");
+        throw new Error(`Prices must be numbers. ${BAD_NUMBER}`);
       const r = await api<ApiData<typeof PricesPut>>("/prices", {
         method: "PUT",
         body: { fromCityId: from.id, toCityId: to.id, items },
@@ -462,7 +462,7 @@ function ChangeAll({
   type Check = Extract<ApiData<typeof ChangeAllPost>, { stamp: string }>;
   const [check, setCheck] = useState<{ for: string; r: Check } | null>(null);
   const toast = useToast();
-  const n = Number(percent);
+  const n = typedNumber(percent) ?? 0;
   const body = {
     percent: up ? n : -n,
     roundTo,
@@ -470,7 +470,7 @@ function ChangeAll({
     currency: currency || null,
   };
   const key = JSON.stringify(body);
-  const ok = percent.trim() !== "" && n > 0;
+  const ok = n > 0;
   // Show the new prices a moment after the typing stops. An old answer never replaces a newer one.
   useEffect(() => {
     setError(null);
@@ -529,7 +529,7 @@ function ChangeAll({
               inputMode="decimal"
               autoFocus
               value={percent}
-              onChange={(e) => setPercent(e.target.value.replace(/[^\d.]/g, ""))}
+              onChange={(e) => setPercent(e.target.value.replace(/[^\d.,]/g, ""))}
               placeholder="10"
             />
           </Field>
@@ -553,7 +553,7 @@ function ChangeAll({
           </Field>
           <Field
             label="Round the new price to"
-            hint="1 = whole numbers, like 105. Do not use 1 for dollars: the change is too big."
+            hint="1 = whole numbers, like 105. Do not use 1 for dollars: the change is too big. If rounding would turn the change around, the price stays the same."
           >
             <Select value={roundTo} onChange={(e) => setRoundTo(Number(e.target.value))}>
               {ROUND_STEPS.map((x) => (

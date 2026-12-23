@@ -71,7 +71,12 @@ export const GET = route({ perm: "shipments.view" }, async ({ user }) => {
   }));
   const mine = isWorker
     ? await db.shipment.count({
-        where: { createdById: user.id, createdAt: { gte: startOfLocalDay(tz) }, returnOfId: null },
+        where: {
+          createdById: user.id,
+          createdAt: { gte: startOfLocalDay(tz) },
+          status: { not: "CANCELLED" },
+          returnOfId: null,
+        },
       })
     : null;
 

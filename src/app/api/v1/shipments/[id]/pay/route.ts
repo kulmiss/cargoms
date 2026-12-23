@@ -20,6 +20,8 @@ export const POST = route({ perm: "payments.take" }, async ({ req, user, params 
     fail(404, "Shipment not found.");
   const sh = s!;
   if (sh.status === "CANCELLED" || sh.status === "RETURNED") fail(400, "This shipment is cancelled or returned.");
+  // Rule (22 Dec 2026): after it is returned nobody can ask for a refund, so no money is taken for it.
+  if (sh.decision === "RETURN") fail(400, "This item must go back to the sender. Do not take money for it.");
   const paid = round2(sh.payments.reduce((t, p) => t + toNum(p.amount), 0));
   const due = round2(toNum(sh.total) - paid);
   if (due <= 0) fail(400, "This shipment is already paid.");
@@ -44,10 +46,15 @@ export const POST = route({ perm: "payments.take" }, async ({ req, user, params 
     // Mark it paid first. If two clicks come at the same moment, only one can do this.
     // Also not when the item was just cancelled (by a manager at this same moment).
     const won = await tx.shipment.updateMany({
-      where: { id: sh.id, paid: false, status: { notIn: ["CANCELLED", "RETURNED"] } },
+      where: {
+        id: sh.id,
+        paid: false,
+        status: { notIn: ["CANCELLED", "RETURNED"] },
+        OR: [{ decision: null }, { decision: { not: "RETURN" } }],
+      },
       data: { paid: true },
     });
-    if (!won.count) fail(409, "This shipment was just paid or cancelled. Please open it again.");
+    if (!won.count) fail(409, "This shipment was just paid, cancelled or sent back. Please open it again.");
     await recordPayment(tx, {
       shipmentId: sh.id,
       branchId: branch.id,

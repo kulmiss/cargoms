@@ -309,6 +309,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         p: 'A branch can only take money in the money of its own country. If the shipment is in another money, you do not see "Take payment". The other branch takes it.',
       },
       { p: 'If the sender did not pay yet, open the shipment and press "Take payment".' },
+      { p: "If an item must go back to the sender, do not take money for it. The system does not allow it." },
       {
         warn: "Count the money in front of the customer. At the end of the day, the manager checks that your money matches the system.",
       },

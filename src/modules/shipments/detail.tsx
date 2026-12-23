@@ -15,7 +15,7 @@ import {
 import { api, fetcher, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import Link from "next/link";
-import { boxPrice, formatMoney, round2 } from "@/lib/money";
+import { BAD_NUMBER, typedNumber, boxPrice, formatMoney, round2 } from "@/lib/money";
 import { loyaltyDiscount } from "@/lib/loyalty";
 import { SHIPMENT_STATUS } from "@/lib/status";
 import {
@@ -169,11 +169,15 @@ export function ShipmentPanel({
                 Change
               </Button>
             )}
-            {due > 0 && can("payments.take") && payHere && !["CANCELLED", "RETURNED"].includes(s.status) && (
-              <Button size="sm" icon={<Wallet className="h-4 w-4" />} onClick={() => setPay(true)}>
-                Take payment
-              </Button>
-            )}
+            {due > 0 &&
+              can("payments.take") &&
+              payHere &&
+              s.decision !== "RETURN" &&
+              !["CANCELLED", "RETURNED"].includes(s.status) && (
+                <Button size="sm" icon={<Wallet className="h-4 w-4" />} onClick={() => setPay(true)}>
+                  Take payment
+                </Button>
+              )}
             {editable && !s.returnOfId && can("shipments.cancel") && (
               <Button variant="danger" size="sm" icon={<XCircle className="h-4 w-4" />} onClick={() => setCancel(true)}>
                 Cancel
@@ -582,13 +586,19 @@ function EditShipment({ s, onClose, onSaved }: { s: Shipment; onClose: () => voi
     setBoxes((all) => all.map((x) => (x.id === id ? { ...x, ...patch } : x)));
 
   // The new price, live. Same rules as the server (src/modules/shipments/reprice.ts), which checks it again.
-  const weight = (b: EditBox) => (Number(b.weightKg) > 0 ? round2(Number(b.weightKg)) : null);
+  const weight = (b: EditBox) => {
+    const w = typedNumber(b.weightKg);
+    return w && w > 0 ? round2(w) : null;
+  };
+  const badNumber = boxes.some((b) => [b.weightKg, b.declaredValue].some((v) => Number.isNaN(typedNumber(v))));
   const changedBox = (b: EditBox) => {
     const old = s.boxes.find((x) => x.id === b.id)!;
     return b.categoryId !== old.categoryId || (weight(b) ?? 0) !== (old.weightKg ?? 0);
   };
   const priceChanged = canPrice && boxes.some(changedBox);
   const lines = boxes.map((b) => {
+    if ([b.weightKg, b.declaredValue].some((v) => Number.isNaN(typedNumber(v))))
+      return { price: null, problem: BAD_NUMBER };
     const old = s.boxes.find((x) => x.id === b.id)!;
     if (!changedBox(b)) return { price: old.price, problem: null };
     const cat = rp?.categories.find((c) => c.id === b.categoryId);
@@ -630,7 +640,7 @@ function EditShipment({ s, onClose, onSaved }: { s: Shipment; onClose: () => voi
           boxes: boxes.map((b) => ({
             id: b.id,
             description: b.description,
-            declaredValue: Number(b.declaredValue) || 0,
+            declaredValue: typedNumber(b.declaredValue) ?? 0,
             photoUrl: b.photoUrl,
             ...(canPrice && changedBox(b) ? { categoryId: b.categoryId, weightKg: weight(b) } : {}),
           })),
@@ -663,7 +673,9 @@ function EditShipment({ s, onClose, onSaved }: { s: Shipment; onClose: () => voi
           <Button
             loading={busy}
             onClick={save}
-            disabled={priceChanged && (!ready || (more > 0 && (!payType || (payType.needsPhoto && !proof))))}
+            disabled={
+              badNumber || (priceChanged && (!ready || (more > 0 && (!payType || (payType.needsPhoto && !proof)))))
+            }
           >
             Save changes
           </Button>
