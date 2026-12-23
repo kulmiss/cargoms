@@ -12,6 +12,8 @@ import {
   sendToAirport,
   scanIn,
   shipment,
+  PASSWORD,
+  branch,
 } from "./helpers";
 import { testDb } from "./db";
 import { fake, startFakeTwilio, stopFakeTwilio } from "./fake-twilio";
@@ -64,7 +66,20 @@ describe("F1 pickup in another country after the money was given back", () => {
 
 describe("F2 money check: money given back is a minus number", () => {
   it("the manager can type the minus number, and then the line is OK", async () => {
-    const m = await login(PHONES.direManager);
+    // A NEW manager, only for this test. With the demo manager the test failed sometimes on GitHub: other test
+    // files run at the same time and take money under his name, so his line was not a minus any more.
+    const o = await login(PHONES.owner);
+    const roles = (await call(o, "GET", "/roles")).data.roles as { id: string; key: string }[];
+    const phone = "+2519" + String(Math.floor(Math.random() * 1e8)).padStart(8, "0");
+    const made = await call(o, "POST", "/users", {
+      name: "Minus Line Manager",
+      phone,
+      password: PASSWORD,
+      roleId: roles.find((r) => r.key === "branch_manager")!.id,
+      branchId: (await branch("Dire Dawa Center")).id,
+    });
+    expect(made.status).toBe(200);
+    const m = await login(phone);
     const s = await mustSave(await login(PHONES.direCounter), { to: "Bole" });
     // The payment was on an old day. Today only the refund is left: a minus line under the manager's name.
     await testDb.payment.updateMany({ where: { shipmentId: s.id }, data: { dayKey: "2026-12-01" } });
