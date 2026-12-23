@@ -40,7 +40,15 @@ describe('S3-4 "Send again" for messages has a limit', () => {
     const c = await login(PHONES.boleCounter);
     const d = await login(PHONES.direCounter);
     const s = await mustSave(c);
-    const m = await testDb.messageLog.findFirstOrThrow({ where: { shipmentId: s.id }, orderBy: { createdAt: "asc" } });
+    // The messages of a new item are made just after the save answers: wait for the first one.
+    let m = await testDb.messageLog.findFirst({ where: { shipmentId: s.id }, orderBy: { createdAt: "asc" } });
+    for (let i = 0; !m && i < 50; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      m = await testDb.messageLog.findFirst({ where: { shipmentId: s.id }, orderBy: { createdAt: "asc" } });
+    }
+    if (!m) throw new Error("The new item got no message.");
+    // Wait until both first messages (sender and receiver) are there, so the count below is steady.
+    await new Promise((r) => setTimeout(r, 500));
     const answers: number[] = [];
     for (let i = 0; i < 6; i++) answers.push((await call(d, "POST", `/messages/${m.id}/resend`)).status);
     expect(answers).toEqual([200, 200, 200, 429, 429, 429]);
