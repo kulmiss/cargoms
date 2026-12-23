@@ -63,7 +63,20 @@ test("F3 the owner changes a price while the new item form is open: the worker s
 });
 
 test("F2 money check: money given back shows a hint, and the minus number makes the line OK", async ({ browser }) => {
-  const m = await login(PHONES.direManager);
+  // A NEW manager, only for this test. With the demo manager the test failed on GitHub: other money under his
+  // name on the same day (demo data, other tests) made his line not a minus any more.
+  const o = await login(PHONES.owner);
+  const roles = (await call(o, "GET", "/roles")).data.roles as { id: string; key: string }[];
+  const phone = "+2519" + String(Math.floor(Math.random() * 1e8)).padStart(8, "0");
+  const made = await call(o, "POST", "/users", {
+    name: "Minus Line Manager",
+    phone,
+    password: "demo1234",
+    roleId: roles.find((r) => r.key === "branch_manager")!.id,
+    branchId: (await branch("Dire Dawa Center")).id,
+  });
+  expect(made.status).toBe(200);
+  const m = await login(phone);
   const s = await mustSave(await login(PHONES.direCounter), { to: "Bole" });
   await testDb.payment.updateMany({ where: { shipmentId: s.id }, data: { dayKey: "2026-12-01" } });
   const ask = await call(m, "POST", "/requests", { type: "REFUND", shipmentId: s.id, reason: "Customer asked" });
