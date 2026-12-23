@@ -15,6 +15,11 @@ services:
       TRUST_PROXY: "true"
   caddy:
     image: caddy:2
+    logging: # the same log limit as the other boxes (docker-compose.yml)
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     restart: unless-stopped
     depends_on: [app, demo]
     environment:

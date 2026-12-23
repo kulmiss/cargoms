@@ -6,6 +6,7 @@ import { jobResults } from "@/modules/jobs";
 import { channelsReady } from "@/modules/messages/twilio";
 import { isOn } from "@/lib/features";
 import { telegramReady } from "@/modules/outside-alerts/telegram";
+import { backupStatus } from "@/lib/backup";
 
 // Watchdog page: strange activity + system health.
 export const GET = route({ perm: "watchdog.view", feature: "watchdog" }, async ({ user }) => {
@@ -41,6 +42,7 @@ export const GET = route({ perm: "watchdog.view", feature: "watchdog" }, async (
   const live = peekStats();
   const mem = process.memoryUsage();
   const jobs = jobResults();
+  const bk = await backupStatus();
   return {
     alerts,
     health: {
@@ -55,6 +57,8 @@ export const GET = route({ perm: "watchdog.view", feature: "watchdog" }, async (
       messages: (await isOn("messages")) ? await channelsReady() : null,
       checks: checks.map((c) => ({ at: c.at, dbMs: c.dbMs, slow: c.slowCount, errors: c.errors })),
       slow: slow.map((s) => ({ id: String(s.id), at: s.at, path: s.path, ms: s.ms, status: s.status })),
+      // null = no backup box here (a laptop with "npm run dev"). locked = the files have a password.
+      backup: bk.state === "unknown" ? null : { state: bk.state, locked: bk.locked, copy: bk.copy },
       phoneAlerts: { telegram: telegramReady(), heartbeat: !!process.env.HEARTBEAT_URL },
       jobs: Object.entries(jobs).map(([name, r]) => ({ name, at: new Date(r.at), out: r.out })),
     },

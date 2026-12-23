@@ -47,6 +47,7 @@ const JOB_NAMES: Record<string, string> = {
   "health.check": "Check system health",
   "archive.old": "Move old items to archive",
   "outside.alerts": "Send phone alerts (Telegram)",
+  "backup.report": "Send the backup to Telegram",
 };
 
 export default function WatchdogPage() {
@@ -210,6 +211,20 @@ export default function WatchdogPage() {
                   <Badge color={h.phoneAlerts?.heartbeat ? "green" : "amber"}>
                     {h.phoneAlerts?.heartbeat ? "Outside checker is set up" : "Outside checker is not set up"}
                   </Badge>
+                  {h.backup && (
+                    <Badge color={h.backup.locked ? "green" : "amber"}>
+                      {h.backup.locked ? "Backup files have a password" : "Backup files have no password"}
+                    </Badge>
+                  )}
+                  {h.backup && (
+                    <Badge color={h.backup.copy === "ok" ? "green" : "amber"}>
+                      {h.backup.copy === "ok"
+                        ? "Second backup copy works"
+                        : h.backup.copy === "off"
+                          ? "Second backup copy is not set up"
+                          : "Second backup copy is not working"}
+                    </Badge>
+                  )}
                 </div>
                 {!(h.phoneAlerts?.telegram && h.phoneAlerts?.heartbeat) && (
                   <p className="mt-2 text-xs text-slate-500">

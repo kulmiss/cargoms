@@ -21,6 +21,8 @@ export DOMAIN="${STAGING_DOMAIN:-cargoms.localhost}" DEMO_DOMAIN="${STAGING_DEMO
 export COMPOSE_PROJECT_NAME="cargoms-staging"
 # A real (not "postgres") database password, like on the real server. The tests check that it is used.
 export DB_PASSWORD="${STAGING_DB_PASSWORD:-staging-db-pass-7Kq2}"
+# The backup files are locked with a password here, like they should be on the real server.
+export BACKUP_PASSWORD="${STAGING_BACKUP_PASSWORD:-staging-backup-pass-4Tz9}"
 C="docker compose -f docker-compose.yml -f docker-compose.server.yml -f docker-compose.staging.yml"
 BASE="https://$DOMAIN"
 DEMO="https://$DEMO_DOMAIN"
@@ -52,7 +54,7 @@ say "Code: $(git rev-parse --short HEAD 2>/dev/null) on $(git branch --show-curr
 
 # ---------- Start a fresh copy ----------
 $C down -v --remove-orphans >/dev/null 2>&1
-rm -rf staging-backups/*.dump staging-backups/*.tar.gz staging-backups/last-backup.json staging-backups/second-copy
+rm -rf staging-backups/*.dump staging-backups/*.tar.gz staging-backups/*.gpg staging-backups/last-backup.json staging-backups/second-copy
 mkdir -p staging-backups/second-copy
 if [ -z "${SKIP_BUILD:-}" ]; then
   echo "Building the app and backup images (a few minutes)..."
@@ -92,12 +94,14 @@ check "The old easy password 'postgres' is refused" bash -c "! docker run --rm -
 check "Wrong password is refused" bash -c "curl -s --noproxy '*' --cacert '$CA' -H 'content-type: application/json' -d '{\"phone\":\"+251911000011\",\"password\":\"wrong-pass\"}' $BASE/api/v1/auth/login -o /dev/null -w '%{http_code}' | grep -Eq '^4'"
 
 echo "Making a backup..."
-check "Backup of database and photos works" bash -c "$C exec -T backup env ONCE=1 sh /backup.sh && ls staging-backups/cargoms_test_*.dump && grep -q '\"ok\":true' staging-backups/last-backup.json"
-check "Second copy of the backup is made in the other folder" bash -c "ls staging-backups/second-copy/cargoms_test_*.dump && ls staging-backups/second-copy/photos-uploads_*.tar.gz && grep -q '\"copy\":\"ok\"' staging-backups/last-backup.json"
+check "Backup of database and photos works" bash -c "$C exec -T backup env ONCE=1 sh /backup.sh && ls staging-backups/cargoms_test_*.dump.gpg && grep -q '\"ok\":true' staging-backups/last-backup.json"
+check "Backup files are locked with the password (no open file is left)" bash -c "grep -q '\"locked\":true' staging-backups/last-backup.json && ! ls staging-backups/*.dump staging-backups/*.tar.gz 2>/dev/null | grep -q . && ! $C exec -T backup pg_restore --list /backups/\$(ls staging-backups | grep '^cargoms_test_.*dump.gpg' | tail -1)"
+check "Second copy of the backup is made in the other folder" bash -c "ls staging-backups/second-copy/cargoms_test_*.dump.gpg && ls staging-backups/second-copy/photos-uploads_*.tar.gz.gpg && grep -q '\"copy\":\"ok\"' staging-backups/last-backup.json"
 check "App sees the good backup" bash -c "health() { curl -sf --noproxy '*' --cacert '$CA' \"\$1/api/health\"; }; health $BASE | grep -q '\"backup\":\"ok\"' && health $BASE | grep -q '\"backupCopy\":\"ok\"'"
-DUMP=$(ls -t staging-backups/cargoms_test_*.dump 2>/dev/null | head -1 | xargs -r basename)
+DUMP=$(ls -t staging-backups/cargoms_test_*.dump.gpg 2>/dev/null | head -1 | xargs -r basename)
 BEFORE=$(psql_db 'SELECT count(*) FROM "Shipment"')
-check "Restore puts the backup back (into a spare database)" bash -c "$C exec -T -e TARGET_DB=restore_check backup sh /restore.sh $DUMP && [ \"\$($C exec -T db psql -U postgres -d restore_check -tAc 'SELECT count(*) FROM \"Shipment\"')\" = '$BEFORE' ]"
+check "Restore with a wrong password is refused and changes nothing" bash -c "! $C exec -T -e TARGET_DB=restore_check -e BACKUP_PASSWORD=wrong-pass backup sh /restore.sh $DUMP && ! $C exec -T db psql -U postgres -lqt | grep -q restore_check"
+check "Restore puts the locked backup back (into a spare database)" bash -c "$C exec -T -e TARGET_DB=restore_check backup sh /restore.sh $DUMP && [ \"\$($C exec -T db psql -U postgres -d restore_check -tAc 'SELECT count(*) FROM \"Shipment\"')\" = '$BEFORE' ]"
 psql_db "DROP DATABASE IF EXISTS restore_check" postgres >/dev/null
 
 check "App restart keeps all data" bash -c "$C restart app >/dev/null && for i in \$(seq 1 180); do curl -sf --noproxy '*' --cacert '$CA' $BASE/api/health >/dev/null && break; sleep 1; done && [ \"\$($C exec -T db psql -U postgres -d cargoms_test -tAc 'SELECT count(*) FROM \"Shipment\"')\" = '$BEFORE' ]"
@@ -112,6 +116,7 @@ check "Demo website: a full normal day (save, batch, scan, hand over)" node scri
 if [ -z "${SKIP_SUITES:-}" ]; then
   export TEST_BASE_URL="$BASE" TEST_DATABASE_URL="postgresql://postgres:$DB_PASSWORD@localhost:5433/cargoms_test"
   export DATABASE_URL="$TEST_DATABASE_URL" FAKE_TWILIO_HOST=0.0.0.0 TEST_IGNORE_HTTPS_ERRORS=1
+  export TEST_BACKUP_DIR="$PWD/staging-backups" # tests/api/telegram-backup.test.ts writes its test backups here
   say ""; say "-- 2. All API tests through HTTPS --"
   npx vitest run --config vitest.api.config.mts 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | tee /tmp/staging-api.log | tail -5 # sed: no colors (GitHub adds them)
   if grep -Eq "Tests +[0-9]+ passed" /tmp/staging-api.log && ! grep -Eq "Tests .*failed" /tmp/staging-api.log; then PASS=$((PASS + 1)); say "OK    API tests: $(grep -E '^ +Tests' /tmp/staging-api.log | tr -s ' ')"
