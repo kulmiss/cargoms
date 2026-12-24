@@ -93,7 +93,7 @@ test("New shipment: leaving a half-filled form asks first", async ({ browser }) 
   await m.goto("/shipments");
   await m.getByRole("link", { name: "New shipment" }).first().click();
   const name = m.getByRole("textbox", { name: "Full name" }).first();
-  const ask = m.getByRole("dialog", { name: "Leave this page?" });
+  const ask = m.getByRole("dialog", { name: "Leave without saving?" });
   // Nothing typed: no question.
   await name.waitFor();
   await m.getByRole("link", { name: "Shipments", exact: true }).first().click();
@@ -124,6 +124,7 @@ test("New shipment: leaving a half-filled form asks first", async ({ browser }) 
 
 test("Esc and Back close only the top window, and the keyboard opens a row", async ({ browser }) => {
   const m = await loginAs(browser, MANAGER);
+  await m.goto("/customers");
   await m.goto("/shipments?status=SAVED");
   const row = m.locator("tbody tr").first();
   await row.focus();
@@ -145,11 +146,12 @@ test("Esc and Back close only the top window, and the keyboard opens a row", asy
   await m.goBack();
   await expect(m.getByRole("dialog")).toHaveCount(0);
   await expect(m).toHaveURL(/\/shipments\?status=SAVED/);
-  // The X button takes our step away too: the next Back leaves the page.
+  // After the X button, one press on Back leaves the page.
   await row.click();
   await m.getByRole("dialog").getByRole("button", { name: "Close" }).click();
   await expect(m.getByRole("dialog")).toHaveCount(0);
-  await expect.poll(() => m.evaluate(() => !!history.state?.sidePanel)).toBe(false);
+  await m.goBack();
+  await expect(m).not.toHaveURL(/\/shipments/);
 });
 
 test("a list that cannot load says so, and Try again works", async ({ browser }) => {

@@ -3,19 +3,25 @@
 // Only the TOP one listens to the Esc key and to the phone's Back button.
 import { useEffect, useRef, type RefObject } from "react";
 
-type Layer = { close: () => void };
+/** close() gives "stays" when the window does not close, because the typed text is not saved. */
+type Close = () => void | "stays";
+type Layer = { close: Close; back: boolean };
 const stack: Layer[] = [];
 
-/** While "open" is true, Esc closes this window. If another window is on top of it, only that one closes. */
-export function useEsc(open: boolean, onClose: () => void) {
+/**
+ * While "open" is true, Esc closes this window. If another window is on top of it, only that one closes.
+ * back = the Back button of the phone closes it too (and does not leave the page).
+ */
+export function useEsc(open: boolean, onClose: Close, back = false) {
   const last = useRef(onClose);
   useEffect(() => {
     last.current = onClose;
   });
   useEffect(() => {
     if (!open) return;
-    const me: Layer = { close: () => last.current() };
+    const me: Layer = { close: () => last.current(), back };
     stack.push(me);
+    if (back) addStep();
     const h = (e: KeyboardEvent) => {
       // One press closes one window: the first listener that acts marks the key press as used.
       if (e.key !== "Escape" || e.defaultPrevented || stack[stack.length - 1] !== me) return;
@@ -27,48 +33,45 @@ export function useEsc(open: boolean, onClose: () => void) {
       window.removeEventListener("keydown", h);
       stack.splice(stack.indexOf(me), 1);
     };
-  }, [open]);
+  }, [open, back]);
 }
 
-/**
- * The Back button closes the side panel, not the page. We add one step to the browser history when the panel
- * opens. Back takes that step away, and then we close the panel. If a small window is open on top of the panel,
- * Back closes only that window. Returns the function that the X button must call.
- */
-export function useBackCloses(onClose: () => void) {
-  const last = useRef(onClose);
-  useEffect(() => {
-    last.current = onClose;
-  });
-  const mine = useRef("");
-  useEffect(() => {
-    const id = `${Date.now()}-${Math.random()}`;
-    mine.current = id;
-    const add = () => window.history.pushState({ ...window.history.state, sidePanel: id }, "");
-    add();
-    // This panel itself joins the stack just after this line, so it counts too.
-    const depth = stack.length + 1;
-    const h = () => {
-      if (window.history.state?.sidePanel === id) return;
-      if (stack.length > depth) {
-        add();
-        stack[stack.length - 1].close();
-      } else last.current();
-    };
-    window.addEventListener("popstate", h);
-    return () => {
-      window.removeEventListener("popstate", h);
-      // The panel was closed in another way (for example after "Save"): take our step away too.
-      // We wait a moment: if the person goes to another page, that page is the newest step and we do nothing.
-      setTimeout(() => {
-        if (mine.current === id && window.history.state?.sidePanel === id) window.history.back();
-      }, 0);
-    };
-  }, []);
-  return () => {
-    if (window.history.state?.sidePanel === mine.current) window.history.back();
-    else last.current();
-  };
+// ---------- The Back button closes a window, not the page ----------
+// When a window opens, we add one step to the browser history. Back takes that step away, and then we close the window.
+// All windows share one step. When a window is closed in another way (X, Save), the step stays there, and the next
+// window uses it again. If the person then presses Back, we go back one more step at once, so one press is enough.
+// We never take the step away ourselves: that would stop a link that the person pressed just then.
+type Marks = { windowStep?: string; underStep?: string };
+const marks = () => (window.history.state ?? {}) as Marks;
+/** The step we stand on now ("" = a normal page). */
+let step = "";
+let listening = false;
+
+function addStep() {
+  if (!listening) {
+    listening = true;
+    step = marks().windowStep ?? "";
+    window.addEventListener("popstate", onBack);
+  }
+  if (marks().windowStep) return; // left over from the window before
+  const id = `${Date.now()}-${Math.random()}`;
+  window.history.replaceState({ ...window.history.state, underStep: id }, "");
+  window.history.pushState({ ...window.history.state, underStep: undefined, windowStep: id }, "");
+  step = id;
+}
+
+function onBack() {
+  const was = step;
+  step = marks().windowStep ?? "";
+  if (!was || step || marks().underStep !== was) return;
+  const top = stack[stack.length - 1];
+  if (!stack.some((x) => x.back)) {
+    window.history.back(); // no window is open: this step was only left over
+    return;
+  }
+  const others = stack.some((x) => x.back && x !== top);
+  // This window stays, or another one is still open: then Back must work again.
+  if (top.close() === "stays" || others) addStep();
 }
 
 /** Keyboard: the cursor goes into the window, Tab stays inside it, and it goes back to its old place at the end. */
@@ -105,11 +108,13 @@ type Box = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 /** Remembers how each box in a window or form looked at first, so we know if the person typed or picked something. */
 export function useTyped(onFirst?: () => void) {
   const first = useRef(new Map<Box, string | boolean>());
+  // Things that are not a box: on/off buttons (how they were at first), and buttons marked "data-change".
+  const switches = useRef(new Map<Element, string | null>());
   const own = (e: React.SyntheticEvent<HTMLElement>) => {
     const t = e.target;
     const ok = t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement;
-    // A search box, or a box of another window on top of this one, does not count.
-    return ok && e.currentTarget.contains(t) && !t.closest("[data-search]") ? t : null;
+    // A search box, a box that saves at once, or a box of another window on top of this one, does not count.
+    return ok && e.currentTarget.contains(t) && !t.closest("[data-search],[data-now]") ? t : null;
   };
   const ticks = (t: Box): t is HTMLInputElement => t.type === "checkbox" || t.type === "radio";
   return {
@@ -130,7 +135,26 @@ export function useTyped(onFirst?: () => void) {
       onInput: (e: React.FormEvent<HTMLElement>) => {
         if (own(e)) onFirst?.();
       },
+      onClickCapture: (e: React.MouseEvent<HTMLElement>) => {
+        const b = (e.target as Element).closest("[role=switch],[data-change]");
+        if (!b || !e.currentTarget.contains(b) || b.closest("[data-now]") || switches.current.has(b)) return;
+        // A "data-change" button has no on/off, so it always counts as a change.
+        switches.current.set(b, b.getAttribute("aria-checked"));
+      },
+      onClick: (e: React.MouseEvent<HTMLElement>) => {
+        const b = (e.target as Element).closest("[role=switch],[data-change]");
+        if (b && switches.current.has(b)) onFirst?.();
+      },
     },
-    typed: () => [...first.current].some(([el, was]) => el.isConnected && (ticks(el) ? el.checked : el.value) !== was),
+    typed: () =>
+      [...first.current].some(([el, was]) => el.isConnected && (ticks(el) ? el.checked : el.value) !== was) ||
+      [...switches.current].some(
+        ([el, was]) => was === null || (el.isConnected && el.getAttribute("aria-checked") !== was),
+      ),
+    /** The form is saved (or thrown away): what is in the boxes now is the new start. */
+    forget: () => {
+      first.current.clear();
+      switches.current.clear();
+    },
   };
 }

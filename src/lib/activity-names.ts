@@ -112,7 +112,9 @@ const SETTING: Record<string, string> = {
   loyalty: "Loyalty rewards",
 };
 
-/** Old lines in the log have the code name of the setting. Show the easy name for them too. */
-export function activityText(summary: string): string {
-  return summary.replace(/^Changed setting: (\w+)$/, (_, key: string) => `Changed setting: ${settingName(key)}`);
+/** Old lines in the log have the code name of the setting. Show the easy name for them too. Days like 2026-12-24 too. */
+export function activityText(summary: string, dayText: (day: string) => string = (d) => d): string {
+  return summary
+    .replace(/^Changed setting: (\w+)$/, (_, key: string) => `Changed setting: ${settingName(key)}`)
+    .replace(/\b\d{4}-\d{2}-\d{2}\b/g, (d) => dayText(d));
 }

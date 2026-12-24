@@ -121,6 +121,7 @@ function Table({ type, qs, canExport }: { type: string; qs: string; canExport: b
   const { data, error } = useSWR<ApiData<typeof ReportsOneGet>>(`/reports/${type}?${qs}`, fetcher, {
     keepPreviousData: true,
   });
+  const { dayText } = useApp();
   const url = (f: string) => `/api/v1/reports/${type}?${qs}&format=${f}`;
   const fmt = (v: ReportValue, t?: string) =>
     v == null || v === ""
@@ -129,7 +130,7 @@ function Table({ type, qs, canExport }: { type: string; qs: string; canExport: b
         ? Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
         : t === "number"
           ? Number(v).toLocaleString("en-US")
-          : String(v);
+          : dayText(String(v)); // "2026-12-24" -> "24 Dec 2026". The Excel file keeps 2026-12-24, so it can be sorted.
   if (!data)
     return errorStatus(error) === 403 ? (
       <Alert kind="danger">{errorText(error)}</Alert>
@@ -144,7 +145,7 @@ function Table({ type, qs, canExport }: { type: string; qs: string; canExport: b
         <div className="text-sm text-slate-500">
           {data.note}{" "}
           <span className="whitespace-nowrap">
-            ({data.from} to {data.to})
+            ({dayText(data.from)} to {dayText(data.to)})
           </span>
         </div>
         {canExport && (

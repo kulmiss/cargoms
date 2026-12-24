@@ -326,9 +326,9 @@ The owner said: "Deep bug hunting and fix. No room for mistake."
 
 - **Lists on a phone:** nothing in a card is cut with "..." any more. Long text (route, reason, what was done) uses the full width. In the code: `wide: true` on the column.
 - **Search box on a phone:** it has its own line when there are buttons next to it. The "Columns" menu and the alerts stay inside the screen.
-- **Messages after a save or an error:** on a phone they show at the top. At the bottom they covered the Save button.
+- **Messages after a save or an error:** they show at the top. At the bottom they covered the Save button.
 - **Wide tables on a phone** (Reports, Messages): a line says "Slide to see more", because scroll bars are hidden. Prices show one block for each category.
-- **Windows with typed text:** a click outside does not close them. The X, Cancel and Esc still close them. An empty window closes with a click outside, like before.
+- **Windows with typed text:** a click outside does not close them. The X and Cancel still close them. An empty window closes with a click outside, like before.
 - **New shipment, half filled:** leaving the page asks first (menu, Back button, search, keyboard). Closing the tab: the browser asks. "Log out" and the auto logout never ask.
 - **Esc and Back:** they close only the top window. Back closes the side panel first, and only then leaves the page.
 - **A list that cannot load:** says "This did not load", with "Try again". Before, gray bars stayed for ever. No internet: "No connection. Check your internet, then try again."
@@ -336,3 +336,16 @@ The owner said: "Deep bug hunting and fix. No room for mistake."
 - **Keyboard:** Tab goes to a row of a list, and Enter opens it.
 - **Easy words:** "1 box" and "2 boxes" (in the code: `many()`), never "box(es)". The Activity Log shows easy names, also for old lines (`src/lib/activity-names.ts`; a new action needs a name there). The red button says "Cancel shipment". Devices show as "Chrome on Android".
 - **Wrong address:** a page in easy words, with a button to the home page.
+
+### Second round (24 Dec 2026)
+
+- **Typed text is not lost:** Prices, Money check and Settings ask "Leave without saving?" (another page, another tab, another route or day, Back). In the code: `useLeaveGuard`. In a window, Esc and Back do not close it when text is typed. Only X and Cancel do. A part that saves at once has `data-now`, and a search or filter has `data-search`: these never ask.
+- **Shipments list:** the search, filters, sort and page are in the address. Back and a refresh bring the same list again. The menu link gives the clean list.
+- **Back on a phone:** closes any window and the menu first, then leaves the page. All windows share one step in the browser history (`layers.tsx`). A step that is left over is jumped over, so one press is enough.
+- **A form error:** the wrong box gets a red line and the cursor. The server sends the name of the box (`field`), and the box has `data-field="name"`. A new box in a window needs it too.
+- **Enter** in a text box presses the main button of a window. Never a red button.
+- **Every form window has a "Cancel" button** (`cancel` on `Modal`).
+- **Tables on a tablet:** "Slide to see more" shows on every table that is wider than the screen.
+- **Shipment window on a phone:** Receipt, Stickers and Take payment show. The other buttons are behind "More".
+- **Easy words:** the Activity Log shows what changed in words (`activity-values.ts`). Message notes too (`message-note.ts`). Days look like "24 Dec 2026" everywhere on the screen (`dayText`). Excel files keep 2026-12-24, so they can be sorted.
+- **Browser tab:** each page has its own name (`layout.tsx` in the folder of the page).

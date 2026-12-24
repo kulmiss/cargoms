@@ -34,8 +34,28 @@ export async function api<T = unknown>(
     location.href = "/login?next=" + encodeURIComponent(location.pathname + location.search);
   }
   const data = await res.json().catch(() => ({}));
+  if (!res.ok && data.field && opts.method !== "GET") markField(String(data.field));
   if (!res.ok) throw new ClientError(res.status, data.error ?? "Something went wrong. Please try again.");
   return data as T;
+}
+
+/**
+ * A form did not pass the check of the server: mark the wrong box red and put the cursor in it.
+ * Boxes that can be marked have data-field="the name in the form". Only the window on top is searched.
+ */
+function markField(path: string) {
+  const windows = document.querySelectorAll<HTMLElement>("[role=dialog][aria-modal=true]");
+  const place = windows.length ? windows[windows.length - 1] : document.querySelector<HTMLElement>("main");
+  const names = path.split(".").filter((p) => !/^\d+$/.test(p));
+  const row = Number(path.split(".").find((p) => /^\d+$/.test(p)) ?? 0); // the 3rd line of a list has number 2
+  const all = place?.querySelectorAll<HTMLElement>(`[data-field="${CSS.escape(names[names.length - 1] ?? "")}"]`);
+  const box = all?.[row] ?? all?.[0];
+  if (!box || box.offsetParent === null) return;
+  box.setAttribute("aria-invalid", "true");
+  const ok = () => box.removeAttribute("aria-invalid");
+  box.addEventListener("input", ok, { once: true });
+  box.addEventListener("change", ok, { once: true });
+  box.focus();
 }
 
 /** The message to show for a failed action (api() throws a ClientError with a clear message). */

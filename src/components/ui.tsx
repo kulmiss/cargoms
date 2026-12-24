@@ -29,7 +29,7 @@ import {
   ChevronsUpDown,
   RefreshCw,
 } from "lucide-react";
-import { keepTabInside, useBackCloses, useEsc, useFocusInside, useTyped } from "./layers";
+import { keepTabInside, useEsc, useFocusInside, useTyped } from "./layers";
 import { useLoadProblem } from "./load-problem";
 
 export { clsx };
@@ -42,15 +42,20 @@ type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   icon?: ReactNode;
 };
 export const Button = forwardRef<HTMLButtonElement, BtnProps>(function Button(
-  { variant = "primary", size = "md", loading, icon, className, children, disabled, ...rest },
+  { variant = "primary", size = "md", loading, icon, className, children, disabled, onClick, ...rest },
   ref,
 ) {
   return (
     <button
       ref={ref}
-      disabled={disabled || loading}
+      disabled={disabled}
+      // While it works, the button does nothing. It is not "disabled": the browser would take the cursor away from it,
+      // and after an error the Tab key would start again at the top of the page.
+      aria-disabled={loading || undefined}
+      data-variant={variant}
+      onClick={(e) => (loading ? e.preventDefault() : onClick?.(e))}
       className={clsx(
-        "inline-flex select-none items-center justify-center gap-2 rounded-lg font-medium transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-60",
+        "inline-flex select-none items-center justify-center gap-2 rounded-lg font-medium transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60",
         size === "sm" && "h-8 px-3 text-xs",
         size === "md" && "h-10 px-4 text-sm",
         size === "lg" && "h-12 px-5 text-base",
@@ -291,11 +296,22 @@ export function Tabs<T extends string>({
   value: T;
   onChange: (v: T) => void;
 }) {
+  // On a phone not all tabs fit. Slide the bar so the open tab is always fully on the screen.
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = bar.current;
+    const on = el?.querySelector<HTMLElement>("[data-open]");
+    if (!el || !on) return;
+    const [left, right] = [on.offsetLeft - el.offsetLeft, on.offsetLeft - el.offsetLeft + on.offsetWidth];
+    if (left < el.scrollLeft) el.scrollLeft = left - 24;
+    else if (right > el.scrollLeft + el.clientWidth) el.scrollLeft = right - el.clientWidth + 24;
+  }, [value, tabs.length]);
   return (
-    <div className="mb-4 flex gap-1 overflow-x-auto border-b border-slate-200 dark:border-slate-800">
+    <div ref={bar} className="mb-4 flex gap-1 overflow-x-auto border-b border-slate-200 dark:border-slate-800">
       {tabs.map((t) => (
         <button
           key={t.key}
+          data-open={value === t.key || undefined}
           onClick={() => onChange(t.key)}
           className={clsx(
             "-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition",
@@ -472,7 +488,7 @@ export function DataList<T extends { id: string }>({
   const ring = "outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand";
   return (
     <>
-      <div className="hidden overflow-x-auto md:block">
+      <SideScroll outer="hidden md:block">
         <table className="w-full">
           <thead className="border-b border-slate-200 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-900">
             <tr>
@@ -535,7 +551,7 @@ export function DataList<T extends { id: string }>({
             ))}
           </tbody>
         </table>
-      </div>
+      </SideScroll>
       <div className="divide-y divide-slate-100 md:hidden dark:divide-slate-800">
         {rows.map((r) => (
           <div
@@ -577,12 +593,23 @@ export function DataList<T extends { id: string }>({
 }
 
 /** A wide table. When a part is outside the screen, a line says that you can slide it (scroll bars are hidden in the app). */
-export function SideScroll({ children, className }: { children: ReactNode; className?: string }) {
+export function SideScroll({
+  children,
+  className,
+  outer,
+}: {
+  children: ReactNode;
+  className?: string;
+  outer?: string;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState(false);
+  const [wide, setWide] = useState(false);
   const look = () => {
     const el = box.current;
-    if (el) setMore(el.scrollWidth - el.clientWidth - el.scrollLeft > 8);
+    if (!el) return;
+    setWide(el.scrollWidth - el.clientWidth > 8);
+    setMore(el.scrollWidth - el.clientWidth - el.scrollLeft > 8);
   };
   useEffect(() => {
     look();
@@ -592,7 +619,7 @@ export function SideScroll({ children, className }: { children: ReactNode; class
     return () => seen.disconnect();
   }, []);
   return (
-    <>
+    <div className={outer}>
       {more && (
         <div
           className="flex items-center justify-end gap-1.5 px-3 py-1.5 text-xs text-slate-500"
@@ -601,10 +628,10 @@ export function SideScroll({ children, className }: { children: ReactNode; class
           Slide to see more <ArrowRight className="h-3.5 w-3.5" aria-hidden />
         </div>
       )}
-      <div ref={box} onScroll={look} tabIndex={0} className={clsx("overflow-auto", className)}>
+      <div ref={box} onScroll={look} tabIndex={wide ? 0 : undefined} className={clsx("overflow-auto", className)}>
         {children}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -622,6 +649,8 @@ export function Modal({
   children,
   footer,
   wide,
+  noBackStep,
+  cancel,
 }: {
   open: boolean;
   onClose: () => void;
@@ -629,29 +658,82 @@ export function Modal({
   children: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
+  noBackStep?: boolean;
+  /** A "Cancel" button before the main button (or another word, like "Close"). */
+  cancel?: boolean | string;
 }) {
   if (!open) return null;
   return (
     <Portal>
-      <ModalBox onClose={onClose} title={title} footer={footer} wide={wide}>
+      <ModalBox
+        onClose={onClose}
+        title={title}
+        footer={
+          cancel ? (
+            <>
+              <Button variant="secondary" onClick={onClose}>
+                {cancel === true ? "Cancel" : cancel}
+              </Button>
+              {footer}
+            </>
+          ) : (
+            footer
+          )
+        }
+        wide={wide}
+        noBackStep={noBackStep}
+      >
         {children}
       </ModalBox>
     </Portal>
   );
 }
 
-/** What every window needs: Esc closes it, the cursor stays inside, and a tap outside never throws away typed text. */
-function useWindow(onClose: () => void) {
-  useEsc(true, onClose);
+/**
+ * What every window needs: Esc and the phone's Back button close it, the cursor stays inside, Enter saves,
+ * and typed text is never thrown away by a tap outside, Esc or Back.
+ */
+function useWindow(onClose: () => void, back = true) {
   const box = useRef<HTMLDivElement>(null);
   const [before] = useState(() => document.activeElement);
   useFocusInside(box, before);
   const { watch, typed } = useTyped();
   const toast = useToast();
-  return {
-    box: { ref: box, role: "dialog", "aria-modal": true, tabIndex: -1, onKeyDown: keepTabInside, ...watch },
-    outside: () => (typed() ? toast.info("Your text is not saved yet. To close this window, press X.") : onClose()),
+  const soft = () => {
+    if (!typed()) return onClose();
+    toast.info("Your text is not saved yet. To close this window, press X.");
+    return "stays" as const;
   };
+  useEsc(true, soft, back);
+  return {
+    box: {
+      ref: box,
+      role: "dialog",
+      "aria-modal": true,
+      tabIndex: -1,
+      onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => {
+        keepTabInside(e);
+        enterSaves(e);
+      },
+      ...watch,
+    },
+    outside: soft,
+  };
+}
+
+/** Enter in a text box presses the main button of the window. Never a red button: those need a real press. */
+function enterSaves(e: React.KeyboardEvent<HTMLElement>) {
+  const t = e.target;
+  if (e.key !== "Enter" || e.defaultPrevented || e.nativeEvent.isComposing || !(t instanceof HTMLInputElement)) return;
+  if (!e.currentTarget.contains(t) || t.form || t.closest("[data-search],[data-now]")) return;
+  if (["checkbox", "radio", "file", "button", "color"].includes(t.type)) return;
+  const all = e.currentTarget.querySelectorAll<HTMLButtonElement>(
+    ":scope > [data-footer] button[data-variant=primary]",
+  );
+  const main = all[all.length - 1];
+  if (!main || main.disabled) return;
+  e.preventDefault();
+  main.click();
 }
 
 const CLOSE_X = "-my-1 -mr-1 rounded p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800";
@@ -662,15 +744,17 @@ function ModalBox({
   children,
   footer,
   wide,
+  noBackStep,
 }: {
   onClose: () => void;
   title: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
+  noBackStep?: boolean;
 }) {
   const id = useId();
-  const win = useWindow(onClose);
+  const win = useWindow(onClose, !noBackStep);
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4 animate-fade-in"
@@ -695,7 +779,7 @@ function ModalBox({
         </div>
         <div className="overflow-y-auto p-4">{children}</div>
         {footer && (
-          <div className="flex justify-end gap-2 border-t border-slate-200 px-4 py-3 dark:border-slate-800">
+          <div data-footer className="flex justify-end gap-2 border-t border-slate-200 px-4 py-3 dark:border-slate-800">
             {footer}
           </div>
         )}
@@ -743,8 +827,7 @@ function PanelBox({
   width: string;
 }) {
   const id = useId();
-  const close = useBackCloses(onClose);
-  const win = useWindow(close);
+  const win = useWindow(onClose);
   return (
     <>
       <div className="fixed inset-0 z-40 bg-slate-950/30 animate-fade-in" onClick={win.outside} />
@@ -760,13 +843,16 @@ function PanelBox({
           <div id={id} className="min-w-0 font-semibold">
             {title}
           </div>
-          <button onClick={close} className={CLOSE_X} aria-label="Close">
+          <button onClick={onClose} className={CLOSE_X} aria-label="Close">
             <X className="h-5 w-5" />
           </button>
         </div>
         <div className="flex-1 overflow-y-auto p-4">{children}</div>
         {footer && (
-          <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 px-4 py-3 dark:border-slate-800">
+          <div
+            data-footer
+            className="flex flex-wrap justify-end gap-2 border-t border-slate-200 px-4 py-3 dark:border-slate-800"
+          >
             {footer}
           </div>
         )}
@@ -796,10 +882,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      {/* On a phone the messages are at the top: at the bottom they covered the Save button of a window. */}
+      {/* The messages are at the top: at the bottom they covered the Save button of a window. */}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed left-1/2 top-3 z-[60] flex w-[92vw] max-w-sm -translate-x-1/2 flex-col gap-2 sm:bottom-4 sm:left-auto sm:right-4 sm:top-auto sm:translate-x-0"
+        className="pointer-events-none fixed left-1/2 top-3 z-[60] flex w-[92vw] max-w-sm -translate-x-1/2 flex-col gap-2"
       >
         {list.map((t) => (
           <div
@@ -835,6 +921,7 @@ export function Confirm({
   danger,
   loading,
   children,
+  noBackStep,
 }: {
   open: boolean;
   title: string;
@@ -845,11 +932,13 @@ export function Confirm({
   danger?: boolean;
   loading?: boolean;
   children?: ReactNode;
+  noBackStep?: boolean;
 }) {
   return (
     <Modal
       open={open}
       onClose={onNo}
+      noBackStep={noBackStep}
       title={title}
       footer={
         <>

@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import useSWR from "swr";
+import { History } from "lucide-react";
 import { fetcher } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { Badge, Button, Empty, Field, Input, PageHeader, Select, SidePanel } from "@/components/ui";
@@ -11,6 +12,7 @@ import type { ApiData } from "@/lib/api-types";
 import type { GET as ActivityGet } from "@/app/api/v1/activity/route";
 import type { GET as BranchesGet } from "@/app/api/v1/branches/route";
 import { actionName, activityText } from "@/lib/activity-names";
+import { changedLines } from "@/lib/activity-values";
 
 type Entry = ApiData<typeof ActivityGet>["items"][number];
 
@@ -35,7 +37,7 @@ const ACTIONS = [
 ];
 
 export default function ActivityPage() {
-  const { user, date } = useApp();
+  const { user, date, dayText } = useApp();
   const sp = useSearchParams();
   const router = useRouter();
   const [action, setAction] = useState(sp.get("action") ?? "");
@@ -148,7 +150,9 @@ export default function ActivityPage() {
             canHide: false,
             wide: true,
             render: (a) => (
-              <span className="line-clamp-2 text-slate-600 dark:text-slate-300">{activityText(a.summary)}</span>
+              <span className="line-clamp-2 text-slate-600 dark:text-slate-300">
+                {activityText(a.summary, dayText)}
+              </span>
             ),
           },
         ]}
@@ -159,31 +163,59 @@ export default function ActivityPage() {
             <Field label="When">{date(open.at, true)}</Field>
             <Field label="Who">{open.userName}</Field>
             <Field label="What">
-              <Badge>{actionName(open.action)}</Badge> {activityText(open.summary)}
+              <Badge>{actionName(open.action)}</Badge> {activityText(open.summary, dayText)}
             </Field>
-            {open.entityId && (
-              <Field label="Record">
-                {open.entity} · {open.entityId}
-              </Field>
-            )}
             {open.ip && <Field label="Internet address (IP)">{open.ip}</Field>}
-            {open.before && (
-              <Field label="Old values">
-                <pre className="overflow-x-auto rounded-lg bg-slate-100 p-2 text-xs dark:bg-slate-800">
-                  {JSON.stringify(open.before, null, 2)}
-                </pre>
-              </Field>
-            )}
-            {open.after && (
-              <Field label="New values">
-                <pre className="overflow-x-auto rounded-lg bg-slate-100 p-2 text-xs dark:bg-slate-800">
-                  {JSON.stringify(open.after, null, 2)}
-                </pre>
-              </Field>
+            <Changes entry={open} />
+            {open.entityId && open.entityId !== only.entityId && (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<History className="h-4 w-4" />}
+                onClick={() => {
+                  setOpen(null);
+                  router.push(`/activity?entityId=${encodeURIComponent(open.entityId)}`);
+                }}
+              >
+                See everything that happened to this
+              </Button>
             )}
           </div>
         )}
       </SidePanel>
+    </div>
+  );
+}
+
+/** What changed, in easy words: one line for each thing. */
+function Changes({ entry }: { entry: Entry }) {
+  const { date } = useApp();
+  const lines = changedLines(entry.before, entry.after, (d) => date(d, true));
+  if (!lines.length) return null;
+  const both = lines.some((l) => l.before !== null) && lines.some((l) => l.after !== null);
+  return (
+    <div>
+      <span className="label">{both ? "What changed" : "Details"}</span>
+      <dl className="divide-y divide-slate-200 rounded-lg border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
+        {lines.map((l) => (
+          <div key={l.name} className="p-2.5">
+            <dt className="text-xs text-slate-500">{l.name}</dt>
+            <dd className="whitespace-pre-line break-words">
+              {both && l.before !== null && (
+                <span className="block text-slate-500">
+                  <span className="text-xs">Before:</span> {l.before}
+                </span>
+              )}
+              {(l.after ?? (both ? null : l.before)) !== null && (
+                <span className="block font-medium">
+                  {both && <span className="text-xs font-normal text-slate-500">Now: </span>}
+                  {l.after ?? l.before}
+                </span>
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }

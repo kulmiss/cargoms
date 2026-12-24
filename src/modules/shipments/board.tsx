@@ -196,8 +196,8 @@ function BoardCard({
           <span className="h-2.5 w-2.5 shrink-0 rounded-full border-2 border-brand" />
         </div>
         <div className="mt-0.5 flex justify-between gap-2 text-[11px] text-slate-500">
-          <span className="truncate">{s.originBranch.name}</span>
-          <span className="truncate text-right">{s.destBranch.name}</span>
+          <span className="min-w-0 break-words">{s.originBranch.name}</span>
+          <span className="min-w-0 break-words text-right">{s.destBranch.name}</span>
         </div>
       </div>
       <div className="grid grid-cols-2 gap-2 border-t border-slate-100 px-3 py-2 text-xs dark:border-slate-800">
@@ -205,13 +205,17 @@ function BoardCard({
           <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Sender
           </div>
-          <div className="truncate">{s.sender.name}</div>
+          <div className="line-clamp-2 break-words" title={s.sender.name}>
+            {s.sender.name}
+          </div>
         </div>
         <div className="min-w-0">
           <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Receiver
           </div>
-          <div className="truncate">{s.receiver.name}</div>
+          <div className="line-clamp-2 break-words" title={s.receiver.name}>
+            {s.receiver.name}
+          </div>
         </div>
       </div>
       <div className="flex items-center justify-between gap-2 border-t border-slate-100 px-3 py-2 text-xs dark:border-slate-800">

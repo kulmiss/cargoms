@@ -195,6 +195,7 @@ function RoleEditor({
       <div className="space-y-3">
         <Field label="Role name">
           <Input
+            data-field="name"
             value={f.name}
             disabled={locked || role.builtIn}
             onChange={(e) => setF({ ...f, name: e.target.value })}
@@ -202,6 +203,7 @@ function RoleEditor({
         </Field>
         <Field label="What is this role for?">
           <Textarea
+            data-field="description"
             value={f.description}
             disabled={locked}
             onChange={(e) => setF({ ...f, description: e.target.value })}

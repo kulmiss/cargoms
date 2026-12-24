@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import useSWR from "swr";
 import { PackagePlus, Package, ArrowRight, List, Columns3, Plane } from "lucide-react";
@@ -34,26 +34,49 @@ import { many } from "@/lib/plural";
 type Dir = "all" | "out" | "in";
 type View = "list" | "board";
 
+/** The list that the address asks for. */
+function readList(sp: URLSearchParams) {
+  const get = (k: string) => sp.get(k) ?? "";
+  const dir = get("dir");
+  const day = (k: string) => (/^\d{4}-\d{2}-\d{2}$/.test(get(k)) ? get(k) : "");
+  return {
+    view: (get("view") === "board" ? "board" : "list") as View,
+    dir: (["all", "out", "in"].includes(dir) ? dir : null) as Dir | null,
+    q: get("q"),
+    status: get("status"),
+    branchId: get("branchId"),
+    unpaid: get("unpaid") === "1",
+    from: day("from"),
+    to: day("to"),
+    sort: (get("sort") ? { key: get("sort"), dir: get("order") === "desc" ? "desc" : "asc" } : null) as SortState,
+    page: Math.max(1, Math.floor(Number(get("page"))) || 1),
+  };
+}
+
 export default function ShipmentsPage() {
   const { user, can, on, date } = useApp();
   const sp = useSearchParams();
   const router = useRouter();
-  const [view, setView] = useState<View>(sp.get("view") === "board" ? "board" : "list");
-  const [dir, setDir] = useState<Dir>(user.allBranches ? "all" : "out");
-  const [q, setQ] = useState(sp.get("q") ?? "");
+  // The search, filters, sort and page are in the address. So Back and a refresh bring the same list again.
+  const start = readList(sp);
+  const [view, setView] = useState<View>(start.view);
+  const firstDir: Dir = user.allBranches ? "all" : "out";
+  const [dir, setDir] = useState<Dir>(start.dir ?? firstDir);
+  const [q, setQ] = useState(start.q);
   const [deb, setDeb] = useState(q);
-  const [status, setStatus] = useState(sp.get("status") ?? "");
-  const [branchId, setBranchId] = useState("");
-  const [unpaid, setUnpaid] = useState(false);
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const [page, setPage] = useState(1);
-  const [sort, setSort] = useState<SortState>(null);
+  const [status, setStatus] = useState(start.status);
+  const [branchId, setBranchId] = useState(start.branchId);
+  const [unpaid, setUnpaid] = useState(start.unpaid);
+  const [from, setFrom] = useState(start.from);
+  const [to, setTo] = useState(start.to);
+  const [page, setPage] = useState(start.page);
+  const [sort, setSort] = useState<SortState>(start.sort);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [toBatch, setToBatch] = useState(false);
   const table = useTableState("shipments");
-  const [openId, setOpenId] = useState<string | null>(sp.get("open"));
-  useEffect(() => setOpenId(sp.get("open")), [sp]);
+  const openParam = sp.get("open");
+  const [openId, setOpenId] = useState<string | null>(openParam);
+  useEffect(() => setOpenId(openParam), [openParam]);
   useEffect(() => {
     if (q === deb) return;
     const t = setTimeout(() => {
@@ -62,6 +85,47 @@ export default function ShipmentsPage() {
     }, 200);
     return () => clearTimeout(t);
   }, [q, deb]);
+  const listUrl = new URLSearchParams({
+    ...(view === "board" ? { view } : {}),
+    ...(deb ? { q: deb } : {}),
+    ...(dir !== firstDir ? { dir } : {}),
+    ...(status ? { status } : {}),
+    ...(branchId ? { branchId } : {}),
+    ...(unpaid ? { unpaid: "1" } : {}),
+    ...(from ? { from } : {}),
+    ...(to ? { to } : {}),
+    ...(sort ? { sort: sort.key, order: sort.dir } : {}),
+    ...(page > 1 ? { page: String(page) } : {}),
+  }).toString();
+  const written = useRef(listUrl);
+  useEffect(() => {
+    if (written.current === listUrl) return;
+    written.current = listUrl;
+    const open = new URLSearchParams(location.search).get("open");
+    const all = [listUrl, open ? `open=${encodeURIComponent(open)}` : ""].filter(Boolean).join("&");
+    // Only our own marks for the Back button are kept (see layers.tsx). Next.js adds its own part again.
+    const { windowStep, underStep } = window.history.state ?? {};
+    window.history.replaceState({ windowStep, underStep }, "", all ? `/shipments?${all}` : "/shipments");
+  }, [listUrl]);
+  // Someone pressed a link to another list while this page is open (the menu, or an alert like "Late items").
+  useEffect(() => {
+    const now = new URLSearchParams(location.search);
+    const onlyOpen = now.has("open") && [...now.keys()].length === 1;
+    now.delete("open");
+    if (onlyOpen || now.toString() === written.current) return;
+    const x = readList(now);
+    setView(x.view);
+    setDir(x.dir ?? firstDir);
+    setQ(x.q);
+    setDeb(x.q);
+    setStatus(x.status);
+    setBranchId(x.branchId);
+    setUnpaid(x.unpaid);
+    setFrom(x.from);
+    setTo(x.to);
+    setSort(x.sort);
+    setPage(x.page);
+  }, [sp]); // eslint-disable-line react-hooks/exhaustive-deps
   const { data: br } = useSWR<ApiData<typeof BranchesGet>>(user.allBranches ? "/branches" : null, fetcher);
   const filters = {
     q: deb,
@@ -88,7 +152,7 @@ export default function ShipmentsPage() {
 
   const close = () => {
     setOpenId(null);
-    if (sp.get("open")) router.replace("/shipments");
+    if (openParam) router.replace(listUrl ? `/shipments?${listUrl}` : "/shipments");
   };
   const reset = (fn: () => void) => {
     fn();
@@ -96,11 +160,6 @@ export default function ShipmentsPage() {
   };
   const canBatch = can("batches.manage") && on("batches");
   const activeFilters = (status ? 1 : 0) + (branchId ? 1 : 0) + (unpaid ? 1 : 0) + (from ? 1 : 0) + (to ? 1 : 0);
-
-  const switchView = (v: View) => {
-    setView(v);
-    router.replace(v === "board" ? "/shipments?view=board" : "/shipments");
-  };
 
   const filterFields = (
     <>
@@ -186,7 +245,7 @@ export default function ShipmentsPage() {
               ).map(([k, label, Icon]) => (
                 <button
                   key={k}
-                  onClick={() => switchView(k)}
+                  onClick={() => setView(k)}
                   aria-pressed={view === k}
                   className={clsx(
                     "flex h-8 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition",
@@ -352,6 +411,7 @@ function AddToBatch({ ids, onClose, onDone }: { ids: string[]; onClose: () => vo
       open
       onClose={onClose}
       title={`Add ${many(ids.length, "item")} to a batch`}
+      cancel
       footer={
         <Button loading={busy} disabled={!batchId} onClick={save}>
           Add to batch

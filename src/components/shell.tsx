@@ -100,6 +100,7 @@ function Frame({ children }: { children: ReactNode }) {
   const router = useRouter();
 
   useEffect(() => setMobileOpen(false), [path]);
+  useEsc(mobileOpen, () => setMobileOpen(false), true);
   const blocked = usePageBlock(path);
   useIdleLogout(app.idleLogoutMinutes);
 
@@ -457,7 +458,7 @@ function AlertsPopover({ onClose }: { onClose: () => void }) {
     setTimeout(() => document.addEventListener("click", h));
     return () => document.removeEventListener("click", h);
   }, [onClose]);
-  useEsc(true, onClose);
+  useEsc(true, onClose, true);
   const open = async (a: { id: string; link?: string | null }) => {
     await api(`/alerts/${a.id}`, { method: "POST" }).catch(() => {});
     onClose();
@@ -604,6 +605,7 @@ function ChangePassword({ open, onClose }: { open: boolean; onClose: () => void 
       open={open}
       onClose={onClose}
       title="Change my password"
+      cancel
       footer={
         <Button loading={busy} onClick={save}>
           Save
@@ -613,6 +615,7 @@ function ChangePassword({ open, onClose }: { open: boolean; onClose: () => void 
       <div className="space-y-3">
         <Field label="Password now">
           <Input
+            data-field="current"
             type="password"
             value={current}
             onChange={(e) => setCurrent(e.target.value)}
@@ -621,6 +624,7 @@ function ChangePassword({ open, onClose }: { open: boolean; onClose: () => void 
         </Field>
         <Field label="New password" hint="At least 6 letters or numbers.">
           <Input
+            data-field="password"
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -699,7 +703,7 @@ function QuickSearch({ open, onClose }: { open: boolean; onClose: () => void }) 
     onClose();
     leaveTo(() => router.push(href));
   };
-  useEsc(open, onClose);
+  useEsc(open, onClose, true);
   if (!open) return null;
   return (
     <div

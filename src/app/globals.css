@@ -123,6 +123,12 @@ html:has(#staff-look) body {
   }
 }
 
+/* A box with a problem (the server said no). See markField in src/lib/client.ts. */
+.input[aria-invalid="true"] {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgb(220 38 38 / 0.2);
+}
+
 /* Printing: only the print area shows */
 @media print {
   body * {

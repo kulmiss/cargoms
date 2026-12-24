@@ -169,7 +169,7 @@ export function ReportDamage({
           </div>
         </div>
         <Field label="What is damaged?" hint="For example: box is wet, glass is broken, box is open.">
-          <Textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
+          <Textarea data-field="note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
         </Field>
         <div role="group" aria-label="Photos">
           <span className="label">Photos (1 to {MAX_DAMAGE_PHOTOS}, needed)</span>

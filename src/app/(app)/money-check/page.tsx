@@ -22,6 +22,7 @@ import {
   clsx,
   useToast,
 } from "@/components/ui";
+import { useLeaveGuard } from "@/components/leave-guard";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as BranchesGet } from "@/app/api/v1/branches/route";
 import type { POST as MoneyCheckConfirmPost } from "@/app/api/v1/money-check/confirm/route";
@@ -33,6 +34,7 @@ type Line = ApiData<typeof MoneyCheckGet>["lines"][number];
 
 export default function MoneyCheckPage() {
   const { user, can } = useApp();
+  const guard = useLeaveGuard("The money check is not saved.");
   const sp = useSearchParams();
   const [branchId, setBranchId] = useState(sp.get("branchId") ?? user.branchId ?? "");
   const [day, setDay] = useState(sp.get("day") ?? "");
@@ -60,9 +62,13 @@ export default function MoneyCheckPage() {
     const c: Record<string, string> = {};
     for (const l of data.lines)
       c[`${l.userId}|${l.paymentTypeId}|${l.currency}`] = l.counted == null ? "" : String(l.counted);
-    setCounted(c);
-    setNote(data.check?.note ?? "");
-  }, [data]);
+    // A new payment can come in while someone counts. Then keep the numbers they typed.
+    const keep = guard.typed();
+    setCounted((old) =>
+      keep ? { ...c, ...Object.fromEntries(Object.entries(old).filter(([k, v]) => v && k in c)) } : c,
+    );
+    if (!keep) setNote(data.check?.note ?? "");
+  }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const workers = useMemo(() => {
     const m = new Map<string, { userId: string; userName: string; lines: Line[] }>();
@@ -114,6 +120,7 @@ export default function MoneyCheckPage() {
           })),
         },
       });
+      guard.saved();
       if (!silent) toast.ok("Saved. Not confirmed yet.");
       return true;
     } catch (e) {
@@ -142,6 +149,7 @@ export default function MoneyCheckPage() {
 
   return (
     <div>
+      {guard.dialog}
       <PageHeader
         title="Daily money check"
         sub="First check each worker's money. Then confirm the branch total. A confirmed day is locked."
@@ -153,7 +161,15 @@ export default function MoneyCheckPage() {
       />
       <div className="mb-4 flex flex-wrap gap-2">
         {user.allBranches && (
-          <Select aria-label="Branch" className="w-64" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+          <Select
+            aria-label="Branch"
+            className="w-64"
+            value={branchId}
+            onChange={(e) => {
+              const id = e.target.value;
+              guard.check(() => setBranchId(id));
+            }}
+          >
             {br?.branches?.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.name}, {b.city.name}
@@ -167,7 +183,10 @@ export default function MoneyCheckPage() {
           className="w-48"
           value={day || data?.day || ""}
           max={data?.today}
-          onChange={(e) => setDay(e.target.value)}
+          onChange={(e) => {
+            const d = e.target.value;
+            guard.check(() => setDay(d));
+          }}
         />
         {data && (
           <div className="flex items-center">
@@ -188,7 +207,7 @@ export default function MoneyCheckPage() {
           <Empty title="No money taken on this day" text="There is nothing to check." />
         </div>
       ) : (
-        <div className="grid gap-4 xl:grid-cols-[1fr_360px]">
+        <div {...guard.watch} className="grid gap-4 xl:grid-cols-[1fr_360px]">
           <div className="space-y-4">
             {workers.map((w, i) => {
               const wTotal = w.lines.every((l) => num(`${l.userId}|${l.paymentTypeId}|${l.currency}`) != null);
@@ -234,6 +253,7 @@ export default function MoneyCheckPage() {
                             // Money given back is typed with a minus. The number keys of a phone have no minus.
                             inputMode={l.expected < 0 ? "text" : "decimal"}
                             disabled={!canDo}
+                            aria-label={`${w.userName}, ${l.typeName}, ${l.currency}`}
                             value={counted[k] ?? ""}
                             onChange={(e) => setCounted({ ...counted, [k]: e.target.value })}
                             placeholder={l.kind === "CASH" ? "Counted cash" : "Checked amount"}
@@ -400,9 +420,11 @@ export default function MoneyCheckPage() {
           branchId={user.allBranches ? "" : branchId}
           onClose={() => setHist(false)}
           onPick={(b, d) => {
-            setBranchId(b);
-            setDay(d);
             setHist(false);
+            guard.check(() => {
+              setBranchId(b);
+              setDay(d);
+            });
           }}
         />
       )}
@@ -419,6 +441,7 @@ function PastChecks({
   onClose: () => void;
   onPick: (b: string, d: string) => void;
 }) {
+  const { dayText } = useApp();
   const { data } = useSWR<ApiData<typeof MoneyCheckHistoryGet>>(
     `/money-check/history${branchId ? `?branchId=${branchId}` : ""}`,
     fetcher,
@@ -437,7 +460,7 @@ function PastChecks({
               onClick={() => onPick(c.branchId, c.dayKey)}
               className="flex w-full items-center gap-3 py-2 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800/50"
             >
-              <span className="w-28 font-medium">{c.dayKey}</span>
+              <span className="w-28 font-medium">{dayText(c.dayKey)}</span>
               <span className="flex-1">{c.branchName}</span>
               {c.status === "CONFIRMED" ? <Badge color="green">Confirmed</Badge> : <Badge color="amber">Open</Badge>}
               {c.hasDiff && <Badge color="red">Difference</Badge>}

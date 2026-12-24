@@ -43,6 +43,7 @@ export function PickDriver({
       open
       onClose={onClose}
       title={side === "OUT" ? "Driver to the airport" : "Driver from the airport"}
+      cancel
       footer={
         <Button loading={busy} onClick={save}>
           Save

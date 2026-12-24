@@ -21,16 +21,24 @@ export function leaveNow() {
 
 /**
  * Put {...watch} on the box around the form, and {dialog} inside it.
- * "off" = the form is saved, so there is nothing to lose.
+ * text = what is not saved. off = the form is saved, so there is nothing to lose.
+ * saved() = call it after a save, when the form stays on the page.
+ * check(go) = for a change on the same page (another tab, another day): asks first if something is typed.
  */
-export function useLeaveGuard(off: boolean): {
+export function useLeaveGuard(
+  text: string,
+  off = false,
+): {
   watch: ReturnType<typeof useTyped>["watch"];
   dialog: React.ReactNode;
+  typed: () => boolean;
+  saved: () => void;
+  check: (go: () => void) => void;
 } {
   const router = useRouter();
   const [touched, setTouched] = useState(false);
   const [go, setGo] = useState<null | (() => void)>(null);
-  const { watch, typed } = useTyped(() => setTouched(true));
+  const { watch, typed, forget } = useTyped(() => setTouched(true));
   const typedNow = useRef(typed);
   useEffect(() => {
     typedNow.current = () => !off && typed();
@@ -89,11 +97,22 @@ export function useLeaveGuard(off: boolean): {
 
   return {
     watch,
+    typed,
+    saved: forget,
+    check: (then) => {
+      if (!typed()) return then();
+      setGo(() => () => {
+        forget();
+        then();
+      });
+    },
     dialog: (
       <Confirm
         open={!!go}
-        title="Leave this page?"
-        text="The shipment is not saved. If you leave now, you lose what you typed."
+        // This question has its own Back step (see above), so it does not add the step of a normal window.
+        noBackStep
+        title="Leave without saving?"
+        text={`${text} If you leave now, you lose what you typed.`}
         yes="Leave and lose it"
         danger
         onNo={() => setGo(null)}

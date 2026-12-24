@@ -252,7 +252,7 @@ function AnswerModal({ r, onClose, onDone }: { r: OwnerRequest; onClose: () => v
         </p>
       )}
       <Field label="Note to the branch (optional)" className="mt-3">
-        <Textarea value={note} onChange={(e) => setNote(e.target.value)} />
+        <Textarea data-field="note" value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>
     </Modal>
   );

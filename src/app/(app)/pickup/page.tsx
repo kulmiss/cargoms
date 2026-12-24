@@ -124,7 +124,8 @@ export default function PickupPage() {
                 setQ(e.target.value);
                 setEnterWaiting(false);
               }}
-              placeholder="Code (ADD-48213), scan, or receiver phone"
+              aria-label="Code or phone of the receiver"
+              placeholder="Code or phone"
               onKeyDown={(e) => {
                 // Before, Enter used the list on screen, even when it was still the OLD list (the search for the
                 // new text had not come back yet). With one item waiting, a wrong code + Enter opened THAT item.

@@ -461,7 +461,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       {
         steps: [
           "Open the shipment.",
-          'Press "Cancel shipment" (red).',
+          'Press "Cancel shipment" (red). On a phone, press "More" first.',
           "Write why you cancel.",
           'Press "Yes, cancel".',
         ],
@@ -783,7 +783,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       {
         steps: [
           "Open the shipment (or the item on the Pick up page).",
-          'Press "Report damage".',
+          'Press "Report damage". On a phone, press "More" first.',
           "Tick the damaged box or boxes.",
           'Write what is damaged, like "box is wet" or "glass is broken".',
           'Take 1 to 4 photos. Press "Send report".',

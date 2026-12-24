@@ -9,7 +9,12 @@ import { getSettings } from "@/lib/settings";
 
 // Send one test message to check that Twilio works.
 export const POST = route({ perm: "settings.manage", feature: "messages" }, async ({ req, user }) => {
-  const { to } = await body(req, z.object({ to: z.string().min(8) }));
+  const { to } = await body(
+    req,
+    z.object({
+      to: z.string().trim().min(8, "Please type the phone number with the country code, like +251911223344."),
+    }),
+  );
   const phone = cleanPhone(to);
   if (!/^\+\d{8,15}$/.test(phone)) fail(400, "Type the full phone with country code, like +251911223344.");
   if (!(await twilioReady()))

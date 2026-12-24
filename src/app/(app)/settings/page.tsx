@@ -33,7 +33,9 @@ import {
   type LoyaltyColor,
   type LoyaltySettings,
 } from "@/lib/loyalty";
+import { messageNote } from "@/lib/message-note";
 import { LoyaltyBadge } from "@/components/loyalty-badge";
+import { useLeaveGuard } from "@/components/leave-guard";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as CountriesGet } from "@/app/api/v1/countries/route";
 import type { GET as PaymentTypesGet } from "@/app/api/v1/payment-types/route";
@@ -49,8 +51,14 @@ export default function SettingsPage() {
   const { data, mutate } = useSWR<ApiData<typeof SettingsGet>>("/settings", fetcher);
   const [tab, setTab] = useState<Tab>("branding");
   const { user } = useApp();
+  const guard = useLeaveGuard("Your changes are not saved.");
+  const onSaved = () => {
+    guard.saved();
+    void mutate();
+  };
   return (
     <div>
+      {guard.dialog}
       <PageHeader title="Settings" sub="Company look, rules and message texts." />
       <Tabs
         tabs={[
@@ -63,20 +71,24 @@ export default function SettingsPage() {
           ...(user.isSuperAdmin ? [{ key: "twilio" as Tab, label: "Messages (Twilio)" }] : []),
         ]}
         value={tab}
-        onChange={setTab}
+        onChange={(t) => guard.check(() => setTab(t))}
       />
       {!data ? (
         <Skeleton />
       ) : (
-        <>
-          {tab === "branding" && <Branding s={data.settings} onSaved={mutate} />}
-          {tab === "rules" && <Rules s={data.settings} info={data} onSaved={mutate} />}
-          {tab === "loyalty" && <Loyalty s={data.settings} onSaved={mutate} />}
-          {tab === "messages" && <Texts s={data.settings} defaults={data.defaults} onSaved={mutate} />}
-          {tab === "payments" && <PaymentTypes />}
-          {tab === "login" && <LoginSafety s={data.settings} onSaved={mutate} />}
-          {tab === "twilio" && user.isSuperAdmin && <TwilioKeys />}
-        </>
+        <div {...guard.watch}>
+          {tab === "branding" && <Branding s={data.settings} onSaved={onSaved} />}
+          {tab === "rules" && <Rules s={data.settings} info={data} onSaved={onSaved} />}
+          {tab === "loyalty" && <Loyalty s={data.settings} onSaved={onSaved} />}
+          {tab === "messages" && <Texts s={data.settings} defaults={data.defaults} onSaved={onSaved} />}
+          {tab === "payments" && (
+            <div data-now>
+              <PaymentTypes />
+            </div>
+          )}
+          {tab === "login" && <LoginSafety s={data.settings} onSaved={onSaved} />}
+          {tab === "twilio" && user.isSuperAdmin && <TwilioKeys onSaved={guard.saved} />}
+        </div>
       )}
     </div>
   );
@@ -145,7 +157,7 @@ function ImagePick({
           />
         </label>
         {value && (
-          <Button variant="ghost" size="sm" onClick={() => onChange("")} icon={<X className="h-4 w-4" />}>
+          <Button data-change variant="ghost" size="sm" onClick={() => onChange("")} icon={<X className="h-4 w-4" />}>
             Remove
           </Button>
         )}
@@ -161,6 +173,7 @@ function Branding({ s, onSaved }: { s: Settings["settings"]; onSaved: () => void
     <div className="card max-w-2xl space-y-4 p-5">
       <Field label="Company name">
         <Input
+          data-field="name"
           value={b.name}
           onChange={(e) => setB({ ...b, name: e.target.value })}
           maxLength={40}
@@ -169,7 +182,12 @@ function Branding({ s, onSaved }: { s: Settings["settings"]; onSaved: () => void
         />
       </Field>
       <Field label="Slogan">
-        <Input value={b.slogan} onChange={(e) => setB({ ...b, slogan: e.target.value })} maxLength={80} />
+        <Input
+          data-field="slogan"
+          value={b.slogan}
+          onChange={(e) => setB({ ...b, slogan: e.target.value })}
+          maxLength={80}
+        />
       </Field>
       <Field label="Brand color" hint="Used for buttons and the menu.">
         <div className="flex items-center gap-2">
@@ -179,10 +197,16 @@ function Branding({ s, onSaved }: { s: Settings["settings"]; onSaved: () => void
             onChange={(e) => setB({ ...b, brandColor: e.target.value })}
             className="h-10 w-14 cursor-pointer rounded border border-slate-300 bg-transparent"
           />
-          <Input value={b.brandColor} onChange={(e) => setB({ ...b, brandColor: e.target.value })} className="w-32" />
+          <Input
+            data-field="brandColor"
+            value={b.brandColor}
+            onChange={(e) => setB({ ...b, brandColor: e.target.value })}
+            className="w-32"
+          />
           {["#2563eb", "#0f766e", "#7c3aed", "#dc2626", "#ea580c"].map((c) => (
             <button
               key={c}
+              data-change
               onClick={() => setB({ ...b, brandColor: c })}
               className="h-7 w-7 rounded-full border-2 border-white shadow"
               style={{ background: c }}
@@ -252,10 +276,16 @@ function Rules({ s, info, onSaved }: { s: Settings["settings"]; info: Settings; 
     <div className="card max-w-2xl space-y-4 p-5">
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Max weight per box (kg)" hint="Workers get a warning above this.">
-          <Input type="number" value={f.maxWeightKg} onChange={(e) => setF({ ...f, maxWeightKg: e.target.value })} />
+          <Input
+            data-field="maxWeightKg"
+            type="number"
+            value={f.maxWeightKg}
+            onChange={(e) => setF({ ...f, maxWeightKg: e.target.value })}
+          />
         </Field>
         <Field label="Days before 'not picked up'" hint="After this many days at the branch, the owner is told.">
           <Input
+            data-field="notPickedUpDays"
             type="number"
             value={f.notPickedUpDays}
             onChange={(e) => setF({ ...f, notPickedUpDays: e.target.value })}
@@ -266,6 +296,7 @@ function Rules({ s, info, onSaved }: { s: Settings["settings"]; info: Settings; 
           hint="One message to the receiver if the item still waits. Each message costs money. 0 = no reminder."
         >
           <Input
+            data-field="reminderDays"
             type="number"
             min={0}
             value={f.reminderDays}
@@ -280,19 +311,21 @@ function Rules({ s, info, onSaved }: { s: Settings["settings"]; info: Settings; 
         </Field>
         <Field label="Auto logout after (minutes)" hint="If nobody uses the system. 0 = never.">
           <Input
+            data-field="idleLogoutMinutes"
             type="number"
             value={f.idleLogoutMinutes}
             onChange={(e) => setF({ ...f, idleLogoutMinutes: e.target.value })}
           />
         </Field>
         <Field label="Calendar for dates">
-          <Select value={f.calendar} onChange={(e) => setF({ ...f, calendar: e.target.value })}>
+          <Select data-field="calendar" value={f.calendar} onChange={(e) => setF({ ...f, calendar: e.target.value })}>
             <option value="gregorian">Normal (Gregorian)</option>
             <option value="ethiopian">Ethiopian</option>
           </Select>
         </Field>
         <Field label="Late item alert" hint="1.5 = alert when an item takes 1.5 times longer than normal on its route.">
           <Input
+            data-field="lateFactor"
             type="number"
             step="0.1"
             value={f.lateFactor}
@@ -314,7 +347,11 @@ function Rules({ s, info, onSaved }: { s: Settings["settings"]; info: Settings; 
         </p>
         {f.summaryOn && (
           <Field label="At what time? (Ethiopia time)" className="mt-3">
-            <Select value={String(f.summaryHour)} onChange={(e) => setF({ ...f, summaryHour: Number(e.target.value) })}>
+            <Select
+              data-field="summaryHour"
+              value={String(f.summaryHour)}
+              onChange={(e) => setF({ ...f, summaryHour: Number(e.target.value) })}
+            >
               {Array.from({ length: 24 }, (_, h) => (
                 <option key={h} value={h}>
                   {String(h).padStart(2, "0")}:00
@@ -388,7 +425,12 @@ function Rules({ s, info, onSaved }: { s: Settings["settings"]; info: Settings; 
         label="Forbidden items"
         hint="One per line. Workers see a warning if the item text matches. They are not blocked."
       >
-        <Textarea rows={6} value={f.forbidden} onChange={(e) => setF({ ...f, forbidden: e.target.value })} />
+        <Textarea
+          data-field="forbiddenItems"
+          rows={6}
+          value={f.forbidden}
+          onChange={(e) => setF({ ...f, forbidden: e.target.value })}
+        />
       </Field>
       <div className="flex justify-end">
         <Button
@@ -470,6 +512,7 @@ function Loyalty({ s, onSaved }: { s: Settings["settings"]; onSaved: () => void 
         hint={`${LL.minEvery} to ${LL.maxEvery}. Example: ${n} = the ${ordinal(n)}, ${ordinal(n * 2)}, ${ordinal(n * 3)}... shipment of a customer gets the discount.`}
       >
         <Input
+          data-field="every"
           type="number"
           min={LL.minEvery}
           max={LL.maxEvery}
@@ -492,6 +535,7 @@ function Loyalty({ s, onSaved }: { s: Settings["settings"]; onSaved: () => void 
             >
               <Field label="Level name">
                 <Input
+                  data-field="name"
                   value={r.name}
                   maxLength={20}
                   onChange={(e) => set(r.key, { name: e.target.value })}
@@ -500,6 +544,7 @@ function Loyalty({ s, onSaved }: { s: Settings["settings"]; onSaved: () => void 
               </Field>
               <Field label="From shipment">
                 <Input
+                  data-field="from"
                   type="number"
                   min={1}
                   value={r.from}
@@ -509,6 +554,7 @@ function Loyalty({ s, onSaved }: { s: Settings["settings"]; onSaved: () => void 
               </Field>
               <Field label="Discount %">
                 <Input
+                  data-field="percent"
                   type="number"
                   min={1}
                   max={LL.maxPercent}
@@ -519,6 +565,7 @@ function Loyalty({ s, onSaved }: { s: Settings["settings"]; onSaved: () => void 
               </Field>
               <Field label="Badge color">
                 <Select
+                  data-field="color"
                   value={r.color}
                   onChange={(e) => set(r.key, { color: e.target.value as LoyaltyColor })}
                   aria-label={`Level ${i + 1}: badge color`}
@@ -533,6 +580,7 @@ function Loyalty({ s, onSaved }: { s: Settings["settings"]; onSaved: () => void 
               <div className="flex items-center gap-2 pb-1.5">
                 <LoyaltyBadge count={Number(r.from) || 1} color={r.color} level={r.name} />
                 <Button
+                  data-change
                   variant="ghost"
                   size="sm"
                   aria-label={`Remove level ${r.name || i + 1}`}
@@ -546,6 +594,7 @@ function Loyalty({ s, onSaved }: { s: Settings["settings"]; onSaved: () => void 
         </div>
         {rows.length < LL.maxLevels && (
           <Button
+            data-change
             variant="secondary"
             size="sm"
             className="mt-2"
@@ -644,7 +693,7 @@ function Texts({
           >
             <div className="flex gap-2">
               <Textarea rows={2} maxLength={500} value={t[k]} onChange={(e) => setT({ ...t, [k]: e.target.value })} />
-              <Button variant="ghost" size="sm" onClick={() => setT({ ...t, [k]: defaultTexts[k] })}>
+              <Button data-change variant="ghost" size="sm" onClick={() => setT({ ...t, [k]: defaultTexts[k] })}>
                 Reset
               </Button>
             </div>
@@ -713,12 +762,20 @@ function PaymentTypes() {
           {
             key: "photo",
             label: "Needs photo",
-            render: (t) => <Toggle checked={t.needsPhoto} onChange={(v) => patch(t.id, { needsPhoto: v })} />,
+            render: (t) => (
+              <Toggle
+                checked={t.needsPhoto}
+                label={`${t.name}: needs photo`}
+                onChange={(v) => patch(t.id, { needsPhoto: v })}
+              />
+            ),
           },
           {
             key: "on",
             label: "In use",
-            render: (t) => <Toggle checked={t.active} onChange={(v) => patch(t.id, { active: v })} />,
+            render: (t) => (
+              <Toggle checked={t.active} label={`${t.name}: in use`} onChange={(v) => patch(t.id, { active: v })} />
+            ),
           },
         ]}
       />
@@ -726,6 +783,7 @@ function PaymentTypes() {
         open={open}
         onClose={() => setOpen(false)}
         title="Add payment type"
+        cancel
         footer={
           <Button
             loading={busy}
@@ -751,6 +809,7 @@ function PaymentTypes() {
         <div className="space-y-3">
           <Field label="Name">
             <Input
+              data-field="name"
               value={f.name}
               onChange={(e) => setF({ ...f, name: e.target.value })}
               placeholder="telebirr"
@@ -759,6 +818,7 @@ function PaymentTypes() {
           </Field>
           <Field label="Type">
             <Select
+              data-field="kind"
               value={f.kind}
               onChange={(e) => setF({ ...f, kind: e.target.value, needsPhoto: e.target.value !== "CASH" })}
             >
@@ -768,7 +828,11 @@ function PaymentTypes() {
             </Select>
           </Field>
           <Field label="Country">
-            <Select value={f.countryId} onChange={(e) => setF({ ...f, countryId: e.target.value })}>
+            <Select
+              data-field="countryId"
+              value={f.countryId}
+              onChange={(e) => setF({ ...f, countryId: e.target.value })}
+            >
               <option value="">All countries</option>
               {c?.countries?.map((x) => (
                 <option key={x.id} value={x.id}>
@@ -806,6 +870,7 @@ function LoginSafety({ s, onSaved }: { s: Settings["settings"]; onSaved: () => v
           hint={`From ${R.wrongPasswords.min} to ${R.wrongPasswords.max}. Wrong codes from the authenticator app count too.`}
         >
           <Input
+            data-field="wrongPasswords"
             type="number"
             min={R.wrongPasswords.min}
             max={R.wrongPasswords.max}
@@ -819,6 +884,7 @@ function LoginSafety({ s, onSaved }: { s: Settings["settings"]; onSaved: () => v
           hint={`From ${R.lockMinutes.min} to ${R.lockMinutes.max} (1 day). 60 = 1 hour. Then the account opens by itself. A manager can unlock it at once.`}
         >
           <Input
+            data-field="lockMinutes"
             type="number"
             min={R.lockMinutes.min}
             max={R.lockMinutes.max}
@@ -855,10 +921,18 @@ const TEMPLATE_LABELS: Record<string, string> = {
   PICKED_UP: "Item picked up",
 };
 
-function TwilioKeys() {
+function TwilioKeys({ onSaved }: { onSaved: () => void }) {
   const { data, mutate } = useSWR<ApiData<typeof SettingsTwilioGet>>("/settings/twilio", fetcher);
   if (!data) return <Skeleton />;
-  return <TwilioForm d={data} onSaved={mutate} />;
+  return (
+    <TwilioForm
+      d={data}
+      onSaved={() => {
+        onSaved();
+        void mutate();
+      }}
+    />
+  );
 }
 
 function TwilioForm({ d, onSaved }: { d: ApiData<typeof SettingsTwilioGet>; onSaved: () => void }) {
@@ -937,6 +1011,7 @@ function TwilioForm({ d, onSaved }: { d: ApiData<typeof SettingsTwilioGet>; onSa
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Account SID" hint="Starts with AC.">
             <Input
+              data-field="accountSid"
               value={f.accountSid}
               onChange={(e) => setF({ ...f, accountSid: e.target.value })}
               placeholder="AC..."
@@ -954,6 +1029,7 @@ function TwilioForm({ d, onSaved }: { d: ApiData<typeof SettingsTwilioGet>; onSa
           >
             <div className="flex gap-2">
               <Input
+                data-field="authToken"
                 type={show ? "text" : "password"}
                 value={f.authToken}
                 onChange={(e) => setF({ ...f, authToken: e.target.value })}
@@ -974,10 +1050,16 @@ function TwilioForm({ d, onSaved }: { d: ApiData<typeof SettingsTwilioGet>; onSa
             label="SMS from"
             hint="Your Twilio phone, like +15005550006. Or a Messaging Service SID (starts with MG)."
           >
-            <Input value={f.smsFrom} onChange={(e) => setF({ ...f, smsFrom: e.target.value })} placeholder="+1..." />
+            <Input
+              data-field="smsFrom"
+              value={f.smsFrom}
+              onChange={(e) => setF({ ...f, smsFrom: e.target.value })}
+              placeholder="+1..."
+            />
           </Field>
           <Field label="WhatsApp from" hint="Your WhatsApp number in Twilio, like +14155238886.">
             <Input
+              data-field="whatsappFrom"
               value={f.whatsappFrom}
               onChange={(e) => setF({ ...f, whatsappFrom: e.target.value })}
               placeholder="+1..."
@@ -1009,14 +1091,20 @@ function TwilioForm({ d, onSaved }: { d: ApiData<typeof SettingsTwilioGet>; onSa
           </Button>
         </div>
       </div>
-      <div className="card space-y-3 p-5">
+      <div data-now className="card space-y-3 p-5">
         <div className="font-medium">Send a test message</div>
         <p className="text-sm text-slate-500">
           Save first. Then type your phone and press Send. WhatsApp is tried first, then SMS.
         </p>
         <div className="flex flex-wrap items-end gap-2">
           <Field label="Phone with country code" className="min-w-[14rem] flex-1">
-            <Input value={to} onChange={(e) => setTo(e.target.value)} placeholder="+251911223344" inputMode="tel" />
+            <Input
+              data-field="to"
+              value={to}
+              onChange={(e) => setTo(e.target.value)}
+              placeholder="+251911223344"
+              inputMode="tel"
+            />
           </Field>
           <Button variant="secondary" loading={testing} disabled={to.trim().length < 8} onClick={test}>
             Send test
@@ -1026,7 +1114,7 @@ function TwilioForm({ d, onSaved }: { d: ApiData<typeof SettingsTwilioGet>; onSa
           (res.ok ? (
             <Alert kind="ok">Sent by {res.channel === "WHATSAPP" ? "WhatsApp" : "SMS"}. Check the phone.</Alert>
           ) : (
-            <Alert kind="danger">Not sent: {res.error || "unknown problem"}</Alert>
+            <Alert kind="danger">Not sent. {messageNote(res.error) || "We do not know why."}</Alert>
           ))}
       </div>
     </div>

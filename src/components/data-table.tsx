@@ -236,7 +236,9 @@ export function DataTable<T extends { id: string }>(props: {
       </div>
       {filters && showFilters && (
         <div className="border-b border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-950/40">
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{filters}</div>
+          <div data-search className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {filters}
+          </div>
           {activeFilters > 0 && onClearFilters && (
             <button
               onClick={onClearFilters}
@@ -278,7 +280,7 @@ export function DataTable<T extends { id: string }>(props: {
             Showing {from} to {to} of {view.total}
           </span>
           <div className="flex items-center gap-3">
-            <label className="flex items-center gap-1.5 text-xs">
+            <label data-search className="flex items-center gap-1.5 text-xs">
               <span className="hidden sm:inline">Rows</span>
               <select
                 aria-label="Rows per page"
@@ -401,6 +403,7 @@ function ColumnsButton<T>({
           </div>
           {columns.map((c) => (
             <label
+              data-search
               key={c.key}
               className="flex cursor-pointer items-center gap-2 rounded px-2.5 py-1.5 text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
             >

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import { ArrowRight, Copy, Percent, Plus, ArrowLeftRight } from "lucide-react";
 import { api, fetcher, errorText } from "@/lib/client";
@@ -17,6 +17,7 @@ import {
   Toggle,
   useToast,
 } from "@/components/ui";
+import { useLeaveGuard } from "@/components/leave-guard";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as CategoriesGet } from "@/app/api/v1/categories/route";
 import type { GET as CitiesGet } from "@/app/api/v1/cities/route";
@@ -53,18 +54,30 @@ export default function PricesPage() {
       setTo(cities[1].id);
     }
   }, [cities, from]);
+  const guard = useLeaveGuard("The prices are not saved.");
+  const table = useRef<HTMLDivElement>(null);
+  const goRoute = (f: string, t: string) =>
+    guard.check(() => {
+      setFrom(f);
+      setTo(t);
+    });
   const fromCity = cities.find((c) => c.id === from);
   const toCity = cities.find((c) => c.id === to);
   const has = new Map<string, number>((overview?.routes ?? []).map((r) => [`${r.fromCityId}>${r.toCityId}`, r.count]));
 
   return (
     <div>
+      {guard.dialog}
       <PageHeader
         title="Prices"
         sub="Only the owner and super admin can change prices. Prices can be different for each route."
         actions={
           <>
-            <Button icon={<Percent className="h-4 w-4" />} onClick={() => setAllOpen(true)} disabled={!has.size}>
+            <Button
+              icon={<Percent className="h-4 w-4" />}
+              onClick={() => guard.check(() => setAllOpen(true))}
+              disabled={!has.size}
+            >
               Change all prices
             </Button>
             <Button variant="secondary" icon={<Plus className="h-4 w-4" />} onClick={() => setCatOpen(true)}>
@@ -77,10 +90,10 @@ export default function PricesPage() {
         <Alert>First add at least 2 cities on the Branches page.</Alert>
       ) : (
         <div className="grid gap-4 xl:grid-cols-[1fr_320px]">
-          <div className="card min-w-0 p-4">
+          <div ref={table} className="card min-w-0 scroll-mt-[calc(var(--head)+0.75rem)] p-4">
             <div className="flex flex-wrap items-end gap-2">
               <Field label="From city" className="min-w-40 flex-1">
-                <Select value={from} onChange={(e) => setFrom(e.target.value)}>
+                <Select value={from} onChange={(e) => goRoute(e.target.value, to)}>
                   {cities.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name} ({c.code})
@@ -91,16 +104,14 @@ export default function PricesPage() {
               <Button
                 variant="ghost"
                 className="mb-0.5"
-                onClick={() => {
-                  setFrom(to);
-                  setTo(from);
-                }}
+                onClick={() => goRoute(to, from)}
                 title="Swap"
+                aria-label="Swap the two cities"
               >
                 <ArrowLeftRight className="h-4 w-4" />
               </Button>
               <Field label="To city" className="min-w-40 flex-1">
-                <Select value={to} onChange={(e) => setTo(e.target.value)}>
+                <Select value={to} onChange={(e) => goRoute(from, e.target.value)}>
                   {cities.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name} ({c.code})
@@ -111,7 +122,7 @@ export default function PricesPage() {
               <Button
                 variant="secondary"
                 icon={<Copy className="h-4 w-4" />}
-                onClick={() => setCopyOpen(true)}
+                onClick={() => guard.check(() => setCopyOpen(true))}
                 disabled={from === to}
               >
                 Copy from route
@@ -122,13 +133,18 @@ export default function PricesPage() {
                 Pick two different cities.
               </Alert>
             ) : catData && fromCity && toCity ? (
-              <PriceTable
-                key={`${from}>${to}#${version}`}
-                from={fromCity}
-                to={toCity}
-                categories={catData.categories}
-                onSaved={mutateOverview}
-              />
+              <div {...guard.watch}>
+                <PriceTable
+                  key={`${from}>${to}#${version}`}
+                  from={fromCity}
+                  to={toCity}
+                  categories={catData.categories}
+                  onSaved={() => {
+                    guard.saved();
+                    mutateOverview();
+                  }}
+                />
+              </div>
             ) : (
               <Skeleton />
             )}
@@ -145,16 +161,21 @@ export default function PricesPage() {
                 return (
                   <button
                     key={k}
-                    onClick={() => {
-                      setFrom(f);
-                      setTo(t);
-                    }}
-                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
+                    onClick={() =>
+                      guard.check(() => {
+                        setFrom(f);
+                        setTo(t);
+                        // On a phone the prices are above this list. Go there, so the person sees them.
+                        table.current?.scrollIntoView({ block: "start" });
+                      })
+                    }
+                    aria-current={from === f && to === t ? "true" : undefined}
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-slate-100 aria-[current]:bg-slate-100 aria-[current]:text-brand dark:hover:bg-slate-800 dark:aria-[current]:bg-slate-800"
                   >
-                    <span className="font-medium">{fc.code}</span>
-                    <ArrowRight className="h-3 w-3 text-slate-400" />
-                    <span className="font-medium">{tc.code}</span>
-                    <span className="ml-auto text-xs text-slate-500">{many(n, "price")}</span>
+                    <span className="font-medium">{fc.name}</span>
+                    <ArrowRight className="h-3 w-3 shrink-0 text-slate-400" aria-label="to" />
+                    <span className="font-medium">{tc.name}</span>
+                    <span className="ml-auto shrink-0 text-xs text-slate-500">{many(n, "price")}</span>
                   </button>
                 );
               })}
@@ -252,8 +273,8 @@ function PriceTable({
   return (
     <div className="mt-4">
       <p className="mb-2 text-xs text-slate-500">
-        Sender pays → {from.country.currencies.join("/")}. Receiver pays → {to.country.currencies.join("/")}. Leave
-        empty if there is no price.
+        If the sender pays: {from.country.currencies.join("/")}. If the receiver pays: {to.country.currencies.join("/")}
+        . Leave empty if there is no price.
       </p>
       {/* Computer: a table. Phone: one block for each category, so every price box fits on the screen. */}
       <div className="overflow-x-auto">
@@ -343,12 +364,20 @@ function Categories({
       </Alert>
       <div className="mb-4 flex flex-wrap gap-2">
         <Input
+          data-field="name"
           className="min-w-48 flex-1"
           value={name}
           onChange={(e) => setName(e.target.value)}
+          aria-label="New category: name"
           placeholder="New category, e.g. Passport"
         />
-        <Select className="w-40" value={mode} onChange={(e) => setMode(e.target.value)}>
+        <Select
+          data-field="mode"
+          aria-label="New category: price type"
+          className="w-40"
+          value={mode}
+          onChange={(e) => setMode(e.target.value)}
+        >
           <option value="ITEM">Per box</option>
           <option value="KG">Per kg</option>
           <option value="FIXED">Fixed price</option>
@@ -359,14 +388,19 @@ function Categories({
       </div>
       <div className="divide-y divide-slate-100 dark:divide-slate-800">
         {categories.map((c) => (
-          <div key={c.id} className="flex items-center gap-3 py-2">
+          <div key={c.id} data-now className="flex items-center gap-3 py-2">
             <span className="flex-1 font-medium">{c.name}</span>
-            <Select className="h-9 w-36" value={c.mode} onChange={(e) => patch(c.id, { mode: e.target.value })}>
+            <Select
+              aria-label={`${c.name}: price type`}
+              className="h-9 w-36"
+              value={c.mode}
+              onChange={(e) => patch(c.id, { mode: e.target.value })}
+            >
               <option value="ITEM">Per box</option>
               <option value="KG">Per kg</option>
               <option value="FIXED">Fixed price</option>
             </Select>
-            <Toggle checked={c.active} onChange={(v) => patch(c.id, { active: v })} label="In use" />
+            <Toggle checked={c.active} onChange={(v) => patch(c.id, { active: v })} label={`${c.name}: in use`} />
           </div>
         ))}
       </div>
@@ -398,6 +432,7 @@ function CopyRoute({
       open
       onClose={onClose}
       title={`Copy prices to ${n(from)} → ${n(to)}`}
+      cancel
       footer={
         <Button
           loading={busy}
@@ -423,14 +458,14 @@ function CopyRoute({
       <div className="space-y-3">
         <p className="text-sm text-slate-500">Take all prices from this route:</p>
         <div className="flex gap-2">
-          <Select value={sf} onChange={(e) => setSf(e.target.value)}>
+          <Select aria-label="From city" value={sf} onChange={(e) => setSf(e.target.value)}>
             {cities.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
             ))}
           </Select>
-          <Select value={st} onChange={(e) => setSt(e.target.value)}>
+          <Select aria-label="To city" value={st} onChange={(e) => setSt(e.target.value)}>
             {cities.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -514,6 +549,7 @@ function ChangeAll({
       onClose={onClose}
       title="Change all prices"
       wide
+      cancel
       footer={
         <Button loading={busy} disabled={!now || !now.count} onClick={save}>
           {now ? `Change ${many(now.count, "price")}` : "Change prices"}

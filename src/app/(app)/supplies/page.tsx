@@ -345,7 +345,7 @@ function ChangeModal({
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
-            Close
+            Cancel
           </Button>
           <Button loading={busy} onClick={save} disabled={qty === ""}>
             Save
@@ -359,6 +359,7 @@ function ChangeModal({
       <div className="grid gap-3">
         <Field label="How many do you really have?">
           <Input
+            data-field="qty"
             inputMode="numeric"
             autoFocus
             value={qty}
@@ -366,7 +367,7 @@ function ChangeModal({
           />
         </Field>
         <Field label="Note (optional)" hint="For example: weekly count, some were broken.">
-          <Input value={reason} onChange={(e) => setReason(e.target.value)} />
+          <Input data-field="reason" value={reason} onChange={(e) => setReason(e.target.value)} />
         </Field>
       </div>
     </Modal>
@@ -512,7 +513,7 @@ function NoModal({ ask, onClose, onDone }: { ask: Ask; onClose: () => void; onDo
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
-            Close
+            Cancel
           </Button>
           <Button variant="danger" loading={busy} onClick={save}>
             Say no
@@ -522,7 +523,7 @@ function NoModal({ ask, onClose, onDone }: { ask: Ask; onClose: () => void; onDo
     >
       <p className="mb-3 text-sm">They asked for: {linesText(ask.lines)}</p>
       <Field label="Why not? (the branch sees this)">
-        <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+        <Textarea data-field="note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>
     </Modal>
   );
@@ -545,6 +546,7 @@ function LinesEditor({
         <div key={i} className="grid grid-cols-[1fr_100px_auto] items-end gap-2">
           <Field label={i === 0 ? "Supply" : undefined}>
             <Select
+              data-field="itemId"
               aria-label="Supply"
               value={l.itemId}
               onChange={(e) => onChange(lines.map((x, j) => (j === i ? { ...x, itemId: e.target.value } : x)))}
@@ -558,6 +560,7 @@ function LinesEditor({
           </Field>
           <Field label={i === 0 ? "How many" : undefined}>
             <Input
+              data-field="qty"
               aria-label="How many"
               inputMode="numeric"
               value={l.qty}
@@ -640,7 +643,7 @@ function GiveModal({
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
-            Close
+            Cancel
           </Button>
           <Button loading={busy} onClick={save} disabled={!branchId}>
             Send
@@ -653,7 +656,12 @@ function GiveModal({
       ) : (
         <div className="space-y-3">
           <Field label="To branch">
-            <Select value={branchId} onChange={(e) => setBranchId(e.target.value)} disabled={!!start.askId}>
+            <Select
+              data-field="branchId"
+              value={branchId}
+              onChange={(e) => setBranchId(e.target.value)}
+              disabled={!!start.askId}
+            >
               <option value="">— Pick branch —</option>
               {(br?.branches ?? []).map((b) => (
                 <option key={b.id} value={b.id}>
@@ -664,7 +672,7 @@ function GiveModal({
           </Field>
           <LinesEditor lines={lines} onChange={setLines} items={items} />
           <Field label="Note (optional)">
-            <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+            <Textarea data-field="note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
           <p className="text-xs text-slate-500">The branch count goes up at once.</p>
         </div>
@@ -709,7 +717,7 @@ function AskModal({ onClose }: { onClose: () => void }) {
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
-            Close
+            Cancel
           </Button>
           <Button loading={busy} onClick={save}>
             Send ask
@@ -723,7 +731,7 @@ function AskModal({ onClose }: { onClose: () => void }) {
         <div className="space-y-3">
           <LinesEditor lines={lines} onChange={setLines} items={items} />
           <Field label="Note (optional)">
-            <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+            <Textarea data-field="note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
         </div>
       )}
@@ -900,7 +908,7 @@ function ItemModal({ item, onClose, onDone }: { item: Partial<SupplyItem>; onClo
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
-            Close
+            Cancel
           </Button>
           <Button loading={busy} onClick={save}>
             Save
@@ -910,7 +918,13 @@ function ItemModal({ item, onClose, onDone }: { item: Partial<SupplyItem>; onClo
     >
       <div className="grid gap-3">
         <Field label="Name">
-          <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Big bag" />
+          <Input
+            data-field="name"
+            autoFocus
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Big bag"
+          />
         </Field>
         <div>
           <div className="mb-1 text-sm font-medium">How does it go down?</div>
@@ -932,10 +946,15 @@ function ItemModal({ item, onClose, onDone }: { item: Partial<SupplyItem>; onClo
           </div>
         </div>
         <Field label="Unit" hint="How you count it: piece, roll, pack...">
-          <Input value={unit} onChange={(e) => setUnit(e.target.value)} />
+          <Input data-field="unit" value={unit} onChange={(e) => setUnit(e.target.value)} />
         </Field>
         <Field label="Alert when a branch has less than" hint="The branch manager and the owner get an alert.">
-          <Input inputMode="numeric" value={lowAt} onChange={(e) => setLowAt(e.target.value.replace(/\D/g, ""))} />
+          <Input
+            data-field="lowAt"
+            inputMode="numeric"
+            value={lowAt}
+            onChange={(e) => setLowAt(e.target.value.replace(/\D/g, ""))}
+          />
         </Field>
         {item.id && (
           <Checkbox

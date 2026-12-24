@@ -418,7 +418,7 @@ export default function NewShipmentForm() {
     return () => window.removeEventListener("keydown", h);
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const guard = useLeaveGuard(!!done);
+  const guard = useLeaveGuard("The shipment is not saved.", !!done);
 
   if (!fd) return <Skeleton rows={8} />;
   if (!user.branchId && !user.allBranches)

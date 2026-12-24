@@ -2,6 +2,8 @@ import { z } from "zod";
 import { route, body, fail } from "@/lib/api";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
+import { formatDayKey } from "@/lib/dates";
+import { getSettings } from "@/lib/settings";
 import { addAlert } from "@/lib/alerts";
 import { buildDay, checkDay, resolveBranch, totals } from "@/modules/money-check/service";
 
@@ -60,7 +62,7 @@ export const POST = route({ perm: "moneycheck.do", feature: "money_check" }, asy
       type: "money_diff",
       level: "danger",
       title: `Money difference at ${b.name}`,
-      body: `${data.day}: ${text}. ${data.note}`.trim(),
+      body: `${formatDayKey(data.day, (await getSettings()).calendar)}: ${text}. ${data.note}`.trim(),
       link: `/money-check?branchId=${b.id}&day=${data.day}`,
       permission: "watchdog.view",
     });

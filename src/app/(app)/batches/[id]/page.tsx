@@ -385,6 +385,7 @@ function AddItems({
       onClose={onClose}
       title="Add items to the batch"
       wide
+      cancel
       footer={
         <Button
           loading={busy}
@@ -460,6 +461,7 @@ function CostModal({ b, onClose, onSaved }: { b: Batch["batch"]; onClose: () => 
       open
       onClose={onClose}
       title="Flight details and airline cost"
+      cancel
       footer={
         <Button
           onClick={async () => {
@@ -483,20 +485,33 @@ function CostModal({ b, onClose, onSaved }: { b: Batch["batch"]; onClose: () => 
     >
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Flight number">
-          <Input value={f.flightNumber} onChange={(e) => setF({ ...f, flightNumber: e.target.value.toUpperCase() })} />
+          <Input
+            data-field="flightNumber"
+            value={f.flightNumber}
+            onChange={(e) => setF({ ...f, flightNumber: e.target.value.toUpperCase() })}
+          />
         </Field>
         <Field label="Air waybill number">
-          <Input value={f.awbNumber} onChange={(e) => setF({ ...f, awbNumber: e.target.value })} />
+          <Input
+            data-field="awbNumber"
+            value={f.awbNumber}
+            onChange={(e) => setF({ ...f, awbNumber: e.target.value })}
+          />
         </Field>
         <Field label="What the airline charged" hint="Used to see profit per route.">
           <Input
+            data-field="airlineCost"
             inputMode="decimal"
             value={f.airlineCost}
             onChange={(e) => setF({ ...f, airlineCost: e.target.value })}
           />
         </Field>
         <Field label="Money type">
-          <Select value={f.costCurrency} onChange={(e) => setF({ ...f, costCurrency: e.target.value })}>
+          <Select
+            data-field="costCurrency"
+            value={f.costCurrency}
+            onChange={(e) => setF({ ...f, costCurrency: e.target.value })}
+          >
             {b.branch.city.country.currencies.map((c: string) => (
               <option key={c}>{c}</option>
             ))}
