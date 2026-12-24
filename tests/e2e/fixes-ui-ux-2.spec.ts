@@ -131,20 +131,20 @@ test("a form error marks the box and puts the cursor in it; Enter saves", async 
 });
 
 test("tablet: a list shows cards, and a table that is wider than the screen says so", async ({ browser }) => {
-  const o = await loginAs(browser, OWNER);
-  await o.setViewportSize(tabletSize);
+  const m = await loginAs(browser, MANAGER);
+  await m.setViewportSize(tabletSize);
   // Since the fourth round a list with many columns shows cards here, so nothing is outside the screen.
-  await o.goto("/shipments");
-  await expect(o.locator("main div[tabindex='0']").filter({ hasText: "Route:" }).first()).toBeVisible();
-  await expect(o.getByTestId("slide-hint").filter({ visible: true })).toHaveCount(0);
+  await m.goto("/shipments");
+  await expect(m.locator("main div[tabindex='0']").filter({ hasText: "Route:" }).first()).toBeVisible();
+  await expect(m.getByTestId("slide-hint").filter({ visible: true })).toHaveCount(0);
   // Tables that are not lists (Reports) can still be wider.
-  await o.goto("/reports?tab=money");
-  const table = o.locator("table").last();
+  await m.goto("/reports?tab=money");
+  const table = m.locator("table").last();
   await expect(table.locator("tbody tr").first()).toBeVisible();
-  const cut = await o
+  const cut = await m
     .locator("table")
     .evaluateAll((all) => all.filter((t) => t.scrollWidth > t.parentElement!.clientWidth + 8).length);
-  await expect(o.getByTestId("slide-hint").filter({ visible: true })).toHaveCount(cut);
+  await expect(m.getByTestId("slide-hint").filter({ visible: true })).toHaveCount(cut);
 });
 
 test("phone: More button, open tab, route list and item list", async ({ browser }) => {

@@ -65,25 +65,25 @@ test("phone: sort a list and pick all rows", async ({ browser }) => {
 });
 
 test("phone on its side: menus, alerts and windows fit the screen", async ({ browser }) => {
-  const o = await loginAs(browser, OWNER);
-  await o.setViewportSize(phoneOnItsSide);
-  await o.goto("/shipments");
-  await expect(card(o)).toBeVisible();
-  await o.getByRole("button", { name: "Columns" }).click();
-  const menu = o.locator("[data-menu]").filter({ hasText: "Show these columns" });
-  await inside(o, menu);
+  const m = await loginAs(browser, MANAGER);
+  await m.setViewportSize(phoneOnItsSide);
+  await m.goto("/shipments");
+  await expect(card(m)).toBeVisible();
+  await m.getByRole("button", { name: "Columns" }).click();
+  const menu = m.locator("[data-menu]").filter({ hasText: "Show these columns" });
+  await inside(m, menu);
   await menu.getByText("Show all").scrollIntoViewIfNeeded();
-  await inside(o, menu.getByText("Show all"));
-  await o.keyboard.press("Escape");
-  await o
+  await inside(m, menu.getByText("Show all"));
+  await m.keyboard.press("Escape");
+  await m
     .getByRole("button", { name: /alerts/i })
     .first()
     .click();
-  await inside(o, o.getByText("See all alerts"));
-  await o.keyboard.press("Escape");
+  await inside(m, m.getByText("See all alerts"));
+  await m.keyboard.press("Escape");
   // The shipment window: one line of buttons, the rest behind More.
-  await card(o).click();
-  const win = o.getByRole("dialog");
+  await card(m).click();
+  const win = m.getByRole("dialog");
   await expect(win.getByRole("button", { name: "More" })).toBeVisible();
 });
 
