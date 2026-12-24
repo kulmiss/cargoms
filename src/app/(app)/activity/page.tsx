@@ -10,6 +10,7 @@ import { useServerTable } from "@/lib/use-server-table";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as ActivityGet } from "@/app/api/v1/activity/route";
 import type { GET as BranchesGet } from "@/app/api/v1/branches/route";
+import { actionName, activityText } from "@/lib/activity-names";
 
 type Entry = ApiData<typeof ActivityGet>["items"][number];
 
@@ -130,7 +131,7 @@ export default function ActivityPage() {
                     : "gray"
                 }
               >
-                {a.action}
+                {actionName(a.action)}
               </Badge>
             ),
           },
@@ -145,7 +146,10 @@ export default function ActivityPage() {
             key: "what",
             label: "What",
             canHide: false,
-            render: (a) => <span className="line-clamp-2 text-slate-600 dark:text-slate-300">{a.summary}</span>,
+            wide: true,
+            render: (a) => (
+              <span className="line-clamp-2 text-slate-600 dark:text-slate-300">{activityText(a.summary)}</span>
+            ),
           },
         ]}
       />
@@ -155,7 +159,7 @@ export default function ActivityPage() {
             <Field label="When">{date(open.at, true)}</Field>
             <Field label="Who">{open.userName}</Field>
             <Field label="What">
-              <Badge>{open.action}</Badge> {open.summary}
+              <Badge>{actionName(open.action)}</Badge> {activityText(open.summary)}
             </Field>
             {open.entityId && (
               <Field label="Record">

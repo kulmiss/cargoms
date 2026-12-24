@@ -72,6 +72,13 @@ html:has(#staff-look) body {
   @apply bg-slate-100 dark:bg-slate-950;
 }
 
+/* iPhone: a text box with letters smaller than 16px makes the whole page zoom in when you tap it. */
+@media (pointer: coarse) {
+  .input {
+    font-size: 16px !important;
+  }
+}
+
 /* Small helpers used across the app */
 @layer components {
   .card {

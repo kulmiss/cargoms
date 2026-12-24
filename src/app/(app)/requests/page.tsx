@@ -112,7 +112,8 @@ export default function RequestsPage() {
           {
             key: "reason",
             label: "Reason",
-            render: (r) => <span className="block min-w-48 whitespace-normal">{r.reason}</span>,
+            wide: true,
+            render: (r) => <span className="whitespace-normal md:block md:min-w-48">{r.reason}</span>,
           },
           {
             key: "who",

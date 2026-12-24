@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
 import "leaflet/dist/leaflet.css";
+import { many } from "@/lib/plural";
 
 type Props = {
   branches: {
@@ -56,7 +57,7 @@ export default function BranchMap({ branches, routes }: Props) {
           { color: "#f59e0b", weight: Math.min(2 + r.count / 3, 8), opacity: 0.8, dashArray: "6 6" },
         )
           .addTo(map)
-          .bindTooltip(`${r.from.name} → ${r.to.name}: ${r.count} item(s) on the way`);
+          .bindTooltip(`${r.from.name} → ${r.to.name}: ${many(r.count, "item")} on the way`);
       }
       if (pts.length) map.fitBounds(pts, { padding: [30, 30] });
       else map.setView([9.0, 38.7], 5);

@@ -30,6 +30,7 @@ import {
   useToast,
   type BadgeColor,
 } from "@/components/ui";
+import { many } from "@/lib/plural";
 
 const TYPES: Record<string, { label: string; color: BadgeColor }> = {
   watchdog: { label: "Strange activity", color: "amber" },
@@ -169,7 +170,7 @@ export default function WatchdogPage() {
             />
             <Stat
               label="Running for"
-              value={h.uptimeHours < 48 ? `${h.uptimeHours} hours` : `${Math.round(h.uptimeHours / 24)} days`}
+              value={h.uptimeHours < 48 ? many(h.uptimeHours, "hour") : many(Math.round(h.uptimeHours / 24), "day")}
               sub={`Memory: ${h.memoryMb} MB`}
               icon={<Clock className="h-4 w-4" />}
             />
@@ -177,7 +178,11 @@ export default function WatchdogPage() {
             {h.failedMessages !== null && (
               <Stat
                 label="Messages failed (24 hours)"
-                value={<span className={h.failedMessages ? "text-amber-600" : ""}>{h.failedMessages}</span>}
+                value={
+                  <span className={h.failedMessages ? "text-amber-700 dark:text-amber-400" : ""}>
+                    {h.failedMessages}
+                  </span>
+                }
                 icon={<MessageSquareWarning className="h-4 w-4" />}
               />
             )}

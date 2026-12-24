@@ -10,6 +10,7 @@ import { notifySaved } from "@/modules/messages/notify";
 import { boxCounts } from "@/modules/shipments/counts";
 import { forgetSessions } from "@/lib/auth";
 import { alertLow } from "@/modules/supplies/service";
+import { many } from "@/lib/plural";
 
 const SHIPMENT_STATUSES: string[] = Object.values(ShipmentStatus);
 
@@ -126,7 +127,7 @@ export const POST = route({ perm: "shipments.create" }, async ({ req, user }) =>
     action: "shipment.create",
     entity: "shipment",
     entityId: shipment.id,
-    summary: `Saved ${shipment.code}: ${origin.name} → ${dest.name}, ${input.boxes.length} box(es), ${toNum(shipment.total)} ${shipment.currency}${lp}${discount ? ` (discount ${discount}: ${input.discountReason})` : ""}`,
+    summary: `Saved ${shipment.code}: ${origin.name} → ${dest.name}, ${many(input.boxes.length, "box", "boxes")}, ${toNum(shipment.total)} ${shipment.currency}${lp}${discount ? ` (discount ${discount}: ${input.discountReason})` : ""}`,
     after: {
       code: shipment.code,
       total: toNum(shipment.total),

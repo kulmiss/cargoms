@@ -321,3 +321,18 @@ The owner said: "Deep bug hunting and fix. No room for mistake."
 - **SVG logo:** the whole file is checked for scripts. Before, only the first 200,000 letters were.
 - **A new password** also stops a half-done login with the old password (one that waits for the app code).
 - **Safety headers:** forms can only send to our own site, and old plugins are not allowed.
+
+## UI and UX fixes (24 Dec 2026)
+
+- **Lists on a phone:** nothing in a card is cut with "..." any more. Long text (route, reason, what was done) uses the full width. In the code: `wide: true` on the column.
+- **Search box on a phone:** it has its own line when there are buttons next to it. The "Columns" menu and the alerts stay inside the screen.
+- **Messages after a save or an error:** on a phone they show at the top. At the bottom they covered the Save button.
+- **Wide tables on a phone** (Reports, Messages): a line says "Slide to see more", because scroll bars are hidden. Prices show one block for each category.
+- **Windows with typed text:** a click outside does not close them. The X, Cancel and Esc still close them. An empty window closes with a click outside, like before.
+- **New shipment, half filled:** leaving the page asks first (menu, Back button, search, keyboard). Closing the tab: the browser asks. "Log out" and the auto logout never ask.
+- **Esc and Back:** they close only the top window. Back closes the side panel first, and only then leaves the page.
+- **A list that cannot load:** says "This did not load", with "Try again". Before, gray bars stayed for ever. No internet: "No connection. Check your internet, then try again."
+- **Side menu:** moves by itself to the page you are on.
+- **Keyboard:** Tab goes to a row of a list, and Enter opens it.
+- **Easy words:** "1 box" and "2 boxes" (in the code: `many()`), never "box(es)". The Activity Log shows easy names, also for old lines (`src/lib/activity-names.ts`; a new action needs a name there). The red button says "Cancel shipment". Devices show as "Chrome on Android".
+- **Wrong address:** a page in easy words, with a button to the home page.

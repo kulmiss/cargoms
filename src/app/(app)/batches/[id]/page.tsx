@@ -28,6 +28,7 @@ import { PickDriver } from "@/modules/drivers/pick";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as BatchesOneGet } from "@/app/api/v1/batches/[id]/route";
 import type { POST as BatchesOneItemsPost } from "@/app/api/v1/batches/[id]/items/route";
+import { many } from "@/lib/plural";
 
 type Batch = ApiData<typeof BatchesOneGet>;
 
@@ -214,7 +215,9 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
 
       {missing.length > 0 && (
         <Alert kind="warn" className="mb-4">
-          <div className="font-medium">{missing.length} box(es) not scanned in at the pickup branch yet:</div>
+          <div className="font-medium">
+            {many(missing.length, "box", "boxes")} not scanned in at the pickup branch yet:
+          </div>
           <div className="mt-1 flex flex-wrap gap-1">
             {missing.slice(0, 30).map((m) => (
               <Badge key={m.code + m.n} color="amber">
@@ -261,8 +264,9 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
           {
             key: "scans",
             label: "Scans (out / airport / branch)",
+            wide: true,
             render: (s) => (
-              <div className="flex gap-1">
+              <div className="flex flex-wrap gap-1">
                 {s.boxes.map((x) => (
                   <span
                     key={x.number}
@@ -339,7 +343,7 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
       <Confirm
         open={!!move}
         title="Given to the airline?"
-        text={`All ${shipments.length} items will show "At airport". The pickup branch will see them coming. ${outN < boxes.length ? `Only ${outN} of ${boxes.length} boxes were scanned. The rest will be marked as given too.` : ""}`}
+        text={`${shipments.length === 1 ? "The item" : `All ${shipments.length} items`} will show "At airport". The pickup branch will see them coming. ${outN < boxes.length ? `Only ${outN} of ${boxes.length} boxes were scanned. The rest will be marked as given too.` : ""}`}
         yes="Yes"
         loading={busy}
         onNo={() => setMove(null)}
@@ -391,7 +395,7 @@ function AddItems({
               const r = await api<ApiData<typeof BatchesOneItemsPost>>(`/batches/${batchId}/items`, {
                 body: { add: [...sel] },
               });
-              toast.ok(`${r.added} item(s) added.`);
+              toast.ok(`${many(r.added, "item")} added.`);
               onDone();
             } catch (e) {
               toast.error(errorText(e));
@@ -429,7 +433,7 @@ function AddItems({
                       <span className="font-mono font-semibold">{a.code}</span>
                       <span>{a.destBranch.name}</span>
                       <span className="text-slate-500">
-                        {a._count.boxes} box(es) · {date(a.createdAt, true)}
+                        {many(a._count.boxes, "box", "boxes")} · {date(a.createdAt, true)}
                       </span>
                     </span>
                   }

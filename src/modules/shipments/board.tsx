@@ -13,6 +13,7 @@ import { SHIPMENT_STATUS } from "@/lib/status";
 import { Badge, Button, SearchBox, clsx } from "@/components/ui";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as ShipmentsGet } from "@/app/api/v1/shipments/route";
+import { many } from "@/lib/plural";
 
 const COLUMNS = ["SAVED", "IN_BATCH", "AT_AIRPORT", "ARRIVED", "READY"] as const;
 const DOT: Record<string, string> = { gray: "bg-slate-400", blue: "bg-blue-500", green: "bg-emerald-500" };
@@ -163,7 +164,10 @@ function BoardCard({
   return (
     <article className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xs dark:border-slate-700/70 dark:bg-slate-900">
       <div className="flex items-center gap-2 px-3 pb-1.5 pt-2.5">
-        <button onClick={() => onOpen(s.id)} className="font-mono text-sm font-semibold text-brand hover:underline">
+        <button
+          onClick={() => onOpen(s.id)}
+          className="-my-1.5 py-1.5 font-mono text-sm font-semibold text-brand hover:underline"
+        >
           {s.code}
         </button>
         {(late || notPicked) && (
@@ -174,7 +178,7 @@ function BoardCard({
         )}
         <button
           onClick={() => onOpen(s.id)}
-          className="ml-auto rounded-md border border-slate-200 p-1 text-slate-500 hover:text-slate-900 dark:border-slate-700 dark:hover:text-white"
+          className="ml-auto -my-1 rounded-md border border-slate-200 p-2 text-slate-500 hover:text-slate-900 dark:border-slate-700 dark:hover:text-white"
           aria-label={`Open ${s.code}`}
           title="Open"
         >
@@ -212,11 +216,11 @@ function BoardCard({
       </div>
       <div className="flex items-center justify-between gap-2 border-t border-slate-100 px-3 py-2 text-xs dark:border-slate-800">
         <span className="truncate text-slate-500" title={date(s.createdAt, true)}>
-          {s._count.boxes} box(es)
+          {many(s._count.boxes, "box", "boxes")}
         </span>
         <span className="whitespace-nowrap font-semibold">
           {formatMoney(s.total, s.currency)}
-          {!s.paid && <span className="ml-1 font-medium text-amber-600">not paid</span>}
+          {!s.paid && <span className="ml-1 font-medium text-amber-700 dark:text-amber-400">not paid</span>}
         </span>
       </div>
       {s.batch && (
@@ -229,7 +233,7 @@ function BoardCard({
         <div className="px-3 pb-3 pt-1">
           <Link
             href={next.href}
-            className="flex h-8 w-full items-center justify-center gap-1.5 rounded-md bg-emerald-600 text-xs font-semibold text-white transition hover:bg-emerald-700"
+            className="flex h-9 w-full items-center justify-center gap-1.5 rounded-md bg-emerald-700 text-xs font-semibold text-white transition hover:bg-emerald-800"
           >
             <next.icon className="h-3.5 w-3.5" />
             {next.label}

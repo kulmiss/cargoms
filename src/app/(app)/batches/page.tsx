@@ -30,6 +30,7 @@ import type { GET as WaitingGet } from "@/app/api/v1/batches/waiting/route";
 import type { GET as BranchesGet } from "@/app/api/v1/branches/route";
 import type { GET as CitiesGet } from "@/app/api/v1/cities/route";
 import type { POST as BatchesPost } from "@/app/api/v1/batches/route";
+import { many } from "@/lib/plural";
 
 export default function BatchesPage() {
   const { can, date, user } = useApp();
@@ -68,7 +69,7 @@ export default function BatchesPage() {
                 className="flex min-w-0 items-center gap-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="truncate font-semibold">
+                  <div className="font-semibold sm:truncate">
                     {user.allBranches ? `${x.branchName} → ${x.cityName}` : `To ${x.cityName}`}
                   </div>
                   <div className="text-xs text-slate-500">
@@ -209,7 +210,7 @@ function NewBatch({
                   allWaiting: allWaiting && count > 0,
                 },
               });
-              toast.ok(`Batch ${r.batch.code} made${r.added ? ` with ${r.added} item(s)` : ""}.`);
+              toast.ok(`Batch ${r.batch.code} made${r.added ? ` with ${many(r.added, "item")}` : ""}.`);
               onMade(r.batch.id);
             } catch (e) {
               toast.error(errorText(e));

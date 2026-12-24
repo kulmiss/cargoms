@@ -27,6 +27,7 @@ import type { GET as BranchesGet } from "@/app/api/v1/branches/route";
 import type { POST as MoneyCheckConfirmPost } from "@/app/api/v1/money-check/confirm/route";
 import type { GET as MoneyCheckGet } from "@/app/api/v1/money-check/route";
 import type { GET as MoneyCheckHistoryGet } from "@/app/api/v1/money-check/history/route";
+import { many } from "@/lib/plural";
 
 type Line = ApiData<typeof MoneyCheckGet>["lines"][number];
 
@@ -209,14 +210,14 @@ export default function MoneyCheckPage() {
                         <div key={k} className="grid items-center gap-2 px-4 py-3 sm:grid-cols-[1fr_150px_160px_110px]">
                           <div>
                             <div className="font-medium">
-                              {l.typeName} <span className="text-xs text-slate-500">({l.count} payments)</span>
+                              {l.typeName} <span className="text-xs text-slate-500">({many(l.count, "payment")})</span>
                             </div>
                             {l.proofs.length > 0 && (
                               <button
                                 onClick={() => setProofs(l.proofs)}
-                                className="mt-0.5 inline-flex items-center gap-1 text-xs text-brand hover:underline"
+                                className="-mb-1 inline-flex items-center gap-1 py-1.5 text-xs text-brand hover:underline"
                               >
-                                <ImageIcon className="h-3 w-3" /> {l.proofs.length} payment photos
+                                <ImageIcon className="h-3 w-3" /> {many(l.proofs.length, "payment photo")}
                               </button>
                             )}
                           </div>
@@ -340,7 +341,8 @@ export default function MoneyCheckPage() {
               </Field>
               {data.late.length > 0 && (
                 <Alert kind="warn" className="mt-3">
-                  {data.late.length} payment(s) came after this day was confirmed. They are not in this check.
+                  {many(data.late.length, "payment")} came after this day was confirmed.{" "}
+                  {data.late.length === 1 ? "It is" : "They are"} not in this check.
                 </Alert>
               )}
               {canDo && (

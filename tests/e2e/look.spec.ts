@@ -82,7 +82,7 @@ test("manager can tick items in the list and add them to a batch (only allowed i
   await page.getByRole("checkbox", { name: "Pick this row" }).first().check();
   await expect(page.getByText("1 picked")).toBeVisible();
   await page.getByRole("button", { name: "Add to a batch" }).click();
-  await expect(page.getByRole("heading", { name: /Add 1 item\(s\) to a batch/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Add 1 item to a batch" })).toBeVisible();
   await page.keyboard.press("Escape");
 });
 

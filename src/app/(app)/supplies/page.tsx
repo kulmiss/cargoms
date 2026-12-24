@@ -29,6 +29,7 @@ import type { GET as SuppliesAsksGet } from "@/app/api/v1/supplies/asks/route";
 import type { GET as SuppliesItemsGet } from "@/app/api/v1/supplies/items/route";
 import type { GET as SuppliesGet } from "@/app/api/v1/supplies/route";
 import type { GET as SuppliesMovesGet } from "@/app/api/v1/supplies/moves/route";
+import { many } from "@/lib/plural";
 
 type CountBranch = ApiData<typeof SuppliesGet>["branches"][number];
 type CountItem = ApiData<typeof SuppliesGet>["items"][number];
@@ -158,7 +159,7 @@ function Counts({ branchId, onPick }: { branchId: string; onPick: (id: string) =
   };
   const items = data?.items ?? [];
   const tone = (n: number, low: number) =>
-    n < 0 ? "text-red-600 font-bold" : n < low ? "text-amber-600 font-semibold" : "";
+    n < 0 ? "text-red-600 font-bold" : n < low ? "text-amber-700 dark:text-amber-400 font-semibold" : "";
   const empty = (
     <Empty
       icon={<Boxes className="h-8 w-8" />}
@@ -174,7 +175,7 @@ function Counts({ branchId, onPick }: { branchId: string; onPick: (id: string) =
   const asks = data?.waitingAsks ?? 0;
   const waiting = asks > 0 && (
     <Alert kind="info" className="mb-3">
-      {asks} ask(s) waiting for an answer. See the Asks tab.
+      {many(asks, "ask")} waiting for an answer. See the Asks tab.
     </Alert>
   );
 
@@ -399,9 +400,20 @@ function Asks({ branchId, onGive }: { branchId: string; onGive: (a: Ask) => void
             ))}
           </Select>
         }
-        activeFilters={status ? 1 : 0}
+        // "Waiting" is how this list starts, so it does not count as a filter that the person set.
+        activeFilters={status && status !== "WAITING" ? 1 : 0}
         onClearFilters={() => setStatus("")}
-        empty={<Empty icon={<HandHelping className="h-8 w-8" />} title="No asks" />}
+        empty={
+          status === "WAITING" ? (
+            <Empty
+              icon={<HandHelping className="h-8 w-8" />}
+              title="No asks are waiting"
+              text='To see old asks, press "Filter" and pick "All".'
+            />
+          ) : (
+            <Empty icon={<HandHelping className="h-8 w-8" />} title="No asks" />
+          )
+        }
         columns={[
           {
             key: "when",

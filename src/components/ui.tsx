@@ -6,6 +6,8 @@ import {
   createContext,
   useContext,
   useCallback,
+  useId,
+  useRef,
   type ReactNode,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
@@ -21,10 +23,14 @@ import {
   AlertTriangle,
   Info,
   Search,
+  ArrowRight,
   ArrowUp,
   ArrowDown,
   ChevronsUpDown,
+  RefreshCw,
 } from "lucide-react";
+import { keepTabInside, useBackCloses, useEsc, useFocusInside, useTyped } from "./layers";
+import { useLoadProblem } from "./load-problem";
 
 export { clsx };
 
@@ -53,7 +59,7 @@ export const Button = forwardRef<HTMLButtonElement, BtnProps>(function Button(
           "border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800",
         variant === "ghost" && "text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800",
         variant === "danger" && "bg-red-600 text-white hover:bg-red-700",
-        variant === "success" && "bg-emerald-600 text-white hover:bg-emerald-700",
+        variant === "success" && "bg-emerald-700 text-white hover:bg-emerald-800",
         className,
       )}
       {...rest}
@@ -236,12 +242,30 @@ export function Empty({
   );
 }
 
+/** Gray bars while a list loads. If it cannot load (no internet, server problem), it says so and gives "Try again". */
 export function Skeleton({ rows = 5 }: { rows?: number }) {
+  const problem = useLoadProblem();
+  if (problem) return <LoadProblem text={problem.text} retry={problem.retry} />;
   return (
     <div className="space-y-2 p-4">
       {Array.from({ length: rows }).map((_, i) => (
         <div key={i} className="h-9 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
       ))}
+    </div>
+  );
+}
+
+export function LoadProblem({ text, retry }: { text: string; retry: () => void }) {
+  return (
+    <div role="alert" className="flex flex-col items-center gap-3 px-4 py-10 text-center">
+      <AlertTriangle className="h-8 w-8 text-amber-500" />
+      <div>
+        <div className="font-medium">This did not load</div>
+        <p className="mt-1 text-sm text-slate-500">{text}</p>
+      </div>
+      <Button variant="secondary" icon={<RefreshCw className="h-4 w-4" />} onClick={retry}>
+        Try again
+      </Button>
     </div>
   );
 }
@@ -301,10 +325,11 @@ export function SearchBox({
   autoFocus?: boolean;
 }) {
   return (
-    <div className={clsx("relative", className)}>
+    <div data-search className={clsx("relative", className)}>
       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
       <input
-        className="input pl-9"
+        className="input truncate pl-9"
+        aria-label={placeholder}
         value={value}
         autoFocus={autoFocus}
         onChange={(e) => onChange(e.target.value)}
@@ -373,6 +398,8 @@ export type Column<T> = {
   text?: (row: T) => string | null | undefined;
   /** Hidden at first. The worker can show it with the "Columns" button. */
   hidden?: boolean;
+  /** On a phone card: use the full width (long text, routes). Without it two columns stand side by side. */
+  wide?: boolean;
   /** false = this column is always shown (it cannot be hidden). */
   canHide?: boolean;
 };
@@ -417,16 +444,32 @@ export function DataList<T extends { id: string }>({
       else n.add(r.id);
     selection.onChange(n);
   };
+  // The label around the box makes the place to tap bigger than the box itself.
   const box = (on: boolean, onClick: () => void, label: string) => (
-    <input
-      type="checkbox"
-      aria-label={label}
-      checked={on}
-      onChange={onClick}
-      onClick={(e) => e.stopPropagation()}
-      className="h-4 w-4 cursor-pointer rounded accent-[var(--brand)]"
-    />
+    <label className="-m-2 inline-flex cursor-pointer p-2" onClick={(e) => e.stopPropagation()}>
+      <input
+        type="checkbox"
+        aria-label={label}
+        checked={on}
+        onChange={onClick}
+        className="h-5 w-5 cursor-pointer rounded accent-[var(--brand)] md:h-4 md:w-4"
+      />
+    </label>
   );
+  // A row can be opened with the keyboard too: Tab goes to it, Enter opens it.
+  const opens = (r: T) =>
+    onRowClick
+      ? {
+          tabIndex: 0,
+          onClick: () => onRowClick(r),
+          onKeyDown: (e: React.KeyboardEvent) => {
+            if (e.key !== "Enter" || e.target !== e.currentTarget) return;
+            e.preventDefault();
+            onRowClick(r);
+          },
+        }
+      : {};
+  const ring = "outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand";
   return (
     <>
       <div className="hidden overflow-x-auto md:block">
@@ -472,9 +515,10 @@ export function DataList<T extends { id: string }>({
             {rows.map((r) => (
               <tr
                 key={r.id}
-                onClick={onRowClick ? () => onRowClick(r) : undefined}
+                {...opens(r)}
                 className={clsx(
                   "transition-colors",
+                  ring,
                   onRowClick && "cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50",
                   (selectedId === r.id || selection?.ids.has(r.id)) && "bg-brand-50 dark:bg-slate-800",
                 )}
@@ -496,9 +540,10 @@ export function DataList<T extends { id: string }>({
         {rows.map((r) => (
           <div
             key={r.id}
-            onClick={onRowClick ? () => onRowClick(r) : undefined}
+            {...opens(r)}
             className={clsx(
               "flex gap-3 p-3",
+              ring,
               onRowClick && "active:bg-slate-50 dark:active:bg-slate-800",
               selection?.ids.has(r.id) && "bg-brand-50 dark:bg-slate-800",
             )}
@@ -515,9 +560,9 @@ export function DataList<T extends { id: string }>({
                   ))}
                 </div>
               </div>
-              <div className="mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs text-slate-500">
+              <div className="mt-1 grid grid-cols-2 [&_.whitespace-nowrap]:whitespace-normal gap-x-3 gap-y-0.5 text-xs text-slate-500">
                 {rest.map((c) => (
-                  <div key={c.key} className="truncate">
+                  <div key={c.key} className={c.wide ? "col-span-2 min-w-0 break-words" : "min-w-0 break-words"}>
                     {c.label ? <span className="text-slate-500 dark:text-slate-400">{c.label}: </span> : null}
                     <span className="text-slate-700 dark:text-slate-300">{c.render(r)}</span>
                   </div>
@@ -531,20 +576,43 @@ export function DataList<T extends { id: string }>({
   );
 }
 
+/** A wide table. When a part is outside the screen, a line says that you can slide it (scroll bars are hidden in the app). */
+export function SideScroll({ children, className }: { children: ReactNode; className?: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  const look = () => {
+    const el = box.current;
+    if (el) setMore(el.scrollWidth - el.clientWidth - el.scrollLeft > 8);
+  };
+  useEffect(() => {
+    look();
+    const seen = new ResizeObserver(look);
+    if (box.current) seen.observe(box.current);
+    if (box.current?.firstElementChild) seen.observe(box.current.firstElementChild);
+    return () => seen.disconnect();
+  }, []);
+  return (
+    <>
+      {more && (
+        <div
+          className="flex items-center justify-end gap-1.5 px-3 py-1.5 text-xs text-slate-500"
+          data-testid="slide-hint"
+        >
+          Slide to see more <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+        </div>
+      )}
+      <div ref={box} onScroll={look} tabIndex={0} className={clsx("overflow-auto", className)}>
+        {children}
+      </div>
+    </>
+  );
+}
+
 // ---------- Modal and side panel ----------
 function Portal({ children }: { children: ReactNode }) {
   const [m, setM] = useState(false);
   useEffect(() => setM(true), []);
   return m ? createPortal(children, document.body) : null;
-}
-
-function useEsc(open: boolean, onClose: () => void) {
-  useEffect(() => {
-    if (!open) return;
-    const h = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
-  }, [open, onClose]);
 }
 
 export function Modal({
@@ -562,40 +630,77 @@ export function Modal({
   footer?: ReactNode;
   wide?: boolean;
 }) {
-  useEsc(open, onClose);
   if (!open) return null;
   return (
     <Portal>
-      <div
-        className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4 animate-fade-in"
-        onMouseDown={onClose}
-      >
-        <div
-          className={clsx(
-            "card flex max-h-[92vh] w-full flex-col rounded-b-none shadow-xl animate-pop-in sm:rounded-xl",
-            wide ? "sm:max-w-3xl" : "sm:max-w-lg",
-          )}
-          onMouseDown={(e) => e.stopPropagation()}
-        >
-          <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
-            <h2 className="font-semibold">{title}</h2>
-            <button
-              onClick={onClose}
-              className="rounded p-1 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
-              aria-label="Close"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          </div>
-          <div className="overflow-y-auto p-4">{children}</div>
-          {footer && (
-            <div className="flex justify-end gap-2 border-t border-slate-200 px-4 py-3 dark:border-slate-800">
-              {footer}
-            </div>
-          )}
-        </div>
-      </div>
+      <ModalBox onClose={onClose} title={title} footer={footer} wide={wide}>
+        {children}
+      </ModalBox>
     </Portal>
+  );
+}
+
+/** What every window needs: Esc closes it, the cursor stays inside, and a tap outside never throws away typed text. */
+function useWindow(onClose: () => void) {
+  useEsc(true, onClose);
+  const box = useRef<HTMLDivElement>(null);
+  const [before] = useState(() => document.activeElement);
+  useFocusInside(box, before);
+  const { watch, typed } = useTyped();
+  const toast = useToast();
+  return {
+    box: { ref: box, role: "dialog", "aria-modal": true, tabIndex: -1, onKeyDown: keepTabInside, ...watch },
+    outside: () => (typed() ? toast.info("Your text is not saved yet. To close this window, press X.") : onClose()),
+  };
+}
+
+const CLOSE_X = "-my-1 -mr-1 rounded p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800";
+
+function ModalBox({
+  onClose,
+  title,
+  children,
+  footer,
+  wide,
+}: {
+  onClose: () => void;
+  title: ReactNode;
+  children: ReactNode;
+  footer?: ReactNode;
+  wide?: boolean;
+}) {
+  const id = useId();
+  const win = useWindow(onClose);
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4 animate-fade-in"
+      onMouseDown={win.outside}
+    >
+      <div
+        {...win.box}
+        aria-labelledby={id}
+        className={clsx(
+          "card outline-none flex max-h-[92vh] w-full flex-col rounded-b-none shadow-xl animate-pop-in sm:rounded-xl",
+          wide ? "sm:max-w-3xl" : "sm:max-w-lg",
+        )}
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+          <h2 id={id} className="font-semibold">
+            {title}
+          </h2>
+          <button onClick={onClose} className={CLOSE_X} aria-label="Close">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <div className="overflow-y-auto p-4">{children}</div>
+        {footer && (
+          <div className="flex justify-end gap-2 border-t border-slate-200 px-4 py-3 dark:border-slate-800">
+            {footer}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -614,24 +719,48 @@ export function SidePanel({
   footer?: ReactNode;
   width?: string;
 }) {
-  useEsc(open, onClose);
   if (!open) return null;
   return (
     <Portal>
-      <div className="fixed inset-0 z-40 bg-slate-950/30 animate-fade-in" onClick={onClose} />
-      <aside
+      <PanelBox onClose={onClose} title={title} footer={footer} width={width}>
+        {children}
+      </PanelBox>
+    </Portal>
+  );
+}
+
+function PanelBox({
+  onClose,
+  title,
+  children,
+  footer,
+  width,
+}: {
+  onClose: () => void;
+  title: ReactNode;
+  children: ReactNode;
+  footer?: ReactNode;
+  width: string;
+}) {
+  const id = useId();
+  const close = useBackCloses(onClose);
+  const win = useWindow(close);
+  return (
+    <>
+      <div className="fixed inset-0 z-40 bg-slate-950/30 animate-fade-in" onClick={win.outside} />
+      <div
+        {...win.box}
+        aria-labelledby={id}
         className={clsx(
-          "fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-slate-200 bg-white shadow-2xl animate-slide-in dark:border-slate-800 dark:bg-slate-900",
+          "outline-none fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-slate-200 bg-white shadow-2xl animate-slide-in dark:border-slate-800 dark:bg-slate-900",
           width,
         )}
       >
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
-          <div className="min-w-0 font-semibold">{title}</div>
-          <button
-            onClick={onClose}
-            className="rounded p-1 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
-            aria-label="Close"
-          >
+          <div id={id} className="min-w-0 font-semibold">
+            {title}
+          </div>
+          <button onClick={close} className={CLOSE_X} aria-label="Close">
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -641,8 +770,8 @@ export function SidePanel({
             {footer}
           </div>
         )}
-      </aside>
-    </Portal>
+      </div>
+    </>
   );
 }
 
@@ -667,13 +796,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      <div className="pointer-events-none fixed bottom-4 left-1/2 z-[60] flex w-[92vw] max-w-sm -translate-x-1/2 flex-col gap-2 sm:left-auto sm:right-4 sm:translate-x-0">
+      {/* On a phone the messages are at the top: at the bottom they covered the Save button of a window. */}
+      <div
+        aria-live="polite"
+        className="pointer-events-none fixed left-1/2 top-3 z-[60] flex w-[92vw] max-w-sm -translate-x-1/2 flex-col gap-2 sm:bottom-4 sm:left-auto sm:right-4 sm:top-auto sm:translate-x-0"
+      >
         {list.map((t) => (
           <div
             key={t.id}
             className={clsx(
               "pointer-events-auto flex items-start gap-2 rounded-lg px-3 py-2.5 text-sm text-white shadow-lg animate-pop-in",
-              t.kind === "ok" ? "bg-emerald-600" : t.kind === "error" ? "bg-red-600" : "bg-slate-800",
+              t.kind === "ok" ? "bg-emerald-700" : t.kind === "error" ? "bg-red-600" : "bg-slate-800",
             )}
           >
             {t.kind === "ok" ? (

@@ -45,6 +45,7 @@ import type { GET as ShipmentsFormDataGet } from "@/app/api/v1/shipments/form-da
 import type { GET as CustomersLookupGet } from "@/app/api/v1/customers/lookup/route";
 import type { POST as ShipmentsPost } from "@/app/api/v1/shipments/route";
 import type { GET as ShipmentsOneGet } from "@/app/api/v1/shipments/[id]/route";
+import { useLeaveGuard } from "@/components/leave-guard";
 
 type LastReceiver = NonNullable<ApiData<typeof CustomersLookupGet>["receivers"]>[number];
 
@@ -417,6 +418,8 @@ export default function NewShipmentForm() {
     return () => window.removeEventListener("keydown", h);
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const guard = useLeaveGuard(!!done);
+
   if (!fd) return <Skeleton rows={8} />;
   if (!user.branchId && !user.allBranches)
     return <Alert kind="warn">You do not have a branch yet. Ask your manager to give you one.</Alert>;
@@ -462,7 +465,7 @@ export default function NewShipmentForm() {
             icon={<PackagePlus className="h-5 w-5" />}
             onClick={reset}
           >
-            New shipment {on("shortcuts") && <span className="kbd ml-1">Ctrl Enter</span>}
+            New shipment {on("shortcuts") && <span className="kbd ml-1 hidden lg:inline">Ctrl Enter</span>}
           </Button>
           <Link href={`/shipments?open=${done.id}`} className="text-sm text-brand hover:underline sm:col-span-2">
             Open this shipment
@@ -494,13 +497,14 @@ export default function NewShipmentForm() {
   );
 
   return (
-    <div>
+    <div {...guard.watch}>
+      {guard.dialog}
       <PageHeader
         title="New shipment"
         sub={origin ? `From ${origin.name}, ${origin.city.name}` : undefined}
         actions={
           on("shortcuts") && (
-            <span className="hidden text-xs text-slate-500 md:inline">
+            <span className="hidden text-xs text-slate-500 lg:inline">
               <span className="kbd">Alt A</span> add box · <span className="kbd">Ctrl Enter</span> save
             </span>
           )
@@ -1001,7 +1005,7 @@ function BoxRow({
         {onRemove && (
           <button
             onClick={onRemove}
-            className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
+            className="-my-1 rounded p-2 text-slate-400 hover:bg-red-50 hover:text-red-600"
             aria-label="Remove box"
           >
             <Trash2 className="h-4 w-4" />

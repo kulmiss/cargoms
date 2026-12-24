@@ -26,6 +26,7 @@ import type { POST as ChangeAllPost } from "@/app/api/v1/prices/change-all/route
 import { ROUND_STEPS } from "@/lib/price-change";
 import { BAD_NUMBER, typedNumber, formatMoney } from "@/lib/money";
 import type { PUT as PricesPut } from "@/app/api/v1/prices/route";
+import { many } from "@/lib/plural";
 
 /** Without from and to, the answer is the list of routes. With them, it is the prices of one route. */
 type Prices = ApiData<typeof PricesGet>;
@@ -153,7 +154,7 @@ export default function PricesPage() {
                     <span className="font-medium">{fc.code}</span>
                     <ArrowRight className="h-3 w-3 text-slate-400" />
                     <span className="font-medium">{tc.code}</span>
-                    <span className="ml-auto text-xs text-slate-500">{n} prices</span>
+                    <span className="ml-auto text-xs text-slate-500">{many(n, "price")}</span>
                   </button>
                 );
               })}
@@ -231,7 +232,7 @@ function PriceTable({
         method: "PUT",
         body: { fromCityId: from.id, toCityId: to.id, items },
       });
-      toast.ok(r.changed ? `${r.changed} price(s) saved.` : "Nothing changed.");
+      toast.ok(r.changed ? `${many(r.changed, "price")} saved.` : "Nothing changed.");
       mutate();
       onSaved();
     } catch (e) {
@@ -254,9 +255,10 @@ function PriceTable({
         Sender pays → {from.country.currencies.join("/")}. Receiver pays → {to.country.currencies.join("/")}. Leave
         empty if there is no price.
       </p>
+      {/* Computer: a table. Phone: one block for each category, so every price box fits on the screen. */}
       <div className="overflow-x-auto">
-        <table className="w-full">
-          <thead className="border-b border-slate-200 dark:border-slate-800">
+        <table className="block w-full md:table">
+          <thead className="hidden border-b border-slate-200 md:table-header-group dark:border-slate-800">
             <tr>
               <th className="th">Category</th>
               <th className="th">Type</th>
@@ -267,20 +269,22 @@ function PriceTable({
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+          <tbody className="block divide-y divide-slate-100 md:table-row-group dark:divide-slate-800">
             {active.map((c) => (
-              <tr key={c.id}>
-                <td className="td font-medium">{c.name}</td>
-                <td className="td">
+              <tr key={c.id} className="grid grid-cols-2 items-center gap-x-3 py-3 md:table-row">
+                <td className="py-1 text-sm font-medium md:px-3">{c.name}</td>
+                <td className="py-1 text-right text-sm md:px-3 md:text-left">
                   <Badge color={c.mode === "KG" ? "amber" : c.mode === "FIXED" ? "purple" : "gray"}>
                     {MODE_LABEL[c.mode]}
                   </Badge>
                 </td>
                 {currencies.map((cur) => (
-                  <td key={cur} className="td">
+                  <td key={cur} className="flex items-center gap-2 py-1 md:table-cell md:px-3">
+                    <span className="w-9 shrink-0 text-xs text-slate-500 md:hidden">{cur}</span>
                     <Input
                       inputMode="decimal"
-                      className="h-9 w-28"
+                      aria-label={`${c.name}, ${cur}`}
+                      className="min-w-0 md:h-9 md:w-28"
                       value={vals[`${c.id}|${cur}`] ?? ""}
                       onChange={(e) => setVals({ ...vals, [`${c.id}|${cur}`]: e.target.value })}
                       placeholder="—"
@@ -403,7 +407,7 @@ function CopyRoute({
               const r = await api<ApiData<typeof PricesCopyPost>>("/prices/copy", {
                 body: { fromCityId: from, toCityId: to, sourceFrom: sf, sourceTo: st, alsoBack: back },
               });
-              toast.ok(`${r.count} price(s) copied.`);
+              toast.ok(`${many(r.count, "price")} copied.`);
               onDone();
             } catch (e) {
               toast.error(errorText(e));
@@ -495,7 +499,7 @@ function ChangeAll({
     setBusy(true);
     try {
       const r = await api<ApiData<typeof ChangeAllPost>>("/prices/change-all", { body: { ...body, stamp: now.stamp } });
-      toast.ok(`${r.count} price(s) changed.`);
+      toast.ok(`${many(r.count, "price")} changed.`);
       onDone();
     } catch (e) {
       setCheck(null);
@@ -512,7 +516,7 @@ function ChangeAll({
       wide
       footer={
         <Button loading={busy} disabled={!now || !now.count} onClick={save}>
-          {now ? `Change ${now.count} price(s)` : "Change prices"}
+          {now ? `Change ${many(now.count, "price")}` : "Change prices"}
         </Button>
       }
     >
@@ -570,8 +574,8 @@ function ChangeAll({
         {now && now.count > 0 && (
           <>
             <Alert kind="warn">
-              {now.count} price(s) on {now.routes} route(s) will change. Items that are already saved keep their old
-              price.
+              {many(now.count, "price")} on {many(now.routes, "route")} will change. Items that are already saved keep
+              their old price.
             </Alert>
             <div className="overflow-x-auto">
               <table className="w-full" aria-label="Examples">

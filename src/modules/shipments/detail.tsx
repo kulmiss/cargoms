@@ -180,7 +180,7 @@ export function ShipmentPanel({
               )}
             {editable && !s.returnOfId && can("shipments.cancel") && (
               <Button variant="danger" size="sm" icon={<XCircle className="h-4 w-4" />} onClick={() => setCancel(true)}>
-                Cancel
+                Cancel shipment
               </Button>
             )}
             {can("shipments.create") && !s.returnOfId && (user.allBranches || user.branchId === s.originBranchId) && (

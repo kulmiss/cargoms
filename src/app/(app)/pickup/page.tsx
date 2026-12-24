@@ -40,6 +40,7 @@ import type { ApiData } from "@/lib/api-types";
 import type { GET as PaymentTypesGet } from "@/app/api/v1/payment-types/route";
 import type { GET as PickupGet } from "@/app/api/v1/pickup/route";
 import type { GET as ShipmentsOneGet } from "@/app/api/v1/shipments/[id]/route";
+import { many } from "@/lib/plural";
 
 export default function PickupPage() {
   const { date } = useApp();
@@ -180,7 +181,7 @@ export default function PickupPage() {
                 <span>{s.receiver.name}</span>
                 <span className="text-sm text-slate-500">{s.receiver.phone}</span>
                 <span className="text-xs text-slate-500">
-                  from {s.originBranch.city.name} · {s._count.boxes} box(es)
+                  from {s.originBranch.city.name} · {many(s._count.boxes, "box", "boxes")}
                 </span>
                 <span className="ml-auto flex gap-1">
                   {s.due > 0 && <Badge color="amber">To pay {formatMoney(s.due, s.currency)}</Badge>}
@@ -320,7 +321,7 @@ function PickupFlow({ id, onDone }: { id: string; onDone: () => void }) {
       <div className="card p-4 text-center">
         <div className="font-mono text-3xl font-bold tracking-wider">{s.code}</div>
         <div className="mt-1 text-sm text-slate-500">
-          {s.boxes.length} box(es) · from {s.originBranch.name}, {s.originBranch.city.name}
+          {many(s.boxes.length, "box", "boxes")} · from {s.originBranch.name}, {s.originBranch.city.name}
         </div>
       </div>
       {blocked && <Alert kind="danger">{blocked}</Alert>}

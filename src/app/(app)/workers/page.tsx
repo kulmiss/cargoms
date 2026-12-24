@@ -27,6 +27,8 @@ import type { GET as BranchesGet } from "@/app/api/v1/branches/route";
 import type { GET as RolesGet } from "@/app/api/v1/roles/route";
 import type { GET as UsersGet } from "@/app/api/v1/users/route";
 import type { GET as UsersOneGet } from "@/app/api/v1/users/[id]/route";
+import { many } from "@/lib/plural";
+import { deviceName } from "@/lib/device";
 
 export default function WorkersPage() {
   const { can, date } = useApp();
@@ -411,11 +413,11 @@ function WorkerPanel({ id, onClose, onChanged }: { id: string; onClose: () => vo
               ))}
           </div>
           <div>
-            <h3 className="mb-2 text-sm font-semibold">Logged in on {u.sessions.length} device(s)</h3>
+            <h3 className="mb-2 text-sm font-semibold">Logged in on {many(u.sessions.length, "device")}</h3>
             <div className="space-y-1">
               {u.sessions.map((s) => (
                 <div key={s.id} className="rounded-lg border border-slate-200 p-2 text-xs dark:border-slate-800">
-                  <div className="truncate">{s.userAgent || "Unknown device"}</div>
+                  <div className="truncate">{deviceName(s.userAgent)}</div>
                   <div className="text-slate-500">
                     Last used {date(s.lastSeenAt, true)} {s.ip && `· ${s.ip}`}
                   </div>

@@ -10,6 +10,7 @@ import { ReportDamageByCode } from "@/modules/damage/ui";
 import { Badge, Button, Empty, Field, Input, PageHeader, Skeleton, clsx, useToast } from "@/components/ui";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as TripsGet } from "@/app/api/v1/trips/route";
+import { many } from "@/lib/plural";
 
 type TripRow = ApiData<typeof TripsGet>["trips"][number];
 
@@ -67,7 +68,7 @@ function Trip({ t, onChange }: { t: TripRow; onChange: () => void }) {
       <div
         className={clsx(
           "flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white",
-          out ? "bg-brand" : "bg-emerald-600",
+          out ? "bg-brand" : "bg-emerald-700",
         )}
       >
         {out ? <PlaneTakeoff className="h-4 w-4" /> : <PlaneLanding className="h-4 w-4" />}
@@ -118,7 +119,7 @@ function Trip({ t, onChange }: { t: TripRow; onChange: () => void }) {
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
                   <span>
                     <b>{s.name}</b>
-                    {s.address ? `, ${s.address}` : ""} · {s.boxes} box(es)
+                    {s.address ? `, ${s.address}` : ""} · {many(s.boxes, "box", "boxes")}
                   </span>
                 </li>
               ))}

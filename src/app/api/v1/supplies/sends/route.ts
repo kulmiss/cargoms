@@ -6,6 +6,7 @@ import { can } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
 import { addAlert } from "@/lib/alerts";
 import { LinesSchema, changeCount, loadItems, mergeLines, readLines } from "@/modules/supplies/service";
+import { many } from "@/lib/plural";
 
 // Supplies the owner sent to branches. A one-branch worker sees only their own branch.
 export const GET = route({ perm: "supplies.view", feature: "supplies" }, async ({ req, user }) => {
@@ -89,7 +90,7 @@ export const POST = route({ perm: "supplies.send", feature: "supplies" }, async 
     action: "supply.send",
     entity: "supply_send",
     entityId: send.id,
-    summary: `Sent supplies to ${branch!.name}: ${lines.length} kind(s)`,
+    summary: `Sent supplies to ${branch!.name}: ${many(lines.length, "kind")}`,
     after: { lines, note: d.note },
     branchId: d.branchId,
   });

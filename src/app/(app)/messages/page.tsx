@@ -17,6 +17,7 @@ import {
   Stat,
   useToast,
   type BadgeColor,
+  SideScroll,
 } from "@/components/ui";
 import { DataTable, useTableState } from "@/components/data-table";
 import { ShipmentPanel } from "@/modules/shipments/detail";
@@ -120,7 +121,7 @@ export default function MessagesPage() {
         </div>
       )}
       {!!stats?.months.length && (
-        <div className="card mb-4 overflow-x-auto">
+        <SideScroll className="card mb-4">
           <table className="w-full">
             <thead className="border-b border-slate-200 dark:border-slate-800">
               <tr>
@@ -135,7 +136,7 @@ export default function MessagesPage() {
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {stats.months.map((m) => (
                 <tr key={m.month}>
-                  <td className="td font-medium">{m.month}</td>
+                  <td className="td whitespace-nowrap font-medium">{m.month}</td>
                   <td className="td">{m.whatsapp}</td>
                   <td className="td">{m.sms}</td>
                   <td className="td">{m.failed}</td>
@@ -145,7 +146,7 @@ export default function MessagesPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </SideScroll>
       )}
       <DataTable
         id="messages"
@@ -213,7 +214,10 @@ export default function MessagesPage() {
             label: "Code",
             render: ({ shipment: s }) =>
               s ? (
-                <button className="font-mono text-brand hover:underline" onClick={() => setOpenId(s.id)}>
+                <button
+                  className="-my-1.5 whitespace-nowrap py-1.5 font-mono text-brand hover:underline"
+                  onClick={() => setOpenId(s.id)}
+                >
                   {s.code}
                 </button>
               ) : (

@@ -5,6 +5,7 @@ import type { CurrentUser } from "@/lib/auth";
 import { dayKey, tzOffsetMinutes } from "@/lib/dates";
 import { round2, toNum } from "@/lib/money";
 import { getSettings } from "@/lib/settings";
+import { many } from "@/lib/plural";
 
 export type ReportColumn = { key: string; label: string; type?: "text" | "number" | "money" };
 /** One cell of a report: text, a number, or empty. "_total" rows are the total lines at the end. */
@@ -661,7 +662,9 @@ export async function smartReport(user: CurrentUser, input: ReportInput) {
   const busyHour = hourVals.indexOf(Math.max(...hourVals));
   const tips: string[] = [];
   if (routes[0])
-    tips.push(`The busiest route is ${cName(routes[0].f)} → ${cName(routes[0].t)} with ${Number(routes[0].n)} items.`);
+    tips.push(
+      `The busiest route is ${cName(routes[0].f)} → ${cName(routes[0].t)} with ${many(Number(routes[0].n), "item")}.`,
+    );
   if (dayVals.some((v) => v > 0))
     tips.push(`${dayNames[best]} is the busiest day. ${dayNames[quiet]} is the quietest day.`);
   if (hourVals.some((v) => v > 0))
@@ -686,6 +689,6 @@ export async function smartReport(user: CurrentUser, input: ReportInput) {
 }
 
 export function fmtHours(h: number) {
-  if (h < 48) return `${Math.round(h)} hours`;
-  return `${Math.round(h / 24)} days`;
+  if (h < 48) return many(Math.round(h), "hour");
+  return many(Math.round(h / 24), "day");
 }

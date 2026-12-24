@@ -23,20 +23,28 @@ import {
 import { AppProvider, useApp, type AppData } from "./app-context";
 import { NAV } from "./nav";
 import { IncomingWatcher } from "@/modules/incoming/new-items";
-import { api, fetcher, errorText } from "@/lib/client";
+import { api, fetcher, errorText, onLoggedOut } from "@/lib/client";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as AlertsGet } from "@/app/api/v1/alerts/route";
 import type { GET as SearchGet } from "@/app/api/v1/search/route";
 
 type Alerts = ApiData<typeof AlertsGet>;
 import { Badge, Button, Field, Input, Modal, ToastProvider, clsx, useToast } from "./ui";
+import { useEsc } from "./layers";
+import { leaveNow, leaveTo } from "./leave-guard";
+import { LoadProblemProvider } from "./load-problem";
+
+// The login has ended: go to the login page at once, also with a half-filled form.
+onLoggedOut(leaveNow);
 
 export function AppShell({ value, children }: { value: AppData; children: ReactNode }) {
   return (
     <AppProvider value={value}>
       <ToastProvider>
-        <IncomingWatcher />
-        <Frame>{children}</Frame>
+        <LoadProblemProvider>
+          <IncomingWatcher />
+          <Frame>{children}</Frame>
+        </LoadProblemProvider>
       </ToastProvider>
     </AppProvider>
   );
@@ -115,7 +123,7 @@ function Frame({ children }: { children: ReactNode }) {
       };
       if (map[k]) {
         e.preventDefault();
-        router.push(map[k]);
+        leaveTo(() => router.push(map[k]));
       }
     };
     window.addEventListener("keydown", h);
@@ -212,6 +220,15 @@ function Sidebar({
   // Only the closest menu item is marked (on /workers/online: "Online now", not "Workers" too).
   const active = (href: string) =>
     matches(href) && !hrefs.some((h) => h.length > href.length && h.startsWith(href + "/") && matches(h));
+  // The page you are on can be far down in the menu (or outside a small screen). Bring it into view.
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const box = nav.current;
+    const on = box?.querySelector<HTMLElement>("[aria-current='page']");
+    if (!box || !on) return;
+    const [b, o] = [box.getBoundingClientRect(), on.getBoundingClientRect()];
+    if (o.top < b.top || o.bottom > b.bottom) box.scrollTop += o.top - b.top - (b.height - o.height) / 2;
+  }, [path, collapsed]);
   const cta = groups.flatMap((g) => g.items).find((i) => i.href === "/shipments/new");
   return (
     <aside
@@ -234,7 +251,7 @@ function Sidebar({
           </button>
         </div>
       )}
-      <nav className="flex-1 overflow-y-auto px-2.5 py-3">
+      <nav ref={nav} className="flex-1 overflow-y-auto px-2.5 py-3">
         {cta && (
           <Link
             href={cta.href}
@@ -261,7 +278,7 @@ function Sidebar({
           {!collapsed && (
             <>
               <span className="truncate">Search...</span>
-              <span className="kbd ml-auto">Ctrl K</span>
+              <span className="kbd ml-auto hidden lg:inline">Ctrl K</span>
             </>
           )}
         </button>
@@ -440,20 +457,24 @@ function AlertsPopover({ onClose }: { onClose: () => void }) {
     setTimeout(() => document.addEventListener("click", h));
     return () => document.removeEventListener("click", h);
   }, [onClose]);
+  useEsc(true, onClose);
   const open = async (a: { id: string; link?: string | null }) => {
     await api(`/alerts/${a.id}`, { method: "POST" }).catch(() => {});
     onClose();
-    if (a.link) router.push(a.link);
+    const link = a.link;
+    if (link) leaveTo(() => router.push(link));
   };
   return (
     <div
       ref={ref}
-      className="card absolute right-0 top-11 z-50 text-slate-900 dark:text-slate-100 w-[min(92vw,380px)] shadow-xl animate-pop-in"
+      role="dialog"
+      aria-label="Alerts"
+      className="card fixed inset-x-2 top-[calc(var(--head)+0.25rem)] z-50 text-slate-900 shadow-xl animate-pop-in sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-[380px] dark:text-slate-100"
     >
       <div className="flex items-center justify-between border-b border-slate-200 px-3 py-2 dark:border-slate-800">
         <span className="text-sm font-semibold">Alerts</span>
         <button
-          className="text-xs text-brand hover:underline"
+          className="-my-1 py-1.5 text-xs text-brand hover:underline"
           onClick={async () => {
             await api("/alerts", { method: "POST" });
             mutate();
@@ -494,7 +515,7 @@ function AlertsPopover({ onClose }: { onClose: () => void }) {
           ))
         )}
       </div>
-      <Link href="/alerts" onClick={onClose} className="block px-3 py-2 text-center text-xs text-brand hover:underline">
+      <Link href="/alerts" onClick={onClose} className="block px-3 py-3 text-center text-xs text-brand hover:underline">
         See all alerts
       </Link>
     </div>
@@ -505,8 +526,10 @@ function UserMenu() {
   const { user } = useApp();
   const [open, setOpen] = useState(false);
   const [pw, setPw] = useState(false);
+  useEsc(open, () => setOpen(false));
   const logout = async () => {
     await api("/auth/logout", { method: "POST" }).catch(() => {});
+    leaveNow();
     location.href = "/login";
   };
   return (
@@ -674,8 +697,9 @@ function QuickSearch({ open, onClose }: { open: boolean; onClose: () => void }) 
   useEffect(() => setSel(0), [results.length]);
   const go = (href: string) => {
     onClose();
-    router.push(href);
+    leaveTo(() => router.push(href));
   };
+  useEsc(open, onClose);
   if (!open) return null;
   return (
     <div
@@ -683,6 +707,9 @@ function QuickSearch({ open, onClose }: { open: boolean; onClose: () => void }) 
       onMouseDown={onClose}
     >
       <div
+        role="dialog"
+        aria-modal
+        aria-label="Search"
         className="card w-full max-w-xl overflow-hidden shadow-2xl animate-pop-in"
         onMouseDown={(e) => e.stopPropagation()}
       >
@@ -695,7 +722,6 @@ function QuickSearch({ open, onClose }: { open: boolean; onClose: () => void }) 
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Escape") onClose();
               if (e.key === "ArrowDown") {
                 e.preventDefault();
                 setSel((s) => Math.min(s + 1, results.length - 1));
@@ -707,7 +733,10 @@ function QuickSearch({ open, onClose }: { open: boolean; onClose: () => void }) 
               if (e.key === "Enter" && results[sel]) go(results[sel].href);
             }}
           />
-          <span className="kbd">Esc</span>
+          <span className="kbd hidden sm:inline">Esc</span>
+          <button onClick={onClose} className="-mr-1 rounded p-2 text-slate-500 sm:hidden" aria-label="Close">
+            <X className="h-5 w-5" />
+          </button>
         </div>
         <div className="max-h-[60vh] overflow-y-auto p-1">
           {!q.trim() ? (
@@ -756,6 +785,7 @@ function useIdleLogout(minutes: number) {
       if (Date.now() - last > minutes * 60_000) {
         clearInterval(t);
         await api("/auth/logout", { method: "POST" }).catch(() => {});
+        leaveNow();
         location.href = "/login?idle=1";
       }
     }, 15_000);

@@ -29,6 +29,7 @@ import type { ApiData } from "@/lib/api-types";
 import type { GET as BatchesGet } from "@/app/api/v1/batches/route";
 import type { GET as BranchesGet } from "@/app/api/v1/branches/route";
 import type { GET as ShipmentsGet } from "@/app/api/v1/shipments/route";
+import { many } from "@/lib/plural";
 
 type Dir = "all" | "out" | "in";
 type View = "list" | "board";
@@ -268,10 +269,11 @@ export default function ShipmentsPage() {
             {
               key: "route",
               label: "Route",
+              wide: true,
               render: (s) => (
-                <span className="inline-flex items-center gap-1">
+                <span>
                   {s.originBranch.name}
-                  <ArrowRight className="h-3 w-3 text-slate-400" />
+                  <ArrowRight className="mx-1 inline h-3 w-3 text-slate-400" aria-label="to" />
                   {s.destBranch.name}
                 </span>
               ),
@@ -333,10 +335,10 @@ function AddToBatch({ ids, onClose, onDone }: { ids: string[]; onClose: () => vo
     try {
       const r = await api<{ added: number }>(`/batches/${batchId}/items`, { body: { add: ids } });
       const skipped = ids.length - r.added;
-      if (r.added) toast.ok(`${r.added} item(s) added to the batch.`);
+      if (r.added) toast.ok(`${many(r.added, "item")} added to the batch.`);
       if (skipped)
         toast.error(
-          `${skipped} item(s) were not added. Only "Saved" items from the same branch, going to the batch city, can be added.`,
+          `${many(skipped, "item")} ${skipped === 1 ? "was" : "were"} not added. Only "Saved" items from the same branch, going to the batch city, can be added.`,
         );
       onDone();
     } catch (e) {
@@ -349,7 +351,7 @@ function AddToBatch({ ids, onClose, onDone }: { ids: string[]; onClose: () => vo
     <Modal
       open
       onClose={onClose}
-      title={`Add ${ids.length} item(s) to a batch`}
+      title={`Add ${many(ids.length, "item")} to a batch`}
       footer={
         <Button loading={busy} disabled={!batchId} onClick={save}>
           Add to batch

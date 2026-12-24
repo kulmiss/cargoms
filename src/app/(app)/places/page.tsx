@@ -141,9 +141,10 @@ function Branches() {
                 {
                   key: "act",
                   label: "",
+                  wide: true,
                   className: "text-right",
                   render: (b: Branch) => (
-                    <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+                    <div className="-ml-3 flex gap-1 md:ml-0 md:justify-end" onClick={(e) => e.stopPropagation()}>
                       <Button
                         size="sm"
                         variant="ghost"
@@ -156,6 +157,7 @@ function Branches() {
                         <Button
                           size="sm"
                           variant="ghost"
+                          className="whitespace-nowrap"
                           icon={<Power className="h-3.5 w-3.5" />}
                           onClick={() => setOff(b)}
                         >
