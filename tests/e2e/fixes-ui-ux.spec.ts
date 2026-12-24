@@ -168,6 +168,23 @@ test("a list that cannot load says so, and Try again works", async ({ browser })
   await expect(m.getByText("No connection. Check your internet, then try again.")).toBeVisible();
 });
 
+test("no internet: the message also shows when the answer fails at once", async ({ browser }) => {
+  // A phone with no internet says "no" at once, before the page is fully ready. The message was lost then.
+  const m = await loginAs(browser, MANAGER);
+  await m.addInitScript(() => {
+    const real = window.fetch;
+    window.fetch = (...a) =>
+      /\/api\/v1\/shipments\?/.test(String(a[0])) ? Promise.reject(new TypeError()) : real(...a);
+  });
+  await m.goto("/shipments");
+  await expect(m.getByText("No connection. Check your internet, then try again.")).toBeVisible();
+  // The same when the person comes from another page of the app.
+  await m.goto("/customers");
+  await m.getByRole("link", { name: "Shipments", exact: true }).first().click();
+  await expect(m).toHaveURL(/\/shipments$/);
+  await expect(m.getByText("No connection. Check your internet, then try again.")).toBeVisible();
+});
+
 test("easy words: the menu shows the open page, the log has no code names, and a wrong address has a way back", async ({
   browser,
 }) => {
