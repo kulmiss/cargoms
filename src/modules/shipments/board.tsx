@@ -2,15 +2,15 @@
 // Shipments board: one column for each step of an item that is not finished.
 // Cards cannot be dragged: some steps need a scan or a check, so each card has a button
 // that opens the right screen for the next step (only if the worker's role may do it).
+import { useList } from "@/lib/use-list";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import useSWR from "swr";
 import { Clock, Eye, Plane, ScanLine, HandHelping, PackageCheck, Filter, X } from "lucide-react";
-import { fetcher } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { formatMoney } from "@/lib/money";
 import { SHIPMENT_STATUS } from "@/lib/status";
-import { Badge, Button, SearchBox, clsx } from "@/components/ui";
+import { Badge, Button, SearchBox, clsx, OldRows } from "@/components/ui";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as ShipmentsGet } from "@/app/api/v1/shipments/route";
 import { many } from "@/lib/plural";
@@ -95,10 +95,7 @@ function BoardColumn({
   const [take, setTake] = useState(STEP);
   const info = SHIPMENT_STATUS[status];
   const qs = new URLSearchParams({ ...filters, status, take: String(take) });
-  const { data } = useSWR<ApiData<typeof ShipmentsGet>>(`/shipments?${qs}`, fetcher, {
-    keepPreviousData: true,
-    refreshInterval: 60_000,
-  });
+  const { data, loading } = useList<ApiData<typeof ShipmentsGet>>(`/shipments?${qs}`, { refreshInterval: 60_000 });
   return (
     <section
       className="flex w-[82vw] max-w-[300px] shrink-0 snap-start flex-col rounded-xl border border-slate-200 bg-slate-50 sm:w-[290px] dark:border-slate-800 dark:bg-slate-900/60"
@@ -111,7 +108,7 @@ function BoardColumn({
           {data ? data.total : "…"}
         </span>
       </header>
-      <div className="flex-1 space-y-2.5 p-2.5">
+      <OldRows on={loading} className="space-y-2.5 p-2.5">
         {!data ? (
           Array.from({ length: 3 }).map((_, i) => (
             <div key={i} className="h-36 animate-pulse rounded-lg bg-slate-200/70 dark:bg-slate-800" />
@@ -121,7 +118,7 @@ function BoardColumn({
         ) : (
           data.shipments.map((s) => <BoardCard key={s.id} s={s} onOpen={onOpen} />)
         )}
-      </div>
+      </OldRows>
       {data && data.total > data.shipments.length && (
         <button
           onClick={() => setTake(Math.min(100, take + STEP))}

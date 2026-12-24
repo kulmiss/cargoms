@@ -1,4 +1,6 @@
 "use client";
+import { datesProblem } from "@/lib/dates";
+import { useAddress } from "@/lib/address";
 import { useState } from "react";
 import useSWR from "swr";
 import { AlertTriangle } from "lucide-react";
@@ -30,14 +32,14 @@ type Report = ApiData<typeof DamageGet>["reports"][number];
 // All damage reports. Workers see their branch. The owner sees all and decides.
 export default function DamagePage() {
   const { user, date } = useApp();
-  const [tab, setTab] = useState<"WAITING" | "">("WAITING");
-  const [branchId, setBranchId] = useState("");
-  const [decision, setDecision] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const [tab, setTab] = useAddress<"WAITING" | "ALL">("tab", "WAITING", ["WAITING", "ALL"]);
+  const [branchId, setBranchId] = useAddress("branchId", "");
+  const [decision, setDecision] = useAddress("answer", "");
+  const [from, setFrom] = useAddress("from", "");
+  const [to, setTo] = useAddress("to", "");
   const { data: br } = useSWR<ApiData<typeof BranchesGet>>(user.allBranches ? "/branches" : null, fetcher);
   const list = useServerTable<ApiData<typeof DamageGet>>("damage", "/damage", {
-    status: tab,
+    status: tab === "ALL" ? "" : tab,
     branchId,
     decision,
     from,
@@ -56,7 +58,7 @@ export default function DamagePage() {
       <Tabs
         tabs={[
           { key: "WAITING" as const, label: `Waiting for an answer${data?.waiting ? ` (${data.waiting})` : ""}` },
-          { key: "" as const, label: "All" },
+          { key: "ALL" as const, label: "All" },
         ]}
         value={tab}
         onChange={(v) => {
@@ -82,7 +84,7 @@ export default function DamagePage() {
                 ))}
               </Select>
             )}
-            {tab === "" && (
+            {tab === "ALL" && (
               <Select value={decision} onChange={(e) => setDecision(e.target.value)} aria-label="Answer">
                 <option value="">All answers</option>
                 {Object.entries(DECISION).map(([k, v]) => (
@@ -95,7 +97,7 @@ export default function DamagePage() {
             <Field label="From date">
               <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
             </Field>
-            <Field label="To date">
+            <Field label="To date" error={datesProblem(from, to)}>
               <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
             </Field>
           </>

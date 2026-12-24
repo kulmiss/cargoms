@@ -1,4 +1,5 @@
 "use client";
+import { useAddress } from "@/lib/address";
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -34,9 +35,12 @@ import { many } from "@/lib/plural";
 
 export default function BatchesPage() {
   const { can, date, user } = useApp();
-  const [tab, setTab] = useState<"OPEN" | "">("OPEN");
-  const [step, setStep] = useState("");
-  const list = useServerTable<ApiData<typeof BatchesGet>>("batches", "/batches", { status: tab, step });
+  const [tab, setTab] = useAddress<"OPEN" | "ALL">("tab", "OPEN", ["OPEN", "ALL"]);
+  const [step, setStep] = useAddress("step", "");
+  const list = useServerTable<ApiData<typeof BatchesGet>>("batches", "/batches", {
+    status: tab === "ALL" ? "" : tab,
+    step,
+  });
   const data = list.data;
   const manage = can("batches.manage") && !!(user.branchId || user.allBranches);
   const { data: w } = useSWR<ApiData<typeof WaitingGet>>(manage ? "/batches/waiting" : null, fetcher, {
@@ -92,7 +96,7 @@ export default function BatchesPage() {
       <Tabs
         tabs={[
           { key: "OPEN" as const, label: "Not finished" },
-          { key: "" as const, label: "All" },
+          { key: "ALL" as const, label: "All" },
         ]}
         value={tab}
         onChange={setTab}

@@ -108,3 +108,8 @@ export function startOfLocalDay(timeZone: string, at = new Date()) {
   const key = dayKey(at, timeZone);
   return new Date(new Date(key + "T00:00:00Z").getTime() - tzOffsetMinutes(timeZone, at) * 60000);
 }
+
+/** For two date boxes ("From" and "To", like 2026-12-24): the text to show when they are the wrong way round. */
+export function datesProblem(from: string, to: string) {
+  return from && to && from > to ? "This is before the From date. Please change one of them." : null;
+}

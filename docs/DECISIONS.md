@@ -349,3 +349,14 @@ The owner said: "Deep bug hunting and fix. No room for mistake."
 - **Shipment window on a phone:** Receipt, Stickers and Take payment show. The other buttons are behind "More".
 - **Easy words:** the Activity Log shows what changed in words (`activity-values.ts`). Message notes too (`message-note.ts`). Days look like "24 Dec 2026" everywhere on the screen (`dayText`). Excel files keep 2026-12-24, so they can be sorted.
 - **Browser tab:** each page has its own name (`layout.tsx` in the folder of the page).
+
+### Third round (24 Dec 2026)
+
+- **Address of a list:** the search, filters, sort, page and open tab are in the address on every list, not only on Shipments. Back and a refresh bring the same screen. The menu link gives the clean one. In the code: `useAddress` and `useAddressSearch` (`src/lib/address.ts`). A new list or a page with tabs must use them, not `useState`.
+- **Old rows while new ones load:** they go pale and "Loading..." shows. If the new rows cannot load, the old ones go away and "This did not load" shows, so nobody thinks they are the answer. In the code: `useList` and `OldRows`.
+- **Next page:** the list goes up to its first row.
+- **"To date" before "From date":** a red line says so. Reports changes the two dates by itself, so there is no red line there.
+- **New shipment:** the wrong box gets the cursor, a red line, and the text under it. The server names the box (`fail(400, text, "sender.phone")`).
+- **Resend:** a second press while the message is sent does nothing (`useResend`). Each message costs money.
+- **A window is open:** the page behind it does not move (`useStillPage`).
+- **Very small phones and big letters:** buttons go to a new line. They are never cut.

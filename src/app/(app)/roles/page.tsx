@@ -237,7 +237,7 @@ function RoleEditor({
       <div className="mt-6 space-y-5">
         {groups.map((g) => (
           <div key={g.group}>
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{g.group}</h3>
+            <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{g.group}</h2>
             <div className="grid gap-2">
               {g.perms.map((p) => (
                 <Checkbox

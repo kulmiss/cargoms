@@ -29,7 +29,7 @@ import {
   ChevronsUpDown,
   RefreshCw,
 } from "lucide-react";
-import { keepTabInside, useEsc, useFocusInside, useTyped } from "./layers";
+import { keepTabInside, useEsc, useFocusInside, useTyped, useStillPage } from "./layers";
 import { useLoadProblem } from "./load-problem";
 
 export { clsx };
@@ -256,6 +256,23 @@ export function Skeleton({ rows = 5 }: { rows?: number }) {
       {Array.from({ length: rows }).map((_, i) => (
         <div key={i} className="h-9 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
       ))}
+    </div>
+  );
+}
+
+/** Around rows that can be the old ones while the new ones load: they go pale, and "Loading..." shows. */
+export function OldRows({ on, className, children }: { on: boolean; className?: string; children: ReactNode }) {
+  return (
+    <div className="relative" aria-busy={on || undefined}>
+      {/* Always here, so that a screen reader says it when the text comes. */}
+      <div role="status" className="pointer-events-none absolute inset-x-0 top-14 z-10 flex justify-center">
+        {on && (
+          <span className="card animate-late flex items-center gap-2 px-3 py-2 text-sm shadow-lg">
+            <Loader2 className="h-4 w-4 animate-spin" /> Loading...
+          </span>
+        )}
+      </div>
+      <div className={clsx(className, on && "animate-old")}>{children}</div>
     </div>
   );
 }
@@ -705,6 +722,7 @@ function useWindow(onClose: () => void, back = true) {
     return "stays" as const;
   };
   useEsc(true, soft, back);
+  useStillPage(true);
   return {
     box: {
       ref: box,
@@ -777,7 +795,7 @@ function ModalBox({
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="overflow-y-auto p-4">{children}</div>
+        <div className="overflow-y-auto overscroll-contain p-4">{children}</div>
         {footer && (
           <div data-footer className="flex justify-end gap-2 border-t border-slate-200 px-4 py-3 dark:border-slate-800">
             {footer}
@@ -840,14 +858,14 @@ function PanelBox({
         )}
       >
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
-          <div id={id} className="min-w-0 font-semibold">
+          <div id={id} role="heading" aria-level={2} className="min-w-0 font-semibold">
             {title}
           </div>
           <button onClick={onClose} className={CLOSE_X} aria-label="Close">
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto p-4">{children}</div>
+        <div className="flex-1 overflow-y-auto overscroll-contain p-4">{children}</div>
         {footer && (
           <div
             data-footer

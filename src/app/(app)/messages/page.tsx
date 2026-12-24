@@ -1,5 +1,8 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useResend } from "@/modules/messages/use-resend";
+import { useList } from "@/lib/use-list";
+import { useAddress, useAddressPage, useAddressSearch } from "@/lib/address";
+import { useState } from "react";
 import useSWR from "swr";
 import { Send, MessageSquare, CheckCircle2, XCircle } from "lucide-react";
 import { api, fetcher, errorText } from "@/lib/client";
@@ -46,35 +49,20 @@ const STATUS: Record<string, { label: string; color: BadgeColor }> = {
 
 export default function MessagesPage() {
   const { can, date, dayText } = useApp();
-  const [status, setStatus] = useState("");
-  const [kind, setKind] = useState("");
-  const [page, setPage] = useState(1);
-  const [q, setQ] = useState("");
-  const [deb, setDeb] = useState("");
-  useEffect(() => {
-    const t = setTimeout(() => setDeb(q.trim()), 250);
-    return () => clearTimeout(t);
-  }, [q]);
+  const [status, setStatus] = useAddress("status", "");
+  const [kind, setKind] = useAddress("kind", "");
+  const [page, setPage] = useAddressPage();
+  const search = useAddressSearch("q", 250, () => setPage(1));
   const table = useTableState("messages");
   const [openId, setOpenId] = useState<string | null>(null);
   const [test, setTest] = useState(false);
   const { data: stats } = useSWR<ApiData<typeof MessagesStatsGet>>("/messages/stats", fetcher);
-  const { data, mutate } = useSWR<ApiData<typeof MessagesGet>>(
-    `/messages?${new URLSearchParams({ status, kind, page: String(page), take: String(table.size), q: deb })}`,
-    fetcher,
-    { keepPreviousData: true },
+  const { data, loading, mutate } = useList<ApiData<typeof MessagesGet>>(
+    `/messages?${new URLSearchParams({ status, kind, page: String(page), take: String(table.size), q: search.ready.trim() })}`,
   );
   const toast = useToast();
   const now = stats?.months?.[0];
-  const resend = async (id: string) => {
-    try {
-      await api(`/messages/${id}/resend`, { method: "POST" });
-      toast.ok("Sent again.");
-      mutate();
-    } catch (e) {
-      toast.error(errorText(e));
-    }
-  };
+  const [resend, sending] = useResend(() => void mutate());
   return (
     <div>
       <PageHeader
@@ -153,13 +141,10 @@ export default function MessagesPage() {
         id="messages"
         state={table}
         rows={data?.messages}
-        server={{ total: data?.total ?? 0, page, onPage: setPage }}
+        server={{ total: data?.total ?? 0, page, onPage: setPage, loading }}
         search={{
-          value: q,
-          onChange: (v) => {
-            setQ(v);
-            setPage(1);
-          },
+          value: search.text,
+          onChange: search.setText,
           placeholder: "Phone or item code",
         }}
         filters={
@@ -255,7 +240,7 @@ export default function MessagesPage() {
             render: (m) =>
               can("messages.resend") &&
               m.kind !== "TEST" && (
-                <Button size="sm" variant="ghost" onClick={() => resend(m.id)}>
+                <Button size="sm" variant="ghost" loading={sending === m.id} onClick={() => resend(m.id)}>
                   Resend
                 </Button>
               ),

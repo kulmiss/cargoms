@@ -1,4 +1,7 @@
 "use client";
+import { useList } from "@/lib/use-list";
+import { datesProblem } from "@/lib/dates";
+import { setAddress } from "@/lib/address";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -101,30 +104,34 @@ export default function ShipmentsPage() {
   useEffect(() => {
     if (written.current === listUrl) return;
     written.current = listUrl;
-    const open = new URLSearchParams(location.search).get("open");
-    const all = [listUrl, open ? `open=${encodeURIComponent(open)}` : ""].filter(Boolean).join("&");
-    // Only our own marks for the Back button are kept (see layers.tsx). Next.js adds its own part again.
-    const { windowStep, underStep } = window.history.state ?? {};
-    window.history.replaceState({ windowStep, underStep }, "", all ? `/shipments?${all}` : "/shipments");
+    setAddress((query) => {
+      const open = query.get("open");
+      for (const k of [...query.keys()]) query.delete(k);
+      new URLSearchParams(listUrl).forEach((v, k) => query.set(k, v));
+      if (open) query.set("open", open);
+    });
   }, [listUrl]);
   // Someone pressed a link to another list while this page is open (the menu, or an alert like "Late items").
   useEffect(() => {
-    const now = new URLSearchParams(location.search);
-    const onlyOpen = now.has("open") && [...now.keys()].length === 1;
-    now.delete("open");
-    if (onlyOpen || now.toString() === written.current) return;
-    const x = readList(now);
-    setView(x.view);
-    setDir(x.dir ?? firstDir);
-    setQ(x.q);
-    setDeb(x.q);
-    setStatus(x.status);
-    setBranchId(x.branchId);
-    setUnpaid(x.unpaid);
-    setFrom(x.from);
-    setTo(x.to);
-    setSort(x.sort);
-    setPage(x.page);
+    const t = setTimeout(() => {
+      const now = new URLSearchParams(location.search);
+      const onlyOpen = now.has("open") && [...now.keys()].length === 1;
+      now.delete("open");
+      if (onlyOpen || now.toString() === written.current) return;
+      const x = readList(now);
+      setView(x.view);
+      setDir(x.dir ?? firstDir);
+      setQ(x.q);
+      setDeb(x.q);
+      setStatus(x.status);
+      setBranchId(x.branchId);
+      setUnpaid(x.unpaid);
+      setFrom(x.from);
+      setTo(x.to);
+      setSort(x.sort);
+      setPage(x.page);
+    });
+    return () => clearTimeout(t); // the same short wait as in useAddress
   }, [sp]); // eslint-disable-line react-hooks/exhaustive-deps
   const { data: br } = useSWR<ApiData<typeof BranchesGet>>(user.allBranches ? "/branches" : null, fetcher);
   const filters = {
@@ -142,10 +149,8 @@ export default function ShipmentsPage() {
     take: String(table.size),
     ...(sort ? { sort: sort.key, order: sort.dir } : {}),
   });
-  const { data, mutate } = useSWR<ApiData<typeof ShipmentsGet>>(
+  const { data, loading, mutate } = useList<ApiData<typeof ShipmentsGet>>(
     view === "list" ? `/shipments?${params}` : null,
-    fetcher,
-    { keepPreviousData: true },
   );
   // Picked rows are for this list only. Clear them when the list changes.
   useEffect(() => setPicked(new Set()), [deb, dir, status, branchId, unpaid, from, to]);
@@ -193,7 +198,7 @@ export default function ShipmentsPage() {
       <Field label="From date">
         <Input type="date" value={from} onChange={(e) => reset(() => setFrom(e.target.value))} />
       </Field>
-      <Field label="To date">
+      <Field label="To date" error={datesProblem(from, to)}>
         <Input type="date" value={to} onChange={(e) => reset(() => setTo(e.target.value))} />
       </Field>
       <label className="flex items-center gap-2 self-end pb-2.5 text-sm">
@@ -294,6 +299,7 @@ export default function ShipmentsPage() {
           server={{
             total: data?.total ?? 0,
             page,
+            loading,
             onPage: setPage,
             sort,
             onSort: (s) => {

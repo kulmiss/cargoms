@@ -150,7 +150,7 @@ export default function PricesPage() {
             )}
           </div>
           <div className="card p-4">
-            <h3 className="mb-2 text-sm font-semibold">Routes with prices</h3>
+            <h2 className="mb-2 text-sm font-semibold">Routes with prices</h2>
             <div className="max-h-[60vh] space-y-1 overflow-y-auto">
               {[...has.entries()].length === 0 && <p className="text-sm text-slate-500">No prices yet.</p>}
               {[...has.entries()].map(([k, n]) => {

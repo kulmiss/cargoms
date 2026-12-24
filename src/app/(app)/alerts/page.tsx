@@ -1,6 +1,6 @@
 "use client";
+import { useAddress } from "@/lib/address";
 import Link from "next/link";
-import { useState } from "react";
 import { api } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { Badge, Button, Empty, PageHeader, Select, clsx } from "@/components/ui";
@@ -13,9 +13,9 @@ type AlertList = Extract<ApiData<typeof GET>, { alerts: unknown }>;
 
 export default function AlertsPage() {
   const { date } = useApp();
-  const [level, setLevel] = useState("");
-  const [unread, setUnread] = useState(false);
-  const list = useServerTable<AlertList>("alerts", "/alerts", { level, unread: unread ? "1" : "" });
+  const [level, setLevel] = useAddress("kind", "");
+  const [unread, setUnread] = useAddress("unread", "", ["", "1"]);
+  const list = useServerTable<AlertList>("alerts", "/alerts", { level, unread });
   const { data, mutate } = list;
   return (
     <div>
@@ -51,8 +51,8 @@ export default function AlertsPage() {
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
-                checked={unread}
-                onChange={(e) => setUnread(e.target.checked)}
+                checked={!!unread}
+                onChange={(e) => setUnread(e.target.checked ? "1" : "")}
                 className="h-4 w-4 accent-[var(--brand)]"
               />{" "}
               Not read only
@@ -62,7 +62,7 @@ export default function AlertsPage() {
         activeFilters={(level ? 1 : 0) + (unread ? 1 : 0)}
         onClearFilters={() => {
           setLevel("");
-          setUnread(false);
+          setUnread("");
         }}
         empty={<Empty title="No alerts" text="All is good." />}
         columns={[

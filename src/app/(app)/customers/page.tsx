@@ -75,8 +75,9 @@ export default function CustomersPage() {
             key: "act",
             label: "",
             className: "text-right",
+            wide: true,
             render: (c) => (
-              <div className="flex justify-end gap-1">
+              <div className="-mx-3 flex flex-wrap gap-1 md:mx-0 md:flex-nowrap md:justify-end">
                 <Link href={`/shipments?q=${encodeURIComponent(c.phone)}`}>
                   <Button size="sm" variant="ghost">
                     Shipments

@@ -182,3 +182,15 @@ html:has(#staff-look) body {
 .animate-pop-in {
   animation: pop-in 0.15s ease-out;
 }
+/* Old rows while new ones load. They wait a moment, so a fast answer does not blink. See OldRows in ui.tsx. */
+@keyframes go-pale {
+  to {
+    opacity: 0.4;
+  }
+}
+.animate-late {
+  animation: fade-in 0.15s ease-out 0.35s backwards;
+}
+.animate-old {
+  animation: go-pale 0.15s ease-out 0.35s forwards;
+}

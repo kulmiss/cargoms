@@ -18,7 +18,7 @@ import {
   ShoppingBag,
   Gift,
 } from "lucide-react";
-import { api, fetcher, upload, errorStatus, errorText } from "@/lib/client";
+import { ClientError, api, fetcher, markField, upload, errorStatus, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { BAD_NUMBER, typedNumber, boxPrice, formatMoney, round2 } from "@/lib/money";
 import { forbiddenHits } from "@/lib/rules";
@@ -98,6 +98,9 @@ export default function NewShipmentForm() {
   const [packs, setPacks] = useState<{ key: number; itemId: string; qty: string }[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The box with the problem, and the text under it. The Save button is far away on a phone.
+  const [wrong, setWrong] = useState<{ field: string; text: string } | null>(null);
+  const wrongAt = (field: string) => (wrong?.field === field ? wrong.text : null);
   const [done, setDone] = useState<null | { id: string; code: string; warnings: string[] }>(null);
   // The people this sender sent to before. One tap fills in the receiver, city and branch.
   const [lastReceivers, setLastReceivers] = useState<{ phone: string; list: LastReceiver[] } | null>(null);
@@ -287,6 +290,7 @@ export default function NewShipmentForm() {
     setNote("");
     setDone(null);
     setError(null);
+    setWrong(null);
     // Put the cursor in the sender phone, but never take it away from a box the worker already clicked
     // (fast typing went into the wrong box before).
     setTimeout(() => {
@@ -301,11 +305,19 @@ export default function NewShipmentForm() {
     if (busy || saving.current) return;
     // A number we cannot read must never be saved as 0 or empty.
     const bad = boxes.findIndex((b) => [b.weightKg, b.declaredValue].some((v) => Number.isNaN(typedNumber(v))));
-    if (bad >= 0) return setError(`Box ${bad + 1}, weight or value: ${BAD_NUMBER}`);
-    if (Number.isNaN(typedNumber(discount))) return setError(`Discount: ${BAD_NUMBER}`);
+    const stop = (text: string, field: string) => {
+      setError(text);
+      if (markField(field)) setWrong({ field, text });
+    };
+    if (bad >= 0) {
+      const box = Number.isNaN(typedNumber(boxes[bad].weightKg)) ? "weightKg" : "declaredValue";
+      return stop(`Box ${bad + 1}, weight or value: ${BAD_NUMBER}`, `boxes.${bad}.${box}`);
+    }
+    if (Number.isNaN(typedNumber(discount))) return stop(`Discount: ${BAD_NUMBER}`, "discount");
     saving.current = true;
     setBusy(true);
     setError(null);
+    setWrong(null);
     try {
       // Loyalty: the worker must see the right price before saving. If the sender's numbers are not loaded yet
       // and a discount is ready, stop here and show it.
@@ -355,6 +367,7 @@ export default function NewShipmentForm() {
       toast.ok(`Saved. Code ${r.shipment.code}`);
     } catch (e) {
       setError(errorText(e));
+      if (e instanceof ClientError && e.field) setWrong({ field: e.field, text: e.message });
       // The loyalty discount changed (another branch saved for this customer, or the owner changed it): load it again.
       if (errorStatus(e) === 409 && loyaltyOn) lookupSender(sender.phone).catch(() => {});
       // A price changed (the owner changed the price list while this form was open): load the prices again.
@@ -497,7 +510,7 @@ export default function NewShipmentForm() {
   );
 
   return (
-    <div {...guard.watch}>
+    <div {...guard.watch} onChange={() => wrong && setWrong(null)}>
       {guard.dialog}
       <PageHeader
         title="New shipment"
@@ -568,6 +581,7 @@ export default function NewShipmentForm() {
                 <div className="space-y-3">
                   <Field
                     label="Phone"
+                    error={wrongAt("sender.phone")}
                     hint={
                       origin
                         ? `${origin.city.country.phoneCode} · ${origin.city.country.phoneLength} numbers`
@@ -576,6 +590,7 @@ export default function NewShipmentForm() {
                   >
                     <Input
                       ref={senderPhoneRef}
+                      data-field="sender.phone"
                       type="tel"
                       inputMode="tel"
                       autoFocus
@@ -588,8 +603,12 @@ export default function NewShipmentForm() {
                       placeholder="0911 223 344"
                     />
                   </Field>
-                  <Field label="Full name">
-                    <Input value={sender.name} onChange={(e) => setSender({ ...sender, name: e.target.value })} />
+                  <Field label="Full name" error={wrongAt("sender.name")}>
+                    <Input
+                      data-field="sender.name"
+                      value={sender.name}
+                      onChange={(e) => setSender({ ...sender, name: e.target.value })}
+                    />
                   </Field>
                   {!loyaltyOn && can("settings.manage") && sender.phone.replace(/\D/g, "").length >= 7 && (
                     <p className="text-xs text-slate-500">
@@ -637,6 +656,7 @@ export default function NewShipmentForm() {
                   )}
                   <Field
                     label="Phone"
+                    error={wrongAt("receiver.phone")}
                     hint={
                       dest ? `${dest.city.country.phoneCode} · ${dest.city.country.phoneLength} numbers` : undefined
                     }
@@ -644,6 +664,7 @@ export default function NewShipmentForm() {
                     <Input
                       type="tel"
                       inputMode="tel"
+                      data-field="receiver.phone"
                       value={receiver.phone}
                       onChange={(e) => setReceiver({ ...receiver, phone: e.target.value })}
                       onBlur={() =>
@@ -653,8 +674,12 @@ export default function NewShipmentForm() {
                       }
                     />
                   </Field>
-                  <Field label="Full name">
-                    <Input value={receiver.name} onChange={(e) => setReceiver({ ...receiver, name: e.target.value })} />
+                  <Field label="Full name" error={wrongAt("receiver.name")}>
+                    <Input
+                      data-field="receiver.name"
+                      value={receiver.name}
+                      onChange={(e) => setReceiver({ ...receiver, name: e.target.value })}
+                    />
                   </Field>
                 </div>
               ),
@@ -676,6 +701,7 @@ export default function NewShipmentForm() {
                     key={b.key}
                     n={i + 1}
                     box={b}
+                    wrong={wrong?.field.startsWith(`boxes.${i}.`) ? wrong.text : null}
                     categories={fd.categories}
                     line={lines[i]}
                     currency={currency}
@@ -827,16 +853,18 @@ export default function NewShipmentForm() {
                 )}
                 {fd.discounts && (
                   <div className="grid gap-3 sm:grid-cols-[140px_1fr]">
-                    <Field label="Discount">
+                    <Field label="Discount" error={wrongAt("discount")}>
                       <Input
+                        data-field="discount"
                         inputMode="decimal"
                         value={discount}
                         onChange={(e) => setDiscount(e.target.value)}
                         placeholder="0"
                       />
                     </Field>
-                    <Field label="Reason for discount">
+                    <Field label="Reason for discount" error={wrongAt("discountReason")}>
                       <Input
+                        data-field="discountReason"
                         value={discountReason}
                         onChange={(e) => setDiscountReason(e.target.value)}
                         disabled={!typedNumber(discount)}
@@ -979,6 +1007,7 @@ function LoyaltyBox({
 function BoxRow({
   n,
   box,
+  wrong,
   categories,
   line,
   currency,
@@ -988,6 +1017,8 @@ function BoxRow({
 }: {
   n: number;
   box: Box;
+  /** What the server said about this box. */
+  wrong: string | null;
   categories: Category[];
   line: { price: number | null; problem: string | null; cat: Category | undefined };
   currency: string;
@@ -1014,6 +1045,7 @@ function BoxRow({
       </div>
       <div className="grid gap-2 sm:grid-cols-[180px_1fr]">
         <Select
+          data-field={`boxes.${n - 1}.categoryId`}
           aria-label={`Box ${n}: category`}
           value={box.categoryId}
           onChange={(e) => onChange({ ...box, categoryId: e.target.value })}
@@ -1026,6 +1058,7 @@ function BoxRow({
           ))}
         </Select>
         <Input
+          data-field={`boxes.${n - 1}.description`}
           aria-label={`Box ${n}: what is inside`}
           value={box.description}
           onChange={(e) => onChange({ ...box, description: e.target.value })}
@@ -1035,12 +1068,14 @@ function BoxRow({
       <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_auto]">
         <Input
           inputMode="decimal"
+          data-field={`boxes.${n - 1}.weightKg`}
           value={box.weightKg}
           onChange={(e) => onChange({ ...box, weightKg: e.target.value })}
           placeholder={line.cat?.mode === "KG" ? "Weight kg (needed)" : "Weight kg (if big)"}
         />
         <Input
           inputMode="decimal"
+          data-field={`boxes.${n - 1}.declaredValue`}
           value={box.declaredValue}
           onChange={(e) => onChange({ ...box, declaredValue: e.target.value })}
           placeholder="Value (what it is worth)"
@@ -1049,7 +1084,8 @@ function BoxRow({
           <PhotoPick small value={box.photoUrl} onChange={(v) => onChange({ ...box, photoUrl: v })} folder="items" />
         )}
       </div>
-      {line.problem && (
+      {wrong && <p className="mt-2 text-xs text-red-600">{wrong}</p>}
+      {!wrong && line.problem && (
         <div className="mt-2 flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400">
           <AlertTriangle className="h-3.5 w-3.5" />
           {line.problem}

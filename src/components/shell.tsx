@@ -30,7 +30,7 @@ import type { GET as SearchGet } from "@/app/api/v1/search/route";
 
 type Alerts = ApiData<typeof AlertsGet>;
 import { Badge, Button, Field, Input, Modal, ToastProvider, clsx, useToast } from "./ui";
-import { useEsc } from "./layers";
+import { useEsc, useStillPage } from "./layers";
 import { leaveNow, leaveTo } from "./leave-guard";
 import { LoadProblemProvider } from "./load-problem";
 
@@ -101,6 +101,7 @@ function Frame({ children }: { children: ReactNode }) {
 
   useEffect(() => setMobileOpen(false), [path]);
   useEsc(mobileOpen, () => setMobileOpen(false), true);
+  useStillPage(mobileOpen);
   const blocked = usePageBlock(path);
   useIdleLogout(app.idleLogoutMinutes);
 
@@ -361,7 +362,7 @@ function Logo() {
 // The top bar is dark in light mode AND in dark mode (like Fleetbase).
 function Topbar({ onMenu, onToggle, onSearch }: { onMenu: () => void; onToggle: () => void; onSearch: () => void }) {
   const { user, branding } = useApp();
-  const icon = "relative rounded-lg p-2 text-slate-300 transition hover:bg-white/10 hover:text-white";
+  const icon = "relative rounded-lg p-1.5 min-[400px]:p-2 text-slate-300 transition hover:bg-white/10 hover:text-white";
   return (
     <header className="flex h-14 items-center gap-1.5 border-b border-white/10 bg-[var(--topbar,#111827)] px-3 text-slate-200 sm:px-4">
       <button onClick={onMenu} className={clsx(icon, "lg:hidden")} aria-label="Open menu">
@@ -379,7 +380,7 @@ function Topbar({ onMenu, onToggle, onSearch }: { onMenu: () => void; onToggle: 
       >
         <PanelLeft className="h-5 w-5" />
       </button>
-      <div className="ml-auto flex shrink-0 items-center gap-0.5">
+      <div className="ml-auto flex shrink-0 items-center sm:gap-0.5">
         <button onClick={onSearch} className={icon} title="Search (Ctrl K)" aria-label="Search">
           <Search className="h-5 w-5" />
         </button>
@@ -428,7 +429,11 @@ function BellButton({ className }: { className: string }) {
   const unread = data?.unread ?? 0;
   return (
     <div className="relative">
-      <button onClick={() => setOpen(!open)} className={className} aria-label="Alerts">
+      <button
+        onClick={() => setOpen(!open)}
+        className={className}
+        aria-label={unread ? `Alerts: ${unread} not read` : "Alerts"}
+      >
         <Bell className="h-5 w-5" />
         {unread > 0 && (
           <span className="absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
@@ -704,6 +709,7 @@ function QuickSearch({ open, onClose }: { open: boolean; onClose: () => void }) 
     leaveTo(() => router.push(href));
   };
   useEsc(open, onClose, true);
+  useStillPage(open);
   if (!open) return null;
   return (
     <div

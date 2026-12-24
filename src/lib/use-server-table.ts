@@ -1,8 +1,9 @@
 "use client";
 // One hook for a table whose rows come page by page from the server (Next and Previous buttons).
-import { useEffect, useState } from "react";
-import useSWR from "swr";
-import { fetcher } from "./client";
+// The search, the sort and the page are in the address. For filters, use useAddress in the page.
+import { useEffect, useRef } from "react";
+import { useAddress, useAddressPage, useAddressSearch } from "./address";
+import { useList } from "./use-list";
 import { useTableState } from "@/components/data-table";
 import type { SortState } from "@/components/ui";
 
@@ -11,46 +12,45 @@ export function useServerTable<T extends { total?: number }>(
   id: string,
   path: string,
   filters: Record<string, string> = {},
-  opts: { search?: boolean } = {},
 ) {
   const table = useTableState(id);
-  const [page, setPage] = useState(1);
-  const [sort, setSort] = useState<SortState>(null);
-  const [q, setQ] = useState("");
-  const [deb, setDeb] = useState("");
+  const [page, setPage] = useAddressPage();
+  const [sortKey, setSortKey] = useAddress("sort", "");
+  const [order, setOrder] = useAddress("order", "asc", ["asc", "desc"]);
+  const sort: SortState = sortKey ? { key: sortKey, dir: order } : null;
   // Wait a little while the person types. Go back to page 1 only when the words really change.
-  useEffect(() => {
-    if (q === deb) return;
-    const t = setTimeout(() => {
-      setDeb(q);
-      setPage(1);
-    }, 250);
-    return () => clearTimeout(t);
-  }, [q, deb]);
+  const search = useAddressSearch("q", 250, () => setPage(1));
   // A new filter starts again at page 1.
   const filterKey = JSON.stringify(filters);
-  useEffect(() => setPage(1), [filterKey]);
+  const lastFilter = useRef(filterKey);
+  useEffect(() => {
+    if (lastFilter.current === filterKey) return;
+    lastFilter.current = filterKey;
+    setPage(1);
+  }, [filterKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const params = new URLSearchParams({
     ...filters,
-    ...(opts.search === false ? {} : { q: deb.trim() }),
+    q: search.ready.trim(),
     page: String(page),
     take: String(table.size),
     ...(sort ? { sort: sort.key, order: sort.dir } : {}),
   });
-  const swr = useSWR<T>(`${path}?${params}`, fetcher, { keepPreviousData: true });
+  const list = useList<T>(`${path}?${params}`);
   return {
-    ...swr,
+    ...list,
     state: table,
     server: {
-      total: swr.data?.total ?? 0,
+      total: list.data?.total ?? 0,
       page,
+      loading: list.loading,
       onPage: setPage,
       sort,
       onSort: (s: SortState) => {
-        setSort(s);
+        setSortKey(s?.key ?? "");
+        setOrder(s?.dir ?? "asc");
         setPage(1);
       },
     },
-    search: { value: q, onChange: setQ },
+    search: { value: search.text, onChange: search.setText },
   };
 }

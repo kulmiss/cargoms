@@ -11,13 +11,15 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    /** The box with the problem, for example "sender.phone". The screen marks it red. */
+    public field?: string,
   ) {
     super(message);
   }
 }
 
-export const fail = (status: number, message: string): never => {
-  throw new ApiError(status, message);
+export const fail = (status: number, message: string, field?: string): never => {
+  throw new ApiError(status, message, field);
 };
 
 type Ctx = { req: Request; user: CurrentUser; params: Record<string, string> };
@@ -57,7 +59,7 @@ export function route<T>(opts: Opts, h: (c: Ctx) => Promise<T>): Handler<T> {
     } catch (e) {
       if (e instanceof ApiError) {
         status = e.status;
-        return json({ error: e.message }, e.status);
+        return json({ error: e.message, field: e.field }, e.status);
       }
       if (e instanceof ZodError) {
         status = 400;

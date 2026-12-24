@@ -1,4 +1,5 @@
 "use client";
+import { useAddress } from "@/lib/address";
 import { useState } from "react";
 import useSWR from "swr";
 import { Plus, Building2, Pencil, Power } from "lucide-react";
@@ -31,7 +32,6 @@ type Tab = "branches" | "cities" | "countries";
 
 export default function PlacesPage() {
   const { can } = useApp();
-  const [tab, setTab] = useState<Tab>("branches");
   const tabs = [
     { key: "branches" as Tab, label: "Branches" },
     ...(can("countries.manage")
@@ -41,6 +41,11 @@ export default function PlacesPage() {
         ]
       : []),
   ];
+  const [tab, setTab] = useAddress<Tab>(
+    "tab",
+    "branches",
+    tabs.map((t) => t.key),
+  );
   return (
     <div>
       <PageHeader title="Branches and places" sub="Countries, cities and branches of the company." />

@@ -923,6 +923,21 @@
         font-size: 16px;
       }
     }
+    /* Very small phones: the whole hint in the tracking box must fit. */
+    @media (max-width: 350px) {
+      .code {
+        gap: 2px;
+      }
+      .code .btn {
+        padding: 0 11px;
+      }
+      .code input {
+        padding: 0 2px 0 8px;
+      }
+      .code input::placeholder {
+        font-size: 13px;
+      }
+    }
     @media (prefers-reduced-motion: no-preference) {
       .fly {
         animation: fly 5s ease-in-out infinite alternate;

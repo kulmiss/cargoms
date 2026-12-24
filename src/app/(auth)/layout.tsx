@@ -47,14 +47,14 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
             <ThemeSwitch />
           </div>
         </div>
-        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-start pb-12 pt-16 lg:justify-center lg:pt-12">
+        <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-start pb-12 pt-16 lg:justify-center lg:pt-12">
           {demo && (
             <div className="mb-6 rounded-lg bg-amber-100 px-3 py-2 text-sm text-amber-900">
               This is the DEMO website. All data is not real.
             </div>
           )}
           {children}
-        </div>
+        </main>
         <div className="text-[13px] text-slate-500 dark:text-slate-400">
           © {new Date().getFullYear()} {b.name} · Need help? Ask your branch manager.
         </div>

@@ -8,8 +8,20 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Columns3, Filter, X } from "lucide-react";
 import { api } from "@/lib/client";
 import { compare, pageNumbers, rowText } from "@/lib/table";
+import { useAddressSearch } from "@/lib/address";
 import { useApp } from "./app-context";
-import { Button, DataList, Empty, SearchBox, Skeleton, clsx, type Column, type Selection, type SortState } from "./ui";
+import {
+  Button,
+  DataList,
+  Empty,
+  OldRows,
+  SearchBox,
+  Skeleton,
+  clsx,
+  type Column,
+  type Selection,
+  type SortState,
+} from "./ui";
 import { useEsc } from "./layers";
 
 export const PAGE_SIZES = [25, 50, 100] as const;
@@ -92,6 +104,8 @@ function parseSaved(raw: unknown): Saved {
 type ServerMode = {
   total: number;
   page: number;
+  /** The rows are still the ones of the last search. */
+  loading?: boolean;
   onPage: (p: number) => void;
   sort?: SortState;
   onSort?: (s: SortState) => void;
@@ -102,6 +116,8 @@ export function DataTable<T extends { id: string }>(props: {
   id: string;
   /** undefined = still loading */
   rows: T[] | undefined;
+  /** The rows are still the old ones (a new search or filter loads). */
+  loading?: boolean;
   columns: Column<T>[];
   /** Search box. Give value + onChange when the server searches. Give only placeholder to search on the screen. */
   search?: { placeholder?: string; value?: string; onChange?: (v: string) => void };
@@ -147,7 +163,8 @@ export function DataTable<T extends { id: string }>(props: {
   } = props;
   const own = useTableState(id);
   const st = props.state ?? own;
-  const [localQ, setLocalQ] = useState("");
+  // The page can have more tables (one in each tab), so each has its own name in the address.
+  const { text: localQ, setText: setLocalQ } = useAddressSearch(`q-${id}`);
   const [localSort, setLocalSort] = useState<SortState>(defaultSort);
   const [localPage, setLocalPage] = useState(1);
   const [showFilters, setShowFilters] = useState(false);
@@ -183,7 +200,13 @@ export function DataTable<T extends { id: string }>(props: {
 
   const page = server ? server.page : localPage;
   const pages = Math.max(1, Math.ceil(view.total / st.size));
-  const setPage = (p: number) => (server ? server.onPage(p) : setLocalPage(p));
+  const box = useRef<HTMLDivElement>(null);
+  const setPage = (p: number) => {
+    if (server) server.onPage(p);
+    else setLocalPage(p);
+    // The buttons are under the list. Go up, so the person sees the first new rows.
+    if (box.current && box.current.getBoundingClientRect().top < 0) box.current.scrollIntoView({ block: "start" });
+  };
   // Go back to page 1 when the search or the sort changes, or when the page is now too far.
   useEffect(() => {
     if (!server) setLocalPage(1);
@@ -203,7 +226,13 @@ export function DataTable<T extends { id: string }>(props: {
   const to = Math.min(view.total, page * st.size);
 
   return (
-    <div className={clsx("card overflow-hidden has-[[data-menu]]:overflow-visible", className)}>
+    <div
+      ref={box}
+      className={clsx(
+        "card scroll-mt-[calc(var(--head)+0.75rem)] overflow-hidden has-[[data-menu]]:overflow-visible",
+        className,
+      )}
+    >
       {top}
       <div className="relative flex flex-wrap items-center gap-2 border-b border-slate-200 p-3 dark:border-slate-800">
         {search && (
@@ -261,18 +290,20 @@ export function DataTable<T extends { id: string }>(props: {
       {!pageRows ? (
         <Skeleton rows={8} />
       ) : (
-        <DataList
-          rows={pageRows}
-          columns={shown}
-          sort={sort}
-          onSort={onSort}
-          onRowClick={onRowClick}
-          selectedId={selectedId}
-          selection={selection}
-          empty={
-            q || activeFilters ? <Empty title="Nothing found" text="Try other words, or clear the filters." /> : empty
-          }
-        />
+        <OldRows on={!!(props.loading || server?.loading)}>
+          <DataList
+            rows={pageRows}
+            columns={shown}
+            sort={sort}
+            onSort={onSort}
+            onRowClick={onRowClick}
+            selectedId={selectedId}
+            selection={selection}
+            empty={
+              q || activeFilters ? <Empty title="Nothing found" text="Try other words, or clear the filters." /> : empty
+            }
+          />
+        </OldRows>
       )}
       {pageRows && view.total > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-3 py-2.5 text-sm text-slate-500 dark:border-slate-800">

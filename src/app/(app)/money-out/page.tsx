@@ -1,4 +1,6 @@
 "use client";
+import { useList } from "@/lib/use-list";
+import { useAddress } from "@/lib/address";
 import { useState } from "react";
 import useSWR from "swr";
 import { Banknote, Image as ImageIcon, Plus } from "lucide-react";
@@ -39,8 +41,12 @@ const DAYS = [
 
 export default function MoneyOutPage() {
   const { user, can, date } = useApp();
-  const [branchId, setBranchId] = useState("");
-  const [days, setDays] = useState("30");
+  const [branchId, setBranchId] = useAddress("branchId", "");
+  const [days, setDays] = useAddress(
+    "days",
+    "30",
+    DAYS.map((d) => d.key),
+  );
   const [add, setAdd] = useState(false);
   const [remove, setRemove] = useState<Row | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
@@ -49,9 +55,7 @@ export default function MoneyOutPage() {
     from: dayKey(new Date(Date.now() - (Number(days) - 1) * 864e5), user.timeZone),
     ...(branchId ? { branchId } : {}),
   });
-  const { data, mutate } = useSWR<ApiData<typeof MoneyOutGet>>(`/money-out?${qs}`, fetcher, {
-    keepPreviousData: true,
-  });
+  const { data, loading, mutate } = useList<ApiData<typeof MoneyOutGet>>(`/money-out?${qs}`);
   return (
     <div>
       <PageHeader
@@ -88,6 +92,7 @@ export default function MoneyOutPage() {
       )}
       <DataTable
         id="money-out"
+        loading={loading}
         rows={data?.rows}
         search={{ placeholder: "What, person or branch" }}
         filters={

@@ -1,6 +1,6 @@
 "use client";
+import { useAddress } from "@/lib/address";
 import { useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import useSWR, { useSWRConfig } from "swr";
 import { Boxes, Plus, Trash2, Send, HandHelping } from "lucide-react";
 import { api, fetcher, errorText } from "@/lib/client";
@@ -74,10 +74,9 @@ const linesText = (lines: Line[]) => lines.map((l) => `${l.qty} ${l.name}`).join
 
 export default function SuppliesPage() {
   const { user, can } = useApp();
-  const sp = useSearchParams();
-  const [tab, setTab] = useState<Tab>((sp.get("tab") as Tab) || "counts");
   // People who see all branches pick one branch, or "" = all branches.
-  const [branchId, setBranchId] = useState(user.allBranches ? "" : (user.branchId ?? ""));
+  const [pickedBranch, setBranchId] = useAddress("branchId", "");
+  const branchId = user.allBranches ? pickedBranch : (user.branchId ?? "");
   const [give, setGive] = useState<null | { branchId?: string; askId?: string; lines?: Line[] }>(null);
   const [ask, setAsk] = useState(false);
   const tabs: { key: Tab; label: string }[] = [
@@ -86,6 +85,11 @@ export default function SuppliesPage() {
     { key: "history", label: "History" },
     ...(can("supplies.items") ? [{ key: "list" as Tab, label: "Supply list" }] : []),
   ];
+  const [tab, setTab] = useAddress<Tab>(
+    "tab",
+    "counts",
+    tabs.map((t) => t.key),
+  );
   const { data: br } = useSWR<ApiData<typeof BranchesGet>>(user.allBranches ? "/branches" : null, fetcher);
   return (
     <div>
