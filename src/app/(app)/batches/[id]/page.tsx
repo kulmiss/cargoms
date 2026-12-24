@@ -28,6 +28,7 @@ import { PickDriver } from "@/modules/drivers/pick";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as BatchesOneGet } from "@/app/api/v1/batches/[id]/route";
 import type { POST as BatchesOneItemsPost } from "@/app/api/v1/batches/[id]/items/route";
+import { many } from "@/lib/plural";
 
 type Batch = ApiData<typeof BatchesOneGet>;
 
@@ -214,7 +215,9 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
 
       {missing.length > 0 && (
         <Alert kind="warn" className="mb-4">
-          <div className="font-medium">{missing.length} box(es) not scanned in at the pickup branch yet:</div>
+          <div className="font-medium">
+            {many(missing.length, "box", "boxes")} not scanned in at the pickup branch yet:
+          </div>
           <div className="mt-1 flex flex-wrap gap-1">
             {missing.slice(0, 30).map((m) => (
               <Badge key={m.code + m.n} color="amber">
@@ -261,8 +264,9 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
           {
             key: "scans",
             label: "Scans (out / airport / branch)",
+            wide: true,
             render: (s) => (
-              <div className="flex gap-1">
+              <div className="flex flex-wrap gap-1">
                 {s.boxes.map((x) => (
                   <span
                     key={x.number}
@@ -339,7 +343,7 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
       <Confirm
         open={!!move}
         title="Given to the airline?"
-        text={`All ${shipments.length} items will show "At airport". The pickup branch will see them coming. ${outN < boxes.length ? `Only ${outN} of ${boxes.length} boxes were scanned. The rest will be marked as given too.` : ""}`}
+        text={`${shipments.length === 1 ? "The item" : `All ${shipments.length} items`} will show "At airport". The pickup branch will see them coming. ${outN < boxes.length ? `Only ${outN} of ${boxes.length} boxes were scanned. The rest will be marked as given too.` : ""}`}
         yes="Yes"
         loading={busy}
         onNo={() => setMove(null)}
@@ -381,6 +385,7 @@ function AddItems({
       onClose={onClose}
       title="Add items to the batch"
       wide
+      cancel
       footer={
         <Button
           loading={busy}
@@ -391,7 +396,7 @@ function AddItems({
               const r = await api<ApiData<typeof BatchesOneItemsPost>>(`/batches/${batchId}/items`, {
                 body: { add: [...sel] },
               });
-              toast.ok(`${r.added} item(s) added.`);
+              toast.ok(`${many(r.added, "item")} added.`);
               onDone();
             } catch (e) {
               toast.error(errorText(e));
@@ -429,7 +434,7 @@ function AddItems({
                       <span className="font-mono font-semibold">{a.code}</span>
                       <span>{a.destBranch.name}</span>
                       <span className="text-slate-500">
-                        {a._count.boxes} box(es) · {date(a.createdAt, true)}
+                        {many(a._count.boxes, "box", "boxes")} · {date(a.createdAt, true)}
                       </span>
                     </span>
                   }
@@ -456,6 +461,7 @@ function CostModal({ b, onClose, onSaved }: { b: Batch["batch"]; onClose: () => 
       open
       onClose={onClose}
       title="Flight details and airline cost"
+      cancel
       footer={
         <Button
           onClick={async () => {
@@ -479,20 +485,33 @@ function CostModal({ b, onClose, onSaved }: { b: Batch["batch"]; onClose: () => 
     >
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Flight number">
-          <Input value={f.flightNumber} onChange={(e) => setF({ ...f, flightNumber: e.target.value.toUpperCase() })} />
+          <Input
+            data-field="flightNumber"
+            value={f.flightNumber}
+            onChange={(e) => setF({ ...f, flightNumber: e.target.value.toUpperCase() })}
+          />
         </Field>
         <Field label="Air waybill number">
-          <Input value={f.awbNumber} onChange={(e) => setF({ ...f, awbNumber: e.target.value })} />
+          <Input
+            data-field="awbNumber"
+            value={f.awbNumber}
+            onChange={(e) => setF({ ...f, awbNumber: e.target.value })}
+          />
         </Field>
         <Field label="What the airline charged" hint="Used to see profit per route.">
           <Input
+            data-field="airlineCost"
             inputMode="decimal"
             value={f.airlineCost}
             onChange={(e) => setF({ ...f, airlineCost: e.target.value })}
           />
         </Field>
         <Field label="Money type">
-          <Select value={f.costCurrency} onChange={(e) => setF({ ...f, costCurrency: e.target.value })}>
+          <Select
+            data-field="costCurrency"
+            value={f.costCurrency}
+            onChange={(e) => setF({ ...f, costCurrency: e.target.value })}
+          >
             {b.branch.city.country.currencies.map((c: string) => (
               <option key={c}>{c}</option>
             ))}

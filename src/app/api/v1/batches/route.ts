@@ -10,6 +10,7 @@ import { newBatchCode } from "@/modules/batches/service";
 import { checkDriver, onlyDriver, driverNames } from "@/modules/drivers/service";
 import { isOn } from "@/lib/features";
 import { batchShipmentCounts } from "@/modules/shipments/counts";
+import { many } from "@/lib/plural";
 
 export const GET = route({ perm: ["batches.view", "batches.manage"], feature: "batches" }, async ({ req, user }) => {
   const q = query(req);
@@ -155,7 +156,7 @@ export const POST = route({ perm: "batches.manage", feature: "batches" }, async 
     action: "batch.create",
     entity: "batch",
     entityId: b.id,
-    summary: `Made batch ${b.code} with ${added} item(s)${b.flightNumber ? `, flight ${b.flightNumber}` : ""}`,
+    summary: `Made batch ${b.code} with ${many(added, "item")}${b.flightNumber ? `, flight ${b.flightNumber}` : ""}`,
     after: { ...b, items: added },
     branchId: branch.id,
   });

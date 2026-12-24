@@ -89,7 +89,7 @@ export default function CustomersPage() {
                     icon={<Pencil className="h-3.5 w-3.5" />}
                     onClick={() => setEdit(c)}
                   >
-                    Name
+                    Change name
                   </Button>
                 )}
               </div>
@@ -119,6 +119,7 @@ function EditName({ c, onClose, onSaved }: { c: Customer; onClose: () => void; o
       open
       onClose={onClose}
       title="Change customer name"
+      cancel
       footer={
         <Button
           onClick={async () => {
@@ -136,7 +137,7 @@ function EditName({ c, onClose, onSaved }: { c: Customer; onClose: () => void; o
       }
     >
       <Field label={c.phone}>
-        <Input value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+        <Input data-field="name" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
       </Field>
     </Modal>
   );

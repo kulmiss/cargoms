@@ -81,6 +81,17 @@ export function formatDate(
   return opts.time ? `${s}, ${p.time}` : s;
 }
 
+/**
+ * A day as text: "2026-12-24" -> "24 Dec 2026". A month: "2026-12" -> "Dec 2026".
+ * A month stays Gregorian: an Ethiopian month starts on another day. Any other text comes back as it is.
+ */
+export function formatDayKey(key: string, calendar?: Calendar) {
+  const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(key);
+  if (!m || +m[2] < 1 || +m[2] > 12) return key;
+  if (!m[3]) return `${G_MONTHS[+m[2] - 1]} ${m[1]}`;
+  return formatDate(`${key}T12:00:00Z`, { timeZone: "UTC", calendar });
+}
+
 export function hoursBetween(a: Date, b: Date) {
   return (b.getTime() - a.getTime()) / 36e5;
 }

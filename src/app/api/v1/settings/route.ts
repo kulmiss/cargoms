@@ -8,6 +8,7 @@ import { backupStatus } from "@/lib/backup";
 import { waitingDays } from "@/modules/reminders";
 import { logActivity } from "@/lib/activity";
 import { LOYALTY_COLOR_KEYS, LOYALTY_LIMITS as LL, loyaltyProblem, sortLevels, type LoyaltyColor } from "@/lib/loyalty";
+import { settingName } from "@/lib/activity-names";
 
 export const GET = route({ perm: "settings.manage" }, async () => ({
   settings: await getSettings(),
@@ -183,7 +184,7 @@ export const PATCH = route({ perm: "settings.manage" }, async ({ req, user }) =>
       action: "settings.update",
       entity: "setting",
       entityId: key,
-      summary: `Changed setting: ${key}`,
+      summary: `Changed setting: ${settingName(key)}`,
       before: before[key],
       after: v,
       branchId: null,

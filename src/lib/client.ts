@@ -10,25 +10,54 @@ export class ClientError extends Error {
   }
 }
 
+/** Called just before we go to the login page, so a half-filled form does not stop it. */
+let loggedOut: (() => void) | null = null;
+export const onLoggedOut = (fn: () => void) => (loggedOut = fn);
+
+const NO_ANSWER = "No connection. Check your internet, then try again.";
+
 export async function api<T = unknown>(
   path: string,
   opts: { method?: string; body?: unknown; form?: FormData; headers?: Record<string, string> } = {},
 ): Promise<T> {
+  // No answer at all (no internet, or the server is off): easy words, not "Failed to fetch". Status 0 = no answer.
   const res = await fetch(path.startsWith("/api") ? path : `/api/v1${path}`, {
     method: opts.method ?? (opts.body || opts.form ? "POST" : "GET"),
     headers: { ...(opts.body !== undefined ? { "Content-Type": "application/json" } : {}), ...opts.headers },
     body: opts.form ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
     credentials: "same-origin",
+  }).catch(() => {
+    throw new ClientError(0, NO_ANSWER);
   });
   if (res.status === 401 && typeof window !== "undefined" && !location.pathname.startsWith("/login")) {
+    loggedOut?.();
     location.href = "/login?next=" + encodeURIComponent(location.pathname + location.search);
   }
   const data = await res.json().catch(() => ({}));
+  if (!res.ok && data.field && opts.method !== "GET") markField(String(data.field));
   if (!res.ok) throw new ClientError(res.status, data.error ?? "Something went wrong. Please try again.");
   return data as T;
 }
 
-/** For useSWR. Give the answer type to useSWR: useSWR<ApiData<typeof GET>>(url, fetcher). */
+/**
+ * A form did not pass the check of the server: mark the wrong box red and put the cursor in it.
+ * Boxes that can be marked have data-field="the name in the form". Only the window on top is searched.
+ */
+function markField(path: string) {
+  const windows = document.querySelectorAll<HTMLElement>("[role=dialog][aria-modal=true]");
+  const place = windows.length ? windows[windows.length - 1] : document.querySelector<HTMLElement>("main");
+  const names = path.split(".").filter((p) => !/^\d+$/.test(p));
+  const row = Number(path.split(".").find((p) => /^\d+$/.test(p)) ?? 0); // the 3rd line of a list has number 2
+  const all = place?.querySelectorAll<HTMLElement>(`[data-field="${CSS.escape(names[names.length - 1] ?? "")}"]`);
+  const box = all?.[row] ?? all?.[0];
+  if (!box || box.offsetParent === null) return;
+  box.setAttribute("aria-invalid", "true");
+  const ok = () => box.removeAttribute("aria-invalid");
+  box.addEventListener("input", ok, { once: true });
+  box.addEventListener("change", ok, { once: true });
+  box.focus();
+}
+
 /** The message to show for a failed action (api() throws a ClientError with a clear message). */
 export function errorText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -39,6 +68,7 @@ export function errorStatus(e: unknown): number | undefined {
   return e instanceof ClientError ? e.status : undefined;
 }
 
+/** For useSWR. Give the answer type to useSWR: useSWR<ApiData<typeof GET>>(url, fetcher). */
 export const fetcher = <T>(url: string) => api<T>(url);
 
 /**

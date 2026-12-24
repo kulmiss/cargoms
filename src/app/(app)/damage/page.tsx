@@ -316,6 +316,7 @@ function DecideModal({
             hint="This is only written down. It does not change the daily money check."
           >
             <Input
+              data-field="amount"
               type="number"
               inputMode="decimal"
               min={0}
@@ -326,7 +327,7 @@ function DecideModal({
           </Field>
         )}
         <Field label="Note to the branch (optional)">
-          <Textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
+          <Textarea data-field="note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
         </Field>
       </div>
     </Modal>

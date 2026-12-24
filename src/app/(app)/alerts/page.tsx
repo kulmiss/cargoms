@@ -115,7 +115,7 @@ export default function AlertsPage() {
                 <Link
                   href={a.link}
                   onClick={() => api(`/alerts/${a.id}`, { method: "POST" })}
-                  className="text-sm font-medium text-brand hover:underline"
+                  className="-my-1.5 inline-block py-1.5 pr-4 text-sm font-medium text-brand hover:underline"
                 >
                   Open
                 </Link>

@@ -27,6 +27,8 @@ import type { GET as BranchesGet } from "@/app/api/v1/branches/route";
 import type { GET as RolesGet } from "@/app/api/v1/roles/route";
 import type { GET as UsersGet } from "@/app/api/v1/users/route";
 import type { GET as UsersOneGet } from "@/app/api/v1/users/[id]/route";
+import { many } from "@/lib/plural";
+import { deviceName } from "@/lib/device";
 
 export default function WorkersPage() {
   const { can, date } = useApp();
@@ -238,10 +240,11 @@ function WorkerForm({
     >
       <div className="space-y-3">
         <Field label="Full name">
-          <Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoFocus />
+          <Input data-field="name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoFocus />
         </Field>
         <Field label="Phone number" hint="The worker logs in with this phone.">
           <Input
+            data-field="phone"
             type="tel"
             value={f.phone}
             onChange={(e) => setF({ ...f, phone: e.target.value })}
@@ -250,11 +253,15 @@ function WorkerForm({
         </Field>
         {!worker && (
           <Field label="First password" hint="At least 6 letters or numbers. The worker can change it later.">
-            <Input value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
+            <Input
+              data-field="password"
+              value={f.password}
+              onChange={(e) => setF({ ...f, password: e.target.value })}
+            />
           </Field>
         )}
         <Field label="Role">
-          <Select value={f.roleId} onChange={(e) => setF({ ...f, roleId: e.target.value })}>
+          <Select data-field="roleId" value={f.roleId} onChange={(e) => setF({ ...f, roleId: e.target.value })}>
             <option value="">— Pick a role —</option>
             {roles.map((r) => (
               <option key={r.id} value={r.id}>
@@ -271,7 +278,7 @@ function WorkerForm({
               : "Each worker belongs to one branch only."
           }
         >
-          <Select value={f.branchId} onChange={(e) => setF({ ...f, branchId: e.target.value })}>
+          <Select data-field="branchId" value={f.branchId} onChange={(e) => setF({ ...f, branchId: e.target.value })}>
             <option value="">{role?.allBranches ? "— No branch (all) —" : "— Pick a branch —"}</option>
             {branches.map((b) => (
               <option key={b.id} value={b.id}>
@@ -411,11 +418,11 @@ function WorkerPanel({ id, onClose, onChanged }: { id: string; onClose: () => vo
               ))}
           </div>
           <div>
-            <h3 className="mb-2 text-sm font-semibold">Logged in on {u.sessions.length} device(s)</h3>
+            <h3 className="mb-2 text-sm font-semibold">Logged in on {many(u.sessions.length, "device")}</h3>
             <div className="space-y-1">
               {u.sessions.map((s) => (
                 <div key={s.id} className="rounded-lg border border-slate-200 p-2 text-xs dark:border-slate-800">
-                  <div className="truncate">{s.userAgent || "Unknown device"}</div>
+                  <div className="truncate">{deviceName(s.userAgent)}</div>
                   <div className="text-slate-500">
                     Last used {date(s.lastSeenAt, true)} {s.ip && `· ${s.ip}`}
                   </div>
@@ -481,6 +488,7 @@ function SetPassword({ id, onClose }: { id: string; onClose: () => void }) {
       open
       onClose={onClose}
       title="Set a new password"
+      cancel
       footer={
         <Button
           loading={busy}
@@ -502,7 +510,7 @@ function SetPassword({ id, onClose }: { id: string; onClose: () => void }) {
       }
     >
       <Field label="New password" hint="At least 6 letters or numbers. Tell it to the worker.">
-        <Input value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />
+        <Input data-field="password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />
       </Field>
     </Modal>
   );

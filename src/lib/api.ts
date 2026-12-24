@@ -61,7 +61,8 @@ export function route<T>(opts: Opts, h: (c: Ctx) => Promise<T>): Handler<T> {
       }
       if (e instanceof ZodError) {
         status = 400;
-        return json({ error: zodText(e) }, 400);
+        // "field" = the box with the problem. The screen marks it red.
+        return json({ error: zodText(e), field: e.issues[0]?.path.map(String).join(".") || undefined }, 400);
       }
       // Prisma "record not found" (P2025): the thing does not exist, or someone just removed it.
       if ((e as { code?: string })?.code === "P2025" || (e as Error)?.name === "NotFoundError") {

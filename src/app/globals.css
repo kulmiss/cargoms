@@ -72,6 +72,13 @@ html:has(#staff-look) body {
   @apply bg-slate-100 dark:bg-slate-950;
 }
 
+/* iPhone: a text box with letters smaller than 16px makes the whole page zoom in when you tap it. */
+@media (pointer: coarse) {
+  .input {
+    font-size: 16px !important;
+  }
+}
+
 /* Small helpers used across the app */
 @layer components {
   .card {
@@ -114,6 +121,12 @@ html:has(#staff-look) body {
   .kbd {
     @apply rounded border border-slate-300 bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300;
   }
+}
+
+/* A box with a problem (the server said no). See markField in src/lib/client.ts. */
+.input[aria-invalid="true"] {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgb(220 38 38 / 0.2);
 }
 
 /* Printing: only the print area shows */

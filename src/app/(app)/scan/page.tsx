@@ -160,7 +160,7 @@ export default function ScanPage() {
               value={text}
               onChange={(e) => setText(e.target.value)}
               aria-label="Code"
-              placeholder="Scan, or type the box code, like ADD-48213-1"
+              placeholder="Box code"
               autoComplete="off"
             />
           </div>

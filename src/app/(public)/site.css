@@ -852,6 +852,11 @@
       .lead {
         font-size: 18px;
       }
+      /* The date goes under the step name, so all dates start at the same place. */
+      .tl li {
+        flex-direction: column;
+        gap: 0;
+      }
       .code .btn {
         padding: 0 16px;
       }

@@ -4,6 +4,7 @@ import { isOn } from "@/lib/features";
 import { addAlert } from "@/lib/alerts";
 import { logActivity } from "@/lib/activity";
 import { closeNotPickedUp } from "@/modules/returns/not-picked-up";
+import { many } from "@/lib/plural";
 
 /** Find items waiting too long at the pickup branch. The owner decides: return or keep. */
 export async function markNotPickedUp() {
@@ -51,7 +52,7 @@ export async function markNotPickedUp() {
     await addAlert({
       type: "not_picked_up",
       level: "warn",
-      title: `${marked.length} item(s) not picked up`,
+      title: `${many(marked.length, "item")} not picked up`,
       body: `Waiting more than ${s.notPickedUpDays} days. Please decide: return or keep.`,
       link: "/requests",
       permission: "requests.decide",
@@ -61,7 +62,7 @@ export async function markNotPickedUp() {
       await addAlert({
         type: "not_picked_up",
         level: "warn",
-        title: `${n} item(s) not picked up at your branch`,
+        title: `${many(n, "item")} not picked up at your branch`,
         body: "Please call the receivers. You will be told what to do.",
         link: "/shipments?status=NOT_PICKED_UP",
         branchId: b,

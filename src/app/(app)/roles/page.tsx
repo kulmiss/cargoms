@@ -21,6 +21,7 @@ import {
 } from "@/components/ui";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as RolesGet } from "@/app/api/v1/roles/route";
+import { many } from "@/lib/plural";
 
 type Roles = ApiData<typeof RolesGet>;
 /** A role from the list, or a new role (only the ticked permissions are known). */
@@ -53,8 +54,8 @@ export default function RolesPage() {
               </div>
               <p className="mt-1 line-clamp-2 text-sm text-slate-500">{r.description || "No description."}</p>
               <div className="mt-3 flex gap-3 text-xs text-slate-500">
-                <span>{r.isSuperAdmin ? "Everything" : `${r.permissions.length} permissions`}</span>
-                <span>{r._count.users} workers</span>
+                <span>{r.isSuperAdmin ? "Everything" : many(r.permissions.length, "permission")}</span>
+                <span>{many(r._count.users, "worker")}</span>
                 <span>{r.allBranches ? "All branches" : "Own branch"}</span>
               </div>
             </button>
@@ -194,6 +195,7 @@ function RoleEditor({
       <div className="space-y-3">
         <Field label="Role name">
           <Input
+            data-field="name"
             value={f.name}
             disabled={locked || role.builtIn}
             onChange={(e) => setF({ ...f, name: e.target.value })}
@@ -201,6 +203,7 @@ function RoleEditor({
         </Field>
         <Field label="What is this role for?">
           <Textarea
+            data-field="description"
             value={f.description}
             disabled={locked}
             onChange={(e) => setF({ ...f, description: e.target.value })}

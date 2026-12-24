@@ -141,9 +141,10 @@ function Branches() {
                 {
                   key: "act",
                   label: "",
+                  wide: true,
                   className: "text-right",
                   render: (b: Branch) => (
-                    <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+                    <div className="-ml-3 flex gap-1 md:ml-0 md:justify-end" onClick={(e) => e.stopPropagation()}>
                       <Button
                         size="sm"
                         variant="ghost"
@@ -156,6 +157,7 @@ function Branches() {
                         <Button
                           size="sm"
                           variant="ghost"
+                          className="whitespace-nowrap"
                           icon={<Power className="h-3.5 w-3.5" />}
                           onClick={() => setOff(b)}
                         >
@@ -262,10 +264,21 @@ function BranchForm({
     >
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Branch name" className="sm:col-span-2">
-          <Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoFocus placeholder="Bole" />
+          <Input
+            data-field="name"
+            value={f.name}
+            onChange={(e) => setF({ ...f, name: e.target.value })}
+            autoFocus
+            placeholder="Bole"
+          />
         </Field>
         <Field label="City" className="sm:col-span-2">
-          <Select value={f.cityId} onChange={(e) => setF({ ...f, cityId: e.target.value })} disabled={!!branch.id}>
+          <Select
+            data-field="cityId"
+            value={f.cityId}
+            onChange={(e) => setF({ ...f, cityId: e.target.value })}
+            disabled={!!branch.id}
+          >
             {cities.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name} ({c.code}) — {c.country.name}
@@ -275,6 +288,7 @@ function BranchForm({
         </Field>
         <Field label="Address" className="sm:col-span-2">
           <Input
+            data-field="address"
             value={f.address}
             onChange={(e) => setF({ ...f, address: e.target.value })}
             placeholder="Near the big hotel, Bole road"
@@ -282,16 +296,27 @@ function BranchForm({
         </Field>
         <Field label="Branch phone" className="sm:col-span-2" hint="Shown to customers on the tracking page.">
           <Input
+            data-field="phone"
             value={f.phone}
             onChange={(e) => setF({ ...f, phone: e.target.value })}
             placeholder="+251 11 123 4567"
           />
         </Field>
         <Field label="Map: latitude" hint="For the map. You can leave it empty.">
-          <Input value={f.lat} onChange={(e) => setF({ ...f, lat: e.target.value })} placeholder="9.0108" />
+          <Input
+            data-field="lat"
+            value={f.lat}
+            onChange={(e) => setF({ ...f, lat: e.target.value })}
+            placeholder="9.0108"
+          />
         </Field>
         <Field label="Map: longitude">
-          <Input value={f.lng} onChange={(e) => setF({ ...f, lng: e.target.value })} placeholder="38.7613" />
+          <Input
+            data-field="lng"
+            value={f.lng}
+            onChange={(e) => setF({ ...f, lng: e.target.value })}
+            placeholder="38.7613"
+          />
         </Field>
       </div>
     </Modal>
@@ -335,7 +360,12 @@ function TurnOff({ branch, onClose, onDone }: { branch: Branch; onClose: () => v
         way still arrive.
       </Alert>
       <Field label="Reason (optional)" className="mt-3">
-        <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Building repair" />
+        <Textarea
+          data-field="reason"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          placeholder="Building repair"
+        />
       </Field>
     </Modal>
   );
@@ -392,6 +422,7 @@ function Cities() {
         open={open}
         onClose={() => setOpen(false)}
         title="Add city"
+        cancel
         footer={
           <Button loading={busy} onClick={save}>
             Save
@@ -401,6 +432,7 @@ function Cities() {
         <div className="space-y-3">
           <Field label="City name">
             <Input
+              data-field="name"
               value={f.name}
               onChange={(e) => setF({ ...f, name: e.target.value })}
               placeholder="Addis Ababa"
@@ -412,6 +444,7 @@ function Cities() {
             hint="Used at the start of each tracking code, like ADD-48213. Cannot be changed later."
           >
             <Input
+              data-field="code"
               value={f.code}
               maxLength={3}
               onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase() })}
@@ -419,7 +452,11 @@ function Cities() {
             />
           </Field>
           <Field label="Country">
-            <Select value={f.countryId} onChange={(e) => setF({ ...f, countryId: e.target.value })}>
+            <Select
+              data-field="countryId"
+              value={f.countryId}
+              onChange={(e) => setF({ ...f, countryId: e.target.value })}
+            >
               {c?.countries?.map((x) => (
                 <option key={x.id} value={x.id}>
                   {x.name}
@@ -511,6 +548,7 @@ function Countries() {
         open={open}
         onClose={() => setOpen(false)}
         title="Add country"
+        cancel
         footer={
           <Button loading={busy} onClick={save} disabled={!f}>
             Save
@@ -533,20 +571,33 @@ function Countries() {
           {f && (
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Phone code">
-                <Input value={f.phoneCode} onChange={(e) => setF({ ...f, phoneCode: e.target.value })} />
+                <Input
+                  data-field="phoneCode"
+                  value={f.phoneCode}
+                  onChange={(e) => setF({ ...f, phoneCode: e.target.value })}
+                />
               </Field>
               <Field label="Numbers after the code">
                 <Input
+                  data-field="phoneLength"
                   type="number"
                   value={f.phoneLength}
                   onChange={(e) => setF({ ...f, phoneLength: e.target.value })}
                 />
               </Field>
               <Field label="Money types" hint="Split with commas, like USD, SOS.">
-                <Input value={f.currencies} onChange={(e) => setF({ ...f, currencies: e.target.value })} />
+                <Input
+                  data-field="currencies"
+                  value={f.currencies}
+                  onChange={(e) => setF({ ...f, currencies: e.target.value })}
+                />
               </Field>
               <Field label="Time zone">
-                <Input value={f.timeZone} onChange={(e) => setF({ ...f, timeZone: e.target.value })} />
+                <Input
+                  data-field="timeZone"
+                  value={f.timeZone}
+                  onChange={(e) => setF({ ...f, timeZone: e.target.value })}
+                />
               </Field>
             </div>
           )}

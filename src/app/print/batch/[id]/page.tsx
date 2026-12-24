@@ -34,7 +34,7 @@ export default async function ManifestPage({ params }: { params: Promise<{ id: s
   const totalBoxes = items.reduce((t, s) => t + s.boxes.length, 0);
   const totalKg = items.reduce((t, s) => t + s.boxes.reduce((x, b) => x + (b.weightKg ? toNum(b.weightKg) : 0), 0), 0);
   return (
-    <div className="min-h-screen bg-white p-6 text-black">
+    <div className="min-h-screen bg-white p-3 text-black sm:p-6">
       <style>
         {
           "@page { size: A4; margin: 12mm; } @media print { body * { visibility: visible !important; } .print-area { position: static !important; } }"
@@ -65,13 +65,14 @@ export default async function ManifestPage({ params }: { params: Promise<{ id: s
             <div>{formatDate(new Date(), { timeZone: tz, calendar: st.calendar, time: true })}</div>
           </div>
         </div>
-        <table className="mt-3 w-full border-collapse">
+        {/* On a phone the list is small, so all columns fit. On paper it has the normal size. */}
+        <table className="mt-3 w-full border-collapse max-sm:text-[10px] max-sm:leading-tight print:text-sm [&_td]:px-1 [&_th]:px-1">
           <thead>
             <tr className="border-b border-black text-left">
               <th className="py-1">#</th>
               <th>Code</th>
               <th>Box</th>
-              <th>Box code</th>
+              <th className="max-sm:hidden print:table-cell">Box code</th>
               <th>What is inside</th>
               <th>kg</th>
               <th>Pickup branch</th>
@@ -87,7 +88,7 @@ export default async function ManifestPage({ params }: { params: Promise<{ id: s
                   <td>
                     {b.number}/{s.boxes.length}
                   </td>
-                  <td className="whitespace-nowrap font-mono">
+                  <td className="whitespace-nowrap font-mono max-sm:hidden print:table-cell">
                     {s.code}-{b.number}
                   </td>
                   <td className="[overflow-wrap:anywhere]">{b.description}</td>

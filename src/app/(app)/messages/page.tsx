@@ -17,8 +17,10 @@ import {
   Stat,
   useToast,
   type BadgeColor,
+  SideScroll,
 } from "@/components/ui";
 import { DataTable, useTableState } from "@/components/data-table";
+import { messageNote } from "@/lib/message-note";
 import { ShipmentPanel } from "@/modules/shipments/detail";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as MessagesGet } from "@/app/api/v1/messages/route";
@@ -43,7 +45,7 @@ const STATUS: Record<string, { label: string; color: BadgeColor }> = {
 };
 
 export default function MessagesPage() {
-  const { can, date } = useApp();
+  const { can, date, dayText } = useApp();
   const [status, setStatus] = useState("");
   const [kind, setKind] = useState("");
   const [page, setPage] = useState(1);
@@ -120,7 +122,7 @@ export default function MessagesPage() {
         </div>
       )}
       {!!stats?.months.length && (
-        <div className="card mb-4 overflow-x-auto">
+        <SideScroll className="card mb-4">
           <table className="w-full">
             <thead className="border-b border-slate-200 dark:border-slate-800">
               <tr>
@@ -135,7 +137,7 @@ export default function MessagesPage() {
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {stats.months.map((m) => (
                 <tr key={m.month}>
-                  <td className="td font-medium">{m.month}</td>
+                  <td className="td whitespace-nowrap font-medium">{dayText(m.month)}</td>
                   <td className="td">{m.whatsapp}</td>
                   <td className="td">{m.sms}</td>
                   <td className="td">{m.failed}</td>
@@ -145,7 +147,7 @@ export default function MessagesPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </SideScroll>
       )}
       <DataTable
         id="messages"
@@ -213,7 +215,10 @@ export default function MessagesPage() {
             label: "Code",
             render: ({ shipment: s }) =>
               s ? (
-                <button className="font-mono text-brand hover:underline" onClick={() => setOpenId(s.id)}>
+                <button
+                  className="-my-1.5 whitespace-nowrap py-1.5 font-mono text-brand hover:underline"
+                  onClick={() => setOpenId(s.id)}
+                >
                   {s.code}
                 </button>
               ) : (
@@ -231,14 +236,19 @@ export default function MessagesPage() {
             label: "Status",
             mobile: "sub",
             render: (m) => (
-              <span title={m.error ?? ""}>
+              <span title={messageNote(m.error)}>
                 <Badge color={STATUS[m.status]?.color ?? "gray"} dot>
                   {STATUS[m.status]?.label ?? m.status}
                 </Badge>
               </span>
             ),
           },
-          { key: "err", label: "Note", render: (m) => <span className="text-xs text-slate-500">{m.error ?? ""}</span> },
+          {
+            key: "err",
+            label: "Note",
+            wide: true,
+            render: (m) => <span className="text-xs text-slate-500">{messageNote(m.error)}</span>,
+          },
           {
             key: "act",
             label: "",
@@ -267,6 +277,7 @@ function TestModal({ onClose }: { onClose: () => void }) {
       open
       onClose={onClose}
       title="Send a test message"
+      cancel="Close"
       footer={
         <Button
           loading={busy}
@@ -287,13 +298,13 @@ function TestModal({ onClose }: { onClose: () => void }) {
       }
     >
       <Field label="Phone with country code">
-        <Input value={to} onChange={(e) => setTo(e.target.value)} placeholder="+251911223344" />
+        <Input data-field="to" value={to} onChange={(e) => setTo(e.target.value)} placeholder="+251911223344" />
       </Field>
       {res && (
         <Alert className="mt-3" kind={res.ok ? "ok" : "danger"}>
           {res.ok
-            ? `Sent by ${res.channel === "WHATSAPP" ? "WhatsApp" : "SMS"}.${res.error ? ` (${res.error})` : ""}`
-            : res.error}
+            ? `Sent by ${res.channel === "WHATSAPP" ? "WhatsApp" : "SMS"}.${res.error ? ` (${messageNote(res.error)})` : ""}`
+            : messageNote(res.error)}
         </Alert>
       )}
     </Modal>

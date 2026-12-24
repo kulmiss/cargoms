@@ -327,7 +327,7 @@ function AddMoneyOut({
         </div>
         {user.allBranches && (
           <Field label="Branch">
-            <Select value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+            <Select data-field="branchId" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
               <option value="">Pick a branch</option>
               {branches
                 .filter((b) => b.active)
@@ -341,6 +341,7 @@ function AddMoneyOut({
         )}
         <Field label={kind === "BANK" ? "Which bank? (you can leave it empty)" : "What was it for?"}>
           <Input
+            data-field="what"
             value={what}
             maxLength={200}
             onChange={(e) => setWhat(e.target.value)}
@@ -349,10 +350,10 @@ function AddMoneyOut({
         </Field>
         <div className="grid grid-cols-[1fr_110px] gap-2">
           <Field label="Amount" error={Number.isNaN(typed) ? BAD_NUMBER : null}>
-            <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <Input data-field="amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
           </Field>
           <Field label="Money type">
-            <Select value={cur} onChange={(e) => setCurrency(e.target.value)}>
+            <Select data-field="currency" value={cur} onChange={(e) => setCurrency(e.target.value)}>
               {currencies.map((c) => (
                 <option key={c}>{c}</option>
               ))}
@@ -363,7 +364,7 @@ function AddMoneyOut({
           <Skeleton rows={1} />
         ) : (
           <Field label="Where does the money come from?">
-            <Select value={type?.id ?? ""} onChange={(e) => setTypeId(e.target.value)}>
+            <Select data-field="paymentTypeId" value={type?.id ?? ""} onChange={(e) => setTypeId(e.target.value)}>
               {types.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name}
@@ -373,7 +374,7 @@ function AddMoneyOut({
           </Field>
         )}
         <Field label="Note (you can leave it empty)">
-          <Input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+          <Input data-field="note" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
         </Field>
         <PhotoPick
           label="Photo of the paper (you can leave it empty)"
@@ -423,7 +424,7 @@ function RemoveLine({ row, onClose, onDone }: { row: Row; onClose: () => void; o
         is not counted any more.
       </p>
       <Field label="Why is it wrong?">
-        <Input value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} />
+        <Input data-field="reason" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} />
       </Field>
     </Modal>
   );

@@ -2,16 +2,29 @@
 import { useState } from "react";
 import useSWR from "swr";
 import { Download, FileSpreadsheet, Lightbulb } from "lucide-react";
-import { fetcher } from "@/lib/client";
+import { errorStatus, errorText, fetcher } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { BarChart } from "@/components/charts";
-import { Alert, Button, Empty, Field, Input, PageHeader, Select, Skeleton, Tabs, clsx } from "@/components/ui";
+import {
+  Alert,
+  Button,
+  Empty,
+  Field,
+  Input,
+  PageHeader,
+  Select,
+  Skeleton,
+  SideScroll,
+  Tabs,
+  clsx,
+} from "@/components/ui";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as BranchesGet } from "@/app/api/v1/branches/route";
 import type { GET as ReportsGet } from "@/app/api/v1/reports/route";
 import type { GET as ReportsOneGet } from "@/app/api/v1/reports/[type]/route";
 import type { GET as ReportsSmartGet } from "@/app/api/v1/reports/smart/route";
 import type { ReportValue } from "@/modules/reports/service";
+import { many } from "@/lib/plural";
 
 const RANGES = [
   { key: "7", label: "Last 7 days" },
@@ -105,9 +118,10 @@ export default function ReportsPage() {
 }
 
 function Table({ type, qs, canExport }: { type: string; qs: string; canExport: boolean }) {
-  const { data, isLoading } = useSWR<ApiData<typeof ReportsOneGet>>(`/reports/${type}?${qs}`, fetcher, {
+  const { data, error } = useSWR<ApiData<typeof ReportsOneGet>>(`/reports/${type}?${qs}`, fetcher, {
     keepPreviousData: true,
   });
+  const { dayText } = useApp();
   const url = (f: string) => `/api/v1/reports/${type}?${qs}&format=${f}`;
   const fmt = (v: ReportValue, t?: string) =>
     v == null || v === ""
@@ -116,21 +130,22 @@ function Table({ type, qs, canExport }: { type: string; qs: string; canExport: b
         ? Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
         : t === "number"
           ? Number(v).toLocaleString("en-US")
-          : String(v);
-  if (!data && isLoading)
-    return (
+          : dayText(String(v)); // "2026-12-24" -> "24 Dec 2026". The Excel file keeps 2026-12-24, so it can be sorted.
+  if (!data)
+    return errorStatus(error) === 403 ? (
+      <Alert kind="danger">{errorText(error)}</Alert>
+    ) : (
       <div className="card">
         <Skeleton rows={8} />
       </div>
     );
-  if (!data) return null;
   return (
     <div className="card overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 p-3 dark:border-slate-800">
         <div className="text-sm text-slate-500">
           {data.note}{" "}
           <span className="whitespace-nowrap">
-            ({data.from} to {data.to})
+            ({dayText(data.from)} to {dayText(data.to)})
           </span>
         </div>
         {canExport && (
@@ -156,7 +171,7 @@ function Table({ type, qs, canExport }: { type: string; qs: string; canExport: b
       {!data.rows.length ? (
         <Empty title="No data" text="There is nothing for these dates. Try other dates." />
       ) : (
-        <div className="max-h-[65vh] overflow-auto">
+        <SideScroll className="max-h-[65vh]">
           <table className="w-full">
             <thead className="sticky top-0 bg-slate-50 dark:bg-slate-900">
               <tr>
@@ -186,7 +201,7 @@ function Table({ type, qs, canExport }: { type: string; qs: string; canExport: b
               ))}
             </tbody>
           </table>
-        </div>
+        </SideScroll>
       )}
     </div>
   );
@@ -224,7 +239,7 @@ function Smart({ qs }: { qs: string }) {
             <div key={r.route} className="text-sm">
               <div className="flex justify-between">
                 <span>{r.route}</span>
-                <span className="tabular-nums text-slate-500">{r.count} items</span>
+                <span className="tabular-nums text-slate-500">{many(r.count, "item")}</span>
               </div>
               <div className="mt-1 h-2 rounded-full bg-slate-100 dark:bg-slate-800">
                 <div className="h-2 rounded-full bg-brand" style={{ width: `${(r.count / maxRoute) * 100}%` }} />
@@ -248,9 +263,9 @@ function Smart({ qs }: { qs: string }) {
                     i === 0 && "font-semibold text-amber-700 dark:text-amber-500",
                   )}
                 >
-                  {s.hours < 48 ? `${Math.round(s.hours)} hours` : `${Math.round(s.hours / 24)} days`}
+                  {s.hours < 48 ? many(Math.round(s.hours), "hour") : many(Math.round(s.hours / 24), "day")}
                 </td>
-                <td className="py-1.5 text-right text-xs text-slate-500">{s.count} items</td>
+                <td className="py-1.5 text-right text-xs text-slate-500">{many(s.count, "item")}</td>
               </tr>
             ))}
           </tbody>
@@ -259,11 +274,11 @@ function Smart({ qs }: { qs: string }) {
       </div>
       <div className="card p-4">
         <h3 className="mb-3 font-semibold">Items by day of the week</h3>
-        <BarChart labels={data.days.labels} values={data.days.values} format={(v) => `${v} items`} />
+        <BarChart labels={data.days.labels} values={data.days.values} format={(v) => many(v, "item")} />
       </div>
       <div className="card p-4">
         <h3 className="mb-3 font-semibold">Items by hour of the day</h3>
-        <BarChart labels={data.hours.labels} values={data.hours.values} format={(v) => `${v} items`} />
+        <BarChart labels={data.hours.labels} values={data.hours.values} format={(v) => many(v, "item")} />
       </div>
     </div>
   );

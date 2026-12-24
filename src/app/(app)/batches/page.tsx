@@ -30,6 +30,7 @@ import type { GET as WaitingGet } from "@/app/api/v1/batches/waiting/route";
 import type { GET as BranchesGet } from "@/app/api/v1/branches/route";
 import type { GET as CitiesGet } from "@/app/api/v1/cities/route";
 import type { POST as BatchesPost } from "@/app/api/v1/batches/route";
+import { many } from "@/lib/plural";
 
 export default function BatchesPage() {
   const { can, date, user } = useApp();
@@ -68,7 +69,7 @@ export default function BatchesPage() {
                 className="flex min-w-0 items-center gap-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="truncate font-semibold">
+                  <div className="font-semibold [overflow-wrap:anywhere]">
                     {user.allBranches ? `${x.branchName} → ${x.cityName}` : `To ${x.cityName}`}
                   </div>
                   <div className="text-xs text-slate-500">
@@ -193,6 +194,7 @@ function NewBatch({
       open
       onClose={onClose}
       title="New flight batch"
+      cancel
       footer={
         <Button
           loading={busy}
@@ -209,7 +211,7 @@ function NewBatch({
                   allWaiting: allWaiting && count > 0,
                 },
               });
-              toast.ok(`Batch ${r.batch.code} made${r.added ? ` with ${r.added} item(s)` : ""}.`);
+              toast.ok(`Batch ${r.batch.code} made${r.added ? ` with ${many(r.added, "item")}` : ""}.`);
               onMade(r.batch.id);
             } catch (e) {
               toast.error(errorText(e));
@@ -225,7 +227,7 @@ function NewBatch({
       <div className="space-y-3">
         {user.allBranches && (
           <Field label="Sending branch">
-            <Select value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+            <Select data-field="branchId" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
               <option value="">— Pick —</option>
               {br?.branches?.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -236,7 +238,7 @@ function NewBatch({
           </Field>
         )}
         <Field label="To city" hint="One batch goes to one city only.">
-          <Select value={toCityId} onChange={(e) => setTo(e.target.value)}>
+          <Select data-field="toCityId" value={toCityId} onChange={(e) => setTo(e.target.value)}>
             <option value="">— Pick city —</option>
             {c?.cities
               ?.filter((x) => x.id !== myCity)
@@ -255,13 +257,23 @@ function NewBatch({
           />
         )}
         <Field label="Flight number" hint="You can add it later. Needed before going to the airport.">
-          <Input value={flightNumber} onChange={(e) => setFlight(e.target.value.toUpperCase())} placeholder="ET 108" />
+          <Input
+            data-field="flightNumber"
+            value={flightNumber}
+            onChange={(e) => setFlight(e.target.value.toUpperCase())}
+            placeholder="ET 108"
+          />
         </Field>
         <Field
           label="Air waybill number (airline paper number)"
           hint="You can add it later. The driver can also type it at the airport."
         >
-          <Input value={awbNumber} onChange={(e) => setAwb(e.target.value)} placeholder="071-12345675" />
+          <Input
+            data-field="awbNumber"
+            value={awbNumber}
+            onChange={(e) => setAwb(e.target.value)}
+            placeholder="071-12345675"
+          />
         </Field>
         {on("drivers") && myCity && (
           <Field
@@ -272,7 +284,7 @@ function NewBatch({
                 : "You can pick the driver later."
             }
           >
-            <Select value={driverOutId} onChange={(e) => setDriver(e.target.value)}>
+            <Select data-field="driverOutId" value={driverOutId} onChange={(e) => setDriver(e.target.value)}>
               <option value="">— Later —</option>
               {dr?.drivers?.map((d) => (
                 <option key={d.id} value={d.id}>

@@ -1,6 +1,6 @@
 // The day in one message, on the owner's phone (Telegram, free). Off at first: Settings > Rules.
 import { db } from "@/lib/db";
-import { dayKey, startOfLocalDay } from "@/lib/dates";
+import { dayKey, formatDayKey, startOfLocalDay } from "@/lib/dates";
 import { isOn } from "@/lib/features";
 import { formatMoney, round2, toNum } from "@/lib/money";
 import { getSettings } from "@/lib/settings";
@@ -39,7 +39,7 @@ export async function summaryText(now = new Date()) {
       .map((r) => formatMoney(r.n, r.c))
       .join(", ") || "0";
   return [
-    `📊 ${s.branding.name}: today, ${day}`,
+    `📊 ${s.branding.name}: today, ${formatDayKey(day, s.calendar)}`,
     `New items: ${saved}`,
     `Ready to pick up today: ${ready}`,
     `Picked up today: ${picked}`,

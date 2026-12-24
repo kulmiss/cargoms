@@ -26,6 +26,7 @@ import { BarChart } from "@/components/charts";
 import { PageHeader, Skeleton, clsx } from "@/components/ui";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as DashboardGet } from "@/app/api/v1/dashboard/route";
+import { many } from "@/lib/plural";
 
 const BranchMap = dynamic(() => import("@/components/branch-map"), {
   ssr: false,
@@ -69,7 +70,7 @@ export default function HomeView() {
           <Link
             key={l.href}
             href={l.href}
-            className="card group flex items-center gap-3 p-3 transition hover:border-brand hover:shadow-sm"
+            className="card group flex items-center gap-2.5 p-2.5 transition sm:gap-3 sm:p-3 hover:border-brand hover:shadow-sm"
           >
             <span
               className={clsx(
@@ -80,8 +81,8 @@ export default function HomeView() {
               <l.icon className="h-5 w-5" />
             </span>
             <span className="min-w-0">
-              <span className="block truncate font-semibold">{l.label}</span>
-              {l.key && on("shortcuts") && <span className="text-[11px] text-slate-500">{l.key}</span>}
+              <span className="block text-sm font-semibold leading-tight sm:text-base">{l.label}</span>
+              {l.key && on("shortcuts") && <span className="hidden text-[11px] text-slate-500 lg:inline">{l.key}</span>}
             </span>
           </Link>
         ))}
@@ -146,7 +147,7 @@ export default function HomeView() {
                         <div className="mt-0.5 text-2xl font-bold tracking-tight">
                           {formatMoney(m.amount, m.currency)}
                         </div>
-                        <div className="text-xs text-slate-500">{m.count} payment(s)</div>
+                        <div className="text-xs text-slate-500">{many(m.count, "payment")}</div>
                       </div>
                     ))}
                   </div>
@@ -195,7 +196,7 @@ export default function HomeView() {
             {on("dashboard") && (
               <div className="grid gap-4 lg:grid-cols-2">
                 <ChartCard title="Items per day (last 14 days)">
-                  <BarChart labels={data.chart.days} values={data.chart.items} format={(v) => `${v} items`} />
+                  <BarChart labels={data.chart.days} values={data.chart.items} format={(v) => many(v, "item")} />
                 </ChartCard>
                 {data.chart.money.map((m, i: number) => (
                   <ChartCard

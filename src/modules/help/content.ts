@@ -458,7 +458,14 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: "Cancel a shipment",
     sub: "Stop a shipment that should not travel.",
     blocks: [
-      { steps: ["Open the shipment.", 'Press "Cancel" (red).', "Write why you cancel.", 'Press "Yes, cancel".'] },
+      {
+        steps: [
+          "Open the shipment.",
+          'Press "Cancel shipment" (red). On a phone, press "More" first.',
+          "Write why you cancel.",
+          'Press "Yes, cancel".',
+        ],
+      },
       { p: 'You can cancel only while it is "Saved" or "In batch".' },
       {
         warn: "If the sender already paid, do not give the money back yet. Wait for a yes or no on the refund (giving money back).",
@@ -776,7 +783,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       {
         steps: [
           "Open the shipment (or the item on the Pick up page).",
-          'Press "Report damage".',
+          'Press "Report damage". On a phone, press "More" first.',
           "Tick the damaged box or boxes.",
           'Write what is damaged, like "box is wet" or "glass is broken".',
           'Take 1 to 4 photos. Press "Send report".',

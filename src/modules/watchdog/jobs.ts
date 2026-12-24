@@ -10,6 +10,7 @@ import { logActivity } from "@/lib/activity";
 import { takeStats } from "@/lib/health";
 import { round2, toNum } from "@/lib/money";
 import { sendTelegram, telegramReady } from "@/modules/outside-alerts/telegram";
+import { many } from "@/lib/plural";
 
 const ACTIVE = ["SAVED", "IN_BATCH", "AT_AIRPORT", "FLYING", "ARRIVED"] as const;
 const DEFAULT_HOURS = 72; // used when a route has too little history
@@ -71,7 +72,7 @@ export async function lateCheck() {
     permission: "watchdog.view",
     key: `late:all:${day}:${late[0].code}`,
     title: `${late.length} item${late.length > 1 ? "s are" : " is"} late`,
-    body: `${late.length} item(s) are slower than normal on their route.`,
+    body: `${many(late.length, "item")} ${late.length === 1 ? "is" : "are"} slower than normal on their route.`,
     link: "/shipments?status=LATE",
   });
   return `${late.length} late`;

@@ -1,7 +1,7 @@
 "use client";
 import { createContext, useContext, type ReactNode } from "react";
 import type { CurrentUser } from "@/lib/auth";
-import { formatDate, type Calendar } from "@/lib/dates";
+import { formatDate, formatDayKey, type Calendar } from "@/lib/dates";
 
 export type AppData = {
   user: CurrentUser;
@@ -25,5 +25,7 @@ export function useApp() {
   const on = (f: string) => !!v.features[f];
   const date = (d: Date | string | null | undefined, time = false, timeZone?: string) =>
     formatDate(d, { calendar: v.calendar, timeZone: timeZone ?? v.user.timeZone, time });
-  return { ...v, can, on, date };
+  /** "2026-12-24" -> "24 Dec 2026" (or the Ethiopian date). "2026-12" -> "Dec 2026". */
+  const dayText = (key: string) => formatDayKey(key, v.calendar);
+  return { ...v, can, on, date, dayText };
 }

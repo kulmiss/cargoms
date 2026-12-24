@@ -43,6 +43,7 @@ export function PickDriver({
       open
       onClose={onClose}
       title={side === "OUT" ? "Driver to the airport" : "Driver from the airport"}
+      cancel
       footer={
         <Button loading={busy} onClick={save}>
           Save
@@ -67,7 +68,7 @@ export function PickDriver({
         </Select>
       </Field>
       {data && !data.drivers.length && (
-        <p className="mt-2 text-sm text-amber-600">
+        <p className="mt-2 text-sm text-amber-700 dark:text-amber-400">
           There is no driver in this city yet. Add a worker with the role "Driver" on the Workers page.
         </p>
       )}

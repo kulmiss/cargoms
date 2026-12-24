@@ -11,6 +11,7 @@ import {
   ArrowRight,
   AlertTriangle,
   Image as ImageIcon,
+  Ellipsis,
 } from "lucide-react";
 import { api, fetcher, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
@@ -35,6 +36,7 @@ import {
 import { LoyaltyBadge } from "@/components/loyalty-badge";
 import { PhotoPick } from "./new-form";
 import { ReportDamage, DamageOnShipment, DAMAGE_CLOSED } from "@/modules/damage/ui";
+import { messageNote } from "@/lib/message-note";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as BranchesGet } from "@/app/api/v1/branches/route";
 import type { GET as RoutePricesGet } from "@/app/api/v1/prices/route-prices/route";
@@ -101,6 +103,7 @@ export function ShipmentPanel({
   const [photo, setPhoto] = useState<string | null>(null);
   const [ask, setAsk] = useState(false);
   const [damage, setDamage] = useState(false);
+  const [more, setMore] = useState(false);
   const s = data?.shipment;
   const reload = () => {
     mutate();
@@ -164,11 +167,6 @@ export function ShipmentPanel({
                 </Button>
               </a>
             )}
-            {editable && can("shipments.edit") && (
-              <Button variant="secondary" size="sm" icon={<Pencil className="h-4 w-4" />} onClick={() => setEdit(true)}>
-                Change
-              </Button>
-            )}
             {due > 0 &&
               can("payments.take") &&
               payHere &&
@@ -178,36 +176,64 @@ export function ShipmentPanel({
                   Take payment
                 </Button>
               )}
-            {editable && !s.returnOfId && can("shipments.cancel") && (
-              <Button variant="danger" size="sm" icon={<XCircle className="h-4 w-4" />} onClick={() => setCancel(true)}>
-                Cancel
-              </Button>
-            )}
-            {can("shipments.create") && !s.returnOfId && (user.allBranches || user.branchId === s.originBranchId) && (
-              <Link href={`/shipments/new?copy=${s.id}`}>
-                <Button variant="secondary" size="sm" icon={<Copy className="h-4 w-4" />}>
-                  Copy to a new shipment
-                </Button>
-              </Link>
-            )}
-            {on("requests") &&
-              can("requests.ask") &&
-              !s.returnOfId &&
-              !["CANCELLED", "RETURNED", "PICKED_UP"].includes(s.status) && (
-                <Button variant="secondary" size="sm" onClick={() => setAsk(true)}>
-                  Ask for refund or return
+            {/* Phone: the other buttons took a quarter of the screen. They wait behind "More". */}
+            <Button
+              variant="secondary"
+              size="sm"
+              className="sm:hidden"
+              icon={<Ellipsis className="h-4 w-4" />}
+              aria-expanded={more}
+              onClick={() => setMore(!more)}
+            >
+              {more ? "Less" : "More"}
+            </Button>
+            <div className={clsx("contents", !more && "max-sm:hidden")}>
+              {editable && can("shipments.edit") && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={<Pencil className="h-4 w-4" />}
+                  onClick={() => setEdit(true)}
+                >
+                  Change
                 </Button>
               )}
-            {on("damage") && can("damage.report") && !DAMAGE_CLOSED.includes(s.status) && (
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={<AlertTriangle className="h-4 w-4" />}
-                onClick={() => setDamage(true)}
-              >
-                Report damage
-              </Button>
-            )}
+              {editable && !s.returnOfId && can("shipments.cancel") && (
+                <Button
+                  variant="danger"
+                  size="sm"
+                  icon={<XCircle className="h-4 w-4" />}
+                  onClick={() => setCancel(true)}
+                >
+                  Cancel shipment
+                </Button>
+              )}
+              {can("shipments.create") && !s.returnOfId && (user.allBranches || user.branchId === s.originBranchId) && (
+                <Link href={`/shipments/new?copy=${s.id}`}>
+                  <Button variant="secondary" size="sm" icon={<Copy className="h-4 w-4" />}>
+                    Copy to a new shipment
+                  </Button>
+                </Link>
+              )}
+              {on("requests") &&
+                can("requests.ask") &&
+                !s.returnOfId &&
+                !["CANCELLED", "RETURNED", "PICKED_UP"].includes(s.status) && (
+                  <Button variant="secondary" size="sm" onClick={() => setAsk(true)}>
+                    Ask for refund or return
+                  </Button>
+                )}
+              {on("damage") && can("damage.report") && !DAMAGE_CLOSED.includes(s.status) && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={<AlertTriangle className="h-4 w-4" />}
+                  onClick={() => setDamage(true)}
+                >
+                  Report damage
+                </Button>
+              )}
+            </div>
           </>
         )
       }
@@ -254,13 +280,13 @@ export function ShipmentPanel({
           <div className="flex items-center gap-3 rounded-lg bg-slate-50 p-3 dark:bg-slate-800/50">
             <div className="min-w-0 flex-1">
               <div className="text-xs text-slate-500">From</div>
-              <div className="truncate font-medium">{s.originBranch.name}</div>
+              <div className="break-words font-medium">{s.originBranch.name}</div>
               <div className="text-xs text-slate-500">{s.originBranch.city.name}</div>
             </div>
             <ArrowRight className="h-5 w-5 shrink-0 text-slate-400" />
             <div className="min-w-0 flex-1 text-right">
               <div className="text-xs text-slate-500">Pickup at</div>
-              <div className="truncate font-medium">{s.destBranch.name}</div>
+              <div className="break-words font-medium">{s.destBranch.name}</div>
               <div className="text-xs text-slate-500">{s.destBranch.city.name}</div>
             </div>
           </div>
@@ -318,7 +344,7 @@ export function ShipmentPanel({
                     >
                       {s.code}-{b.number}
                     </div>
-                    <div className="truncate">{b.description}</div>
+                    <div className="break-words">{b.description}</div>
                     <div className="text-xs text-slate-500">
                       {b.weightKg ? `${b.weightKg} kg · ` : ""}Value {b.declaredValue} ·{" "}
                       {[
@@ -451,7 +477,7 @@ export function ShipmentPanel({
                   {s.messages.map((m) => (
                     <div
                       key={m.id}
-                      className="flex items-center gap-2 rounded-lg border border-slate-200 p-2 text-xs dark:border-slate-700"
+                      className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-slate-200 p-2 text-xs dark:border-slate-700"
                     >
                       <span className="font-medium">{MSG_LABEL[m.kind] ?? m.kind}</span>
                       <Badge color={m.status === "SENT" ? "green" : m.status === "FAILED" ? "red" : "gray"}>
@@ -463,9 +489,6 @@ export function ShipmentPanel({
                               ? "Not sent"
                               : "Waiting"}
                       </Badge>
-                      <span className="truncate text-slate-500" title={m.error ?? ""}>
-                        {m.error}
-                      </span>
                       {can("messages.resend") && (
                         <Button
                           size="sm"
@@ -477,6 +500,7 @@ export function ShipmentPanel({
                           Resend
                         </Button>
                       )}
+                      {m.error && <p className="basis-full text-slate-500">{messageNote(m.error)}</p>}
                     </div>
                   ))}
                 </div>
@@ -689,13 +713,21 @@ function EditShipment({ s, onClose, onSaved }: { s: Shipment; onClose: () => voi
       </Alert>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Receiver phone">
-          <Input value={receiver.phone} onChange={(e) => setReceiver({ ...receiver, phone: e.target.value })} />
+          <Input
+            data-field="phone"
+            value={receiver.phone}
+            onChange={(e) => setReceiver({ ...receiver, phone: e.target.value })}
+          />
         </Field>
         <Field label="Receiver name">
-          <Input value={receiver.name} onChange={(e) => setReceiver({ ...receiver, name: e.target.value })} />
+          <Input
+            data-field="name"
+            value={receiver.name}
+            onChange={(e) => setReceiver({ ...receiver, name: e.target.value })}
+          />
         </Field>
         <Field label="Pickup branch (same city)" className="sm:col-span-2">
-          <Select value={destBranchId} onChange={(e) => setDest(e.target.value)}>
+          <Select data-field="destBranchId" value={destBranchId} onChange={(e) => setDest(e.target.value)}>
             {same.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.name}
@@ -713,11 +745,13 @@ function EditShipment({ s, onClose, onSaved }: { s: Shipment; onClose: () => voi
             </div>
             <div className="grid gap-2 sm:grid-cols-[1fr_120px]">
               <Input
+                data-field="description"
                 aria-label={`Box ${b.number}: what is inside`}
                 value={b.description}
                 onChange={(e) => setBox(b.id, { description: e.target.value })}
               />
               <Input
+                data-field="declaredValue"
                 aria-label={`Box ${b.number}: value`}
                 value={b.declaredValue}
                 onChange={(e) => setBox(b.id, { declaredValue: e.target.value })}
@@ -726,6 +760,7 @@ function EditShipment({ s, onClose, onSaved }: { s: Shipment; onClose: () => voi
               {canPrice && (
                 <>
                   <Select
+                    data-field="categoryId"
                     aria-label={`Box ${b.number}: category`}
                     value={b.categoryId}
                     onChange={(e) => setBox(b.id, { categoryId: e.target.value })}
@@ -741,6 +776,7 @@ function EditShipment({ s, onClose, onSaved }: { s: Shipment; onClose: () => voi
                     ))}
                   </Select>
                   <Input
+                    data-field="weightKg"
                     aria-label={`Box ${b.number}: weight in kg`}
                     inputMode="decimal"
                     value={b.weightKg}
@@ -799,7 +835,7 @@ function EditShipment({ s, onClose, onSaved }: { s: Shipment; onClose: () => voi
         </div>
       )}
       <Field label="Note" className="mt-3">
-        <Textarea value={note} onChange={(e) => setNote(e.target.value)} />
+        <Textarea data-field="note" value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>
     </Modal>
   );
@@ -849,7 +885,7 @@ function CancelShipment({ s, onClose, onDone }: { s: Shipment; onClose: () => vo
         </Alert>
       )}
       <Field label="Why do you cancel?">
-        <Textarea value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
+        <Textarea data-field="reason" value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
       </Field>
     </Modal>
   );
@@ -881,6 +917,7 @@ export function TakePayment({
       open
       onClose={onClose}
       title="Take payment"
+      cancel
       footer={
         <Button
           loading={busy}
@@ -939,6 +976,7 @@ function AskOwner({ s, onClose, onDone }: { s: Shipment; onClose: () => void; on
       open
       onClose={onClose}
       title={`Ask for a refund or return: ${s.code}`}
+      cancel
       footer={
         <Button
           loading={busy}
@@ -961,13 +999,13 @@ function AskOwner({ s, onClose, onDone }: { s: Shipment; onClose: () => void; on
     >
       <div className="space-y-3">
         <Field label="What do you ask?">
-          <Select value={type} onChange={(e) => setType(e.target.value as never)}>
+          <Select data-field="type" value={type} onChange={(e) => setType(e.target.value as never)}>
             <option value="REFUND">Give money back (refund)</option>
             <option value="RETURN">Send the item back (return)</option>
           </Select>
         </Field>
         <Field label="Why?">
-          <Textarea value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
+          <Textarea data-field="reason" value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
         </Field>
       </div>
     </Modal>

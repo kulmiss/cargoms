@@ -8,7 +8,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: { default: name, template: `%s · ${name}` },
     description: s?.branding.slogan,
-    icons: s?.branding.logoUrl ? [{ url: s.branding.logoUrl }] : undefined,
+    icons: s?.branding.logoUrl ? [{ url: s.branding.logoUrl }] : [{ url: "/icon.svg" }],
   };
 }
 

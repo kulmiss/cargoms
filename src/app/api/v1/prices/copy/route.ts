@@ -2,6 +2,7 @@ import { z } from "zod";
 import { route, body, fail } from "@/lib/api";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
+import { many } from "@/lib/plural";
 
 const Schema = z.object({
   fromCityId: z.string(),
@@ -41,7 +42,7 @@ export const POST = route({ perm: "prices.manage" }, async ({ req, user }) => {
     action: "price.copy",
     entity: "route",
     entityId: `${d.fromCityId}>${d.toCityId}`,
-    summary: `Copied ${src.length} price(s) to ${targets.length} route(s)`,
+    summary: `Copied ${many(src.length, "price")} to ${many(targets.length, "route")}`,
     branchId: null,
   });
   return { ok: true, count: src.length };

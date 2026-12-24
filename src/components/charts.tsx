@@ -1,7 +1,9 @@
 "use client";
 import { useState } from "react";
+import { formatDayKey } from "@/lib/dates";
 
-const short = (s?: string) => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s.slice(5) : s);
+// "2026-12-24" -> "24 Dec" (the year is clear)
+const short = (s?: string) => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? formatDayKey(s).replace(/ \d{4}$/, "") : s);
 
 // A simple, light bar chart (no big chart package needed).
 export function BarChart({

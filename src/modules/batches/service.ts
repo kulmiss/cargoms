@@ -7,6 +7,7 @@ import { notifyReady } from "../messages/notify";
 import { loadShipment } from "../shipments/service";
 import { makeReturnTrip, tellReturnTrip } from "../returns/service";
 import { addAlert } from "@/lib/alerts";
+import { many } from "@/lib/plural";
 
 export const STEP_ORDER = ["AT_BRANCH", "AT_AIRPORT", "ARRIVED", "DONE"] as const;
 
@@ -141,7 +142,7 @@ export async function alertMissing(batchId: string, code: string, branchId: stri
   await addAlert({
     type: "missing",
     level: "warn",
-    title: `${n} box(es) missing from batch ${code}`,
+    title: `${many(n, "box", "boxes")} missing from batch ${code}`,
     body: "Some boxes were not scanned after arrival. Please check with the airline.",
     link: `/batches/${batchId}`,
     branchId,

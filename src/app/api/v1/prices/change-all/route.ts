@@ -7,6 +7,7 @@ import { logActivity } from "@/lib/activity";
 import { toNum } from "@/lib/money";
 import { MAX_MONEY } from "@/lib/limits";
 import { ROUND_STEPS, changedPrice } from "@/lib/price-change";
+import { many } from "@/lib/plural";
 
 const Schema = z.object({
   percent: z
@@ -120,7 +121,7 @@ export const POST = route({ perm: "prices.manage" }, async ({ req, user }) => {
       action: "price.change_all",
       entity: "route",
       entityId: "all",
-      summary: `${d.percent > 0 ? "Raised" : "Lowered"} ${changes.length} price(s) by ${Math.abs(d.percent)}%`,
+      summary: `${d.percent > 0 ? "Raised" : "Lowered"} ${many(changes.length, "price")} by ${Math.abs(d.percent)}%`,
       before: changes.map((c) => ({ ...line(c), old: c.old })),
       after: changes.map((c) => ({ ...line(c), new: c.new })),
       branchId: null,

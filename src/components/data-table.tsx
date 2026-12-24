@@ -10,6 +10,7 @@ import { api } from "@/lib/client";
 import { compare, pageNumbers, rowText } from "@/lib/table";
 import { useApp } from "./app-context";
 import { Button, DataList, Empty, SearchBox, Skeleton, clsx, type Column, type Selection, type SortState } from "./ui";
+import { useEsc } from "./layers";
 
 export const PAGE_SIZES = [25, 50, 100] as const;
 export const DEFAULT_PAGE_SIZE = 25;
@@ -202,15 +203,16 @@ export function DataTable<T extends { id: string }>(props: {
   const to = Math.min(view.total, page * st.size);
 
   return (
-    <div className={clsx("card overflow-hidden", className)}>
+    <div className={clsx("card overflow-hidden has-[[data-menu]]:overflow-visible", className)}>
       {top}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 p-3 dark:border-slate-800">
+      <div className="relative flex flex-wrap items-center gap-2 border-b border-slate-200 p-3 dark:border-slate-800">
         {search && (
           <SearchBox
             value={q}
             onChange={(v) => (serverSearch ? search!.onChange!(v) : setLocalQ(v))}
             placeholder={search.placeholder ?? "Search..."}
-            className="min-w-0 flex-1 sm:max-w-xs"
+            // Phone: with buttons next to it the box was too small to read. So it gets its own line.
+            className={clsx("min-w-0 flex-1 sm:max-w-xs", (actions || filters) && "max-sm:basis-full")}
           />
         )}
         {filters && (
@@ -234,7 +236,9 @@ export function DataTable<T extends { id: string }>(props: {
       </div>
       {filters && showFilters && (
         <div className="border-b border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-950/40">
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{filters}</div>
+          <div data-search className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {filters}
+          </div>
           {activeFilters > 0 && onClearFilters && (
             <button
               onClick={onClearFilters}
@@ -276,7 +280,7 @@ export function DataTable<T extends { id: string }>(props: {
             Showing {from} to {to} of {view.total}
           </span>
           <div className="flex items-center gap-3">
-            <label className="flex items-center gap-1.5 text-xs">
+            <label data-search className="flex items-center gap-1.5 text-xs">
               <span className="hidden sm:inline">Rows</span>
               <select
                 aria-label="Rows per page"
@@ -370,6 +374,7 @@ function ColumnsButton<T>({
     document.addEventListener("mousedown", h);
     return () => document.removeEventListener("mousedown", h);
   }, [open]);
+  useEsc(open, () => setOpen(false));
   const flip = (key: string) => {
     const next = hidden.includes(key) ? hidden.filter((k) => k !== key) : [...hidden, key];
     // Keep at least one column.
@@ -377,23 +382,28 @@ function ColumnsButton<T>({
     onChange(next);
   };
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="sm:relative">
       <Button
         variant="secondary"
         className="px-3"
         icon={<Columns3 className="h-4 w-4" />}
         onClick={() => setOpen(!open)}
         aria-expanded={open}
+        aria-label="Columns"
       >
         <span className="hidden sm:inline">Columns</span>
       </Button>
       {open && (
-        <div className="card absolute left-0 top-11 z-30 w-56 p-1 shadow-xl animate-pop-in sm:left-auto sm:right-0">
+        <div
+          data-menu
+          className="card absolute inset-x-3 top-full z-30 -mt-1 p-1 shadow-xl animate-pop-in sm:inset-x-auto sm:right-0 sm:top-11 sm:mt-0 sm:w-56"
+        >
           <div className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
             Show these columns
           </div>
           {columns.map((c) => (
             <label
+              data-search
               key={c.key}
               className="flex cursor-pointer items-center gap-2 rounded px-2.5 py-1.5 text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
             >

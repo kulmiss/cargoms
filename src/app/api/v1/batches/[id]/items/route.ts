@@ -3,6 +3,7 @@ import { route, body, fail } from "@/lib/api";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
 import { loadBatch, atAirportIfAllOut } from "@/modules/batches/service";
+import { many } from "@/lib/plural";
 
 const Schema = z.object({ add: z.array(z.string()).default([]), remove: z.array(z.string()).default([]) });
 
@@ -60,6 +61,10 @@ export const POST = route({ perm: "batches.manage", feature: "batches" }, async 
   return {
     added: added.count,
     removed: removed.count,
-    ...(kept > 0 ? { message: `${kept} item(s) stay in the batch: a box is already with the airline.` } : {}),
+    ...(kept > 0
+      ? {
+          message: `${many(kept, "item")} ${kept === 1 ? "stays" : "stay"} in the batch: a box is already with the airline.`,
+        }
+      : {}),
   };
 });

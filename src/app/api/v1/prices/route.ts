@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
 import { routePrices } from "@/modules/prices/service";
 import { toNum } from "@/lib/money";
+import { many } from "@/lib/plural";
 
 // Overview: which routes have prices
 export const GET = route({ perm: "prices.manage" }, async ({ req }) => {
@@ -67,7 +68,7 @@ export const PUT = route({ perm: "prices.manage" }, async ({ req, user }) => {
       action: "price.update",
       entity: "route",
       entityId: `${fromCityId}>${toCityId}`,
-      summary: `Changed ${changes.length} price(s) on ${n(fromCityId)} → ${n(toCityId)}`,
+      summary: `Changed ${many(changes.length, "price")} on ${n(fromCityId)} → ${n(toCityId)}`,
       before: changes.map((c) => ({ ...c, new: undefined })),
       after: changes.map((c) => ({ ...c, old: undefined })),
       branchId: null,

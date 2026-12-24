@@ -15,6 +15,7 @@ import {
   loadBatch,
 } from "@/modules/batches/service";
 import { returnTripOf } from "@/modules/returns/service";
+import { many } from "@/lib/plural";
 
 const Schema = z.object({ text: z.string().min(1), step: z.enum(["AIRPORT_OUT", "AIRPORT_IN", "BRANCH_IN", "CHECK"]) });
 
@@ -227,7 +228,7 @@ export const PUT = route({ perm: "scan.do", feature: "scan" }, async ({ req, use
     action: "scan.finish",
     entity: "batch",
     entityId: b.id,
-    summary: `Finished arrival scan of ${b.code}: ${missing.length} box(es) missing`,
+    summary: `Finished arrival scan of ${b.code}: ${many(missing.length, "box", "boxes")} missing`,
   });
   return { missing };
 });

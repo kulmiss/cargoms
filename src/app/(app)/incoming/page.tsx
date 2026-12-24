@@ -69,7 +69,12 @@ export default function IncomingPage() {
         }
       />
       {user.allBranches && (
-        <Select className="mb-3 w-72" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+        <Select
+          className="mb-3 w-72"
+          aria-label="Branch"
+          value={branchId}
+          onChange={(e) => setBranchId(e.target.value)}
+        >
           <option value="">— Pick a branch —</option>
           {br?.branches?.map((b) => (
             <option key={b.id} value={b.id}>
