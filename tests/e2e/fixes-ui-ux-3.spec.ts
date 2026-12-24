@@ -30,6 +30,11 @@ test("phone: buttons in Customers and the code box in Scan are not cut, also wit
     await m.evaluate((size) => (document.documentElement.style.fontSize = size), letters);
     await expect(m.getByRole("button", { name: "Shipments" }).last()).toBeVisible();
     expect(await cutButtons(m)).toEqual([]);
+    // A long list: the page buttons under it must fit too.
+    await m.goto("/shipments");
+    await m.evaluate((size) => (document.documentElement.style.fontSize = size), letters);
+    await expect(m.getByRole("button", { name: "Next" })).toBeVisible();
+    expect(await cutButtons(m)).toEqual([]);
     await m.goto("/scan");
     await m.evaluate((size) => (document.documentElement.style.fontSize = size), letters);
     const code = (await m.getByLabel("Code").boundingBox())!;

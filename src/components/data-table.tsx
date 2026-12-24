@@ -310,7 +310,7 @@ export function DataTable<T extends { id: string }>(props: {
           <span>
             Showing {from} to {to} of {view.total}
           </span>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <label data-search className="flex items-center gap-1.5 text-xs">
               <span className="hidden sm:inline">Rows</span>
               <select
@@ -352,7 +352,7 @@ function Pager({ page, pages, onPage }: { page: number; pages: number; onPage: (
       </button>
       {nums.map((n, i) =>
         n === 0 ? (
-          <span key={"gap" + i} className={clsx(cell, "border-l border-slate-200 dark:border-slate-700")}>
+          <span key={"gap" + i} className={clsx(cell, "max-sm:hidden border-l border-slate-200 dark:border-slate-700")}>
             …
           </span>
         ) : (
