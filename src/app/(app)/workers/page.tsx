@@ -54,7 +54,7 @@ export default function WorkersPage() {
             {can("users.online") && (
               <Link
                 href="/workers/online"
-                className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-medium hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-900"
+                className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-medium hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-900"
               >
                 <span className="h-2 w-2 rounded-full bg-green-500" />
                 Online now

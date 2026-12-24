@@ -173,14 +173,14 @@ export function ShipmentPanel({
             <Button
               variant="secondary"
               size="sm"
-              className="sm:hidden"
+              className="sm:not-short:hidden"
               icon={<Ellipsis className="h-4 w-4" />}
               aria-expanded={more}
               onClick={() => setMore(!more)}
             >
               {more ? "Less" : "More"}
             </Button>
-            <div className={clsx("contents", !more && "max-sm:hidden")}>
+            <div className={clsx("contents", !more && "max-sm:hidden short:hidden")}>
               {editable && can("shipments.edit") && (
                 <Button
                   variant="secondary"

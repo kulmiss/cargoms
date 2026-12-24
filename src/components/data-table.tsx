@@ -21,6 +21,8 @@ import {
   type Column,
   type Selection,
   type SortState,
+  type SortDir,
+  SMALL_SELECT,
 } from "./ui";
 import { useEsc } from "./layers";
 
@@ -216,8 +218,17 @@ export function DataTable<T extends { id: string }>(props: {
   }, [pages, localPage, server]);
   const pageRows = view.list && (server ? view.list : view.list.slice((page - 1) * st.size, page * st.size));
 
-  const onSort = (key: string) => {
-    const next: SortState = sort?.key !== key ? { key, dir: "asc" } : sort.dir === "asc" ? { key, dir: "desc" } : null;
+  const onSort = (key: string, dir?: SortDir | null) => {
+    const next: SortState =
+      dir !== undefined
+        ? dir
+          ? { key, dir }
+          : null
+        : sort?.key !== key
+          ? { key, dir: "asc" }
+          : sort.dir === "asc"
+            ? { key, dir: "desc" }
+            : null;
     if (server) server.onSort?.(next);
     else setLocalSort(next);
   };
@@ -320,7 +331,7 @@ export function DataTable<T extends { id: string }>(props: {
                   st.setSize(Number(e.target.value));
                   if (server) server.onPage(1);
                 }}
-                className="h-8 rounded-md border border-slate-200 bg-white px-1.5 text-xs text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                className={SMALL_SELECT}
               >
                 {PAGE_SIZES.map((n) => (
                   <option key={n} value={n}>
@@ -388,6 +399,9 @@ function Pager({ page, pages, onPage }: { page: number; pages: number; onPage: (
   );
 }
 
+/** A menu that opens under the screen is brought into view (a phone on its side is very low). */
+const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: "nearest" });
+
 function ColumnsButton<T>({
   columns,
   hidden,
@@ -427,7 +441,8 @@ function ColumnsButton<T>({
       {open && (
         <div
           data-menu
-          className="card absolute inset-x-3 top-full z-30 -mt-1 p-1 shadow-xl animate-pop-in sm:inset-x-auto sm:right-0 sm:top-11 sm:mt-0 sm:w-56"
+          ref={intoView}
+          className="card absolute inset-x-3 top-full z-30 -mt-1 max-h-[min(26rem,calc(100dvh-var(--head)-1rem))] scroll-mt-[calc(var(--head)+0.5rem)] scroll-mb-2 overflow-y-auto overscroll-contain p-1 shadow-xl animate-pop-in sm:inset-x-auto sm:right-0 sm:top-11 sm:mt-0 sm:w-56"
         >
           <div className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
             Show these columns

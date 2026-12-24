@@ -114,9 +114,9 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
 
       {/* Steps */}
       <div className="card mb-4 p-4">
-        <div className="flex items-center">
+        <div className="flex items-start">
           {STEPS.map((s, i) => (
-            <div key={s} className="flex flex-1 items-center last:flex-none">
+            <div key={s} className="flex flex-1 items-start last:flex-none">
               <div className="flex flex-col items-center gap-1">
                 <span
                   className={clsx(
@@ -127,7 +127,10 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
                   {i < stepIdx || b.status === "DONE" ? <Check className="h-4 w-4" /> : i + 1}
                 </span>
                 <span
-                  className={clsx("whitespace-nowrap text-[11px]", i <= stepIdx ? "font-medium" : "text-slate-500")}
+                  className={clsx(
+                    "text-center text-[11px] max-sm:max-w-14 sm:whitespace-nowrap",
+                    i <= stepIdx ? "font-medium" : "text-slate-500",
+                  )}
                 >
                   {BATCH_STATUS[s].label}
                 </span>
@@ -135,7 +138,7 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
               {i < STEPS.length - 1 && (
                 <div
                   className={clsx(
-                    "mx-1 mb-5 h-0.5 flex-1",
+                    "mx-1 mt-[15px] h-0.5 flex-1",
                     i < stepIdx ? "bg-brand" : "bg-slate-200 dark:bg-slate-700",
                   )}
                 />

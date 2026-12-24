@@ -70,9 +70,9 @@ export default function BatchesPage() {
             {w.waiting.map((x) => (
               <div
                 key={`${x.branchId}>${x.toCityId}`}
-                className="flex min-w-0 items-center gap-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700"
+                className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-slate-200 p-3 dark:border-slate-700"
               >
-                <div className="min-w-0 flex-1">
+                <div className="min-w-40 flex-1">
                   <div className="font-semibold [overflow-wrap:anywhere]">
                     {user.allBranches ? `${x.branchName} → ${x.cityName}` : `To ${x.cityName}`}
                   </div>

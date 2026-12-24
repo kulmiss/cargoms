@@ -938,6 +938,19 @@
         font-size: 13px;
       }
     }
+    @media (max-width: 300px) {
+      .code .btn {
+        padding: 0 9px;
+        font-size: 13px;
+      }
+      .code input {
+        padding: 0 0 0 6px;
+      }
+      .code input::placeholder {
+        font-size: 12px;
+        letter-spacing: -0.2px;
+      }
+    }
     @media (prefers-reduced-motion: no-preference) {
       .fly {
         animation: fly 5s ease-in-out infinite alternate;

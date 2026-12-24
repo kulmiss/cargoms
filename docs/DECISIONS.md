@@ -360,3 +360,12 @@ The owner said: "Deep bug hunting and fix. No room for mistake."
 - **Resend:** a second press while the message is sent does nothing (`useResend`). Each message costs money.
 - **A window is open:** the page behind it does not move (`useStillPage`).
 - **Very small phones and big letters:** buttons go to a new line. They are never cut.
+
+### Fourth round (24 Dec 2026): all screen sizes
+
+- **A list is a table or cards:** the room for the list decides, not the screen. Next to the side menu a small laptop has no more room than a tablet. Before, the last columns (also the status) were outside the screen. In the code: `DataList` uses container sizes (`@min-[920px]`, or `@min-[640px]` for 6 columns or fewer). A class inside a column must use the same sizes, not `md:`.
+- **Cards can sort and pick all:** "Sort by" and "Pick all" are above the cards.
+- **Phone on its side:** a menu or box is never taller than the screen; it scrolls. Windows have a lower top and bottom. In the code: the `short:` class (screens up to 480 px high).
+- **Buttons:** they have a smallest height, not a fixed one, so two lines of text fit.
+- **Printing a page without a print area** (Reports, a list) prints that page without the menu. Before, the paper was empty.
+- **Receipt and stickers on a phone:** the picture of the paper is made smaller to fit. The print is not changed.

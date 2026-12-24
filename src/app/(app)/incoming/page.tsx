@@ -71,7 +71,7 @@ export default function IncomingPage() {
       />
       {user.allBranches && (
         <Select
-          className="mb-3 w-72"
+          className="mb-3 max-w-72"
           aria-label="Branch"
           value={branchId}
           onChange={(e) => setBranchId(e.target.value)}

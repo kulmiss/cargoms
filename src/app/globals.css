@@ -79,6 +79,9 @@ html:has(#staff-look) body {
   }
 }
 
+/* A very low screen: a phone on its side. Windows use less room for their top and bottom. */
+@custom-variant short (@media (max-height: 480px));
+
 /* Small helpers used across the app */
 @layer components {
   .card {
@@ -129,9 +132,9 @@ html:has(#staff-look) body {
   box-shadow: 0 0 0 3px rgb(220 38 38 / 0.2);
 }
 
-/* Printing: only the print area shows */
+/* Printing: only the print area shows. A page without a print area (Reports, a list) prints itself, without the menu. */
 @media print {
-  body * {
+  body:has(.print-area) * {
     visibility: hidden;
   }
   .print-area,

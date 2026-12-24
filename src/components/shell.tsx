@@ -142,7 +142,7 @@ function Frame({ children }: { children: ReactNode }) {
     // --head = the height of the top part that stays on screen (demo banner + top bar).
     // The side menu and other sticky boxes start below it, so nothing is covered.
     <div id="staff-look" className="min-h-screen" style={{ "--head": app.demo ? "5rem" : "3.5rem" } as CSSProperties}>
-      <div className="sticky top-0 z-40">
+      <div className="no-print sticky top-0 z-40">
         {app.demo && (
           <div
             data-testid="demo-banner"
@@ -157,7 +157,7 @@ function Frame({ children }: { children: ReactNode }) {
         collapsed={collapsed}
         onToggle={toggleMenu}
         onSearch={() => setSearchOpen(true)}
-        className="hidden lg:flex lg:top-[var(--head)]"
+        className="no-print hidden lg:flex lg:top-[var(--head)]"
       />
       {mobileOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
@@ -173,7 +173,7 @@ function Frame({ children }: { children: ReactNode }) {
           />
         </div>
       )}
-      <div className={clsx("transition-[padding]", collapsed ? "lg:pl-[68px]" : "lg:pl-60")}>
+      <div className={clsx("transition-[padding] print:pl-0!", collapsed ? "lg:pl-[68px]" : "lg:pl-60")}>
         <main className="mx-auto max-w-[1600px] p-3 sm:p-5">
           {blocked ? <NotAllowed reason={blocked} /> : children}
         </main>
@@ -368,7 +368,7 @@ function Topbar({ onMenu, onToggle, onSearch }: { onMenu: () => void; onToggle: 
       <button onClick={onMenu} className={clsx(icon, "lg:hidden")} aria-label="Open menu">
         <Menu className="h-5 w-5" />
       </button>
-      <Link href="/" className="flex min-w-0 items-center gap-2.5 pr-1">
+      <Link href="/" className="flex min-w-0 items-center gap-2.5 overflow-hidden pr-1">
         <Logo />
         <span className="hidden truncate font-semibold text-white sm:block">{branding.name}</span>
       </Link>
@@ -436,7 +436,7 @@ function BellButton({ className }: { className: string }) {
       >
         <Bell className="h-5 w-5" />
         {unread > 0 && (
-          <span className="absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
+          <span className="absolute left-1/2 top-0 grid h-4 min-w-4 place-items-center ring-2 ring-[var(--topbar,#111827)] rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
             {unread > 99 ? "99+" : unread}
           </span>
         )}
@@ -489,7 +489,7 @@ function AlertsPopover({ onClose }: { onClose: () => void }) {
           Mark all as read
         </button>
       </div>
-      <div className="max-h-96 overflow-y-auto">
+      <div className="max-h-[min(24rem,calc(100dvh-var(--head)-7rem))] overflow-y-auto overscroll-contain">
         {!data ? (
           <div className="p-4 text-sm text-slate-500">Loading...</div>
         ) : data.alerts.length === 0 ? (

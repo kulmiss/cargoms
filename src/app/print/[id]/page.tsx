@@ -53,9 +53,26 @@ export default async function PrintPage({
 
   const pageCss = size === "label" ? "@page { size: 100mm 150mm; margin: 4mm; }" : "@page { size: A4; margin: 12mm; }";
 
+  // On a phone the paper is wider than the screen. The picture of it is made smaller there; the print is not changed.
+  const steps: [number, number][] =
+    size === "label"
+      ? [
+          [385, 0.84],
+          [325, 0.68],
+        ]
+      : [
+          [810, 0.76],
+          [620, 0.48],
+          [385, 0.4],
+          [325, 0.34],
+        ];
+  const smaller = steps
+    .map(([w, z]) => `@media screen and (max-width: ${w}px) { .print-area { zoom: ${z}; } }`)
+    .join(" ");
+
   return (
     <div className="min-h-screen bg-slate-200 py-6 text-black print:bg-white print:py-0">
-      <style>{`${pageCss} @media print { .print-area { position: static !important; } body * { visibility: visible !important; } } .sheet { background: white; }`}</style>
+      <style>{`${pageCss} ${smaller} @media print { .print-area { position: static !important; } body * { visibility: visible !important; } } .sheet { background: white; }`}</style>
       <PrintBar id={s.id} doc={doc} size={size} code={s.code} go={sp.go === "1"} />
       <div className="print-area mx-auto" style={{ width: size === "label" ? "100mm" : "210mm" }}>
         {doc !== "stickers" && (

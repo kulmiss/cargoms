@@ -547,7 +547,10 @@ function LinesEditor({
   return (
     <div className="space-y-2">
       {lines.map((l, i) => (
-        <div key={i} className="grid grid-cols-[1fr_100px_auto] items-end gap-2">
+        <div
+          key={i}
+          className="grid grid-cols-[minmax(0,1fr)_100px_auto] items-end gap-2 max-[400px]:grid-cols-[minmax(0,1fr)_auto] max-[400px]:[&>:first-child]:col-span-2"
+        >
           <Field label={i === 0 ? "Supply" : undefined}>
             <Select
               data-field="itemId"

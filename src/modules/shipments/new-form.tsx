@@ -523,13 +523,13 @@ export default function NewShipmentForm() {
           )
         }
       />
-      <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_260px] xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-4">
           {Section({
             icon: <MapPin className="h-4 w-4" />,
             title: "Where to",
             children: (
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {user.allBranches && (
                   <Field label="Sending branch">
                     <Select
@@ -739,7 +739,10 @@ export default function NewShipmentForm() {
                     <p className="text-sm text-slate-500">No bags or supplies used. Press Add if you used some.</p>
                   )}
                   {(packs ?? []).map((p) => (
-                    <div key={p.key} className="grid grid-cols-[1fr_90px_auto] items-end gap-2">
+                    <div
+                      key={p.key}
+                      className="grid grid-cols-[minmax(0,1fr)_90px_auto] items-end gap-2 max-[400px]:grid-cols-[minmax(0,1fr)_auto] max-[400px]:[&>:first-child]:col-span-2"
+                    >
                       <Field label="What">
                         <Select
                           value={p.itemId}
@@ -1043,7 +1046,7 @@ function BoxRow({
           </button>
         )}
       </div>
-      <div className="grid gap-2 sm:grid-cols-[180px_1fr]">
+      <div className="grid gap-2 sm:grid-cols-[180px_minmax(0,1fr)]">
         <Select
           data-field={`boxes.${n - 1}.categoryId`}
           aria-label={`Box ${n}: category`}
@@ -1065,7 +1068,7 @@ function BoxRow({
           placeholder="What is inside? e.g. clothes, shoes"
         />
       </div>
-      <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_auto]">
+      <div className="mt-2 grid grid-cols-2 gap-2 max-[400px]:grid-cols-1 sm:grid-cols-[1fr_1fr_auto] lg:max-xl:grid-cols-2">
         <Input
           inputMode="decimal"
           data-field={`boxes.${n - 1}.weightKg`}
@@ -1114,7 +1117,7 @@ export function PhotoPick({
     <label
       className={clsx(
         "inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 text-sm hover:bg-slate-50 dark:border-slate-600 dark:hover:bg-slate-800",
-        small ? "col-span-2 h-10 px-3 sm:col-span-1" : "h-20 w-full",
+        small ? "h-10 px-3 min-[401px]:max-sm:col-span-2 lg:max-xl:col-span-2" : "h-20 w-full",
       )}
     >
       {value ? (

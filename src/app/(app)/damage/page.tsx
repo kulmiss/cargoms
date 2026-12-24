@@ -145,7 +145,7 @@ export default function DamagePage() {
           {
             key: "note",
             label: "What is damaged",
-            render: (r) => <span className="block min-w-48 whitespace-normal">{r.note}</span>,
+            render: (r) => <span className="whitespace-normal @min-[920px]:block @min-[920px]:min-w-48">{r.note}</span>,
           },
           {
             key: "photos",

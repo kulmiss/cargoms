@@ -116,7 +116,7 @@ export default function PickupPage() {
             <input
               ref={inputRef}
               autoFocus
-              className="input h-14 pl-11 pr-1 font-mono text-lg"
+              className="input h-14 pl-11 pr-1 font-mono text-base max-[340px]:pl-9 max-[340px]:placeholder:font-sans sm:text-lg"
               value={q}
               onChange={(e) => {
                 setQ(e.target.value);
