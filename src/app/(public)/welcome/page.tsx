@@ -6,7 +6,7 @@ import { CityPicture } from "../city-picture";
 import { exampleItem, publicData } from "../data";
 import { CityDrawings, Scene } from "../drawings";
 import { CannotSend, CodeForm, Go, HOW, Questions, Steps, Why } from "../parts";
-import { qrPath } from "../qr";
+import { qrPath } from "@/lib/qr";
 
 // The public landing page. People who are not logged in see it at "/".
 export async function generateMetadata() {
@@ -169,7 +169,7 @@ export default async function Landing() {
                 return (
                   <li key={c.code}>
                     {list ? (
-                      <Link href={`/branches?city=${encodeURIComponent(c.code)}`} className="town">
+                      <Link href={`/branches?city=${encodeURIComponent(c.code)}`} prefetch={false} className="town">
                         {card}
                       </Link>
                     ) : (

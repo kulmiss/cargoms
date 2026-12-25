@@ -388,3 +388,9 @@ Checked on a test copy with about 100,000 items, 370,000 messages and 20,000 bat
 - **Jobs that send messages** (retry and reminders) use `inLines`: 5 at a time, no new ones after 40 seconds.
 - **Quick search by a full code** looks only at the codes. If no item has this code, it looks at the names too.
 - **Pages ask for their data early:** the page from the server already tells the browser what each `useSWR` will ask (`askEarly` in `src/components/load-problem.tsx`). This works by itself for every new page. The address must be the same on the server and in the browser. Else it is asked two times.
+
+## Speed hunt 3 (25 Dec 2026)
+
+- **QR codes on receipts and stickers** are drawn as SVG (`src/lib/qr.ts`), not as PNG pictures. A test reads them like a scanner does.
+- **A link in each row of a list** has `prefetch={false}`. Else each row asks the server for a page that mostly nobody opens. The menu links keep their prefetch: it makes the menu fast.
+- **Database settings:** `random_page_cost` 1.1 with `work_mem` 16 MB was tried with the big test copy. It was not faster, so the normal settings stay.

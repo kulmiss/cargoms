@@ -78,7 +78,8 @@ export default function CustomersPage() {
             wide: true,
             render: (c) => (
               <div className="-mx-3 flex flex-wrap gap-1 @min-[920px]:mx-0 @min-[920px]:flex-nowrap @min-[920px]:justify-end">
-                <Link href={`/shipments?q=${encodeURIComponent(c.phone)}`}>
+                {/* Speed: no prefetch. Else each row asks the server for a page that mostly nobody opens. */}
+                <Link href={`/shipments?q=${encodeURIComponent(c.phone)}`} prefetch={false}>
                   <Button size="sm" variant="ghost">
                     Shipments
                   </Button>

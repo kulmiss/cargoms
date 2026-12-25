@@ -1,6 +1,6 @@
 import { redirect, notFound } from "next/navigation";
 import { cookies } from "next/headers";
-import QRCode from "qrcode";
+import type { CSSProperties } from "react";
 import { getCurrentUser, canSeeBranch, can } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { db } from "@/lib/db";
@@ -11,6 +11,7 @@ import { loadShipment, itemNames } from "@/modules/shipments/service";
 import { trackLink } from "@/modules/messages/notify";
 import { PrintBar } from "./print-bar";
 import { PRINT_SIZE_COOKIE } from "@/lib/print-size";
+import { qrPath } from "@/lib/qr";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Print" };
@@ -44,12 +45,6 @@ export default async function PrintPage({
   const tz = s.originBranch.city.country.timeZone;
   const when = formatDate(s.createdAt, { timeZone: tz, calendar: st.calendar, time: true });
   const paid = s.payments.reduce((t, p) => t + toNum(p.amount), 0);
-  const qrs = await Promise.all(
-    s.boxes.map((bx) =>
-      QRCode.toDataURL(`${trackLink(s.code)}?b=${bx.number}`, { margin: 0, width: 300, errorCorrectionLevel: "M" }),
-    ),
-  );
-  const receiptQr = await QRCode.toDataURL(trackLink(s.code), { margin: 0, width: 240 });
 
   const pageCss = size === "label" ? "@page { size: 100mm 150mm; margin: 4mm; }" : "@page { size: A4; margin: 12mm; }";
 
@@ -101,7 +96,7 @@ export default async function PrintPage({
               </div>
             </div>
             <div className="mt-2 flex items-center gap-3">
-              <img src={receiptQr} alt="" className="h-20 w-20" />
+              <Qr text={trackLink(s.code)} className="h-20 w-20" />
               <div>
                 <div className="text-[10px]">Tracking and pickup code</div>
                 <div className="font-mono text-2xl font-bold tracking-wider">{s.code}</div>
@@ -229,9 +224,8 @@ export default async function PrintPage({
                 <div className="w-full text-center">
                   <div className="text-xs font-bold">{b.name}</div>
                 </div>
-                <img
-                  src={qrs[i]}
-                  alt=""
+                <Qr
+                  text={`${trackLink(s.code)}?b=${bx.number}`}
                   style={{ width: size === "label" ? "62mm" : "34mm", height: size === "label" ? "62mm" : "34mm" }}
                 />
                 <div className="text-center">
@@ -260,5 +254,14 @@ export default async function PrintPage({
         )}
       </div>
     </div>
+  );
+}
+
+function Qr({ text, ...look }: { text: string; className?: string; style?: CSSProperties }) {
+  const { path, squares } = qrPath(text);
+  return (
+    <svg viewBox={`0 0 ${squares} ${squares}`} shapeRendering="crispEdges" aria-hidden data-qr={text} {...look}>
+      <path d={path} fill="#000" />
+    </svg>
   );
 }

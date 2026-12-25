@@ -114,6 +114,7 @@ export default function AlertsPage() {
               a.link && (
                 <Link
                   href={a.link}
+                  prefetch={false}
                   onClick={() => api(`/alerts/${a.id}`, { method: "POST" })}
                   className="-my-1.5 inline-block py-1.5 pr-4 text-sm font-medium text-brand hover:underline"
                 >

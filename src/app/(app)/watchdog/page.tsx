@@ -140,7 +140,12 @@ export default function WatchdogPage() {
                 </div>
               );
               return a.link ? (
-                <Link key={a.id} href={a.link} className="block hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                <Link
+                  key={a.id}
+                  href={a.link}
+                  prefetch={false}
+                  className="block hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                >
                   {inner}
                 </Link>
               ) : (
