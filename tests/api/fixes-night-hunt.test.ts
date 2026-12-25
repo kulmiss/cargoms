@@ -160,7 +160,8 @@ describe("2 two things at the same moment", () => {
     const s = await mustSave(await login(PHONES.boleCounter));
     await sendToAirport([s.id]);
     const w = await login(PHONES.direCounter);
-    const r = await meanwhile(s.id, { status: "READY" }, () =>
+    // With the ready time, like the real system: other tests open this item too.
+    const r = await meanwhile(s.id, { status: "READY", readyAt: new Date() }, () =>
       call(w, "POST", "/scan", { text: `${s.code}-1`, step: "AIRPORT_IN" }),
     );
     expect(r.status).toBe(200);
