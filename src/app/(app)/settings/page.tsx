@@ -1,6 +1,7 @@
 "use client";
 import { useAddress } from "@/lib/address";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import { Eye, EyeOff, Plus, Trash2, Upload, X } from "lucide-react";
 import { api, fetcher, upload, errorText } from "@/lib/client";
@@ -932,9 +933,13 @@ function LoginSafety({ s, onSaved }: { s: Settings["settings"]; onSaved: () => v
 
 // Holiday decorations: one event at a time. Only the super admin sees this part.
 function Decorations({ s, onSaved }: { s: Settings["settings"]; onSaved: () => void }) {
+  const router = useRouter();
   const { dayText } = useApp();
   const [f, setF] = useState(s.decoration);
-  const { busy, save } = useSave(onSaved);
+  const { busy, save } = useSave(() => {
+    onSaved();
+    router.refresh(); // show it (or take it away) in the top bar at once
+  });
   const showing = decorationNow(s.decoration);
   const over = s.decoration.on && !showing;
   return (

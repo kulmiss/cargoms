@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { Package } from "lucide-react";
+import { decorationNow } from "@/lib/decorations";
+import { SmallDecoration } from "@/components/decoration";
 import { publicData } from "./data";
 import { DrawingParts } from "./drawings";
 import { ForceLight } from "./force-light";
@@ -19,6 +21,7 @@ export default async function PublicLayout({ children }: { children: React.React
     { href: "/cannot-send", label: "What you can't send" },
     { href: "/about", label: "About us" },
   ];
+  const event = decorationNow(settings.decoration);
   const logo = (
     <Link href="/" className="logo">
       {settings.branding.logoUrl ? (
@@ -41,6 +44,7 @@ export default async function PublicLayout({ children }: { children: React.React
       <header>
         <div>
           {logo}
+          {event && <SmallDecoration event={event.key} className="mb-auto ml-2 shrink-0" />}
           <SiteNav links={[{ href: "/", label: "Home" }, ...links, { href: "/contact", label: "Help" }]} />
         </div>
       </header>

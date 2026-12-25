@@ -1,10 +1,16 @@
 // The drawings for the holiday decorations. Small SVG drawings, nothing moves, no pictures to load.
 // They are only for the eye: screen readers skip them and clicks go through them.
+// The pages make them on the server and send only the drawing that is on. So when it is off, it costs nothing.
 import type { ReactNode } from "react";
 import type { DecorationKey } from "@/lib/decorations";
 
-const GOLD = "#e8b84a";
-const LIGHT = "#f6dc97";
+// The public website is yellow, so gold is hard to see there. site.css gives it other colors (--deco-...).
+const GOLD = "var(--deco-gold, #e8b84a)";
+const LIGHT = "var(--deco-light, #f6dc97)";
+const WHITE = "var(--deco-white, #ffffff)";
+const SKY = "var(--deco-sky, #38bdf8)";
+const PINK = "var(--deco-pink, #f472b6)";
+const PETAL = "var(--deco-petal, #facc15)";
 const GREEN = "#0f8a5f";
 const BLUE = "#0e7490";
 
@@ -84,7 +90,7 @@ function Flower({ x, y, s = 1 }: Piece) {
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
       {PETALS.map((a) => (
-        <ellipse key={a} cy="-6" rx="2.7" ry="4.5" transform={`rotate(${a})`} fill="#facc15" />
+        <ellipse key={a} cy="-6" rx="2.7" ry="4.5" transform={`rotate(${a})`} fill={PETAL} />
       ))}
       <circle r="3" fill="#b45309" />
     </g>
@@ -142,20 +148,20 @@ const BAR: Record<DecorationKey, ReactNode> = {
     <>
       <path d={STRING} fill="none" stroke={GOLD} />
       {FLAGS.map(([x, y], i) => (
-        <Flag key={x} x={x} y={y} s={0.95} color={[GREEN, LIGHT, "#ffffff"][i % 3]} />
+        <Flag key={x} x={x} y={y} s={0.95} color={[GREEN, LIGHT, WHITE][i % 3]} />
       ))}
       <Moon x={134} y={14} />
     </>
   ),
   new_year: (
     <>
-      <Burst x={24} y={18} s={0.8} color="#38bdf8" />
+      <Burst x={24} y={18} s={0.8} color={SKY} />
       <Burst x={66} y={30} s={1.3} color={GOLD} />
-      <Burst x={104} y={16} s={0.7} color="#f472b6" />
+      <Burst x={104} y={16} s={0.7} color={PINK} />
       <Burst x={136} y={28} s={1.6} color={LIGHT} />
-      <Burst x={170} y={16} s={0.7} color="#38bdf8" />
+      <Burst x={170} y={16} s={0.7} color={SKY} />
       <Burst x={206} y={30} s={1.3} color={GOLD} />
-      <Burst x={246} y={18} s={0.8} color="#f472b6" />
+      <Burst x={246} y={18} s={0.8} color={PINK} />
     </>
   ),
   ethiopian_new_year: (
@@ -169,10 +175,126 @@ const BAR: Record<DecorationKey, ReactNode> = {
   ),
 };
 
+type Draw = (p: Piece) => ReactNode;
+const greenLantern: Draw = (p) => <Lantern {...p} color={GREEN} />;
+const blueLantern: Draw = (p) => <Lantern {...p} color={BLUE} />;
+const moon: Draw = (p) => <Moon {...p} />;
+const star: Draw = (p) => <Star {...p} />;
+const burst =
+  (color: string): Draw =>
+  (p) => <Burst {...p} color={color} />;
+const flag =
+  (color: string): Draw =>
+  ({ x, y, s }) => (
+    <Hang x={x} y={y} s={s}>
+      <Flag x={0} y={0} color={color} />
+    </Hang>
+  );
+const flower: Draw = ({ x, y, s }) => (
+  <Hang x={x} y={y} s={s}>
+    <Flower x={0} y={9} />
+  </Hang>
+);
+
+/** The parts for the other places: main, second and small. */
+const PARTS: Record<DecorationKey, [Draw, Draw, Draw]> = {
+  ramadan: [greenLantern, blueLantern, star],
+  eid_fitr: [moon, star, star],
+  eid_adha: [moon, greenLantern, star],
+  mawlid: [moon, flag(GREEN), flag(WHITE)],
+  new_year: [burst(GOLD), burst(PINK), burst(SKY)],
+  ethiopian_new_year: [flower, flower, flower],
+};
+
+function Svg({
+  event,
+  w,
+  h,
+  className,
+  children,
+}: {
+  event: DecorationKey;
+  w: number;
+  h: number;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <svg
+      width={w}
+      height={h}
+      viewBox={`0 0 ${w} ${h}`}
+      aria-hidden="true"
+      className={`pointer-events-none ${className ?? ""}`}
+      data-decoration={event}
+    >
+      {children}
+    </svg>
+  );
+}
+
+/** For the dark top bar of the staff pages. */
 export function BarDecoration({ event, className }: { event: DecorationKey; className?: string }) {
   return (
-    <svg width="268" height="56" viewBox="0 0 268 56" aria-hidden="true" className={className} data-decoration={event}>
+    <Svg event={event} w={268} h={56} className={className}>
       {BAR[event]}
-    </svg>
+    </Svg>
+  );
+}
+
+/** One small part, for a place with little room (the top bar on a phone). */
+export function SmallDecoration({ event, className }: { event: DecorationKey; className?: string }) {
+  const [main] = PARTS[event];
+  return (
+    <Svg event={event} w={28} h={56} className={className}>
+      {main({ x: 14, y: event === "new_year" ? 28 : 12, s: 1 })}
+    </Svg>
+  );
+}
+
+/** For the big empty side of the login page. */
+export function WideDecoration({ event, className }: { event: DecorationKey; className?: string }) {
+  const [main, second, small] = PARTS[event];
+  const garland = event === "mawlid" || event === "new_year" || event === "ethiopian_new_year";
+  return (
+    <Svg event={event} w={500} h={220} className={className}>
+      {garland ? (
+        <g transform="scale(1.86)">{BAR[event]}</g>
+      ) : (
+        <>
+          {main({ x: 50, y: 60, s: 2.6 })}
+          {small({ x: 120, y: 40, s: 2 })}
+          {second({ x: 185, y: 120, s: 2 })}
+          <Moon x={270} y={50} s={3.2} />
+          {small({ x: 340, y: 120, s: 1.6 })}
+          {main({ x: 400, y: 70, s: 2.3 })}
+          {small({ x: 465, y: 45, s: 1.8 })}
+        </>
+      )}
+    </Svg>
+  );
+}
+
+/** For the left and the right side of the home page of the public website. */
+export function SideDecoration({ event, className }: { event: DecorationKey; className?: string }) {
+  const [main, second, small] = PARTS[event];
+  return (
+    <Svg event={event} w={170} h={180} className={className}>
+      {main({ x: 40, y: 66, s: 2 })}
+      {small({ x: 85, y: 36, s: 1.6 })}
+      {second({ x: 130, y: 104, s: 1.7 })}
+    </Svg>
+  );
+}
+
+/** The greeting, like "Ramadan Mubarak". */
+export function Greeting({ children }: { children: ReactNode }) {
+  return (
+    <span
+      data-testid="greeting"
+      className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-[13px] font-semibold leading-none tracking-normal text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/60 dark:text-amber-200"
+    >
+      {children}
+    </span>
   );
 }

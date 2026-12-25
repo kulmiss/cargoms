@@ -35,7 +35,7 @@ const BranchMap = dynamic(() => import("@/components/branch-map"), {
 
 // Home page. Different for each role.
 export default function HomeView() {
-  const { user, can, on, branding } = useApp();
+  const { user, can, on, branding, decoration } = useApp();
   const { data } = useSWR<ApiData<typeof DashboardGet>>(can("shipments.view") ? "/dashboard" : null, fetcher, {
     refreshInterval: 60_000,
   });
@@ -62,7 +62,12 @@ export default function HomeView() {
   return (
     <div>
       <PageHeader
-        title={`Hello, ${user.name.split(" ")[0]}`}
+        title={
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {`Hello, ${user.name.split(" ")[0]}`}
+            {decoration?.greeting}
+          </span>
+        }
         sub={user.branchName ? `${user.roleName} · ${user.branchName}` : `${user.roleName} · ${branding.name}`}
       />
       <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.75rem),1fr))] gap-3 sm:grid-cols-3 lg:grid-cols-5">

@@ -10,6 +10,8 @@ export type AppData = {
   calendar: Calendar;
   idleLogoutMinutes: number;
   demo: boolean;
+  /** The holiday decoration that is on now. null = none. The drawing comes ready from the server. */
+  decoration: { greeting: ReactNode; bar: ReactNode } | null;
 };
 
 const Ctx = createContext<AppData | null>(null);

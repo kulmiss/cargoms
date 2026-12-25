@@ -1,5 +1,7 @@
 import { getSettings } from "@/lib/settings";
+import { decorationNow } from "@/lib/decorations";
 import { ThemeSwitch } from "@/components/shell";
+import { Greeting, WideDecoration } from "@/components/decoration";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +38,7 @@ function Logo({ url, big }: { url?: string | null; big?: boolean }) {
 export default async function AuthLayout({ children }: { children: React.ReactNode }) {
   const s = await getSettings();
   const b = s.branding;
+  const event = decorationNow(s.decoration);
   const demo = process.env.DEMO_MODE === "true";
   return (
     <div id="staff-look" className="grid min-h-screen bg-white lg:grid-cols-2 dark:bg-slate-950">
@@ -53,6 +56,12 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
               This is the DEMO website. All data is not real.
             </div>
           )}
+          {/* A phone has no picture side, so the greeting is here. */}
+          {event && (
+            <div className="mb-5 lg:hidden">
+              <Greeting>{event.greeting}</Greeting>
+            </div>
+          )}
           {children}
         </main>
         <div className="text-[13px] text-slate-500 dark:text-slate-400">
@@ -66,12 +75,23 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
         ) : (
           <div>
             <Logo url={b.logoUrl} big />
+            {event && (
+              <div className="mt-8 -mb-4">
+                <Greeting>{event.greeting}</Greeting>
+              </div>
+            )}
             <h2 className="mt-8 max-w-md text-4xl font-semibold leading-tight tracking-tight">
               {b.slogan || "Cargo between branches, made simple."}
             </h2>
             <p className="mt-3 max-w-sm text-base text-slate-500 dark:text-slate-400">
               Receive, send and hand over boxes in one place.
             </p>
+          </div>
+        )}
+        {event && (
+          <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center [--deco-white:#0e7490]">
+            <WideDecoration event={event.key} />
+            {b.loginImageUrl && <Greeting>{event.greeting}</Greeting>}
           </div>
         )}
       </div>
