@@ -75,6 +75,8 @@ export const GET = route({}, async ({ req, user }) => {
       ? db.user.findMany({
           where: {
             ...(user.allBranches ? {} : { branchId: user.branchId }),
+            // Only the super admin sees the super admin (the same as in the workers list).
+            ...(user.isSuperAdmin ? {} : { role: { isSuperAdmin: false } }),
             ...(isPhone ? { phone: { contains: digits } } : { name: { contains: q, mode: "insensitive" } }),
           },
           take: 4,

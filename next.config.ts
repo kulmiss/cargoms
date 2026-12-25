@@ -12,11 +12,7 @@ const nextConfig: NextConfig = {
         source: "/(.*)",
         headers: [
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
-          // Also: no old plugins (object), no changed base address, and forms only send to our own site.
-          {
-            key: "Content-Security-Policy",
-            value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'",
-          },
+          // The Content-Security-Policy is made in src/lib/csp.ts and set in src/proxy.ts.
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(self), geolocation=(self), microphone=()" },

@@ -4,7 +4,7 @@ import { randomBytes } from "crypto";
 import { cookies } from "next/headers";
 import { db } from "@/lib/db";
 import { fail } from "@/lib/api";
-import { createSession, hashToken, newToken, SESSION_COOKIE } from "@/lib/auth";
+import { createSession, hashToken, newToken, SESSION_COOKIE, SESSION_DAYS } from "@/lib/auth";
 import { lockMinutesLeft, addIpWrong, KNOWN_PLACE_DAYS, timeText } from "@/lib/login-guard";
 import { getSettings } from "@/lib/settings";
 import { logActivity } from "@/lib/activity";
@@ -27,6 +27,9 @@ export function needsTwoStep(u: LoginUser) {
 
 /** The password was right: give a short ticket (5 minutes) for the code step. It is NOT a login. */
 export async function startTicket(userId: string) {
+  // Many guesses sent at the same moment: if the wrong ones locked the account meanwhile, the right one is refused too.
+  const { lockedAt } = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { lockedAt: true } });
+  await failIfLocked(lockedAt);
   await db.loginTicket.deleteMany({ where: { OR: [{ userId }, { expiresAt: { lt: new Date() } }] } });
   const ticket = newToken();
   await db.loginTicket.create({
@@ -49,22 +52,34 @@ export async function readTicket(ticket: unknown) {
       : null;
   if (!t || t.expiresAt < new Date() || !t.user.active)
     fail(401, "This login took too long. Please type your password again.");
-  const left = lockMinutesLeft(t!.user.lockedAt, (await getSettings()).loginLimits.lockMinutes);
-  if (left > 0) fail(423, `This account is locked. Try again in ${timeText(left)}.`);
+  await failIfLocked(t!.user.lockedAt);
   return t!;
 }
 
+/** Stops with "This account is locked" while the lock is on. */
+export async function failIfLocked(lockedAt: Date | null) {
+  const left = lockMinutesLeft(lockedAt, (await getSettings()).loginLimits.lockMinutes);
+  if (left > 0) fail(423, `This account is locked. Try again in ${timeText(left)}.`);
+}
+
 /** Wrong password or wrong code: count it. 5 in a row lock the account for 1 hour (the super admin can change both numbers in Settings). */
-export async function countWrong(u: LoginUser, ip: string, what: "password" | "code") {
+export async function countWrong(
+  u: Pick<LoginUser, "id" | "name" | "phone" | "branchId">,
+  ip: string,
+  what: "password" | "code",
+) {
   addIpWrong(ip, u.phone);
-  const { failedLogins: tries } = await db.user.update({
-    where: { id: u.id },
-    data: { failedLogins: { increment: 1 } },
-    select: { failedLogins: true },
-  });
   const { wrongPasswords: max, lockMinutes } = (await getSettings()).loginLimits;
+  // Counted and locked in ONE step, so guesses at the same moment never see a full count without the lock.
+  // A lock that is over does not count any more: start again from 1.
+  const lockOver = new Date(Date.now() - lockMinutes * 60_000);
+  const [{ tries }] = await db.$queryRaw<{ tries: number }[]>`
+    UPDATE "User" SET
+      "failedLogins" = CASE WHEN "lockedAt" <= ${lockOver} THEN 1 ELSE "failedLogins" + 1 END,
+      "lockedAt" = CASE WHEN "lockedAt" <= ${lockOver} THEN NULL
+        WHEN "lockedAt" IS NULL AND "failedLogins" + 1 >= ${max}::int THEN ${new Date()} ELSE "lockedAt" END
+    WHERE id = ${u.id} RETURNING "failedLogins" AS tries`;
   const lock = tries >= max;
-  if (lock) await db.user.updateMany({ where: { id: u.id, lockedAt: null }, data: { lockedAt: new Date() } });
   await logActivity({
     user: u,
     action: lock ? "login.locked" : `login.wrong_${what}`,
@@ -96,7 +111,14 @@ export async function knownPlace(userId: string, ip: string) {
 
 /** All checks passed: make the session and the login cookie. */
 export async function finishLogin(u: LoginUser, req: Request, ip: string, how: string) {
-  await db.user.update({ where: { id: u.id }, data: { failedLogins: 0, lastLoginAt: new Date() } });
+  // Checked again here, in one step with the save. Before, the lock was only checked at the start: many guesses sent
+  // at the same moment all passed that check, so one could try hundreds of passwords at once instead of 5.
+  const { lockMinutes } = (await getSettings()).loginLimits;
+  const open = await db.user.updateMany({
+    where: { id: u.id, OR: [{ lockedAt: null }, { lockedAt: { lte: new Date(Date.now() - lockMinutes * 60_000) } }] },
+    data: { failedLogins: 0, lastLoginAt: new Date() },
+  });
+  if (!open.count) fail(423, `This account is locked. Try again in ${timeText(lockMinutes)}.`);
   const token = await createSession(u.id, req.headers.get("user-agent") ?? "", ip);
   const secure = (process.env.APP_URL ?? "").startsWith("https://");
   (await cookies()).set(SESSION_COOKIE, token, {
@@ -104,7 +126,7 @@ export async function finishLogin(u: LoginUser, req: Request, ip: string, how: s
     sameSite: "lax",
     secure,
     path: "/",
-    maxAge: 60 * 60 * 24 * 30,
+    maxAge: SESSION_DAYS * 24 * 60 * 60,
   });
   await logActivity({ user: u, action: "login", entity: "user", entityId: u.id, summary: how, ip });
   return token;

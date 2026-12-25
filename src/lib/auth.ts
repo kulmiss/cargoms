@@ -7,6 +7,9 @@ import { getSettings } from "./settings";
 
 export const SESSION_COOKIE = "cms_session";
 
+/** A login ends after 30 days, also when it is used every day (the login cookie lives as long). */
+export const SESSION_DAYS = 30;
+
 export type CurrentUser = {
   id: string;
   name: string;
@@ -79,6 +82,11 @@ export async function getUserByToken(token: string): Promise<CurrentUser | null>
     include: { user: { include: { role: true, branch: { include: { city: { include: { country: true } } } } } } },
   });
   if (!s || !s.user.active) return null;
+  // Before, only the cookie ended. A copied login (or one in an app) worked for ever.
+  if (Date.now() - s.createdAt.getTime() > SESSION_DAYS * 864e5) {
+    await db.session.delete({ where: { id: s.id } }).catch(() => {});
+    return null;
+  }
   const settings = await getSettings();
   const idleMs = settings.idleLogoutMinutes * 60_000;
   if (idleMs > 0 && Date.now() - s.lastSeenAt.getTime() > idleMs) {

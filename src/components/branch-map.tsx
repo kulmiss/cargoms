@@ -19,6 +19,16 @@ type Props = {
   }[];
 };
 
+/**
+ * The label of a point on the map, as plain text. Leaflet reads a normal text as HTML: a branch named
+ * "<img src=x onerror=...>" ran as code in the browser of everybody who opened the map, also the super admin.
+ */
+function label(text: string) {
+  const el = document.createElement("span");
+  el.textContent = text;
+  return el;
+}
+
 // Map of branches and items on the way between cities.
 export default function BranchMap({ branches, routes }: Props) {
   const el = useRef<HTMLDivElement>(null);
@@ -46,7 +56,7 @@ export default function BranchMap({ branches, routes }: Props) {
           weight: 2,
         })
           .addTo(map)
-          .bindTooltip(`${b.name} (${b.city.name})${b.active ? "" : " — OFF"}`);
+          .bindTooltip(label(`${b.name} (${b.city.name})${b.active ? "" : " — OFF"}`));
       }
       for (const r of routes) {
         L.polyline(
@@ -57,7 +67,7 @@ export default function BranchMap({ branches, routes }: Props) {
           { color: "#f59e0b", weight: Math.min(2 + r.count / 3, 8), opacity: 0.8, dashArray: "6 6" },
         )
           .addTo(map)
-          .bindTooltip(`${r.from.name} → ${r.to.name}: ${many(r.count, "item")} on the way`);
+          .bindTooltip(label(`${r.from.name} → ${r.to.name}: ${many(r.count, "item")} on the way`));
       }
       if (pts.length) map.fitBounds(pts, { padding: [30, 30] });
       else map.setView([9.0, 38.7], 5);

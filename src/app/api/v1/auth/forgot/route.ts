@@ -19,15 +19,22 @@ export const POST = route({ public: true }, async ({ req }) => {
   const user = await findUserByPhone(phone);
   // We do not say if the phone exists, to keep accounts safe.
   if (!user || !user.active) return { ok: true };
-  const recent = await db.passwordResetCode.count({
-    where: { userId: user.id, createdAt: { gt: new Date(Date.now() - 60 * 60_000) } },
+  const code = makeResetCode();
+  const made = await db.$transaction(async (tx) => {
+    // One ask at a time for each worker. Before, many asks at the same moment all passed the limit of 3: each one
+    // sent an SMS (it costs money) and gave 5 more guesses.
+    await tx.$executeRaw`SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`;
+    const recent = await tx.passwordResetCode.count({
+      where: { userId: user.id, createdAt: { gt: new Date(Date.now() - 60 * 60_000) } },
+    });
+    if (recent >= 3) return false;
+    await tx.passwordResetCode.create({
+      data: { userId: user.id, codeHash: hashCode(code), expiresAt: new Date(Date.now() + 15 * 60_000) },
+    });
+    return true;
   });
   // Too many codes: send nothing, but give the same answer (so the answer can't show the phone has an account).
-  if (recent >= 3) return { ok: true };
-  const code = makeResetCode();
-  await db.passwordResetCode.create({
-    data: { userId: user.id, codeHash: hashCode(code), expiresAt: new Date(Date.now() + 15 * 60_000) },
-  });
+  if (!made) return { ok: true };
   const s = await getSettings();
   const text = s.messageTexts.resetCode.replace("{company}", s.branding.name).replace("{code}", code);
   // On the demo site there are no real messages, so we show the code.

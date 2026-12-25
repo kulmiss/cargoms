@@ -3,6 +3,7 @@ import { route, body, fail } from "@/lib/api";
 import { db } from "@/lib/db";
 import { hashPassword, forgetSessions, canSeeBranch } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
+import { checkNewPassword } from "@/lib/password-rules";
 import { checkTarget } from "@/modules/workers/service";
 
 const Schema = z.object({
@@ -22,6 +23,7 @@ export const POST = route({ perm: "users.manage" }, async ({ req, user, params }
   if (u.role.isSuperAdmin && !user.isSuperAdmin) fail(403, "Only the super admin can change this account.");
   if (!canSeeBranch(user, u.branchId)) fail(404, "Worker not found.");
   checkTarget(user, u.role);
+  checkNewPassword(password, u.phone);
   await db.user.update({
     where: { id: u.id },
     data: { passwordHash: await hashPassword(password), lockedAt: null, failedLogins: 0 },

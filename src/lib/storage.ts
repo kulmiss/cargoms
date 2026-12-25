@@ -33,7 +33,9 @@ export function sniffImage(data: Buffer, allowSvg = false): string | null {
     const t = data.toString("utf8").toLowerCase();
     const looksSvg = startsWithSvgTag(t);
     const unsafe =
-      /<script|<foreignobject|javascript:|\son[a-z]+\s*=|<iframe|<embed|<object|xlink:href\s*=\s*["']?(?!#)/.test(t);
+      /<([\w.-]+:)?(script|foreignobject|iframe|embed|object)|javascript:|[\s"'/]on[a-z]+\s*=|href\s*=\s*["']?(?!["'#]|data:image\/(png|jpe?g|gif|webp))/.test(
+        t,
+      );
     if (looksSvg && !unsafe) return "image/svg+xml";
   }
   return null;

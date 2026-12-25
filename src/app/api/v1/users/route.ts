@@ -6,6 +6,7 @@ import { ONLINE_MINUTES } from "@/lib/device";
 import { logActivity } from "@/lib/activity";
 import { searchDigits } from "@/lib/phone";
 import { checkWorker } from "@/modules/workers/service";
+import { checkNewPassword } from "@/lib/password-rules";
 import { lockMinutesLeft } from "@/lib/login-guard";
 import { getSettings } from "@/lib/settings";
 
@@ -88,6 +89,7 @@ export const POST = route({ perm: "users.manage" }, async ({ req, user }) => {
   const { phone, role } = await checkWorker(user, data);
   if (!canSeeBranch(user, data.branchId ?? null)) fail(403, "You can only add workers to your own branch.");
   if (await db.user.findUnique({ where: { phone: phone! } })) fail(400, "A worker with this phone already exists.");
+  checkNewPassword(data.password, phone!);
   const u = await db.user.create({
     data: {
       name: data.name,
