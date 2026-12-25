@@ -1,4 +1,6 @@
 "use client";
+import { DateBox } from "@/components/date-box";
+import { AddFirst } from "@/components/add-first";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import useSWR from "swr";
@@ -177,9 +179,8 @@ export default function MoneyCheckPage() {
             ))}
           </Select>
         )}
-        <Input
+        <DateBox
           aria-label="Day"
-          type="date"
           className="w-48"
           value={day || data?.day || ""}
           max={data?.today}
@@ -200,7 +201,9 @@ export default function MoneyCheckPage() {
           </div>
         )}
       </div>
-      {!data ? (
+      {user.allBranches && br && !br.branches.length ? (
+        <AddFirst text="There is no branch yet, so there is no money to check." link="Add a branch" href="/places" />
+      ) : !data ? (
         <Skeleton rows={6} />
       ) : data.lines.length === 0 ? (
         <div className="card">

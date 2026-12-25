@@ -5,6 +5,20 @@ import { isOn } from "@/lib/features";
 import { dayKey, startOfLocalDay } from "@/lib/dates";
 import { toNum, round2 } from "@/lib/money";
 
+/** What a new company has so far (for the "First steps" on Home). */
+async function setupCounts() {
+  const open = { active: true, city: { active: true, country: { active: true } } };
+  const [countries, cities, branches, categories, prices, workers] = await Promise.all([
+    db.country.count({ where: { active: true } }),
+    db.city.count({ where: { active: true, country: { active: true } } }),
+    db.branch.findMany({ where: open, select: { cityId: true }, distinct: ["cityId"] }),
+    db.category.count({ where: { active: true } }),
+    db.routePrice.count(),
+    db.user.count({ where: { active: true, role: { allBranches: false } } }),
+  ]);
+  return { countries, cities, branchCities: branches.length, categories, prices, workers };
+}
+
 // Home page numbers. Different for each role.
 export const GET = route({ perm: "shipments.view" }, async ({ user }) => {
   const tz = user.timeZone;
@@ -131,7 +145,12 @@ export const GET = route({ perm: "shipments.view" }, async ({ user }) => {
     };
   }
 
+  // A new company: what must be added before the first shipment can be saved.
+  const first = all && !(await db.shipment.findFirst({ select: { id: true } }));
+  const setup = first ? await setupCounts() : null;
+
   return {
+    setup,
     role: all ? "owner" : isWorker ? "worker" : "manager",
     money: moneyView,
     today,

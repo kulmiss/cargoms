@@ -1,4 +1,5 @@
 "use client";
+import { AddFirst } from "@/components/add-first";
 import { useList } from "@/lib/use-list";
 import { useAddress } from "@/lib/address";
 import { useState } from "react";
@@ -209,6 +210,7 @@ export default function MoneyOutPage() {
       {add && (
         <AddMoneyOut
           branches={br?.branches ?? []}
+          noBranch={!!br && !br.branches.length}
           startBranch={branchId || user.branchId || ""}
           onClose={() => setAdd(false)}
           onSaved={() => {
@@ -236,11 +238,13 @@ export default function MoneyOutPage() {
 
 function AddMoneyOut({
   branches,
+  noBranch,
   startBranch,
   onClose,
   onSaved,
 }: {
   branches: ApiData<typeof BranchesGet>["branches"];
+  noBranch: boolean;
   startBranch: string;
   onClose: () => void;
   onSaved: () => void;
@@ -313,6 +317,9 @@ function AddMoneyOut({
       }
     >
       <div className="space-y-3">
+        {user.allBranches && noBranch && (
+          <AddFirst text="There is no branch yet. Add a branch first." link="Open Branches" href="/places" />
+        )}
         <div className="grid grid-cols-2 gap-2">
           {(
             [

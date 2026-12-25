@@ -1,9 +1,6 @@
 "use client";
 import { useState } from "react";
-import { formatDayKey } from "@/lib/dates";
-
-// "2026-12-24" -> "24 Dec" (the year is clear)
-const short = (s?: string) => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? formatDayKey(s).replace(/ \d{4}$/, "") : s);
+import { useApp } from "./app-context";
 
 // A simple, light bar chart (no big chart package needed).
 export function BarChart({
@@ -19,6 +16,9 @@ export function BarChart({
   height?: number;
   color?: string;
 }) {
+  const { dayText } = useApp();
+  // "2026-12-24" -> "24 Dec" (the year is clear), or the Ethiopian date.
+  const short = (s: string) => (/^\d{4}-\d{2}-\d{2}$/.test(s) ? dayText(s).replace(/ \d{4}$/, "") : s);
   const [hover, setHover] = useState<number | null>(null);
   const max = Math.max(1, ...values);
   const w = 100 / values.length;
@@ -75,7 +75,7 @@ export function BarChart({
           className="pointer-events-none absolute -top-2 rounded bg-slate-900 px-2 py-1 text-xs text-white shadow"
           style={{ left: `${Math.min(80, hover * w)}%` }}
         >
-          {labels[hover]}: <b>{format(values[hover])}</b>
+          {dayText(labels[hover])}: <b>{format(values[hover])}</b>
         </div>
       )}
     </div>

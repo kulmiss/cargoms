@@ -157,7 +157,7 @@ test("long lists have pages: batches, alerts and activity log", async ({ browser
     await page.goto(path);
     if (path === "/batches") {
       const all = page.waitForResponse((r) => r.url().includes("/api/v1/batches?status=&"));
-      await page.getByRole("button", { name: "All", exact: true }).click();
+      await page.getByRole("tab", { name: "All", exact: true }).click();
       const want = (await (await all).json()).total;
       await expect(page.getByText(new RegExp(`^Showing 1 to \\d+ of ${want}$`))).toBeVisible();
     }

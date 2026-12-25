@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useAddress } from "@/lib/address";
 import { useState } from "react";
 import useSWR from "swr";
@@ -29,6 +30,15 @@ type Branch = ApiData<typeof BranchesGet>["branches"][number];
 type City = ApiData<typeof CitiesGet>["cities"][number];
 
 type Tab = "branches" | "cities" | "countries";
+
+const Go = ({ tab, children }: { tab: Tab; children: string }) => {
+  const { can } = useApp();
+  return can("countries.manage") ? (
+    <Link href={`/places?tab=${tab}`} className="font-medium text-brand underline">
+      {children}
+    </Link>
+  ) : null;
+};
 
 export default function PlacesPage() {
   const { can } = useApp();
@@ -103,7 +113,15 @@ function Branches() {
           <Empty
             icon={<Building2 className="h-8 w-8" />}
             title="No branches yet"
-            text={cities?.cities?.length ? "Add the first branch." : "First add a country and a city."}
+            text={
+              cities && !cities.cities.length ? (
+                <>
+                  First add a country and a city. <Go tab="countries">Open Countries</Go>
+                </>
+              ) : (
+                "Add the first branch."
+              )
+            }
           />
         }
         columns={[
@@ -415,7 +433,18 @@ function Cities() {
           </Button>
         }
         empty={
-          <Empty title="No cities yet" text={c?.countries?.length ? "Add the first city." : "First add a country."} />
+          <Empty
+            title="No cities yet"
+            text={
+              c && !c.countries.length ? (
+                <>
+                  First add a country. <Go tab="countries">Open Countries</Go>
+                </>
+              ) : (
+                "Add the first city."
+              )
+            }
+          />
         }
         columns={[
           {

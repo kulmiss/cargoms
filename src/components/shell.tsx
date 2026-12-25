@@ -24,19 +24,18 @@ import {
 import { AppProvider, useApp, type AppData } from "./app-context";
 import { NAV } from "./nav";
 import { IncomingWatcher } from "@/modules/incoming/new-items";
-import { api, fetcher, errorText, onLoggedOut } from "@/lib/client";
+import { api, fetcher, errorText } from "@/lib/client";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as AlertsGet } from "@/app/api/v1/alerts/route";
 import type { GET as SearchGet } from "@/app/api/v1/search/route";
 
 type Alerts = ApiData<typeof AlertsGet>;
 import { Badge, Button, Field, Input, Modal, ToastProvider, clsx, useToast } from "./ui";
+import { useCanOpen, usePageRule } from "./can-open";
 import { useEsc, useStillPage } from "./layers";
 import { leaveNow, leaveTo } from "./leave-guard";
 import { LoadProblemProvider } from "./load-problem";
-
-// The login has ended: go to the login page at once, also with a half-filled form.
-onLoggedOut(leaveNow);
+import { IdleLogout, LoginAgain } from "./login-again";
 
 export function AppShell({ value, early, children }: { value: AppData; early: boolean; children: ReactNode }) {
   return (
@@ -57,21 +56,6 @@ function useNav() {
     ...g,
     items: g.items.filter((i) => (!i.feature || on(i.feature)) && (!i.perm || [i.perm].flat().some(can))),
   })).filter((g) => g.items.length);
-}
-
-/**
- * Can this person open this page? We use the same rules as the menu.
- * (The data is always protected by the server too. This stops people from seeing empty pages of other roles.)
- */
-function usePageBlock(path: string): "perm" | "feature" | null {
-  const { can, on } = useApp();
-  const item = NAV.flatMap((g) => g.items)
-    .filter((i) => (i.href === "/" ? path === "/" : path === i.href || path.startsWith(i.href + "/")))
-    .sort((a, b) => b.href.length - a.href.length)[0];
-  if (!item) return null;
-  if (item.feature && !on(item.feature)) return "feature";
-  if (item.perm && ![item.perm].flat().some(can)) return "perm";
-  return null;
 }
 
 function NotAllowed({ reason }: { reason: "perm" | "feature" }) {
@@ -103,8 +87,7 @@ function Frame({ children }: { children: ReactNode }) {
   useEffect(() => setMobileOpen(false), [path]);
   useEsc(mobileOpen, () => setMobileOpen(false), true);
   useStillPage(mobileOpen);
-  const blocked = usePageBlock(path);
-  useIdleLogout(app.idleLogoutMinutes);
+  const blocked = usePageRule()(path);
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -143,6 +126,13 @@ function Frame({ children }: { children: ReactNode }) {
     // --head = the height of the top part that stays on screen (demo banner + top bar).
     // The side menu and other sticky boxes start below it, so nothing is covered.
     <div id="staff-look" className="min-h-screen" style={{ "--head": app.demo ? "5rem" : "3.5rem" } as CSSProperties}>
+      {/* Only the keyboard shows this button: it jumps over the whole menu. */}
+      <button
+        onClick={() => document.getElementById("page")?.focus()}
+        className="no-print sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-brand focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white"
+      >
+        Go to the page
+      </button>
       <div className="no-print sticky top-0 z-40">
         {app.demo && (
           <div
@@ -175,11 +165,13 @@ function Frame({ children }: { children: ReactNode }) {
         </div>
       )}
       <div className={clsx("transition-[padding] print:pl-0!", collapsed ? "lg:pl-[68px]" : "lg:pl-60")}>
-        <main className="mx-auto max-w-[1600px] p-3 sm:p-5">
+        <main id="page" tabIndex={-1} className="mx-auto max-w-[1600px] p-3 outline-none sm:p-5">
           {blocked ? <NotAllowed reason={blocked} /> : children}
         </main>
       </div>
       <QuickSearch open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <LoginAgain />
+      <IdleLogout minutes={app.idleLogoutMinutes} />
     </div>
   );
 }
@@ -365,11 +357,11 @@ function Topbar({ onMenu, onToggle, onSearch }: { onMenu: () => void; onToggle: 
   const { user, branding } = useApp();
   const icon = "relative rounded-lg p-1.5 min-[400px]:p-2 text-slate-300 transition hover:bg-white/10 hover:text-white";
   return (
-    <header className="flex h-14 items-center gap-1.5 border-b border-white/10 bg-[var(--topbar,#111827)] px-3 text-slate-200 sm:px-4">
+    <header className="flex h-14 items-center gap-1.5 max-[13rem]:gap-0 max-[13rem]:px-1.5 border-b border-white/10 bg-[var(--topbar,#111827)] px-3 text-slate-200 sm:px-4">
       <button onClick={onMenu} className={clsx(icon, "lg:hidden")} aria-label="Open menu">
         <Menu className="h-5 w-5" />
       </button>
-      <Link href="/" className="flex min-w-0 items-center gap-2.5 overflow-hidden pr-1">
+      <Link href="/" className="flex min-w-0 items-center gap-2.5 overflow-hidden pr-1 max-[13rem]:hidden">
         <Logo />
         <span className="hidden truncate font-semibold text-white sm:block">{branding.name}</span>
       </Link>
@@ -459,6 +451,7 @@ function AlertsPopover({ onClose }: { onClose: () => void }) {
   const toast = useToast();
   const { date } = useApp();
   const router = useRouter();
+  const canOpen = useCanOpen();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const h = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && onClose();
@@ -470,7 +463,8 @@ function AlertsPopover({ onClose }: { onClose: () => void }) {
     await api(`/alerts/${a.id}`, { method: "POST" }).catch(() => {});
     onClose();
     const link = a.link;
-    if (link) leaveTo(() => router.push(link));
+    // The page can be turned off, or not for this role: then the alert is only marked as read.
+    if (link && canOpen(link)) leaveTo(() => router.push(link));
   };
   return (
     <div
@@ -556,7 +550,8 @@ function UserMenu() {
       <button
         onClick={() => setOpen(!open)}
         className="ml-1 flex items-center gap-2 rounded-lg p-1 text-slate-200 hover:bg-white/10"
-        aria-label="My account"
+        // The words on the button come first: people who talk to the computer say what they see.
+        aria-label={`${user.name}, ${user.roleName}. My account`}
         aria-expanded={open}
       >
         <span className="grid h-8 w-8 place-items-center rounded-full bg-slate-700 text-sm font-semibold text-white ring-2 ring-white/10">
@@ -829,27 +824,4 @@ function QuickSearch({ open, onClose }: { open: boolean; onClose: () => void }) 
       </div>
     </div>
   );
-}
-
-// ---------- Auto logout after no use ----------
-function useIdleLogout(minutes: number) {
-  useEffect(() => {
-    if (!minutes) return;
-    let last = Date.now();
-    const bump = () => (last = Date.now());
-    const evs = ["mousemove", "keydown", "touchstart", "scroll", "click"];
-    evs.forEach((e) => window.addEventListener(e, bump, { passive: true }));
-    const t = setInterval(async () => {
-      if (Date.now() - last > minutes * 60_000) {
-        clearInterval(t);
-        await api("/auth/logout", { method: "POST" }).catch(() => {});
-        leaveNow();
-        location.href = "/login?idle=1";
-      }
-    }, 15_000);
-    return () => {
-      clearInterval(t);
-      evs.forEach((e) => window.removeEventListener(e, bump));
-    };
-  }, [minutes]);
 }

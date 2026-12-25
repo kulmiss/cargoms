@@ -93,7 +93,7 @@ const Schema = z.object({
 });
 
 // The branch manager makes a batch: one branch, one flight, one city.
-export const POST = route({ perm: "batches.manage", feature: "batches" }, async ({ req, user }) => {
+export const POST = route({ perm: "batches.manage", feature: "batches", once: true }, async ({ req, user }) => {
   const d = await body(req, Schema);
   const branchId = user.allBranches && d.branchId ? d.branchId : user.branchId;
   if (!branchId) fail(400, "Please pick the branch.");

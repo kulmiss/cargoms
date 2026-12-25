@@ -616,6 +616,17 @@ model GuessCount {
   @@index([first])
 }
 
+// One row for each form that was sent with a key, so a second "Save" of the same form gives the first answer and
+// saves nothing (see src/lib/once.ts). answer = null: the first save is still running. Kept for 2 days.
+model SavedForm {
+  key      String   @id // user id + the key of the form
+  bodyHash String
+  answer   Json?
+  at       DateTime @default(now())
+
+  @@index([at])
+}
+
 model RequestStat {
   id     BigInt   @id @default(autoincrement())
   at     DateTime @default(now())

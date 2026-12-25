@@ -16,7 +16,7 @@ test("owner sets up loyalty; the counter sees the count, the discount and the ba
   // 1. The owner turns it on in Settings > Loyalty.
   const owner = await loginAs(browser, "0911000001");
   await owner.goto("/settings");
-  await owner.getByRole("button", { name: "Loyalty", exact: true }).click();
+  await owner.getByRole("tab", { name: "Loyalty", exact: true }).click();
   const sw = owner.getByRole("switch", { name: "Loyalty rewards" });
   if ((await sw.getAttribute("aria-checked")) !== "true") await sw.click();
   await expect(sw).toHaveAttribute("aria-checked", "true");

@@ -51,7 +51,7 @@ test("counter reports damage with a photo, owner decides to pay the customer", a
   await decide.getByRole("textbox", { name: /How much money/ }).fill("300");
   await decide.getByRole("button", { name: "Save answer" }).click();
   await expect(owner.getByText("Answer saved. The branch was told.")).toBeVisible();
-  await owner.getByRole("button", { name: "All", exact: true }).click();
+  await owner.getByRole("tab", { name: "All", exact: true }).click();
   await expect(owner.getByRole("row").filter({ hasText: s.code })).toContainText("Pay the customer 300 ETB");
 
   // The counter sees the answer on the shipment.

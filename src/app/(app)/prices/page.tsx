@@ -1,4 +1,5 @@
 "use client";
+import { AddFirst } from "@/components/add-first";
 import { useEffect, useMemo, useRef, useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import { ArrowRight, Copy, Percent, Plus, ArrowLeftRight } from "lucide-react";
@@ -92,12 +93,12 @@ export default function PricesPage() {
         }
       />
       {cities.length < 2 ? (
-        <Alert>First add at least 2 cities on the Branches page.</Alert>
+        <AddFirst text="First add at least 2 cities." link="Open Cities" href="/places?tab=cities" />
       ) : (
-        <div className="grid gap-4 xl:grid-cols-[1fr_320px]">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_320px]">
           <div ref={table} className="card min-w-0 scroll-mt-[calc(var(--head)+0.75rem)] p-4">
             <div className="flex flex-wrap items-end gap-2">
-              <Field label="From city" className="min-w-48 flex-1">
+              <Field label="From city" className="min-w-[min(100%,12rem)] flex-1">
                 <Select value={from} onChange={(e) => goRoute(e.target.value, to)}>
                   {cities.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -115,7 +116,7 @@ export default function PricesPage() {
               >
                 <ArrowLeftRight className="h-4 w-4" />
               </Button>
-              <Field label="To city" className="min-w-48 flex-1">
+              <Field label="To city" className="min-w-[min(100%,12rem)] flex-1">
                 <Select value={to} onChange={(e) => goRoute(from, e.target.value)}>
                   {cities.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -380,7 +381,7 @@ function Categories({
       <div className="mb-4 flex flex-wrap gap-2">
         <Input
           data-field="name"
-          className="min-w-48 flex-1"
+          className="min-w-[min(100%,12rem)] flex-1"
           value={name}
           onChange={(e) => setName(e.target.value)}
           aria-label="New category: name"
@@ -404,7 +405,7 @@ function Categories({
       <div className="divide-y divide-slate-100 dark:divide-slate-800">
         {categories.map((c) => (
           <div key={c.id} data-now className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
-            <span className="min-w-32 flex-1 font-medium">{c.name}</span>
+            <span className="min-w-[min(100%,8rem)] flex-1 font-medium">{c.name}</span>
             <Select
               aria-label={`${c.name}: price type`}
               className="h-9 w-40"

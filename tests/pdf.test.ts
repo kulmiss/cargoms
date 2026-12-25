@@ -2,7 +2,9 @@
 // (for example "አዲስ አበባ" came out as "ò5 `c."). See bug-hunt/evidence/R19-1-*.
 import { describe, it, expect } from "vitest";
 import { inflateSync } from "zlib";
-import { reportToPdf } from "@/modules/reports/export";
+import ExcelJS from "exceljs";
+import { round2 } from "@/lib/money";
+import { reportToPdf, reportToXlsx } from "@/modules/reports/export";
 import type { ReportRow } from "@/modules/reports/service";
 
 const report = (rows: ReportRow[], branchName = "All branches") => ({
@@ -11,6 +13,7 @@ const report = (rows: ReportRow[], branchName = "All branches") => ({
   note: "Test.",
   from: "2026-01-01",
   to: "2026-01-02",
+  today: "2026-01-02",
   branchName,
   columns: [
     { key: "receiver", label: "Receiver" },
@@ -64,5 +67,36 @@ describe("R19-1 report PDF with Amharic names", () => {
     const s = pdf.toString("latin1");
     expect(/NotoSansEthiopic/.test(s)).toBe(true);
     expect(/Helvetica/.test(s)).toBe(true);
+  });
+});
+
+describe("UI hunt 6: files look like the screen", () => {
+  it("Arabic names get their own font, also next to Amharic and English", async () => {
+    const pdf = await pdfOf(report([{ receiver: "محمد علي (Mohamed) አበበ", total: 1 }]));
+    const s = pdf.toString("latin1");
+    for (const font of [/NotoSansArabic/, /NotoSansEthiopic/, /Helvetica/]) expect(font.test(s)).toBe(true);
+  });
+
+  it("nothing is never -0", () => {
+    expect(Object.is(round2(-0), 0)).toBe(true);
+  });
+
+  const excel = async (calendar?: "ethiopian") => {
+    const r = report([{ receiver: "2026-12-24", total: 5 }]);
+    const res = await reportToXlsx(r, "Cargo", calendar);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await res.arrayBuffer());
+    return wb.worksheets[0];
+  };
+  it("Excel has real dates that look like the screen, and fits the paper", async () => {
+    const ws = await excel();
+    const c = ws.getCell("A6");
+    expect(c.value).toEqual(new Date("2026-12-24T00:00:00Z"));
+    expect(c.numFmt).toBe("d mmm yyyy");
+    expect(ws.getCell("A2").value).toBe("All branches. From 1 Jan 2026 to 2 Jan 2026.");
+    expect(ws.pageSetup).toMatchObject({ fitToPage: true, fitToWidth: 1, fitToHeight: 0 });
+  });
+  it("Excel uses Ethiopian dates when the company does", async () => {
+    expect((await excel("ethiopian")).getCell("A6").value).toBe("15 Tahsas 2019");
   });
 });

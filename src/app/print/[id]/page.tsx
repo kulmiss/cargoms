@@ -39,7 +39,8 @@ export default async function PrintPage({
   const raw = await loadShipment(id);
   const s = raw ? itemNames(raw) : null;
   if (!s || !(canSeeBranch(user, s.originBranchId) || canSeeBranch(user, s.destBranchId))) notFound();
-  const st = await getSettings();
+  // When tracking is turned off, the QR code holds only the box code: our scanner reads both.
+  const [st, tracking] = await Promise.all([getSettings(), isOn("tracking")]);
   const creator = await db.user.findUnique({ where: { id: s.createdById }, select: { name: true } });
   const b = st.branding;
   const tz = s.originBranch.city.country.timeZone;
@@ -96,9 +97,9 @@ export default async function PrintPage({
               </div>
             </div>
             <div className="mt-2 flex items-center gap-3">
-              <Qr text={trackLink(s.code)} className="h-20 w-20" />
+              <Qr text={tracking ? trackLink(s.code) : s.code} className="h-20 w-20" />
               <div>
-                <div className="text-[10px]">Tracking and pickup code</div>
+                <div className="text-[10px]">{tracking ? "Tracking and pickup code" : "Pickup code"}</div>
                 <div className="font-mono text-2xl font-bold tracking-wider">{s.code}</div>
                 <div className="text-[10px]">
                   Pick up at:{" "}
@@ -189,7 +190,7 @@ export default async function PrintPage({
             </div>
             <div className="mt-2 border-t border-black pt-1 text-[10px]">
               <p>The receiver must bring this code and an ID card to pick up.</p>
-              <p>Check your item: {trackLink(s.code).replace(/^https?:\/\//, "")}</p>
+              {tracking && <p>Check your item: {trackLink(s.code).replace(/^https?:\/\//, "")}</p>}
               <p>Served by: {creator?.name ?? user.name}</p>
             </div>
           </div>
@@ -225,7 +226,7 @@ export default async function PrintPage({
                   <div className="text-xs font-bold">{b.name}</div>
                 </div>
                 <Qr
-                  text={`${trackLink(s.code)}?b=${bx.number}`}
+                  text={tracking ? `${trackLink(s.code)}?b=${bx.number}` : `${s.code}-${bx.number}`}
                   style={{ width: size === "label" ? "62mm" : "34mm", height: size === "label" ? "62mm" : "34mm" }}
                 />
                 <div className="text-center">

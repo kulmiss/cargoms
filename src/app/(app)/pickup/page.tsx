@@ -100,6 +100,7 @@ export default function PickupPage() {
   // Back to the list. A typed phone or name stays; a full code goes away, so the next scan starts in an empty box.
   const back = () => {
     setPick(null);
+    void mutate();
     if (parseScan(q)) setQ("");
   };
   // The Back button of the phone closes the item, not the page.
@@ -215,9 +216,11 @@ export default function PickupPage() {
 
 function PickupFlow({ id, onBack, onDone }: { id: string; onBack: () => void; onDone: () => void }) {
   const photoGoes = usePhotoGoing();
-  const { data, mutate } = useSWR<ApiData<typeof ShipmentsOneGet>>(`/shipments/${id}`, fetcher);
+  const { data, mutate } = useSWR<ApiData<typeof ShipmentsOneGet>>(`/shipments/${id}`, fetcher, {
+    refreshInterval: 20_000, // a coworker may give the item out while this page is open
+  });
   const { data: pt } = useSWR<ApiData<typeof PaymentTypesGet>>("/payment-types", fetcher);
-  const { user, can, on } = useApp();
+  const { user, can, on, date } = useApp();
   const [damage, setDamage] = useState(false);
   const toast = useToast();
   const [idOk, setIdOk] = useState(false);
@@ -238,9 +241,11 @@ function PickupFlow({ id, onBack, onDone }: { id: string; onBack: () => void; on
   const t = types.find((x) => x.id === (typeId || types[0]?.id));
   const blocked =
     s.status !== "READY"
-      ? s.status === "ARRIVED"
-        ? "Not all boxes are scanned in yet. Scan them on the Scan page first."
-        : `This item is not ready to pick up. Its step now: ${SHIPMENT_STATUS[s.status]?.label ?? s.status}.`
+      ? s.status === "PICKED_UP"
+        ? `This item was already picked up${s.pickedUpAt ? ` (${date(s.pickedUpAt, true)})` : ""}. Do not give it out again.`
+        : s.status === "ARRIVED"
+          ? "Not all boxes are scanned in yet. Scan them on the Scan page first."
+          : `This item is not ready to pick up. Its step now: ${SHIPMENT_STATUS[s.status]?.label ?? s.status}.`
       : s.decision === "RETURN"
         ? "This item must be sent BACK. Do not give it out."
         : due > 0 && !s.destBranch.city.country.currencies.includes(s.currency)
@@ -284,6 +289,7 @@ function PickupFlow({ id, onBack, onDone }: { id: string; onBack: () => void; on
       setDone(true);
     } catch (e) {
       toast.error(errorText(e));
+      void mutate(); // it may be given out or paid by a coworker: show how it is now
     } finally {
       setBusy(false);
     }

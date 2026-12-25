@@ -5,6 +5,7 @@ import path from "path";
 import { PassThrough } from "stream";
 import { finished } from "stream/promises";
 import { breathe } from "@/lib/lines";
+import { formatDayKey, type Calendar } from "@/lib/dates";
 import type { Report, ReportValue } from "./service";
 
 /** pdfkit keeps the current font size and font in fields that its types do not list. */
@@ -19,24 +20,44 @@ const AM_FONT = (bold: boolean) =>
 // Helvetica can only show these letters. Any other letter is shown as "?" (not nonsense).
 const HELV_OK = /^[\x20-\x7E\xA0-\xFF\u2013\u2014\u2018\u2019\u201C\u201D\u2022\u2026\u20AC]*$/;
 
-// Cut a text into pieces: Amharic pieces and other pieces. Spaces stay with the piece before.
-function pieces(text: string) {
-  const out: { am: boolean; t: string }[] = [];
+// Arabic letters (names in Somalia, Sudan, Djibouti): the same, with the font Noto Sans Arabic (also OFL).
+const ARABIC = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFC]/;
+const AR_FONT = (bold: boolean) =>
+  path.join(process.cwd(), "assets/fonts", bold ? "NotoSansArabic-Bold.ttf" : "NotoSansArabic-Regular.ttf");
+
+type Letters = "" | "am" | "ar";
+// Cut a text into pieces: Amharic, Arabic and other pieces. Spaces stay with the piece before.
+// Letters of a font we do not have become "?".
+function pieces(text: string, has: { am: boolean; ar: boolean }) {
+  const out: { font: Letters; t: string }[] = [];
   for (const ch of text) {
-    const am = ETHIOPIC.test(ch) || (ch === " " && out.length > 0 && out[out.length - 1].am);
     const last = out[out.length - 1];
-    if (last && last.am === am) last.t += ch;
-    else out.push({ am, t: ch });
+    const font: Letters =
+      ch === " " && last ? last.font : has.am && ETHIOPIC.test(ch) ? "am" : has.ar && ARABIC.test(ch) ? "ar" : "";
+    if (last && last.font === font) last.t += ch;
+    // Arabic is drawn from right to left, so a space at its end would land in front of it.
+    else if (last?.font === "ar" && last.t.endsWith(" ")) {
+      last.t = last.t.trimEnd();
+      out.push({ font, t: ` ${ch}` });
+    } else out.push({ font, t: ch });
   }
-  return out.map((p) => (p.am ? p : { am: false, t: [...p.t].map((c) => (HELV_OK.test(c) ? c : "?")).join("") }));
+  return out.map((p) => (p.font ? p : { font: p.font, t: [...p.t].map((c) => (HELV_OK.test(c) ? c : "?")).join("") }));
 }
 
-const fileName = (r: Report, ext: string) => `${r.type}-${r.from}-to-${r.to}.${ext}`;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** "From 24 Nov 2026 to 25 Dec 2026", in the calendar of the company, like on the screen. */
+const range = (r: Report, calendar: Calendar) =>
+  r.noDates
+    ? `${r.branchName}. How it is on ${formatDayKey(r.today, calendar)}.`
+    : `${r.branchName}. From ${formatDayKey(r.from, calendar)} to ${formatDayKey(r.to, calendar)}.`;
+
+const fileName = (r: Report, ext: string) =>
+  r.noDates ? `${r.type}-${r.today}.${ext}` : `${r.type}-${r.from}-to-${r.to}.${ext}`;
 
 // Speed: a file with thousands of rows takes a second to make. Every few rows we let the app answer other people.
 const ROWS_AT_ONCE = 20;
 
-export async function reportToXlsx(r: Report, company: string) {
+export async function reportToXlsx(r: Report, company: string, calendar: Calendar = "gregorian") {
   const chunks: Buffer[] = [];
   const out = new PassThrough();
   out.on("data", (c: Buffer) => chunks.push(c));
@@ -44,7 +65,17 @@ export async function reportToXlsx(r: Report, company: string) {
   // This writer packs row by row. The normal one makes the whole file in one go, and everybody waits.
   const wb = new ExcelJS.stream.xlsx.WorkbookWriter({ stream: out, useStyles: true, useSharedStrings: true });
   wb.creator = company;
-  const ws = wb.addWorksheet(r.title.slice(0, 30), { views: [{ state: "frozen", ySplit: 5 }] });
+  const ws = wb.addWorksheet(r.title.slice(0, 30), {
+    views: [{ state: "frozen", ySplit: 5 }],
+    // On paper: all columns on one page (before, the last ones, like Total, came out on another page).
+    pageSetup: {
+      paperSize: 9, // A4
+      orientation: r.columns.length > 6 ? "landscape" : "portrait",
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+    },
+  });
   // A row cannot change after it is written, so the columns come first.
   r.columns.forEach((c, i) => {
     const col = ws.getColumn(i + 1);
@@ -55,13 +86,19 @@ export async function reportToXlsx(r: Report, company: string) {
     );
     if (c.type === "money") col.numFmt = "#,##0.00";
   });
-  const add = (values: ReportValue[], font?: Partial<ExcelJS.Font>) => {
+  // A real date in Excel: it looks like on the screen (24 Dec 2026) and can still be sorted.
+  // Excel does not know the Ethiopian calendar, so there it is a text.
+  const cell = (v: ReportValue, type?: string) => {
+    if (type || typeof v !== "string" || !DAY.test(v)) return v ?? "";
+    return calendar === "ethiopian" ? formatDayKey(v, calendar) : new Date(`${v}T00:00:00Z`);
+  };
+  const add = (values: (ReportValue | Date)[], font?: Partial<ExcelJS.Font>) => {
     const row = ws.addRow(values);
     if (font) row.font = font;
     return row;
   };
   add([`${company} - ${r.title}`], { bold: true, size: 14 }).commit();
-  add([`${r.branchName}. From ${r.from} to ${r.to}.`]).commit();
+  add([range(r, calendar)]).commit();
   add([r.note], { italic: true, color: { argb: "FF64748B" } }).commit();
   // The empty line above the table (the table always starts on line 5), or the warning.
   if (r.warning) add([r.warning], { bold: true, color: { argb: "FFB45309" } }).commit();
@@ -73,10 +110,14 @@ export async function reportToXlsx(r: Report, company: string) {
   head.eachCell((c) => (c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF2563EB" } }));
   head.commit();
   for (const [n, row] of r.rows.entries()) {
-    add(
-      r.columns.map((c, i) => (row._total && i === 0 ? "Total" : (row[c.key] ?? ""))),
+    const line = add(
+      r.columns.map((c, i) => (row._total && i === 0 ? "Total" : cell(row[c.key], c.type))),
       row._total ? { bold: true } : undefined,
-    ).commit();
+    );
+    line.eachCell((c) => {
+      if (c.value instanceof Date) c.numFmt = "d mmm yyyy";
+    });
+    line.commit();
     if (n % ROWS_AT_ONCE === 0) await breathe();
   }
   ws.commit();
@@ -90,13 +131,16 @@ export async function reportToXlsx(r: Report, company: string) {
   });
 }
 
-export async function reportToPdf(r: Report, company: string) {
+export async function reportToPdf(r: Report, company: string, calendar: Calendar = "gregorian") {
   const doc = new PDFDocument({ size: "A4", layout: r.columns.length > 6 ? "landscape" : "portrait", margin: 36 });
   const chunks: Buffer[] = [];
   doc.on("data", (c: Buffer) => chunks.push(c));
   const done = new Promise<Buffer>((ok) => doc.on("end", () => ok(Buffer.concat(chunks))));
 
-  const amOk = existsSync(AM_FONT(false)) && existsSync(AM_FONT(true));
+  const has = {
+    am: existsSync(AM_FONT(false)) && existsSync(AM_FONT(true)),
+    ar: existsSync(AR_FONT(false)) && existsSync(AR_FONT(true)),
+  };
   // Write one text on one line. Amharic pieces use the Amharic font; the rest uses Helvetica.
   // We place each piece ourselves, so the line never breaks, too long text ends with "...",
   // and Amharic and English letters sit on the same line.
@@ -113,32 +157,27 @@ export async function reportToPdf(r: Report, company: string) {
     const X = own ? 36 : x!;
     const Y = own ? doc.y : y!;
     const width = opts.width ?? doc.page.width - 72;
-    const parts = (
-      amOk && ETHIOPIC.test(text)
-        ? pieces(text)
-        : [
-            {
-              am: false,
-              t: pieces(text)
-                .map((p) => p.t)
-                .join(""),
-            },
-          ]
-    ).map((p) => ({ ...p, f: p.am ? AM_FONT(bold) : base }));
+    // Arabic goes from right to left, and its letters join: the whole piece must be drawn at once ("features").
+    const parts = pieces(text, has).map((p) => ({
+      ...p,
+      f: p.font === "am" ? AM_FONT(bold) : p.font === "ar" ? AR_FONT(bold) : base,
+      how: p.font === "ar" ? { features: [] as PDFKit.Mixins.OpenTypeFeatures[] } : {},
+    }));
     const size = inside(doc)._fontSize;
-    const w = (f: string, t: string) => doc.font(f).widthOfString(t);
-    let total = parts.reduce((n, p) => n + w(p.f, p.t), 0);
+    const w = (p: { f: string; t: string; how: object }) => doc.font(p.f).widthOfString(p.t, p.how);
+    let total = parts.reduce((n, p) => n + w(p), 0);
     if (total > width) {
-      const dots = w(base, "...");
+      const end = { font: "" as Letters, t: "...", f: base, how: {} };
+      const dots = w(end);
       while (parts.length && total + dots > width) {
         const last = parts[parts.length - 1];
         const chars = [...last.t];
         chars.pop();
         last.t = chars.join("");
         if (!last.t) parts.pop();
-        total = parts.reduce((n, p) => n + w(p.f, p.t), 0);
+        total = parts.reduce((n, p) => n + w(p), 0);
       }
-      parts.push({ am: false, t: "...", f: base });
+      parts.push(end);
       total += dots;
     }
     const baseAscent = inside(doc.font(base))._font.ascender;
@@ -146,8 +185,8 @@ export async function reportToPdf(r: Report, company: string) {
     for (const p of parts) {
       doc.font(p.f);
       const dy = ((baseAscent - inside(doc)._font.ascender) * size) / 1000;
-      doc.text(p.t, cx, Y + dy, { lineBreak: false });
-      cx += doc.widthOfString(p.t);
+      doc.text(p.t, cx, Y + dy, { lineBreak: false, ...p.how });
+      cx += w(p);
     }
     doc.font(base);
     doc.x = 36;
@@ -157,7 +196,7 @@ export async function reportToPdf(r: Report, company: string) {
   doc.fontSize(16);
   write(`${company} - ${r.title}`, true);
   doc.fontSize(10).fillColor("#475569");
-  write(`${r.branchName}. From ${r.from} to ${r.to}.`, false);
+  write(range(r, calendar), false);
   write(r.note, false);
   if (r.warning) {
     doc.fillColor("#b45309").font("Helvetica-Bold").text(r.warning, 36, doc.y, { width: W });
@@ -174,8 +213,10 @@ export async function reportToPdf(r: Report, company: string) {
     v == null || v === ""
       ? ""
       : t === "money"
-        ? Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-        : String(v);
+        ? (Number(v) || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+        : DAY.test(String(v))
+          ? formatDayKey(String(v), calendar)
+          : String(v);
 
   const header = () => {
     let x = 36;

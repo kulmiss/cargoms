@@ -11,6 +11,7 @@ import {
   Alert,
   Badge,
   Button,
+  LinkButton,
   Checkbox,
   Confirm,
   Field,
@@ -107,11 +108,16 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
         sub={`${b.branch.name} → ${b.toCity.name} · made by ${b.createdByName} · ${date(b.createdAt, true)}`}
         actions={
           <>
-            <a href={`/print/batch/${b.id}`} target="_blank" rel="noreferrer">
-              <Button variant="secondary" icon={<Printer className="h-4 w-4" />}>
-                Print item list
-              </Button>
-            </a>
+            <LinkButton
+              file
+              href={`/print/batch/${b.id}`}
+              target="_blank"
+              rel="noreferrer"
+              variant="secondary"
+              icon={<Printer className="h-4 w-4" />}
+            >
+              Print item list
+            </LinkButton>
             {canManage && b.status === "AT_BRANCH" && (
               <Button icon={<PackageCheck className="h-4 w-4" />} onClick={given}>
                 Given to airline

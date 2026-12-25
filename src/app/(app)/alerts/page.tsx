@@ -2,6 +2,7 @@
 import { useAddress } from "@/lib/address";
 import Link from "next/link";
 import { api, errorText } from "@/lib/client";
+import { useCanOpen } from "@/components/can-open";
 import { useApp } from "@/components/app-context";
 import { Badge, Button, Empty, PageHeader, Select, clsx, useToast } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
@@ -13,6 +14,7 @@ type AlertList = Extract<ApiData<typeof GET>, { alerts: unknown }>;
 
 export default function AlertsPage() {
   const { date } = useApp();
+  const canOpen = useCanOpen();
   const [level, setLevel] = useAddress("kind", "");
   const [unread, setUnread] = useAddress("unread", "", ["", "1"]);
   const list = useServerTable<AlertList>("alerts", "/alerts", { level, unread });
@@ -116,7 +118,8 @@ export default function AlertsPage() {
             key: "open",
             label: "",
             render: (a) =>
-              a.link && (
+              a.link &&
+              canOpen(a.link) && (
                 <Link
                   href={a.link}
                   prefetch={false}

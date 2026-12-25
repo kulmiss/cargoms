@@ -84,7 +84,7 @@ export default function MessagesPage() {
         </Alert>
       )}
       {stats && (
-        <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <div className="mb-4 grid grid-cols-2 gap-3 max-[13rem]:grid-cols-1 lg:grid-cols-5">
           <Stat label="This month: WhatsApp" value={now?.whatsapp ?? 0} />
           <Stat label="This month: SMS" value={now?.sms ?? 0} />
           <Stat label="This month: failed" value={now?.failed ?? 0} />

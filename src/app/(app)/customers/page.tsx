@@ -1,10 +1,9 @@
 "use client";
-import Link from "next/link";
 import { useState } from "react";
 import { Users, Pencil } from "lucide-react";
 import { api, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
-import { Button, Empty, Field, Input, Modal, PageHeader, useToast } from "@/components/ui";
+import { Button, LinkButton, Empty, Field, Input, Modal, PageHeader, useToast } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
 import { useServerTable } from "@/lib/use-server-table";
 import { LoyaltyBadge } from "@/components/loyalty-badge";
@@ -41,7 +40,7 @@ export default function CustomersPage() {
             sort: true,
             render: (c) => (
               <span className="inline-flex flex-wrap items-center gap-1.5 font-medium">
-                {c.name}
+                <span className="min-w-0 [overflow-wrap:anywhere]">{c.name}</span>
                 {data?.loyaltyOn && (
                   <LoyaltyBadge count={c.loyalty.count} color={c.loyalty.color} level={c.loyalty.level} />
                 )}
@@ -79,11 +78,14 @@ export default function CustomersPage() {
             render: (c) => (
               <div className="-mx-3 flex flex-wrap gap-1 @min-[920px]:mx-0 @min-[920px]:flex-nowrap @min-[920px]:justify-end">
                 {/* Speed: no prefetch. Else each row asks the server for a page that mostly nobody opens. */}
-                <Link href={`/shipments?q=${encodeURIComponent(c.phone)}`} prefetch={false}>
-                  <Button size="sm" variant="ghost">
-                    Shipments
-                  </Button>
-                </Link>
+                <LinkButton
+                  href={`/shipments?q=${encodeURIComponent(c.phone)}`}
+                  prefetch={false}
+                  size="sm"
+                  variant="ghost"
+                >
+                  Shipments
+                </LinkButton>
                 {can("customers.edit") && (
                   <Button
                     size="sm"

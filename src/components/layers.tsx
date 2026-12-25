@@ -122,8 +122,15 @@ export function keepTabInside(e: React.KeyboardEvent<HTMLElement>) {
 
 type Box = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 
-/** Remembers how each box in a window or form looked at first, so we know if the person typed or picked something. */
-export function useTyped(onFirst?: () => void) {
+/** All windows and forms on the screen now. Each one says if something is typed in it and not saved. */
+const forms = new Set<() => boolean>();
+export const anythingTyped = () => [...forms].some((typed) => typed());
+
+/**
+ * Remembers how each box in a window or form looked at first, so we know if the person typed or picked something.
+ * off = the form is saved, so there is nothing to lose.
+ */
+export function useTyped(onFirst?: () => void, off = false) {
   const first = useRef(new Map<Box, string | boolean>());
   // Things that are not a box: on/off buttons (how they were at first), and buttons marked "data-change".
   const switches = useRef(new Map<Element, string | null>());
@@ -133,7 +140,21 @@ export function useTyped(onFirst?: () => void) {
     // A search box, a box that saves at once, or a box of another window on top of this one, does not count.
     return ok && e.currentTarget.contains(t) && !t.closest("[data-search],[data-now]") ? t : null;
   };
+  const isOff = useRef(off);
+  useEffect(() => {
+    isOff.current = off;
+  });
+  useEffect(() => {
+    const mine = () => !isOff.current && typed();
+    forms.add(mine);
+    return () => void forms.delete(mine);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const ticks = (t: Box): t is HTMLInputElement => t.type === "checkbox" || t.type === "radio";
+  const typed = () =>
+    [...first.current].some(([el, was]) => el.isConnected && (ticks(el) ? el.checked : el.value) !== was) ||
+    [...switches.current].some(
+      ([el, was]) => was === null || (el.isConnected && el.getAttribute("aria-checked") !== was),
+    );
   return {
     watch: {
       // A list (select) does not keep its old value, so we remember it when the person goes to it.
@@ -165,11 +186,7 @@ export function useTyped(onFirst?: () => void) {
         if (b && switches.current.has(b)) onFirst?.();
       },
     },
-    typed: () =>
-      [...first.current].some(([el, was]) => el.isConnected && (ticks(el) ? el.checked : el.value) !== was) ||
-      [...switches.current].some(
-        ([el, was]) => was === null || (el.isConnected && el.getAttribute("aria-checked") !== was),
-      ),
+    typed,
     /** The form is saved (or thrown away): what is in the boxes now is the new start. */
     forget: () => {
       first.current.clear();

@@ -1,4 +1,5 @@
 "use client";
+import { DateBox } from "@/components/date-box";
 import { useList } from "@/lib/use-list";
 import { useAddress } from "@/lib/address";
 import useSWR from "swr";
@@ -9,6 +10,7 @@ import { BarChart } from "@/components/charts";
 import {
   Alert,
   Button,
+  LinkButton,
   Empty,
   Field,
   Input,
@@ -56,6 +58,8 @@ export default function ReportsPage() {
   const { data: types } = useSWR<ApiData<typeof ReportsGet>>("/reports", fetcher);
   const { data: br } = useSWR<ApiData<typeof BranchesGet>>(user.allBranches ? "/branches" : null, fetcher);
 
+  // This list shows how things are now, so the dates do nothing.
+  const noDates = tab === "not_picked_up";
   const pickRange = (v: string) => {
     // "Pick dates" starts with the dates that are on the screen now.
     setFrom(v === "custom" ? from : "");
@@ -78,7 +82,7 @@ export default function ReportsPage() {
       <PageHeader title="Reports" sub="Choose a report and the dates. You can download it as Excel or PDF." />
       <div className="card mb-4 grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
         <Field label="Dates">
-          <Select value={range} onChange={(e) => pickRange(e.target.value)}>
+          <Select disabled={noDates} value={range} onChange={(e) => pickRange(e.target.value)}>
             {RANGES.map((r) => (
               <option key={r.key} value={r.key}>
                 {r.label}
@@ -87,10 +91,10 @@ export default function ReportsPage() {
           </Select>
         </Field>
         <Field label="From">
-          <Input type="date" value={from} max={to} onChange={(e) => pickDates(e.target.value, to)} />
+          <DateBox disabled={noDates} value={from} max={to} onChange={(e) => pickDates(e.target.value, to)} />
         </Field>
         <Field label="To">
-          <Input type="date" value={to} min={from} onChange={(e) => pickDates(from, e.target.value)} />
+          <DateBox disabled={noDates} value={to} min={from} onChange={(e) => pickDates(from, e.target.value)} />
         </Field>
         {user.allBranches ? (
           <Field label="Branch">
@@ -126,7 +130,7 @@ function Table({ type, qs, canExport }: { type: string; qs: string; canExport: b
         ? Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
         : t === "number"
           ? Number(v).toLocaleString("en-US")
-          : dayText(String(v)); // "2026-12-24" -> "24 Dec 2026". The Excel file keeps 2026-12-24, so it can be sorted.
+          : dayText(String(v)); // "2026-12-24" -> "24 Dec 2026".
   if (!data)
     return errorStatus(error) === 403 ? (
       <Alert kind="danger">{errorText(error)}</Alert>
@@ -141,22 +145,24 @@ function Table({ type, qs, canExport }: { type: string; qs: string; canExport: b
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 p-3 dark:border-slate-800">
           <div className="text-sm text-slate-500">
             {data.note}{" "}
-            <span className="whitespace-nowrap">
+            <span className={clsx("whitespace-nowrap", data.noDates && "hidden")}>
               ({dayText(data.from)} to {dayText(data.to)})
             </span>
           </div>
           {canExport && (
             <div className="flex gap-2">
-              <a href={url("xlsx")}>
-                <Button variant="secondary" size="sm" icon={<FileSpreadsheet className="h-4 w-4" />}>
-                  Excel
-                </Button>
-              </a>
-              <a href={url("pdf")}>
-                <Button variant="secondary" size="sm" icon={<Download className="h-4 w-4" />}>
-                  PDF
-                </Button>
-              </a>
+              <LinkButton
+                file
+                href={url("xlsx")}
+                variant="secondary"
+                size="sm"
+                icon={<FileSpreadsheet className="h-4 w-4" />}
+              >
+                Excel
+              </LinkButton>
+              <LinkButton file href={url("pdf")} variant="secondary" size="sm" icon={<Download className="h-4 w-4" />}>
+                PDF
+              </LinkButton>
             </div>
           )}
         </div>
@@ -166,7 +172,10 @@ function Table({ type, qs, canExport }: { type: string; qs: string; canExport: b
           </Alert>
         )}
         {!data.rows.length ? (
-          <Empty title="No data" text="There is nothing for these dates. Try other dates." />
+          <Empty
+            title="No data"
+            text={data.noDates ? "Nothing waits too long now." : "There is nothing for these dates. Try other dates."}
+          />
         ) : (
           <SideScroll className="max-h-[65vh]">
             <table className="w-full">

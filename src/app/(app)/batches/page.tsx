@@ -1,6 +1,7 @@
 "use client";
+import { AddFirst } from "@/components/add-first";
+import { useFormKey } from "@/lib/use-form-key";
 import { useAddress } from "@/lib/address";
-import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
@@ -72,7 +73,7 @@ export default function BatchesPage() {
                 key={`${x.branchId}>${x.toCityId}`}
                 className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-slate-200 p-3 dark:border-slate-700"
               >
-                <div className="min-w-40 flex-1">
+                <div className="min-w-[min(100%,10rem)] flex-1">
                   <div className="font-semibold [overflow-wrap:anywhere]">
                     {user.allBranches ? `${x.branchName} → ${x.cityName}` : `To ${x.cityName}`}
                   </div>
@@ -198,6 +199,7 @@ function NewBatch({
   const [flightNumber, setFlight] = useState("");
   const [awbNumber, setAwb] = useState("");
   const [driverOutId, setDriver] = useState("");
+  const once = useFormKey();
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const myCity = user.allBranches ? br?.branches?.find((b) => b.id === branchId)?.cityId : user.cityId;
@@ -215,6 +217,7 @@ function NewBatch({
             setBusy(true);
             try {
               const r = await api<ApiData<typeof BatchesPost>>("/batches", {
+                once,
                 body: {
                   branchId,
                   toCityId,
@@ -238,6 +241,18 @@ function NewBatch({
       }
     >
       <div className="space-y-3">
+        {br && !br.branches.length ? (
+          <AddFirst text="There is no branch yet. Add a branch first." link="Open Branches" href="/places" />
+        ) : (
+          c &&
+          c.cities.length < 2 && (
+            <AddFirst
+              text="A batch goes to another city. Add a second city first."
+              link="Open Cities"
+              href="/places?tab=cities"
+            />
+          )
+        )}
         {user.allBranches && (
           <Field label="Sending branch">
             <Select

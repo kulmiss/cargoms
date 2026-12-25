@@ -40,7 +40,7 @@ const Schema = z.object({
   note: z.string().trim().max(500, "The note is too long (500 letters max).").default(""),
 });
 
-export const POST = route({ perm: "supplies.ask", feature: "supplies" }, async ({ req, user }) => {
+export const POST = route({ perm: "supplies.ask", feature: "supplies", once: true }, async ({ req, user }) => {
   const d = await body(req, Schema);
   if (!user.branchId) fail(400, "You have no branch. Only a branch can ask for supplies.");
   const lines = mergeLines(d.lines);

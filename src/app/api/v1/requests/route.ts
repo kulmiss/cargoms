@@ -85,7 +85,7 @@ const Schema = z.object({
   reason: z.string().trim().min(3, "Please write the reason.").max(500, "The reason is too long (500 letters max)."),
 });
 
-export const POST = route({ perm: "requests.ask", feature: "requests" }, async ({ req, user }) => {
+export const POST = route({ perm: "requests.ask", feature: "requests", once: true }, async ({ req, user }) => {
   const d = await body(req, Schema);
   const s = await db.shipment.findUnique({ where: { id: d.shipmentId }, include: { payments: true } });
   if (!s || !(canSeeBranch(user, s.originBranchId) || canSeeBranch(user, s.destBranchId)))

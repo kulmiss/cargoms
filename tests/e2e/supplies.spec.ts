@@ -14,7 +14,7 @@ test("owner sends bags, counter uses them in a shipment, manager uses tape by ha
   // Owner: add the supply and give 50 to Bole
   const owner = await loginAs(browser, "0911000001");
   await owner.goto("/supplies");
-  await owner.getByRole("button", { name: "Supply list" }).click();
+  await owner.getByRole("tab", { name: "Supply list" }).click();
   await owner.getByRole("button", { name: "Add supply" }).first().click();
   const add = popup(owner, "Add supply");
   await add.getByRole("textbox", { name: "Name" }).fill(name);

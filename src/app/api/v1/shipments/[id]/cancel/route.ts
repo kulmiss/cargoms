@@ -26,6 +26,7 @@ export const POST = route({ perm: "shipments.cancel" }, async ({ req, user, para
   if (!s || !canSeeBranch(user, s.originBranchId)) fail(404, "Shipment not found.");
   const sh = s!;
   if (sh.returnOfId) fail(400, "This is a trip back to the sender. It cannot be cancelled. Please send it.");
+  if (sh.status === "CANCELLED") fail(400, "This shipment is cancelled already.");
   if (!isEditable(sh.status)) fail(400, "This shipment has left the branch. It cannot be cancelled now.");
   if (sh.boxes.some((b) => b.airportOutAt))
     fail(400, "A box of this item is already with the airline. It cannot be cancelled now.");

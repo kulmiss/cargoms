@@ -21,7 +21,7 @@ export const BAD_NUMBER = "Please type a clear number, like 1000 or 12.5.";
 
 /** Round to 2 decimals, half up. The tiny extra fixes float errors (83.325 is really 83.32499999...). */
 export function round2(n: number) {
-  return Math.round((n + Math.sign(n) * 1e-9) * 100) / 100;
+  return Math.round((n + Math.sign(n) * 1e-9) * 100) / 100 + 0; // "+ 0" makes 0 from -0 (it was shown as "-0.00")
 }
 
 export function formatMoney(amount: unknown, currency: string) {

@@ -118,7 +118,7 @@ export const GET = route({ perm: "shipments.view" }, async ({ req, user }) => {
   };
 });
 
-export const POST = route({ perm: "shipments.create" }, async ({ req, user }) => {
+export const POST = route({ perm: "shipments.create", once: true }, async ({ req, user }) => {
   const input = await body(req, ShipmentSchema);
   const { shipment, origin, dest, warnings, discount, supplyChanges, loyalty } = await createShipment(user, input);
   const lp = loyalty?.loyaltyUsed ? ` (loyalty ${loyalty.loyaltyPercent}% off: ${loyalty.loyaltyDiscount})` : "";

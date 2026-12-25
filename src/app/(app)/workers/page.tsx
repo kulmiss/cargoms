@@ -1,4 +1,5 @@
 "use client";
+import { AddFirst } from "@/components/add-first";
 import { PASSWORD_HINT } from "@/lib/password-hint";
 import { useList } from "@/lib/use-list";
 import { useAddress, useAddressSearch } from "@/lib/address";
@@ -178,7 +179,7 @@ function workerStatus(u: { active: boolean; lockedAt: string | null }) {
 function useRolesBranches() {
   const { data: r } = useSWR<ApiData<typeof RolesGet>>("/roles", fetcher);
   const { data: b } = useSWR<ApiData<typeof BranchesGet>>("/branches", fetcher);
-  return { roles: r?.roles ?? [], branches: b?.branches ?? [] };
+  return { roles: r?.roles ?? [], branches: b?.branches ?? [], noBranch: !!b && !b.branches.length };
 }
 
 function WorkerForm({
@@ -190,7 +191,7 @@ function WorkerForm({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const { roles, branches } = useRolesBranches();
+  const { roles, branches, noBranch } = useRolesBranches();
   const [f, setF] = useState({
     name: worker?.name ?? "",
     phone: worker?.phone ?? "",
@@ -236,6 +237,9 @@ function WorkerForm({
       }
     >
       <div className="space-y-3">
+        {noBranch && (
+          <AddFirst text="There is no branch yet. Most roles need a branch." link="Open Branches" href="/places" />
+        )}
         <Field label="Full name">
           <Input data-field="name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoFocus />
         </Field>

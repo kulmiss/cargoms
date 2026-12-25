@@ -381,6 +381,22 @@ The owner said: "Deep bug hunting and fix. No room for mistake."
 - **New branch:** the city is not picked by itself, because it cannot be changed later.
 - **A list from the server** that is on a page that does not exist goes to the last page.
 
+### Sixth round (25 Dec 2026): bad internet, two people, new company, few rights
+
+- **Save pressed again after the internet stopped** never saves two times. The form sends a key (`useFormKey` with `api(..., { once })`), and the route has `once: true` (`src/lib/once.ts`, table `SavedForm`, kept 2 days). Every new form that makes something new must use it. Money out has its own key.
+- **Two people change one shipment:** the screen sends only what was changed, and what it saw before (`seen`). If a coworker changed the same thing, the save stops, and the typed text stays.
+- **The login ended while something is typed:** the person logs in again in a small window, and the form stays. Nothing typed: the login page opens as before.
+- **Auto logout** asks one minute before. Work in one tab keeps the other tabs logged in.
+- **Tracking** takes the code as people type it ("add 53833", "ADD53833", the box code). `parseScan` reads all of them.
+- **Tracking turned off:** messages lose the sentence with the link, and the QR codes hold only the code. Our scanner reads both.
+- **Links to other pages:** ask `useCanOpen` first, so no link opens "You are not allowed" or "turned off".
+- **First steps** show on Home until the first shipment is saved. If something is missing in a form, use `AddFirst`.
+- **A link that looks like a button** is `LinkButton`. Never put a `Button` inside a link: it needs the Tab key two times.
+- **Date boxes** are `DateBox`. Browsers only know the normal calendar, so the Ethiopian day stands under the box.
+- **Reports:** a list that shows how things are now has `noDates`. Excel has real dates, and all columns fit on the paper. Excel does not know the Ethiopian calendar, so there the dates are text.
+- **PDF letters:** Amharic and Arabic have their own fonts (`assets/fonts`). Letters of other alphabets show as "?".
+- **Very big letters:** test with the font size of the browser, not with a style on the page. Only the real setting also changes the layout.
+
 ## Speed hunt (25 Dec 2026)
 
 Checked on a test copy with about 100,000 items, 370,000 messages and 20,000 batches (`scripts/perf`).

@@ -1,8 +1,8 @@
 "use client";
+import { DateBox } from "@/components/date-box";
 import { useList } from "@/lib/use-list";
 import { datesProblem } from "@/lib/dates";
 import { setAddress } from "@/lib/address";
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import useSWR from "swr";
@@ -14,9 +14,9 @@ import { SHIPMENT_STATUS } from "@/lib/status";
 import {
   Badge,
   Button,
+  LinkButton,
   Empty,
   Field,
-  Input,
   Modal,
   PageHeader,
   Select,
@@ -196,10 +196,10 @@ export default function ShipmentsPage() {
         </Field>
       )}
       <Field label="From date">
-        <Input type="date" value={from} onChange={(e) => reset(() => setFrom(e.target.value))} />
+        <DateBox value={from} onChange={(e) => reset(() => setFrom(e.target.value))} />
       </Field>
       <Field label="To date" error={datesProblem(from, to)}>
-        <Input type="date" value={to} onChange={(e) => reset(() => setTo(e.target.value))} />
+        <DateBox value={to} onChange={(e) => reset(() => setTo(e.target.value))} />
       </Field>
       <label className="flex items-center gap-2 self-end pb-2.5 text-sm">
         <input
@@ -265,9 +265,9 @@ export default function ShipmentsPage() {
               ))}
             </div>
             {can("shipments.create") && (
-              <Link href="/shipments/new">
-                <Button icon={<PackagePlus className="h-4 w-4" />}>New shipment</Button>
-              </Link>
+              <LinkButton href="/shipments/new" icon={<PackagePlus className="h-4 w-4" />}>
+                New shipment
+              </LinkButton>
             )}
           </>
         }

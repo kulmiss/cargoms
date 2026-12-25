@@ -1,4 +1,5 @@
 "use client";
+import { DateBox } from "@/components/date-box";
 import { datesProblem } from "@/lib/dates";
 import { useAddress } from "@/lib/address";
 import { useState } from "react";
@@ -7,7 +8,7 @@ import useSWR from "swr";
 import { History } from "lucide-react";
 import { fetcher } from "@/lib/client";
 import { useApp } from "@/components/app-context";
-import { Badge, Button, Empty, Field, Input, PageHeader, Select, SidePanel } from "@/components/ui";
+import { Badge, Button, Empty, Field, PageHeader, Select, SidePanel } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
 import { useServerTable } from "@/lib/use-server-table";
 import type { ApiData } from "@/lib/api-types";
@@ -99,10 +100,10 @@ export default function ActivityPage() {
               </Select>
             )}
             <Field label="From date">
-              <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+              <DateBox value={from} onChange={(e) => setFrom(e.target.value)} />
             </Field>
             <Field label="To date" error={datesProblem(from, to)}>
-              <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+              <DateBox value={to} onChange={(e) => setTo(e.target.value)} />
             </Field>
           </>
         }

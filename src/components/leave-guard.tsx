@@ -39,7 +39,7 @@ export function useLeaveGuard(
   const router = useRouter();
   const [touched, setTouched] = useState(false);
   const [go, setGo] = useState<null | (() => void)>(null);
-  const { watch, typed, forget } = useTyped(() => setTouched(true));
+  const { watch, typed, forget } = useTyped(() => setTouched(true), off);
   const typedNow = useRef(typed);
   useEffect(() => {
     typedNow.current = () => !off && typed();

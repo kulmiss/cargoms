@@ -20,10 +20,13 @@ import {
   Map as MapIcon,
 } from "lucide-react";
 import { fetcher } from "@/lib/client";
+import { useCanOpen } from "@/components/can-open";
+import { NAV } from "@/components/nav";
+import { FirstSteps } from "./first-steps";
 import { useApp } from "@/components/app-context";
 import { formatMoney } from "@/lib/money";
 import { BarChart } from "@/components/charts";
-import { PageHeader, Skeleton, clsx } from "@/components/ui";
+import { Alert, PageHeader, Skeleton, clsx } from "@/components/ui";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as DashboardGet } from "@/app/api/v1/dashboard/route";
 import { many } from "@/lib/plural";
@@ -32,6 +35,8 @@ const BranchMap = dynamic(() => import("@/components/branch-map"), {
   ssr: false,
   loading: () => <div className="h-80 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />,
 });
+
+type Quick = { href: string; label: string; icon: typeof PackagePlus; key?: string };
 
 // Home page. Different for each role.
 export default function HomeView() {
@@ -49,8 +54,15 @@ export default function HomeView() {
     user.allBranches && can("users.view") && { href: "/workers", label: "Workers", icon: UserCog },
     can("prices.manage") && { href: "/prices", label: "Prices", icon: Tags },
     can("settings.manage") && { href: "/settings", label: "Settings", icon: Settings },
-  ].filter(Boolean) as { href: string; label: string; icon: typeof PackagePlus; key?: string }[];
+  ].filter(Boolean) as Quick[];
 
+  // A role with few rights: before, Home was empty for it. Now it shows every page of the menu it can open.
+  const canOpen = useCanOpen();
+  const few = !can("shipments.view");
+  const pages = few
+    ? NAV.flatMap((g) => g.items).filter((i) => !["/", "/alerts", "/help"].includes(i.href) && canOpen(i.href))
+    : [];
+  const quick = few ? pages : links.slice(0, 5);
   const c = data?.cards;
   const QUICK_TONE = [
     "text-blue-500 bg-blue-500/10",
@@ -66,7 +78,7 @@ export default function HomeView() {
         sub={user.branchName ? `${user.roleName} · ${user.branchName}` : `${user.roleName} · ${branding.name}`}
       />
       <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.75rem),1fr))] gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        {links.slice(0, 5).map((l, i) => (
+        {quick.map((l: Quick, i) => (
           <Link
             key={l.href}
             href={l.href}
@@ -82,11 +94,17 @@ export default function HomeView() {
             </span>
             <span className="min-w-0">
               <span className="block text-sm font-semibold leading-tight sm:text-base">{l.label}</span>
-              {l.key && on("shortcuts") && <span className="hidden text-[11px] text-slate-500 lg:inline">{l.key}</span>}
+              {!few && l.key && on("shortcuts") && (
+                <span className="hidden text-[11px] text-slate-500 lg:inline">{l.key}</span>
+              )}
             </span>
           </Link>
         ))}
       </div>
+      {few && !pages.length && (
+        <Alert>There is nothing to do here for your role right now. If you need something, ask your manager.</Alert>
+      )}
+      {data?.setup && <FirstSteps setup={data.setup} />}
       {can("shipments.view") &&
         (!data || !c ? (
           <Skeleton rows={6} />
@@ -112,9 +130,15 @@ export default function HomeView() {
                 icon={PlaneLanding}
                 value={c.onTheWay}
                 label={user.allBranches ? "On the way" : "Coming to my branch"}
-                href="/incoming"
+                href={canOpen("/incoming") ? "/incoming" : undefined}
               />
-              <Tile tone="green" icon={HandHelping} value={c.ready} label="Ready to pick up" href="/pickup" />
+              <Tile
+                tone="green"
+                icon={HandHelping}
+                value={c.ready}
+                label="Ready to pick up"
+                href={canOpen("/pickup") ? "/pickup" : "/shipments?status=READY"}
+              />
               <Tile
                 tone="red"
                 icon={AlertTriangle}

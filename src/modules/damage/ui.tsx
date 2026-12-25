@@ -1,4 +1,5 @@
 "use client";
+import { useFormKey } from "@/lib/use-form-key";
 import { useEffect, useState } from "react";
 import { Camera, X, AlertTriangle } from "lucide-react";
 import { api, upload, errorText, photoGoing, PHOTO_WAIT } from "@/lib/client";
@@ -115,6 +116,7 @@ export function ReportDamage({
   );
   const [note, setNote] = useState("");
   const [photos, setPhotos] = useState<string[]>([]);
+  const once = useFormKey();
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const photoGoes = usePhotoGoing();
@@ -125,7 +127,7 @@ export function ReportDamage({
     if (!photos.length) return toast.error("Please add at least 1 photo.");
     setBusy(true);
     try {
-      await api("/damage", { body: { shipmentId: s.id, boxNumbers: boxes, note, photos } });
+      await api("/damage", { once, body: { shipmentId: s.id, boxNumbers: boxes, note, photos } });
       toast.ok("Damage reported. It will be checked.");
       onDone();
     } catch (e) {

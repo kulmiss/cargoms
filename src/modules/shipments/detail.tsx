@@ -1,4 +1,5 @@
 "use client";
+import { useFormKey } from "@/lib/use-form-key";
 import { useResend } from "@/modules/messages/use-resend";
 import { useState } from "react";
 import useSWR from "swr";
@@ -25,6 +26,7 @@ import {
   Alert,
   Badge,
   Button,
+  LinkButton,
   Field,
   Input,
   Modal,
@@ -111,6 +113,11 @@ export function ShipmentPanel({
     mutate();
     onChanged?.();
   };
+  // A save did not work: a coworker may have changed this shipment. Show how it is now, and give it back.
+  const refresh = async () => {
+    onChanged?.();
+    return (await mutate())?.shipment;
+  };
   const editable = s && (s.status === "SAVED" || s.status === "IN_BATCH");
   const due = s ? Math.max(0, s.total - s.paidAmount) : 0;
   const { user } = useApp();
@@ -148,18 +155,30 @@ export function ShipmentPanel({
           <>
             {actions?.(s, reload)}
             {on("printing") && (
-              <a href={`/print/${s.id}?doc=receipt`} target="_blank" rel="noreferrer">
-                <Button variant="secondary" size="sm" icon={<Printer className="h-4 w-4" />}>
-                  Receipt
-                </Button>
-              </a>
+              <LinkButton
+                file
+                href={`/print/${s.id}?doc=receipt`}
+                target="_blank"
+                rel="noreferrer"
+                variant="secondary"
+                size="sm"
+                icon={<Printer className="h-4 w-4" />}
+              >
+                Receipt
+              </LinkButton>
             )}
             {on("printing") && (
-              <a href={`/print/${s.id}?doc=stickers`} target="_blank" rel="noreferrer">
-                <Button variant="secondary" size="sm" icon={<Printer className="h-4 w-4" />}>
-                  Stickers
-                </Button>
-              </a>
+              <LinkButton
+                file
+                href={`/print/${s.id}?doc=stickers`}
+                target="_blank"
+                rel="noreferrer"
+                variant="secondary"
+                size="sm"
+                icon={<Printer className="h-4 w-4" />}
+              >
+                Stickers
+              </LinkButton>
             )}
             {due > 0 &&
               can("payments.take") &&
@@ -203,11 +222,14 @@ export function ShipmentPanel({
                 </Button>
               )}
               {can("shipments.create") && !s.returnOfId && (user.allBranches || user.branchId === s.originBranchId) && (
-                <Link href={`/shipments/new?copy=${s.id}`}>
-                  <Button variant="secondary" size="sm" icon={<Copy className="h-4 w-4" />}>
-                    Copy to a new shipment
-                  </Button>
-                </Link>
+                <LinkButton
+                  href={`/shipments/new?copy=${s.id}`}
+                  variant="secondary"
+                  size="sm"
+                  icon={<Copy className="h-4 w-4" />}
+                >
+                  Copy to a new shipment
+                </LinkButton>
               )}
               {on("requests") &&
                 can("requests.ask") &&
@@ -274,20 +296,20 @@ export function ShipmentPanel({
           <div className="flex items-center gap-3 rounded-lg bg-slate-50 p-3 dark:bg-slate-800/50">
             <div className="min-w-0 flex-1">
               <div className="text-xs text-slate-500">From</div>
-              <div className="break-words font-medium">{s.originBranch.name}</div>
+              <div className="font-medium [overflow-wrap:anywhere]">{s.originBranch.name}</div>
               <div className="text-xs text-slate-500">{s.originBranch.city.name}</div>
             </div>
             <ArrowRight className="h-5 w-5 shrink-0 text-slate-400" />
             <div className="min-w-0 flex-1 text-right">
               <div className="text-xs text-slate-500">Pickup at</div>
-              <div className="break-words font-medium">{s.destBranch.name}</div>
+              <div className="font-medium [overflow-wrap:anywhere]">{s.destBranch.name}</div>
               <div className="text-xs text-slate-500">{s.destBranch.city.name}</div>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 *:min-w-0">
             <Field label="Sender">
               <div className="flex flex-wrap items-center gap-1.5 font-medium">
-                {s.sender.name}
+                <span className="[overflow-wrap:anywhere]">{s.sender.name}</span>
                 {s.senderLoyalty && (
                   <LoyaltyBadge
                     count={s.senderLoyalty.count}
@@ -299,7 +321,7 @@ export function ShipmentPanel({
               <div className="text-slate-500">{s.sender.phone}</div>
             </Field>
             <Field label="Receiver">
-              <div className="font-medium">{s.receiver.name}</div>
+              <div className="font-medium [overflow-wrap:anywhere]">{s.receiver.name}</div>
               <div className="text-slate-500">{s.receiver.phone}</div>
             </Field>
             <Field label="Saved">
@@ -319,7 +341,7 @@ export function ShipmentPanel({
           </div>
           {s.note && (
             <Field label="Note">
-              <div className="whitespace-pre-wrap">{s.note}</div>
+              <div className="whitespace-pre-wrap [overflow-wrap:anywhere]">{s.note}</div>
             </Field>
           )}
 
@@ -338,9 +360,9 @@ export function ShipmentPanel({
                     >
                       {s.code}-{b.number}
                     </div>
-                    <div className="break-words">{b.description}</div>
+                    <div className="[overflow-wrap:anywhere]">{b.description}</div>
                     <div className="text-xs text-slate-500">
-                      {b.weightKg ? `${b.weightKg} kg · ` : ""}Value {b.declaredValue} ·{" "}
+                      {b.weightKg ? `${b.weightKg} kg · ` : ""}Value {b.declaredValue.toLocaleString("en-US")} ·{" "}
                       {[
                         b.airportOutAt && "given to airline",
                         b.airportInAt && "collected at airport",
@@ -507,6 +529,7 @@ export function ShipmentPanel({
       {edit && s && (
         <EditShipment
           s={s}
+          onFail={refresh}
           onClose={() => setEdit(false)}
           onSaved={() => {
             setEdit(false);
@@ -517,6 +540,7 @@ export function ShipmentPanel({
       {cancel && s && (
         <CancelShipment
           s={s}
+          onFail={refresh}
           onClose={() => setCancel(false)}
           onDone={() => {
             setCancel(false);
@@ -528,6 +552,7 @@ export function ShipmentPanel({
         <TakePayment
           s={s}
           due={due}
+          onFail={refresh}
           onClose={() => setPay(false)}
           onDone={() => {
             setPay(false);
@@ -548,6 +573,7 @@ export function ShipmentPanel({
       {ask && s && (
         <AskOwner
           s={s}
+          onFail={refresh}
           onClose={() => setAsk(false)}
           onDone={() => {
             setAsk(false);
@@ -572,13 +598,39 @@ type EditBox = {
   weightKg: string;
 };
 
-function EditShipment({ s, onClose, onSaved }: { s: Shipment; onClose: () => void; onSaved: () => void }) {
+/** After a save that did not work: load the shipment again. */
+type OnFail = () => Promise<Shipment | undefined>;
+
+const toEdit = (b: Shipment["boxes"][number]): EditBox => ({
+  id: b.id,
+  number: b.number,
+  description: b.description,
+  declaredValue: b.declaredValue,
+  photoUrl: b.photoUrl,
+  categoryId: b.categoryId,
+  weightKg: b.weightKg == null ? "" : String(b.weightKg),
+});
+
+function EditShipment({
+  s: start,
+  onFail,
+  onClose,
+  onSaved,
+}: {
+  s: Shipment;
+  onFail: OnFail;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  // The shipment as this worker saw it. We save only what the worker changed, and the server checks that no
+  // coworker changed the same thing in the meantime.
+  const [s, setS] = useState(start);
   const photoGoes = usePhotoGoing();
   const { can } = useApp();
   // Category and weight change the price: only a branch manager (the same right as Cancel). The server checks too.
   const canPrice = can("shipments.cancel") && can("shipments.create") && !s.returnOfId;
   const { data: br } = useSWR<ApiData<typeof BranchesGet>>("/branches", fetcher);
-  const { data: rp } = useSWR<ApiData<typeof RoutePricesGet>>(
+  const { data: rp, mutate: loadPrices } = useSWR<ApiData<typeof RoutePricesGet>>(
     canPrice ? `/prices/route-prices?from=${s.fromCityId}&to=${s.toCityId}` : null,
     fetcher,
   );
@@ -586,17 +638,7 @@ function EditShipment({ s, onClose, onSaved }: { s: Shipment; onClose: () => voi
   const [receiver, setReceiver] = useState({ phone: s.receiver.phone, name: s.receiver.name });
   const [destBranchId, setDest] = useState(s.destBranchId);
   const [note, setNote] = useState(s.note);
-  const [boxes, setBoxes] = useState<EditBox[]>(
-    s.boxes.map((b) => ({
-      id: b.id,
-      number: b.number,
-      description: b.description,
-      declaredValue: b.declaredValue,
-      photoUrl: b.photoUrl,
-      categoryId: b.categoryId,
-      weightKg: b.weightKg == null ? "" : String(b.weightKg),
-    })),
-  );
+  const [boxes, setBoxes] = useState<EditBox[]>(s.boxes.map(toEdit));
   const [typeId, setTypeId] = useState("");
   const [proof, setProof] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -648,17 +690,57 @@ function EditShipment({ s, onClose, onSaved }: { s: Shipment; onClose: () => voi
   );
   const payType = types.find((t) => t.id === (typeId || types[0]?.id));
 
+  const newReceiver = receiver.phone !== s.receiver.phone || receiver.name !== s.receiver.name;
+  const touched = (b: EditBox) => {
+    const old = s.boxes.find((x) => x.id === b.id)!;
+    return (
+      b.description !== old.description ||
+      (typedNumber(b.declaredValue) ?? 0) !== old.declaredValue ||
+      b.photoUrl !== old.photoUrl ||
+      changedBox(b)
+    );
+  };
+  // A coworker changed the shipment. What this worker typed stays, and all other boxes show the new values.
+  const takeNew = (now: Shipment) => {
+    if (!newReceiver) setReceiver({ phone: now.receiver.phone, name: now.receiver.name });
+    if (destBranchId === s.destBranchId) setDest(now.destBranchId);
+    if (note === s.note) setNote(now.note);
+    setBoxes((all) =>
+      all.map((b) => {
+        const n = now.boxes.find((x) => x.id === b.id);
+        return n && !touched(b) ? toEdit(n) : b;
+      }),
+    );
+    setS(now);
+  };
+
   const save = async () => {
     if (photoGoing()) return toast.error(PHOTO_WAIT);
     setBusy(true);
+    const mine = boxes.filter(touched);
     try {
       const r = await api<ApiData<typeof ShipmentsOnePatch>>(`/shipments/${s.id}`, {
         method: "PATCH",
         body: {
-          receiver,
-          destBranchId,
-          note,
-          boxes: boxes.map((b) => ({
+          receiver: newReceiver ? receiver : undefined,
+          destBranchId: destBranchId === s.destBranchId ? undefined : destBranchId,
+          note: note === s.note ? undefined : note,
+          seen: {
+            receiver: newReceiver ? { phone: s.receiver.phone, name: s.receiver.name } : undefined,
+            destBranchId: destBranchId === s.destBranchId ? undefined : s.destBranchId,
+            note: note === s.note ? undefined : s.note,
+            boxes: s.boxes
+              .filter((b) => mine.some((x) => x.id === b.id))
+              .map(({ id, description, declaredValue, photoUrl, categoryId, weightKg }) => ({
+                id,
+                description,
+                declaredValue,
+                photoUrl,
+                categoryId,
+                weightKg,
+              })),
+          },
+          boxes: mine.map((b) => ({
             id: b.id,
             description: b.description,
             declaredValue: typedNumber(b.declaredValue) ?? 0,
@@ -676,6 +758,11 @@ function EditShipment({ s, onClose, onSaved }: { s: Shipment; onClose: () => voi
       onSaved();
     } catch (e) {
       toast.error(errorText(e));
+      void loadPrices();
+      const now = await onFail().catch(() => undefined);
+      if (now && !["SAVED", "IN_BATCH"].includes(now.status))
+        onClose(); // it can't be changed any more: the panel behind this window shows why
+      else if (now) takeNew(now);
     } finally {
       setBusy(false);
     }
@@ -847,7 +934,17 @@ function EditShipment({ s, onClose, onSaved }: { s: Shipment; onClose: () => voi
   );
 }
 
-function CancelShipment({ s, onClose, onDone }: { s: Shipment; onClose: () => void; onDone: () => void }) {
+function CancelShipment({
+  s,
+  onFail,
+  onClose,
+  onDone,
+}: {
+  s: Shipment;
+  onFail: OnFail;
+  onClose: () => void;
+  onDone: () => void;
+}) {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const toast = useToast();
@@ -874,6 +971,7 @@ function CancelShipment({ s, onClose, onDone }: { s: Shipment; onClose: () => vo
                 onDone();
               } catch (e) {
                 toast.error(errorText(e));
+                void onFail();
               } finally {
                 setBusy(false);
               }
@@ -900,11 +998,13 @@ function CancelShipment({ s, onClose, onDone }: { s: Shipment; onClose: () => vo
 export function TakePayment({
   s,
   due,
+  onFail,
   onClose,
   onDone,
 }: {
   s: Shipment;
   due: number;
+  onFail: OnFail;
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -937,6 +1037,7 @@ export function TakePayment({
               onDone();
             } catch (e) {
               toast.error(errorText(e));
+              void onFail();
             } finally {
               setBusy(false);
             }
@@ -974,7 +1075,18 @@ export function TakePayment({
   );
 }
 
-function AskOwner({ s, onClose, onDone }: { s: Shipment; onClose: () => void; onDone: () => void }) {
+function AskOwner({
+  s,
+  onFail,
+  onClose,
+  onDone,
+}: {
+  s: Shipment;
+  onFail: OnFail;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const once = useFormKey();
   const [type, setType] = useState<"REFUND" | "RETURN">(s.paidAmount > 0 ? "REFUND" : "RETURN");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -991,11 +1103,12 @@ function AskOwner({ s, onClose, onDone }: { s: Shipment; onClose: () => void; on
           onClick={async () => {
             setBusy(true);
             try {
-              await api("/requests", { body: { type, shipmentId: s.id, reason } });
+              await api("/requests", { once, body: { type, shipmentId: s.id, reason } });
               toast.ok("Your question was sent.");
               onDone();
             } catch (e) {
               toast.error(errorText(e));
+              void onFail();
             } finally {
               setBusy(false);
             }

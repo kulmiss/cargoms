@@ -207,7 +207,7 @@ function Branding({ s, onSaved }: { s: Settings["settings"]; onSaved: () => void
         error={goodColor ? null : "Type a color like #2563eb, or pick one."}
         hint="Used for buttons and the menu."
       >
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <input
             type="color"
             aria-label="Pick a brand color"
@@ -1126,7 +1126,7 @@ function TwilioForm({ d, onSaved }: { d: ApiData<typeof SettingsTwilioGet>; onSa
           Save first. Then type your phone and press Send. WhatsApp is tried first, then SMS.
         </p>
         <div className="flex flex-wrap items-end gap-2">
-          <Field label="Phone with country code" className="min-w-[14rem] flex-1">
+          <Field label="Phone with country code" className="min-w-[min(100%,14rem)] flex-1">
             <Input
               data-field="to"
               value={to}

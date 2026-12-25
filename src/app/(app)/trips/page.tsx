@@ -1,6 +1,5 @@
 "use client";
 import { useState } from "react";
-import Link from "next/link";
 import useSWR from "swr";
 import { AlertTriangle, CheckCircle2, MapPin, Phone, PlaneLanding, PlaneTakeoff, ScanLine, Truck } from "lucide-react";
 import { api, fetcher, errorText, photoGoing, PHOTO_WAIT } from "@/lib/client";
@@ -8,7 +7,7 @@ import { usePhotoGoing } from "@/lib/use-photo-going";
 import { PhotoPick } from "@/modules/shipments/new-form";
 import { useApp } from "@/components/app-context";
 import { ReportDamageByCode } from "@/modules/damage/ui";
-import { Badge, Button, Empty, Field, Input, PageHeader, Skeleton, clsx, useToast } from "@/components/ui";
+import { Badge, Button, LinkButton, Empty, Field, Input, PageHeader, Skeleton, clsx, useToast } from "@/components/ui";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as TripsGet } from "@/app/api/v1/trips/route";
 import { many } from "@/lib/plural";
@@ -144,11 +143,14 @@ function Trip({ t, onChange }: { t: TripRow; onChange: () => void }) {
         </div>
 
         {!t.done && (
-          <Link href={`/scan?step=${out ? "AIRPORT_OUT" : "AIRPORT_IN"}`} className="block">
-            <Button size="lg" className="w-full" icon={<ScanLine className="h-5 w-5" />}>
-              {out ? "Scan boxes at the airport" : "Scan boxes I collect"}
-            </Button>
-          </Link>
+          <LinkButton
+            href={`/scan?step=${out ? "AIRPORT_OUT" : "AIRPORT_IN"}`}
+            size="lg"
+            className="w-full"
+            icon={<ScanLine className="h-5 w-5" />}
+          >
+            {out ? "Scan boxes at the airport" : "Scan boxes I collect"}
+          </LinkButton>
         )}
         {out && <Waybill t={t} onChange={onChange} />}
         {on("damage") && t.codes?.length > 0 && (

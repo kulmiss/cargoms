@@ -1,4 +1,6 @@
 "use client";
+import { AddFirst } from "@/components/add-first";
+import { useFormKey } from "@/lib/use-form-key";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -35,6 +37,7 @@ import { forbiddenHits } from "@/lib/rules";
 import {
   Alert,
   Button,
+  LinkButton,
   Checkbox,
   Field,
   Input,
@@ -324,6 +327,7 @@ export default function NewShipmentForm() {
 
   // A ref changes at once (state waits for the next screen update). So two fast key presses save only once.
   const saving = useRef(false);
+  const once = useFormKey();
   const save = useCallback(async () => {
     if (busy || saving.current) return;
     // A number we cannot read must never be saved as 0 or empty.
@@ -357,6 +361,7 @@ export default function NewShipmentForm() {
         }
       }
       const r = await api<ApiData<typeof ShipmentsPost>>("/shipments", {
+        once,
         body: {
           originBranchId: user.allBranches ? originId : undefined,
           destBranchId: destId,
@@ -431,6 +436,7 @@ export default function NewShipmentForm() {
     lookupSender,
     loyRemove,
     loyReason,
+    once,
   ]);
 
   // Keyboard shortcuts: Ctrl+Enter = save, Alt+A = add box
@@ -464,7 +470,23 @@ export default function NewShipmentForm() {
     return <Alert kind="warn">You do not have a branch yet. Ask your manager to give you one.</Alert>;
   if (!fd.categories.length)
     return (
-      <Alert kind="warn">There are no categories and prices yet. They must be added on the Prices page first.</Alert>
+      <AddFirst
+        text="There are no categories and prices yet. They are needed for a new shipment."
+        link="Open Prices"
+        href="/prices"
+      />
+    );
+  if (!cities.length)
+    return (
+      <AddFirst
+        text={
+          fd.branches.length
+            ? "There is only one city with a branch. Items go to another city, so add a branch there first."
+            : "There is no branch yet. Add one branch to send from, and one in another city to pick up."
+        }
+        link="Open Branches"
+        href="/places"
+      />
     );
 
   if (done) {
@@ -485,16 +507,30 @@ export default function NewShipmentForm() {
           {on("printing") && (
             <>
               <PrintAll id={done.id} className="w-full sm:col-span-2" />
-              <a href={`/print/${done.id}?doc=receipt`} target="_blank" rel="noreferrer">
-                <Button size="lg" variant="secondary" className="w-full" icon={<Printer className="h-5 w-5" />}>
-                  Print receipt
-                </Button>
-              </a>
-              <a href={`/print/${done.id}?doc=stickers`} target="_blank" rel="noreferrer">
-                <Button size="lg" variant="secondary" className="w-full" icon={<Printer className="h-5 w-5" />}>
-                  Print stickers
-                </Button>
-              </a>
+              <LinkButton
+                file
+                href={`/print/${done.id}?doc=receipt`}
+                target="_blank"
+                rel="noreferrer"
+                size="lg"
+                variant="secondary"
+                className="w-full"
+                icon={<Printer className="h-5 w-5" />}
+              >
+                Print receipt
+              </LinkButton>
+              <LinkButton
+                file
+                href={`/print/${done.id}?doc=stickers`}
+                target="_blank"
+                rel="noreferrer"
+                size="lg"
+                variant="secondary"
+                className="w-full"
+                icon={<Printer className="h-5 w-5" />}
+              >
+                Print stickers
+              </LinkButton>
             </>
           )}
           <Button
@@ -549,7 +585,7 @@ export default function NewShipmentForm() {
           )
         }
       />
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_260px] xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_260px] xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-4">
           {Section({
             icon: <MapPin className="h-4 w-4" />,
@@ -599,7 +635,7 @@ export default function NewShipmentForm() {
             ),
           })}
 
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {Section({
               icon: <User className="h-4 w-4" />,
               title: "Sender",

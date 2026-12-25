@@ -1,9 +1,10 @@
 "use client";
+import { useFormKey } from "@/lib/use-form-key";
 import { useAddress } from "@/lib/address";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import { Boxes, Plus, Trash2, Send, HandHelping } from "lucide-react";
-import { api, fetcher, errorText } from "@/lib/client";
+import { api, fetcher, errorText, newKey, type FormKey } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import {
   Alert,
@@ -147,12 +148,17 @@ function Counts({ branchId, onPick }: { branchId: string; onPick: (id: string) =
   const [change, setChange] = useState<null | { item: CountItem; count: number }>(null);
   const [busy, setBusy] = useState("");
   const toast = useToast();
+  // One key for each supply, so "Use" pressed again after a cut in the internet takes only one.
+  const keys = useRef<Record<string, FormKey>>({});
   const useOne = async (r: CountItem & { count: number }) => {
     const branch = data?.branches[0];
     if (!branch) return; // the button shows only when the branch is loaded
     setBusy(r.id);
     try {
-      await api("/supplies/change", { body: { branchId: branch.id, itemId: r.id, kind: "USE", qty: 1 } });
+      await api("/supplies/change", {
+        once: (keys.current[r.id] ??= { key: newKey() }),
+        body: { branchId: branch.id, itemId: r.id, kind: "USE", qty: 1 },
+      });
       toast.ok(`Saved. ${r.name}: ${r.count - 1} left.`);
       mutate();
     } catch (e) {
@@ -326,13 +332,17 @@ function ChangeModal({
   onDone: () => void;
 }) {
   const [qty, setQty] = useState(String(Math.max(0, count)));
+  const once = useFormKey();
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const save = async () => {
     setBusy(true);
     try {
-      await api("/supplies/change", { body: { branchId, itemId: item.id, kind: "COUNTED", qty: Number(qty), reason } });
+      await api("/supplies/change", {
+        once,
+        body: { branchId, itemId: item.id, kind: "COUNTED", qty: Number(qty), reason },
+      });
       toast.ok("Saved.");
       onDone();
     } catch (e) {
@@ -616,6 +626,7 @@ function GiveModal({
     start.lines?.map((l) => ({ itemId: l.itemId, qty: String(l.qty) })) ?? [],
   );
   const [note, setNote] = useState("");
+  const once = useFormKey();
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const mutate = useRefresh();
@@ -626,6 +637,7 @@ function GiveModal({
     setBusy(true);
     try {
       await api("/supplies/sends", {
+        once,
         body: {
           branchId,
           askId: start.askId,
@@ -692,6 +704,7 @@ function AskModal({ onClose }: { onClose: () => void }) {
   const items = useActiveItems();
   const [lines, setLines] = useState<{ itemId: string; qty: string }[]>([]);
   const [note, setNote] = useState("");
+  const once = useFormKey();
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const mutate = useRefresh();
@@ -702,6 +715,7 @@ function AskModal({ onClose }: { onClose: () => void }) {
     setBusy(true);
     try {
       await api("/supplies/asks", {
+        once,
         body: {
           note,
           lines: lines.filter((l) => Number(l.qty) > 0).map((l) => ({ itemId: l.itemId, qty: Number(l.qty) })),

@@ -52,6 +52,14 @@ const JOB_NAMES: Record<string, string> = {
   "backup.report": "Send the backup to Telegram",
 };
 
+/** "6 minutes", "5 hours", "3 days". Before, a new start showed "0.1 hours". */
+const runningFor = (hours: number) =>
+  hours < 1
+    ? many(Math.max(1, Math.round(hours * 60)), "minute")
+    : hours < 48
+      ? many(Math.round(hours), "hour")
+      : many(Math.round(hours / 24), "day");
+
 export default function WatchdogPage() {
   const { date, can } = useApp();
   const toast = useToast();
@@ -178,7 +186,7 @@ export default function WatchdogPage() {
             />
             <Stat
               label="Running for"
-              value={h.uptimeHours < 48 ? many(h.uptimeHours, "hour") : many(Math.round(h.uptimeHours / 24), "day")}
+              value={runningFor(h.uptimeHours)}
               sub={`Memory: ${h.memoryMb} MB`}
               icon={<Clock className="h-4 w-4" />}
             />

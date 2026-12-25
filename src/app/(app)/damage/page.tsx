@@ -1,4 +1,5 @@
 "use client";
+import { DateBox } from "@/components/date-box";
 import { typedNumber, BAD_NUMBER } from "@/lib/money";
 import { datesProblem } from "@/lib/dates";
 import { useAddress } from "@/lib/address";
@@ -96,10 +97,10 @@ export default function DamagePage() {
               </Select>
             )}
             <Field label="From date">
-              <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+              <DateBox value={from} onChange={(e) => setFrom(e.target.value)} />
             </Field>
             <Field label="To date" error={datesProblem(from, to)}>
-              <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+              <DateBox value={to} onChange={(e) => setTo(e.target.value)} />
             </Field>
           </>
         }

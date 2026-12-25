@@ -28,7 +28,7 @@ export const GET = route({ perm: "reports.view", feature: "reports" }, async ({ 
     entityId: params.type,
     summary: `Downloaded "${report.title}" (${format.toUpperCase()}) ${report.from} to ${report.to}`,
   });
-  if (format === "xlsx") return reportToXlsx(report, s.branding.name);
-  if (format === "pdf") return reportToPdf(report, s.branding.name);
+  if (format === "xlsx") return reportToXlsx(report, s.branding.name, s.calendar);
+  if (format === "pdf") return reportToPdf(report, s.branding.name, s.calendar);
   fail(400, "Bad file type.");
 });

@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { isOn } from "@/lib/features";
 import { getSettings } from "@/lib/settings";
 import { queueMessage, fillText } from "./service";
 
@@ -18,9 +19,9 @@ async function load(shipmentId: string) {
   });
 }
 
-export async function notifySaved(shipmentId: string) {
-  const s = await load(shipmentId);
-  const st = await getSettings();
+/** The words of a message about this item. */
+async function words(s: { code: string; destBranch: { name: string; phone: string } }) {
+  const [st, tracking] = await Promise.all([getSettings(), isOn("tracking")]);
   const v = {
     company: st.branding.name,
     code: s.code,
@@ -28,9 +29,25 @@ export async function notifySaved(shipmentId: string) {
     link: trackLink(s.code),
     phone: s.destBranch.phone,
   };
+  return (pick: (t: typeof st.messageTexts) => string) => {
+    const text = pick(st.messageTexts);
+    return fillText(tracking ? text : withoutLink(text), v);
+  };
+}
+
+/** Tracking is turned off: the link would open "Tracking is not open now", so its sentence goes away. */
+export function withoutLink(text: string) {
+  const all = text.split(/(?<=[.!?])\s+/);
+  const rest = all.filter((x) => !x.includes("{link}"));
+  return rest.join(" ").includes("{code}") ? rest.join(" ") : text.replace(/\S+:\s*\{link\}|\{link\}/g, "");
+}
+
+export async function notifySaved(shipmentId: string) {
+  const s = await load(shipmentId);
+  const say = await words(s);
   await queueMessage({
     to: s.sender.phone,
-    body: fillText(st.messageTexts.savedSender, v),
+    body: say((t) => t.savedSender),
     kind: "SAVED_SENDER",
     shipmentId: s.id,
     branchId: s.originBranchId,
@@ -38,7 +55,7 @@ export async function notifySaved(shipmentId: string) {
   if (s.receiver.phone !== s.sender.phone) {
     await queueMessage({
       to: s.receiver.phone,
-      body: fillText(st.messageTexts.savedReceiver, v),
+      body: say((t) => t.savedReceiver),
       kind: "SAVED_RECEIVER",
       shipmentId: s.id,
       branchId: s.originBranchId,
@@ -48,17 +65,10 @@ export async function notifySaved(shipmentId: string) {
 
 export async function notifyReady(shipmentId: string) {
   const s = await load(shipmentId);
-  const st = await getSettings();
-  const v = {
-    company: st.branding.name,
-    code: s.code,
-    branch: s.destBranch.name,
-    link: trackLink(s.code),
-    phone: s.destBranch.phone,
-  };
+  const say = await words(s);
   await queueMessage({
     to: s.receiver.phone,
-    body: fillText(st.messageTexts.ready, v),
+    body: say((t) => t.ready),
     kind: "READY",
     shipmentId: s.id,
     branchId: s.destBranchId,
@@ -67,17 +77,10 @@ export async function notifyReady(shipmentId: string) {
 
 export async function notifyPickedUp(shipmentId: string) {
   const s = await load(shipmentId);
-  const st = await getSettings();
-  const v = {
-    company: st.branding.name,
-    code: s.code,
-    branch: s.destBranch.name,
-    link: trackLink(s.code),
-    phone: s.destBranch.phone,
-  };
+  const say = await words(s);
   await queueMessage({
     to: s.sender.phone,
-    body: fillText(st.messageTexts.pickedUp, v),
+    body: say((t) => t.pickedUp),
     kind: "PICKED_UP",
     shipmentId: s.id,
     branchId: s.destBranchId,
@@ -87,17 +90,10 @@ export async function notifyPickedUp(shipmentId: string) {
 /** One message about an item, in the words from Settings. For the two messages below. */
 async function send(shipmentId: string, text: "returned" | "reminder", kind: "RETURN" | "REMINDER") {
   const s = await load(shipmentId);
-  const st = await getSettings();
-  const v = {
-    company: st.branding.name,
-    code: s.code,
-    branch: s.destBranch.name,
-    link: trackLink(s.code),
-    phone: s.destBranch.phone,
-  };
+  const say = await words(s);
   await queueMessage({
     to: s.receiver.phone,
-    body: fillText(st.messageTexts[text], v),
+    body: say((t) => t[text]),
     kind,
     shipmentId: s.id,
     branchId: s.destBranchId,

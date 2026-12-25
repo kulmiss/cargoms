@@ -139,8 +139,14 @@ test("pick up: it says what is missing, and Back closes only the item", async ({
 test("search: no internet is not 'Nothing found', and Enter waits for the answer", async ({ browser }) => {
   const it = await readyItem();
   const p = await loginAs(browser, DIRE_COUNTER);
-  await p.keyboard.press("Control+k");
   const box = p.getByPlaceholder(/Page, code/);
+  // The page hears the keys only when it is ready.
+  const openSearch = () =>
+    expect(async () => {
+      await p.keyboard.press("Control+k");
+      await expect(box).toBeVisible({ timeout: 1000 });
+    }).toPass();
+  await openSearch();
   await p.route("**/api/v1/search*", (r) => r.abort());
   await box.fill(it.code);
   await expect(p.getByText("No connection.")).toBeVisible();
@@ -153,7 +159,7 @@ test("search: no internet is not 'Nothing found', and Enter waits for the answer
   await expect(p).toHaveURL(/open=/);
   await p.goto("/");
   await slow(p, "**/api/v1/search*", 500);
-  await p.keyboard.press("Control+k");
+  await openSearch();
   await box.fill(it.code);
   await box.press("Enter");
   await expect(p).toHaveURL(/open=/);

@@ -91,13 +91,20 @@ export function formatDate(
 }
 
 /**
- * A day as text: "2026-12-24" -> "24 Dec 2026". A month: "2026-12" -> "Dec 2026".
- * A month stays Gregorian: an Ethiopian month starts on another day. Any other text comes back as it is.
+ * A day as text: "2026-12-24" -> "24 Dec 2026". A month: "2026-12" -> "Dec 2026". Any other text comes back as it is.
+ * An Ethiopian month starts on another day, so there a month shows its first and last day:
+ * "22 Hidar to 22 Tahsas 2019".
  */
 export function formatDayKey(key: string, calendar?: Calendar) {
   const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(key);
   if (!m || +m[2] < 1 || +m[2] > 12) return key;
-  if (!m[3]) return `${G_MONTHS[+m[2] - 1]} ${m[1]}`;
+  if (!m[3]) {
+    if (calendar !== "ethiopian") return `${G_MONTHS[+m[2] - 1]} ${m[1]}`;
+    const a = toEthiopian(+m[1], +m[2], 1);
+    const b = toEthiopian(+m[1], +m[2], new Date(Date.UTC(+m[1], +m[2], 0)).getUTCDate());
+    const day = (x: typeof a) => `${x.day} ${ETH_MONTHS[x.month - 1]}`;
+    return `${day(a)}${a.year === b.year ? "" : ` ${a.year}`} to ${day(b)} ${b.year}`;
+  }
   return formatDate(`${key}T12:00:00Z`, { timeZone: "UTC", calendar });
 }
 

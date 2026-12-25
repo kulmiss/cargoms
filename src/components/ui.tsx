@@ -9,11 +9,13 @@ import {
   useId,
   useRef,
   type ReactNode,
+  type AnchorHTMLAttributes,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from "react";
+import Link from "next/link";
 import { createPortal } from "react-dom";
 import clsx from "clsx";
 import {
@@ -41,6 +43,46 @@ type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   loading?: boolean;
   icon?: ReactNode;
 };
+const buttonLook = (variant: BtnProps["variant"] = "primary", size: BtnProps["size"] = "md", className?: string) =>
+  clsx(
+    "inline-flex select-none items-center justify-center gap-2 rounded-lg font-medium transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60",
+    size === "sm" && "min-h-8 px-3 py-1 text-xs",
+    size === "md" && "min-h-10 px-4 py-1.5 text-sm",
+    size === "lg" && "min-h-12 px-5 py-1.5 text-base",
+    variant === "primary" && "bg-brand text-white shadow-sm hover:bg-brand-600",
+    variant === "secondary" &&
+      "border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800",
+    variant === "ghost" && "text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800",
+    variant === "danger" && "bg-red-600 text-white hover:bg-red-700",
+    variant === "success" && "bg-emerald-700 text-white hover:bg-emerald-800",
+    className,
+  );
+
+/**
+ * A link that looks like a button. A button inside a link needs the Tab key two times, and a screen reader reads it
+ * two times. file = a print page or a download (not a page of the app).
+ */
+export function LinkButton({
+  href,
+  file,
+  variant,
+  size,
+  icon,
+  className,
+  children,
+  ...rest
+}: Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> &
+  Pick<BtnProps, "variant" | "size" | "icon"> & { href: string; file?: boolean; prefetch?: boolean }) {
+  const all = { ...rest, href, className: buttonLook(variant, size, className) };
+  const inside = (
+    <>
+      {icon}
+      {children}
+    </>
+  );
+  return file ? <a {...all}>{inside}</a> : <Link {...all}>{inside}</Link>;
+}
+
 export const Button = forwardRef<HTMLButtonElement, BtnProps>(function Button(
   { variant = "primary", size = "md", loading, icon, className, children, disabled, onClick, ...rest },
   ref,
@@ -54,19 +96,7 @@ export const Button = forwardRef<HTMLButtonElement, BtnProps>(function Button(
       aria-disabled={loading || undefined}
       data-variant={variant}
       onClick={(e) => (loading ? e.preventDefault() : onClick?.(e))}
-      className={clsx(
-        "inline-flex select-none items-center justify-center gap-2 rounded-lg font-medium transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60",
-        size === "sm" && "min-h-8 px-3 py-1 text-xs",
-        size === "md" && "min-h-10 px-4 py-1.5 text-sm",
-        size === "lg" && "min-h-12 px-5 py-1.5 text-base",
-        variant === "primary" && "bg-brand text-white shadow-sm hover:bg-brand-600",
-        variant === "secondary" &&
-          "border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800",
-        variant === "ghost" && "text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800",
-        variant === "danger" && "bg-red-600 text-white hover:bg-red-700",
-        variant === "success" && "bg-emerald-700 text-white hover:bg-emerald-800",
-        className,
-      )}
+      className={buttonLook(variant, size, className)}
       {...rest}
     >
       {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : icon}
@@ -233,7 +263,7 @@ export function Empty({
   action,
 }: {
   title: string;
-  text?: string;
+  text?: ReactNode;
   icon?: ReactNode;
   action?: ReactNode;
 }) {
@@ -324,10 +354,27 @@ export function Tabs<T extends string>({
     else if (right > el.scrollLeft + el.clientWidth) el.scrollLeft = right - el.clientWidth + 24;
   }, [value, tabs.length]);
   return (
-    <div ref={bar} className="mb-4 flex gap-1 overflow-x-auto border-b border-slate-200 dark:border-slate-800">
+    <div
+      ref={bar}
+      role="tablist"
+      // One Tab key press goes to the open tab. The arrow keys go to the tab next to it.
+      onKeyDown={(e) => {
+        const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+        if (!step) return;
+        e.preventDefault();
+        const i = tabs.findIndex((t) => t.key === value);
+        const next = (i + step + tabs.length) % tabs.length;
+        onChange(tabs[next].key);
+        bar.current?.querySelectorAll<HTMLElement>("[role=tab]")[next]?.focus();
+      }}
+      className="mb-4 flex gap-1 overflow-x-auto border-b border-slate-200 dark:border-slate-800"
+    >
       {tabs.map((t) => (
         <button
           key={t.key}
+          role="tab"
+          aria-selected={value === t.key}
+          tabIndex={value === t.key ? 0 : -1}
           data-open={value === t.key || undefined}
           onClick={() => onChange(t.key)}
           className={clsx(

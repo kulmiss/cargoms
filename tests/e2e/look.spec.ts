@@ -67,7 +67,9 @@ test("shipments board shows the 5 steps; a counter worker sees no 'Add to a batc
   for (const name of ["Saved", "In batch", "At airport", "Arrived", "Ready"])
     await expect(page.getByRole("region", { name })).toBeVisible();
   await expect(page.getByRole("link", { name: "Add to a batch" })).toHaveCount(0); // counter cannot make batches
-  // Counter can hand over items that are ready.
+  // Counter can hand over items that are ready at the own branch.
+  await page.goto("/shipments?view=board&dir=in");
+  await expect(page.getByRole("region", { name: "Ready" })).toBeVisible();
   const ready = page.getByRole("region", { name: "Ready" });
   if (await ready.locator("article").count())
     await expect(ready.getByRole("link", { name: "Hand over" }).first()).toHaveAttribute("href", /\/pickup\?code=/);

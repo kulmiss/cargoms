@@ -44,16 +44,16 @@ export default function RolesPage() {
       {!data ? (
         <Skeleton />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {data.roles.map((r) => (
             <button key={r.id} onClick={() => setOpen(r)} className="card p-4 text-left transition hover:border-brand">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="font-semibold">{r.name}</span>
                 {r.builtIn && <Badge color="blue">Ready-made</Badge>}
                 {r.isSuperAdmin && <Lock className="h-3.5 w-3.5 text-slate-400" />}
               </div>
               <p className="mt-1 line-clamp-2 text-sm text-slate-500">{r.description || "No description."}</p>
-              <div className="mt-3 flex gap-3 text-xs text-slate-500">
+              <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500">
                 <span>{r.isSuperAdmin ? "Everything" : many(r.permissions.length, "permission")}</span>
                 <span>{many(r._count.users, "worker")}</span>
                 <span>{r.allBranches ? "All branches" : "Own branch"}</span>

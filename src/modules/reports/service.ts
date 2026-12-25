@@ -22,6 +22,9 @@ export type Report = {
   from: string;
   to: string;
   branchName: string;
+  /** This report shows how things are now. The dates are not used, so they are not shown. */
+  noDates?: boolean;
+  today: string;
 };
 
 export const REPORT_TYPES = [
@@ -94,6 +97,7 @@ export async function buildReport(user: CurrentUser, input: ReportInput): Promis
     from: r.from,
     to: r.to,
     branchName: r.branchId ? bName(r.branchId) : "All branches",
+    today: dayKey(new Date(), r.tz),
   };
   const inRange = { gte: r.start, lt: r.end };
 
@@ -371,7 +375,8 @@ export async function buildReport(user: CurrentUser, input: ReportInput): Promis
     }));
     return {
       ...base,
-      note: `${meta.note} After ${s.notPickedUpDays} days. Date filter is not used here.`,
+      note: `${meta.note} After ${s.notPickedUpDays} days. This list is for now: the dates above are not used.`,
+      noDates: true,
       columns: [
         { key: "code", label: "Code" },
         { key: "branch", label: "Branch" },
