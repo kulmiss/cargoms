@@ -1,4 +1,5 @@
 "use client";
+import { useAddress } from "@/lib/address";
 import { useEffect, useState } from "react";
 import useSWR from "swr";
 import { Eye, EyeOff, Plus, Trash2, Upload, X } from "lucide-react";
@@ -49,8 +50,16 @@ type Tab = "branding" | "rules" | "loyalty" | "messages" | "payments" | "login" 
 
 export default function SettingsPage() {
   const { data, mutate } = useSWR<ApiData<typeof SettingsGet>>("/settings", fetcher);
-  const [tab, setTab] = useState<Tab>("branding");
   const { user } = useApp();
+  const [tab, setTab] = useAddress<Tab>("tab", "branding", [
+    "branding",
+    "rules",
+    "loyalty",
+    "messages",
+    "payments",
+    "login",
+    ...(user.isSuperAdmin ? (["twilio"] as const) : []),
+  ]);
   const guard = useLeaveGuard("Your changes are not saved.");
   const onSaved = () => {
     guard.saved();

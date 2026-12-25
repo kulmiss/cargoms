@@ -2,9 +2,9 @@ import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { route, body, query, fail } from "@/lib/api";
 import { pageArgs } from "@/lib/paging";
-import { searchDigits } from "@/lib/phone";
 import { db } from "@/lib/db";
 import { itemNames } from "@/modules/shipments/service";
+import { rowsWithItem } from "@/modules/shipments/find";
 import { can, canSeeBranch } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
 import { addAlert } from "@/lib/alerts";
@@ -32,18 +32,11 @@ export const GET = route({ perm: ["requests.decide", "requests.ask"], feature: "
     const branchIds = (
       await db.branch.findMany({ where: { name: { contains: s, mode: "insensitive" } }, select: { id: true } })
     ).map((b) => b.id);
-    const digits = searchDigits(s);
-    const person = (field: "sender" | "receiver"): Prisma.OwnerRequestWhereInput[] => [
-      { shipment: { [`${field}Name`]: { contains: s, mode: "insensitive" } } },
-      ...(digits.length >= 3 ? [{ shipment: { [field]: { phone: { contains: digits } } } }] : []),
-    ];
     where.OR = [
-      { shipment: { code: { contains: s.toUpperCase() } } },
       { reason: { contains: s, mode: "insensitive" } },
       { askedByName: { contains: s, mode: "insensitive" } },
       ...(branchIds.length ? [{ branchId: { in: branchIds } }] : []),
-      ...person("sender"),
-      ...person("receiver"),
+      await rowsWithItem(s, "requests"),
     ];
   }
   const [rows, total] = await Promise.all([

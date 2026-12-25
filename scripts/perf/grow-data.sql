@@ -11,7 +11,7 @@ INSERT INTO "Shipment" (id, code, status, "originBranchId", "destBranchId", "fro
 SELECT s.id || '_' || g, s.code || '-' || g,
        CASE WHEN s.status IN ('SAVED','IN_BATCH','AT_AIRPORT','ARRIVED','READY') THEN 'PICKED_UP'::"ShipmentStatus" ELSE s.status END,
        s."originBranchId", s."destBranchId", s."fromCityId", s."toCityId", s."senderId" || '_' || g, s."receiverId" || '_' || g, s.payer, s.currency, s.subtotal, s.discount, s."discountReason", s.total, true, s.note, s.warnings, NULL, s."createdById",
-       s."createdAt" - (g * interval '2 days'), s."updatedAt", s."readyAt", COALESCE(s."pickedUpAt", s."createdAt" - (g * interval '2 days') + interval '3 days'), s."pickedUpBy", s."cancelReason", NULL, s.decision, NULL, g > 20
+       s."createdAt" - (g * interval '2 days'), s."updatedAt", s."readyAt" - (g * interval '2 days'), COALESCE(s."pickedUpAt", s."createdAt" + interval '3 days') - (g * interval '2 days'), s."pickedUpBy", s."cancelReason", NULL, s.decision, NULL, g > 20
 FROM "Shipment" s CROSS JOIN generate_series(1, :copies) g;
 
 INSERT INTO "Box" (id, "shipmentId", number, "categoryId", description, "declaredValue", "weightKg", price, "photoUrl", "airportOutAt", "airportInAt", "branchInAt")

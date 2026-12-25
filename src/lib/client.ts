@@ -5,6 +5,8 @@ export class ClientError extends Error {
   constructor(
     public status: number,
     message: string,
+    /** The box with the problem (it is red now, and the cursor is in it). */
+    public field?: string,
   ) {
     super(message);
   }
@@ -16,12 +18,14 @@ export const onLoggedOut = (fn: () => void) => (loggedOut = fn);
 
 const NO_ANSWER = "No connection. Check your internet, then try again.";
 
+export const apiAddress = (path: string) => (path.startsWith("/api") ? path : `/api/v1${path}`);
+
 export async function api<T = unknown>(
   path: string,
   opts: { method?: string; body?: unknown; form?: FormData; headers?: Record<string, string> } = {},
 ): Promise<T> {
   // No answer at all (no internet, or the server is off): easy words, not "Failed to fetch". Status 0 = no answer.
-  const res = await fetch(path.startsWith("/api") ? path : `/api/v1${path}`, {
+  const res = await fetch(apiAddress(path), {
     method: opts.method ?? (opts.body || opts.form ? "POST" : "GET"),
     headers: { ...(opts.body !== undefined ? { "Content-Type": "application/json" } : {}), ...opts.headers },
     body: opts.form ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
@@ -34,28 +38,38 @@ export async function api<T = unknown>(
     location.href = "/login?next=" + encodeURIComponent(location.pathname + location.search);
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok && data.field && opts.method !== "GET") markField(String(data.field));
-  if (!res.ok) throw new ClientError(res.status, data.error ?? "Something went wrong. Please try again.");
+  if (!res.ok) {
+    const marked = data.field && opts.method !== "GET" && markField(String(data.field));
+    throw new ClientError(
+      res.status,
+      data.error ?? "Something went wrong. Please try again.",
+      marked ? String(data.field) : undefined,
+    );
+  }
   return data as T;
 }
 
 /**
  * A form did not pass the check of the server: mark the wrong box red and put the cursor in it.
  * Boxes that can be marked have data-field="the name in the form". Only the window on top is searched.
+ * A long form uses the whole name ("sender.phone", "boxes.0.weightKg"). Gives true when the box was found.
  */
-function markField(path: string) {
+export function markField(path: string) {
   const windows = document.querySelectorAll<HTMLElement>("[role=dialog][aria-modal=true]");
   const place = windows.length ? windows[windows.length - 1] : document.querySelector<HTMLElement>("main");
   const names = path.split(".").filter((p) => !/^\d+$/.test(p));
   const row = Number(path.split(".").find((p) => /^\d+$/.test(p)) ?? 0); // the 3rd line of a list has number 2
   const all = place?.querySelectorAll<HTMLElement>(`[data-field="${CSS.escape(names[names.length - 1] ?? "")}"]`);
-  const box = all?.[row] ?? all?.[0];
-  if (!box || box.offsetParent === null) return;
+  const box = place?.querySelector<HTMLElement>(`[data-field="${CSS.escape(path)}"]`) ?? all?.[row] ?? all?.[0];
+  if (!box || box.offsetParent === null) return false;
   box.setAttribute("aria-invalid", "true");
   const ok = () => box.removeAttribute("aria-invalid");
   box.addEventListener("input", ok, { once: true });
   box.addEventListener("change", ok, { once: true });
-  box.focus();
+  // In the middle of the screen: at the top, the bar of the app can cover it.
+  box.scrollIntoView({ block: "center" });
+  box.focus({ preventScroll: true });
+  return true;
 }
 
 /** The message to show for a failed action (api() throws a ClientError with a clear message). */

@@ -22,7 +22,7 @@ test("numbers with a comma are saved right, and a wrong number is not saved", as
   await page.getByPlaceholder("Value (what it is worth)").fill("1,000");
   await expect(page.getByText(/Please type a clear number/).first()).toBeVisible();
   await page.keyboard.press("Control+Enter");
-  await expect(page.getByText(/Box 1, weight or value/)).toBeVisible();
+  await expect(page.getByText(/Box 1, weight or value/).first()).toBeVisible();
   expect(sent).toHaveLength(0);
   await page.getByPlaceholder(/Weight kg/).fill("12,5");
   await page.keyboard.press("Control+Enter");

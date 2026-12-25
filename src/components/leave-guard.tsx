@@ -2,6 +2,7 @@
 // A half-filled form must not be lost by one wrong tap. When the person leaves the page, we ask first.
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { rememberAddress, restoreAddress } from "@/lib/address";
 import { useTyped } from "./layers";
 import { Confirm } from "./ui";
 
@@ -71,12 +72,14 @@ export function useLeaveGuard(
     // saved), we go back one more step at once. We never take the step away ourselves: that would stop a link that the
     // person pressed just then.
     add();
+    rememberAddress();
     const back = () => {
       if (left || mine()) return;
       if (!typedNow.current()) {
         leave(() => window.history.back())();
         return;
       }
+      restoreAddress(); // the step before can hold an older address (another tab of this page)
       add();
       setGo(() => leave(() => window.history.go(-2)));
     };

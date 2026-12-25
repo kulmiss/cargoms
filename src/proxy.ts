@@ -1,6 +1,7 @@
 // Runs before every request (Next.js "proxy"). On the real https website it makes sure
 // nobody uses plain http, and tells browsers to always use https (HSTS).
 import { NextResponse, type NextRequest } from "next/server";
+import { contentPolicy } from "@/lib/csp";
 import { httpsCheck, isHttpsSite } from "@/lib/https";
 // Same name as SESSION_COOKIE in lib/auth.ts (not imported, so this file stays small).
 const SESSION_COOKIE = "cms_session";
@@ -30,6 +31,7 @@ export function proxy(req: NextRequest) {
     req.nextUrl.pathname === "/" && !req.cookies.get(SESSION_COOKIE)?.value
       ? NextResponse.rewrite(new URL("/welcome", req.url))
       : NextResponse.next();
+  res.headers.set("Content-Security-Policy", contentPolicy(req.nextUrl.pathname));
   if (isHttpsSite()) res.headers.set("Strict-Transport-Security", "max-age=31536000");
   return res;
 }

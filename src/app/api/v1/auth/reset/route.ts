@@ -5,6 +5,7 @@ import { isOn } from "@/lib/features";
 import { hashPassword, forgetSessions } from "@/lib/auth";
 import { findUserByPhone, hashCode } from "@/modules/auth/service";
 import { logActivity } from "@/lib/activity";
+import { checkNewPassword } from "@/lib/password-rules";
 
 const Schema = z.object({
   phone: z.string().min(4),
@@ -37,6 +38,7 @@ export const POST = route({ public: true }, async ({ req }) => {
   });
   if (!took.count) fail(400, WRONG);
   if (rc!.codeHash !== hashCode(code.trim())) fail(400, WRONG);
+  checkNewPassword(password, user!.phone); // the code still works, so the worker can type another password
   await db.$transaction([
     db.passwordResetCode.update({ where: { id: rc!.id }, data: { used: true } }),
     db.user.update({

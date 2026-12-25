@@ -26,8 +26,11 @@ export function round2(n: number) {
 
 export function formatMoney(amount: unknown, currency: string) {
   const n = toNum(amount);
-  return `${n.toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })} ${currency}`;
+  return `${(n % 1 ? WITH_CENTS : WHOLE).format(n)} ${currency}`;
 }
+// Speed: made one time, not again for each number on the screen.
+const WHOLE = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+const WITH_CENTS = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export type PriceLine = {
   categoryId: string;

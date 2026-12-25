@@ -150,13 +150,13 @@ export default function ScanPage() {
             e.preventDefault();
             send(text);
           }}
-          className="flex gap-2"
+          className="flex flex-wrap gap-2"
         >
-          <div className="relative flex-1">
+          <div className="relative min-w-36 flex-1">
             <ScanLine className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
             <input
               ref={inputRef}
-              className="input h-12 pl-10 font-mono text-base"
+              className="input h-12 pl-10 pr-1 font-mono text-base"
               value={text}
               onChange={(e) => setText(e.target.value)}
               aria-label="Code"
@@ -173,6 +173,7 @@ export default function ScanPage() {
             variant={camera ? "danger" : "secondary"}
             onClick={() => setCamera(!camera)}
             icon={camera ? <CameraOff className="h-5 w-5" /> : <Camera className="h-5 w-5" />}
+            aria-label={camera ? "Stop the camera" : "Scan with the camera"}
           >
             <span className="hidden sm:inline">{camera ? "Stop" : "Camera"}</span>
           </Button>

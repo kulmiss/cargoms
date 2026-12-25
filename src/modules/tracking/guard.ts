@@ -8,6 +8,13 @@ import { db } from "@/lib/db";
 // The counts are kept in the database (table GuessCount). Before, they were kept only in the app's memory:
 // a restart of the app set them back to 0, and each page of the app could get its own copy.
 
+// Kept on globalThis, because each page can get its own copy of this file.
+const g = globalThis as unknown as {
+  __cargomsCaptchaKey?: string;
+  __cargomsUsedCaptchas?: Map<string, number>;
+  __cargomsTrackLines?: Map<string, Promise<void>>;
+};
+
 const WRONG_LIMIT = 5;
 const WRONG_ANSWER_LIMIT = 5;
 /** A robot can answer the small sums. This stops it anyway: at most 30 wrong codes per hour from one address. */
@@ -32,6 +39,23 @@ async function count(key: string, minutes: number) {
   return row.n;
 }
 
+/**
+ * One look-up at a time for each address. Before, many guesses sent at the same moment were all looked up before
+ * the first wrong one was counted, so the limits did not stop them.
+ */
+export async function oneAtATime<T>(ip: string, work: () => Promise<T>): Promise<T> {
+  const lines = (g.__cargomsTrackLines ??= new Map());
+  const before = lines.get(ip) ?? Promise.resolve();
+  const mine = before.then(work);
+  const end = mine.then(
+    () => {},
+    () => {},
+  );
+  lines.set(ip, end);
+  void end.then(() => lines.get(ip) === end && lines.delete(ip));
+  return mine;
+}
+
 export async function needsCaptcha(ip: string) {
   return (await count(`track:${ip}`, WINDOW_MIN)) >= WRONG_LIMIT;
 }
@@ -53,7 +77,6 @@ export async function mustWait(ip: string) {
 // The key that signs the sums. CAPTCHA_SECRET if it is set, otherwise a new random key each time the app starts
 // (a sum shown before a restart then needs a new answer, which is fine). Before, the key was made from the
 // database address, which is the same on every computer that uses the normal setup, so anyone could make answers.
-const g = globalThis as unknown as { __cargomsCaptchaKey?: string; __cargomsUsedCaptchas?: Map<string, number> };
 function secret() {
   return process.env.CAPTCHA_SECRET || (g.__cargomsCaptchaKey ??= randomBytes(32).toString("hex"));
 }

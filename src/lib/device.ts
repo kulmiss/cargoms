@@ -47,3 +47,10 @@ export const ONLINE_MINUTES = 5;
 export function isOnlineNow(lastSeenAt: Date | string, now = Date.now()): boolean {
   return now - new Date(lastSeenAt).getTime() <= ONLINE_MINUTES * 60_000;
 }
+
+/**
+ * Does this browser use an answer that the page told it to get early (askEarly in load-problem.tsx)?
+ * Safari does not: it asks the same address again. Every browser on an iPhone is Safari inside.
+ * Only Chrome, Edge and the like have "Chrome/" in their name ("CriOS/" is Chrome on an iPhone).
+ */
+export const usesEarlyAnswers = (ua: string) => !ua.includes("AppleWebKit") || ua.includes("Chrome/");

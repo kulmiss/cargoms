@@ -21,10 +21,17 @@ export const GET = route({ perm: "messages.view", feature: "messages" }, async (
       take: 500,
     });
     const digits = searchDigits(s);
-    where.OR = [
-      ...(digits.length >= 3 ? [{ to: { contains: digits } }] : []),
-      { shipmentId: { in: codes.map((c) => c.id) } },
-    ];
+    const found: Prisma.MessageLogWhereInput = {
+      OR: [
+        ...(digits.length >= 3 ? [{ to: { contains: digits } }] : []),
+        { shipmentId: { in: codes.map((c) => c.id) } },
+      ],
+    };
+    // Speed: find the messages first (indexed). With the newest-first order in the same search, the database read
+    // every message one by one when few or none match. If very many match, that way is fast, so it is used then.
+    const LIMIT = 2000;
+    const ids = await db.messageLog.findMany({ where: found, select: { id: true }, take: LIMIT + 1 });
+    and.push(ids.length > LIMIT ? found : { id: { in: ids.map((m) => m.id) } });
   }
   where.AND = and;
   const page = Math.min(1_000_000, Math.max(1, Math.floor(Number(q.get("page"))) || 1)); // a giant page number must not crash

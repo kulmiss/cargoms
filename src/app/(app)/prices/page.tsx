@@ -92,7 +92,7 @@ export default function PricesPage() {
         <div className="grid gap-4 xl:grid-cols-[1fr_320px]">
           <div ref={table} className="card min-w-0 scroll-mt-[calc(var(--head)+0.75rem)] p-4">
             <div className="flex flex-wrap items-end gap-2">
-              <Field label="From city" className="min-w-40 flex-1">
+              <Field label="From city" className="min-w-48 flex-1">
                 <Select value={from} onChange={(e) => goRoute(e.target.value, to)}>
                   {cities.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -110,7 +110,7 @@ export default function PricesPage() {
               >
                 <ArrowLeftRight className="h-4 w-4" />
               </Button>
-              <Field label="To city" className="min-w-40 flex-1">
+              <Field label="To city" className="min-w-48 flex-1">
                 <Select value={to} onChange={(e) => goRoute(from, e.target.value)}>
                   {cities.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -150,7 +150,7 @@ export default function PricesPage() {
             )}
           </div>
           <div className="card p-4">
-            <h3 className="mb-2 text-sm font-semibold">Routes with prices</h3>
+            <h2 className="mb-2 text-sm font-semibold">Routes with prices</h2>
             <div className="max-h-[60vh] space-y-1 overflow-y-auto">
               {[...has.entries()].length === 0 && <p className="text-sm text-slate-500">No prices yet.</p>}
               {[...has.entries()].map(([k, n]) => {
@@ -170,7 +170,7 @@ export default function PricesPage() {
                       })
                     }
                     aria-current={from === f && to === t ? "true" : undefined}
-                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-slate-100 aria-[current]:bg-slate-100 aria-[current]:text-brand dark:hover:bg-slate-800 dark:aria-[current]:bg-slate-800"
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-slate-100 aria-[current]:bg-slate-100 aria-[current]:text-brand dark:hover:bg-slate-800 dark:aria-[current]:bg-slate-800 dark:aria-[current]:text-[color-mix(in_srgb,var(--brand)_55%,white)]"
                   >
                     <span className="font-medium">{fc.name}</span>
                     <ArrowRight className="h-3 w-3 shrink-0 text-slate-400" aria-label="to" />
@@ -388,11 +388,11 @@ function Categories({
       </div>
       <div className="divide-y divide-slate-100 dark:divide-slate-800">
         {categories.map((c) => (
-          <div key={c.id} data-now className="flex items-center gap-3 py-2">
-            <span className="flex-1 font-medium">{c.name}</span>
+          <div key={c.id} data-now className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+            <span className="min-w-32 flex-1 font-medium">{c.name}</span>
             <Select
               aria-label={`${c.name}: price type`}
-              className="h-9 w-36"
+              className="h-9 w-40"
               value={c.mode}
               onChange={(e) => patch(c.id, { mode: e.target.value })}
             >

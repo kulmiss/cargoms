@@ -349,3 +349,62 @@ The owner said: "Deep bug hunting and fix. No room for mistake."
 - **Shipment window on a phone:** Receipt, Stickers and Take payment show. The other buttons are behind "More".
 - **Easy words:** the Activity Log shows what changed in words (`activity-values.ts`). Message notes too (`message-note.ts`). Days look like "24 Dec 2026" everywhere on the screen (`dayText`). Excel files keep 2026-12-24, so they can be sorted.
 - **Browser tab:** each page has its own name (`layout.tsx` in the folder of the page).
+
+### Third round (24 Dec 2026)
+
+- **Address of a list:** the search, filters, sort, page and open tab are in the address on every list, not only on Shipments. Back and a refresh bring the same screen. The menu link gives the clean one. In the code: `useAddress` and `useAddressSearch` (`src/lib/address.ts`). A new list or a page with tabs must use them, not `useState`.
+- **Old rows while new ones load:** they go pale and "Loading..." shows. If the new rows cannot load, the old ones go away and "This did not load" shows, so nobody thinks they are the answer. In the code: `useList` and `OldRows`.
+- **Next page:** the list goes up to its first row.
+- **"To date" before "From date":** a red line says so. Reports changes the two dates by itself, so there is no red line there.
+- **New shipment:** the wrong box gets the cursor, a red line, and the text under it. The server names the box (`fail(400, text, "sender.phone")`).
+- **Resend:** a second press while the message is sent does nothing (`useResend`). Each message costs money.
+- **A window is open:** the page behind it does not move (`useStillPage`).
+- **Very small phones and big letters:** buttons go to a new line. They are never cut.
+
+### Fourth round (24 Dec 2026): all screen sizes
+
+- **A list is a table or cards:** the room for the list decides, not the screen. Next to the side menu a small laptop has no more room than a tablet. Before, the last columns (also the status) were outside the screen. In the code: `DataList` uses container sizes (`@min-[920px]`, or `@min-[640px]` for 6 columns or fewer). A class inside a column must use the same sizes, not `md:`.
+- **Cards can sort and pick all:** "Sort by" and "Pick all" are above the cards.
+- **Phone on its side:** a menu or box is never taller than the screen; it scrolls. Windows have a lower top and bottom. In the code: the `short:` class (screens up to 480 px high).
+- **Buttons:** they have a smallest height, not a fixed one, so two lines of text fit.
+- **Printing a page without a print area** (Reports, a list) prints that page without the menu. Before, the paper was empty.
+- **Receipt and stickers on a phone:** the picture of the paper is made smaller to fit. The print is not changed.
+
+## Speed hunt (25 Dec 2026)
+
+Checked on a test copy with about 100,000 items, 370,000 messages and 20,000 batches (`scripts/perf`).
+
+- **Search in a list whose rows have an item** (refunds, damage): find the items first, then the rows (`rowsWithItem`). Messages: find the messages first, then sort. Over 2,000 matches, the slow way is used, so the answer is always right.
+- **Customers of one branch:** the items are read one time (`src/modules/customers/in-branch.ts`). The rule must stay the same as `customerScope`.
+- **The bell** stops counting at 100 (it shows "99+"). It is asked every 30 seconds on every open screen.
+- **Message job:** sends 5 at a time and starts no new ones after 40 seconds. The next minute goes on. So a slow Twilio does not hold up the other background jobs.
+- **Old logins** are deleted 7 days after the auto logout time. If auto logout is off, nothing is deleted.
+- **A box above a list that loads by itself** (Batches, Messages): the list waits for it, so the page does not jump.
+
+## Security hunt 4 (25 Dec 2026)
+
+- **Guesses at the same moment:** a limit must be checked in the same step as the count, not only at the start. Login: `countWrong` counts and locks in one step, and `finishLogin` looks at the lock again. Tracking codes: `oneAtATime`. Password codes by SMS: the worker's row is locked first.
+- **"Change my password"** counts wrong tries like the login page. 5 wrong tries lock the account.
+- **Easy passwords** (123456, password, the own phone number...) are refused where a new password is set (`password-rules.ts`). Old passwords still work.
+- **A login ends after 30 days**, also when it is used every day (`SESSION_DAYS`).
+- **IPv6:** the limits count the first half of the address (`placeOf`). One home has all addresses of that half.
+- **Labels on the map** are plain text. Leaflet reads a normal text as HTML, so never give it a name directly.
+- **Safety header (CSP):** made in `csp.ts`, set in `proxy.ts`. Pages load scripts and send data only to our own site. A new outside service (another map, a payment page) must be added there. Never put this header in `next.config.ts`: it replaces the stronger one of the uploaded files.
+- **Photos:** 200 for each worker in one hour at most.
+- **Docker:** the app runs as the user `node`, not as root. `docker/start.sh` gives this user the photos and the settings key at each start.
+- **Login page on a slow phone:** the button waits until the page is ready (`usePageReady`), and the phone and password boxes keep their own text (no `value`). Else the typed text is lost.
+- **Search:** numbers inside a name or an item code are not a phone (`searchDigits`).
+
+## Speed hunt 2 (25 Dec 2026)
+
+- **Passwords:** `@node-rs/bcrypt` checks them next to the app, not inside it. So many logins at once do not stop everybody. The saved passwords stay the same (`bcryptjs` is still used to fill a new database).
+- **Big PDF and Excel files:** made a few rows at a time, with a short rest between (`breathe` in `src/lib/lines.ts`). Use it in any long job inside the app.
+- **Jobs that send messages** (retry and reminders) use `inLines`: 5 at a time, no new ones after 40 seconds.
+- **Quick search by a full code** looks only at the codes. If no item has this code, it looks at the names too.
+- **Pages ask for their data early:** the page from the server already tells the browser what each `useSWR` will ask (`askEarly` in `src/components/load-problem.tsx`). This works by itself for every new page. The address must be the same on the server and in the browser. Else it is asked two times. Safari gets no early hint: it does not use the early answer and asks again.
+
+## Speed hunt 3 (25 Dec 2026)
+
+- **QR codes on receipts and stickers** are drawn as SVG (`src/lib/qr.ts`), not as PNG pictures. A test reads them like a scanner does.
+- **A link in each row of a list** has `prefetch={false}`. Else each row asks the server for a page that mostly nobody opens. The menu links keep their prefetch: it makes the menu fast.
+- **Database settings:** `random_page_cost` 1.1 with `work_mem` 16 MB was tried with the big test copy. It was not faster, so the normal settings stay.

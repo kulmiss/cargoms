@@ -1,4 +1,4 @@
-import { route, query, fail } from "@/lib/api";
+import { route, query, fail, readLimited } from "@/lib/api";
 import { can } from "@/lib/auth";
 import { saveFile, MAX_UPLOAD, sniffImage } from "@/lib/storage";
 
@@ -11,17 +11,30 @@ const FOLDERS: Record<string, string[]> = {
   damage: ["damage.report", "trips.drive"],
 };
 
+/** One worker: at most this many photos in one hour. A busy counter needs far fewer. It stops a stolen login from filling the disk. */
+const PHOTOS_PER_HOUR = 200;
+const g = globalThis as unknown as { __cargomsUploads?: Map<string, { n: number; first: number }> };
+
+function countUpload(userId: string, now = Date.now()) {
+  const all = (g.__cargomsUploads ??= new Map());
+  for (const [k, v] of all) if (now - v.first > 60 * 60_000) all.delete(k);
+  const mine = all.get(userId) ?? { n: 0, first: now };
+  if (mine.n >= PHOTOS_PER_HOUR) fail(429, "You added very many photos in the last hour. Please wait and try again.");
+  all.set(userId, { ...mine, n: mine.n + 1 });
+}
+
 export const POST = route({}, async ({ req, user }) => {
   const folder = query(req).get("folder") ?? "";
   // Only our own folder names (not names like "constructor" that every object has).
   const perms = Object.hasOwn(FOLDERS, folder) ? FOLDERS[folder] : undefined;
   if (!perms) fail(400, "Bad folder.");
   if (!perms!.some((p) => can(user, p))) fail(403, "You are not allowed to do this.");
-  if (Number(req.headers.get("content-length") ?? 0) > MAX_UPLOAD + 64 * 1024)
-    fail(413, "The photo is too big (6 MB max).");
+  countUpload(user.id);
+  const sent = await readLimited(req, MAX_UPLOAD + 64 * 1024, "The photo is too big (6 MB max).");
   let file: FormDataEntryValue | null = null;
   try {
-    file = (await req.formData()).get("file");
+    const headers = { "content-type": req.headers.get("content-type") ?? "" };
+    file = (await new Response(new Uint8Array(sent), { headers }).formData()).get("file");
   } catch {
     fail(400, "Please send a photo.");
   }

@@ -1,4 +1,5 @@
 "use client";
+import { useAddress } from "@/lib/address";
 import { useState } from "react";
 import { Inbox } from "lucide-react";
 import { api, errorText } from "@/lib/client";
@@ -32,9 +33,12 @@ const TYPE: Record<string, { label: string; color: BadgeColor }> = {
 };
 
 export default function RequestsPage() {
-  const [tab, setTab] = useState<"WAITING" | "">("WAITING");
-  const [type, setType] = useState("");
-  const list = useServerTable<ApiData<typeof RequestsGet>>("requests", "/requests", { status: tab, type });
+  const [tab, setTab] = useAddress<"WAITING" | "ALL">("tab", "WAITING", ["WAITING", "ALL"]);
+  const [type, setType] = useAddress("kind", "");
+  const list = useServerTable<ApiData<typeof RequestsGet>>("requests", "/requests", {
+    status: tab === "ALL" ? "" : tab,
+    type,
+  });
   const { data, mutate } = list;
   const { date } = useApp();
   const [answer, setAnswer] = useState<OwnerRequest | null>(null);
@@ -48,7 +52,7 @@ export default function RequestsPage() {
       <Tabs
         tabs={[
           { key: "WAITING" as const, label: "Waiting for an answer" },
-          { key: "" as const, label: "All" },
+          { key: "ALL" as const, label: "All" },
         ]}
         value={tab}
         onChange={setTab}
@@ -113,7 +117,9 @@ export default function RequestsPage() {
             key: "reason",
             label: "Reason",
             wide: true,
-            render: (r) => <span className="whitespace-normal md:block md:min-w-48">{r.reason}</span>,
+            render: (r) => (
+              <span className="whitespace-normal @min-[920px]:block @min-[920px]:min-w-48">{r.reason}</span>
+            ),
           },
           {
             key: "who",

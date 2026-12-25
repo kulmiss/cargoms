@@ -1,6 +1,6 @@
 "use client";
+import { useAddress } from "@/lib/address";
 import { useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import useSWR, { useSWRConfig } from "swr";
 import { Boxes, Plus, Trash2, Send, HandHelping } from "lucide-react";
 import { api, fetcher, errorText } from "@/lib/client";
@@ -74,10 +74,9 @@ const linesText = (lines: Line[]) => lines.map((l) => `${l.qty} ${l.name}`).join
 
 export default function SuppliesPage() {
   const { user, can } = useApp();
-  const sp = useSearchParams();
-  const [tab, setTab] = useState<Tab>((sp.get("tab") as Tab) || "counts");
   // People who see all branches pick one branch, or "" = all branches.
-  const [branchId, setBranchId] = useState(user.allBranches ? "" : (user.branchId ?? ""));
+  const [pickedBranch, setBranchId] = useAddress("branchId", "");
+  const branchId = user.allBranches ? pickedBranch : (user.branchId ?? "");
   const [give, setGive] = useState<null | { branchId?: string; askId?: string; lines?: Line[] }>(null);
   const [ask, setAsk] = useState(false);
   const tabs: { key: Tab; label: string }[] = [
@@ -86,6 +85,11 @@ export default function SuppliesPage() {
     { key: "history", label: "History" },
     ...(can("supplies.items") ? [{ key: "list" as Tab, label: "Supply list" }] : []),
   ];
+  const [tab, setTab] = useAddress<Tab>(
+    "tab",
+    "counts",
+    tabs.map((t) => t.key),
+  );
   const { data: br } = useSWR<ApiData<typeof BranchesGet>>(user.allBranches ? "/branches" : null, fetcher);
   return (
     <div>
@@ -543,7 +547,10 @@ function LinesEditor({
   return (
     <div className="space-y-2">
       {lines.map((l, i) => (
-        <div key={i} className="grid grid-cols-[1fr_100px_auto] items-end gap-2">
+        <div
+          key={i}
+          className="grid grid-cols-[minmax(0,1fr)_100px_auto] items-end gap-2 max-[400px]:grid-cols-[minmax(0,1fr)_auto] max-[400px]:[&>:first-child]:col-span-2"
+        >
           <Field label={i === 0 ? "Supply" : undefined}>
             <Select
               data-field="itemId"

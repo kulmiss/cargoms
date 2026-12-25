@@ -3,9 +3,19 @@
 
 export type Calendar = "gregorian" | "ethiopian";
 
+// Speed: making a date formatter is slow (much slower than using it), and lists show many dates.
+// So each one is made once for each time zone, and kept.
+const kept = new Map<string, Intl.DateTimeFormat>();
+function formatter(locale: string, timeZone: string, opts: Intl.DateTimeFormatOptions) {
+  const key = `${locale}|${timeZone}`;
+  let f = kept.get(key);
+  if (!f) kept.set(key, (f = new Intl.DateTimeFormat(locale, { timeZone, ...opts })));
+  return f;
+}
+
 /** The date (YYYY-MM-DD) in a time zone. */
 export function dayKey(d: Date, timeZone: string) {
-  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+  return formatter("en-CA", timeZone, { year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 }
 
 function gregorianToJdn(y: number, m: number, d: number) {
@@ -48,8 +58,7 @@ export function toEthiopian(y: number, m: number, d: number) {
 }
 
 function parts(d: Date, timeZone: string) {
-  const f = new Intl.DateTimeFormat("en-GB", {
-    timeZone,
+  const f = formatter("en-GB", timeZone, {
     year: "numeric",
     month: "numeric",
     day: "numeric",
@@ -107,4 +116,9 @@ export function tzOffsetMinutes(timeZone: string, at = new Date()) {
 export function startOfLocalDay(timeZone: string, at = new Date()) {
   const key = dayKey(at, timeZone);
   return new Date(new Date(key + "T00:00:00Z").getTime() - tzOffsetMinutes(timeZone, at) * 60000);
+}
+
+/** For two date boxes ("From" and "To", like 2026-12-24): the text to show when they are the wrong way round. */
+export function datesProblem(from: string, to: string) {
+  return from && to && from > to ? "This is before the From date. Please change one of them." : null;
 }

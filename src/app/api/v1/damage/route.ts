@@ -2,7 +2,6 @@ import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { route, body, query, fail, dayParam } from "@/lib/api";
 import { pageArgs } from "@/lib/paging";
-import { searchDigits } from "@/lib/phone";
 import { db } from "@/lib/db";
 import { can } from "@/lib/auth";
 import { damageScope, damageItemSelect, mayReportDamage, DAMAGE_STEPS_CLOSED } from "@/modules/damage/service";
@@ -12,6 +11,7 @@ import { addAlert } from "@/lib/alerts";
 import { isOurFile } from "@/lib/storage";
 import { toNum } from "@/lib/money";
 import { itemNames } from "@/modules/shipments/service";
+import { rowsWithItem } from "@/modules/shipments/find";
 
 // Damage reports: a worker sees damage on boxes and reports it with photos. The owner decides.
 
@@ -35,32 +35,12 @@ export const GET = route({ perm: ["damage.report", "damage.decide"], feature: "d
     const branchIds = (
       await db.branch.findMany({ where: { name: { contains: s, mode: "insensitive" } }, select: { id: true } })
     ).map((b) => b.id);
-    const digits = searchDigits(s);
-    // Phones live on the customer. Speed: find the people first (indexed), then their items.
-    // If very many people match, use the slow way (always right). Same as the Shipments search.
-    let byPhone: Prisma.DamageReportWhereInput[] = [];
-    if (digits.length >= 3) {
-      const LIMIT = 2000;
-      const person: Prisma.CustomerWhereInput = { phone: { contains: digits } };
-      const people = (await db.customer.findMany({ where: person, select: { id: true }, take: LIMIT + 1 })).map(
-        (c) => c.id,
-      );
-      byPhone =
-        people.length > LIMIT
-          ? [{ shipment: { sender: person } }, { shipment: { receiver: person } }]
-          : people.length
-            ? [{ shipment: { OR: [{ senderId: { in: people } }, { receiverId: { in: people } }] } }]
-            : [];
-    }
     and.push({
       OR: [
-        { shipment: { code: { contains: s.toUpperCase() } } },
         { note: { contains: s, mode: "insensitive" } },
         { reportedByName: { contains: s, mode: "insensitive" } },
         ...(branchIds.length ? [{ branchId: { in: branchIds } }] : []),
-        { shipment: { senderName: { contains: s, mode: "insensitive" } } },
-        { shipment: { receiverName: { contains: s, mode: "insensitive" } } },
-        ...byPhone,
+        await rowsWithItem(s, "damages"),
       ],
     });
   }

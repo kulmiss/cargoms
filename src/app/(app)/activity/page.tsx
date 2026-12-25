@@ -1,4 +1,6 @@
 "use client";
+import { datesProblem } from "@/lib/dates";
+import { useAddress } from "@/lib/address";
 import { useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import useSWR from "swr";
@@ -40,11 +42,11 @@ export default function ActivityPage() {
   const { user, date, dayText } = useApp();
   const sp = useSearchParams();
   const router = useRouter();
-  const [action, setAction] = useState(sp.get("action") ?? "");
+  const [action, setAction] = useAddress("action", "");
   const only = { userId: sp.get("userId") ?? "", entityId: sp.get("entityId") ?? "" };
-  const [branchId, setBranchId] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const [branchId, setBranchId] = useAddress("branchId", "");
+  const [from, setFrom] = useAddress("from", "");
+  const [to, setTo] = useAddress("to", "");
   const [open, setOpen] = useState<Entry | null>(null);
   const { data: br } = useSWR<ApiData<typeof BranchesGet>>(user.allBranches ? "/branches" : null, fetcher);
   // One page at a time from the server, with Next and Previous.
@@ -99,7 +101,7 @@ export default function ActivityPage() {
             <Field label="From date">
               <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
             </Field>
-            <Field label="To date">
+            <Field label="To date" error={datesProblem(from, to)}>
               <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
             </Field>
           </>

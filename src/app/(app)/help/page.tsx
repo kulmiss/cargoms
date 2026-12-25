@@ -1,6 +1,7 @@
 "use client";
+import { useAddressSearch } from "@/lib/address";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { BookOpen, ChevronDown, AlertTriangle, Lightbulb, ArrowRight } from "lucide-react";
 import { useApp } from "@/components/app-context";
 import { needsTwoStepRole } from "@/lib/permissions";
@@ -9,7 +10,7 @@ import { topicsFor, topicText, type HelpBlock, type HelpTopic } from "@/modules/
 
 export default function HelpPage() {
   const { user, can, on, branding } = useApp();
-  const [q, setQ] = useState("");
+  const { text: q, setText: setQ } = useAddressSearch();
   // Strong accounts (they log in with a second code) see the owner help too.
   const isOwner = needsTwoStepRole(user);
   const topics = useMemo(

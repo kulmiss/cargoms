@@ -3,6 +3,7 @@
 import { db } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
 import { isOn } from "@/lib/features";
+import { inLines } from "@/lib/lines";
 import { notifyReminder } from "@/modules/messages/notify";
 import type { Prisma } from "@prisma/client";
 
@@ -25,14 +26,16 @@ export async function sendReminders(now = new Date()) {
     select: { id: true, destBranch: { select: { city: { select: { country: { select: { timeZone: true } } } } } } },
   });
   let sent = 0;
-  for (const s of items) {
-    if (!isDaytime(s.destBranch.city.country.timeZone, now)) continue;
+  // Speed: 5 at a time, and no new ones after 40 seconds. Before, they went one by one, and with a slow Twilio
+  // all other background jobs waited. An item that got no turn is taken by the next run (it is not marked yet).
+  const daytime = items.filter((s) => isDaytime(s.destBranch.city.country.timeZone, now));
+  await inLines(daytime, async (s) => {
     // Take the item first, so two runs at the same moment never send two messages.
     const took = await db.shipment.updateMany({ where: { id: s.id, ...waiting }, data: { remindedAt: now } });
-    if (!took.count) continue;
+    if (!took.count) return;
     await notifyReminder(s.id).catch((e) => console.error("reminder", e));
     sent++;
-  }
+  });
   return sent;
 }
 

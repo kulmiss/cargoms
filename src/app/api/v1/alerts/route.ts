@@ -7,10 +7,19 @@ import { alertWhere } from "@/lib/alerts";
 export const GET = route({}, async ({ req, user }) => {
   const where = alertWhere(user);
   const onlyCount = query(req).get("count") === "1";
+  const since = new Date(Date.now() - 30 * 864e5);
   const unread = await db.alert.count({
     where: {
-      AND: [where, { reads: { none: { userId: user.id } } }, { createdAt: { gt: new Date(Date.now() - 30 * 864e5) } }],
+      AND: [
+        where,
+        { createdAt: { gt: since } },
+        // Speed: an alert is read after it is made, so only what this person read in the same 30 days is looked at
+        // (not everything they ever read).
+        { reads: { none: { userId: user.id, at: { gt: since } } } },
+      ],
     },
+    // Speed: every open screen asks this every 30 seconds. The bell shows "99+", so it stops counting at 100.
+    ...(onlyCount ? { take: 100 } : {}),
   });
   if (onlyCount) return { unread };
   // Pages: the alerts screen asks for one page at a time. The bell gets the 60 newest, as before.

@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { isOn } from "@/lib/features";
 import { getSettings } from "@/lib/settings";
 import { addAlert } from "@/lib/alerts";
+import { inLines } from "@/lib/lines";
 import { twilioSend, twilioReady, channelsReady } from "./twilio";
 
 // How messages work:
@@ -180,8 +181,10 @@ export async function retryDue() {
       where: { AND: [{ id: { in: stuck.map((s) => s.id) } }, stuckWhere, { status: "SENDING" }] },
       data: { status: "WAITING" },
     });
-  for (const m of [...due, ...stuck]) await trySend(m.id);
-  return due.length + stuck.length;
+  // Speed: 5 at a time, and no new ones after 40 seconds (the next minute goes on). Before, they went one by one.
+  // When Twilio was slow (up to 30 seconds for each message), this took up to 50 minutes, and all other
+  // background jobs waited for it. Also the one that tells the owner that messages are not sent.
+  return inLines([...due, ...stuck], (m) => trySend(m.id));
 }
 
 /** Fill in a message text, e.g. "Your item {code}" -> "Your item ADD-48213" */

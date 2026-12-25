@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: check
     # A clear stop (with the app log and browser report saved) instead of hanging for hours.
-    timeout-minutes: 60
+    timeout-minutes: 90 # all browsers and sizes, one after the other: about 60 minutes
     services:
       postgres:
         image: postgres:16

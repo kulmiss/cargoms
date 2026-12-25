@@ -17,7 +17,11 @@ function clean(v: unknown) {
   if (v === undefined) return undefined;
   return JSON.parse(
     JSON.stringify(v, (k, val) =>
-      k === "passwordHash" || k === "tokenHash" ? undefined : typeof val === "bigint" ? String(val) : val,
+      ["passwordHash", "tokenHash", "totpSecret", "backupCodes"].includes(k)
+        ? undefined
+        : typeof val === "bigint"
+          ? String(val)
+          : val,
     ),
   );
 }

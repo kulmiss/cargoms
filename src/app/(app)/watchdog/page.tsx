@@ -1,4 +1,5 @@
 "use client";
+import { useAddress } from "@/lib/address";
 import { useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
@@ -55,8 +56,8 @@ export default function WatchdogPage() {
   const { date, can } = useApp();
   const toast = useToast();
   const [testing, setTesting] = useState(false);
-  const [tab, setTab] = useState<"activity" | "health">("activity");
-  const [type, setType] = useState("");
+  const [tab, setTab] = useAddress<"activity" | "health">("tab", "activity", ["activity", "health"]);
+  const [type, setType] = useAddress("kind", "");
   const { data } = useSWR<ApiData<typeof GET>>("/watchdog", fetcher, { refreshInterval: 30000 });
   if (!data)
     return (
@@ -139,7 +140,12 @@ export default function WatchdogPage() {
                 </div>
               );
               return a.link ? (
-                <Link key={a.id} href={a.link} className="block hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                <Link
+                  key={a.id}
+                  href={a.link}
+                  prefetch={false}
+                  className="block hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                >
                   {inner}
                 </Link>
               ) : (
@@ -202,9 +208,9 @@ export default function WatchdogPage() {
           <div className="card p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h3 className="mb-1 flex items-center gap-2 font-semibold">
+                <h2 className="mb-1 flex items-center gap-2 font-semibold">
                   <BellRing className="h-4 w-4" /> Phone alerts
-                </h3>
+                </h2>
                 <p className="text-sm text-slate-500">
                   You get a Telegram message when the database, SMS, the backup or the disk stops working, and again
                   when it is fixed.
@@ -258,7 +264,7 @@ export default function WatchdogPage() {
             </div>
           </div>
           <div className="card p-4">
-            <h3 className="mb-1 font-semibold">Database answer time (last 24 hours)</h3>
+            <h2 className="mb-1 font-semibold">Database answer time (last 24 hours)</h2>
             <p className="mb-3 text-xs text-slate-500">Checked every 5 minutes. Lower is better.</p>
             {h.checks.length ? (
               <BarChart
@@ -273,7 +279,7 @@ export default function WatchdogPage() {
           </div>
           <div className="grid gap-4 lg:grid-cols-2">
             <div className="card">
-              <h3 className="border-b border-slate-200 p-3 font-semibold dark:border-slate-800">Background work</h3>
+              <h2 className="border-b border-slate-200 p-3 font-semibold dark:border-slate-800">Background work</h2>
               <div className="divide-y divide-slate-100 dark:divide-slate-800">
                 {h.jobs.map((j) => (
                   <div key={j.name} className="flex items-center justify-between gap-2 p-3 text-sm">
@@ -294,9 +300,9 @@ export default function WatchdogPage() {
               </div>
             </div>
             <div className="card">
-              <h3 className="border-b border-slate-200 p-3 font-semibold dark:border-slate-800">
+              <h2 className="border-b border-slate-200 p-3 font-semibold dark:border-slate-800">
                 Slowest pages (7 days)
-              </h3>
+              </h2>
               <div className="divide-y divide-slate-100 dark:divide-slate-800">
                 {h.slow.map((s) => (
                   <div key={s.id} className="flex items-center justify-between gap-2 p-3 text-sm">

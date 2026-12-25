@@ -7,7 +7,8 @@ import type { CurrentUser } from "@/lib/auth";
 export function damageScope(user: CurrentUser): Prisma.DamageReportWhereInput {
   if (user.allBranches) return {};
   const b = user.branchId ?? "__none__";
-  return { OR: [{ branchId: b }, { shipment: { originBranchId: b } }, { shipment: { destBranchId: b } }] };
+  // One question about the item, not two: the database then reads the items only once.
+  return { OR: [{ branchId: b }, { shipment: { OR: [{ originBranchId: b }, { destBranchId: b }] } }] };
 }
 
 export const DAMAGE_STEPS_CLOSED = ["PICKED_UP", "CANCELLED", "RETURNED"];

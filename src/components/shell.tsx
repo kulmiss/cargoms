@@ -30,18 +30,18 @@ import type { GET as SearchGet } from "@/app/api/v1/search/route";
 
 type Alerts = ApiData<typeof AlertsGet>;
 import { Badge, Button, Field, Input, Modal, ToastProvider, clsx, useToast } from "./ui";
-import { useEsc } from "./layers";
+import { useEsc, useStillPage } from "./layers";
 import { leaveNow, leaveTo } from "./leave-guard";
 import { LoadProblemProvider } from "./load-problem";
 
 // The login has ended: go to the login page at once, also with a half-filled form.
 onLoggedOut(leaveNow);
 
-export function AppShell({ value, children }: { value: AppData; children: ReactNode }) {
+export function AppShell({ value, early, children }: { value: AppData; early: boolean; children: ReactNode }) {
   return (
     <AppProvider value={value}>
       <ToastProvider>
-        <LoadProblemProvider>
+        <LoadProblemProvider early={early}>
           <IncomingWatcher />
           <Frame>{children}</Frame>
         </LoadProblemProvider>
@@ -101,6 +101,7 @@ function Frame({ children }: { children: ReactNode }) {
 
   useEffect(() => setMobileOpen(false), [path]);
   useEsc(mobileOpen, () => setMobileOpen(false), true);
+  useStillPage(mobileOpen);
   const blocked = usePageBlock(path);
   useIdleLogout(app.idleLogoutMinutes);
 
@@ -141,7 +142,7 @@ function Frame({ children }: { children: ReactNode }) {
     // --head = the height of the top part that stays on screen (demo banner + top bar).
     // The side menu and other sticky boxes start below it, so nothing is covered.
     <div id="staff-look" className="min-h-screen" style={{ "--head": app.demo ? "5rem" : "3.5rem" } as CSSProperties}>
-      <div className="sticky top-0 z-40">
+      <div className="no-print sticky top-0 z-40">
         {app.demo && (
           <div
             data-testid="demo-banner"
@@ -156,7 +157,7 @@ function Frame({ children }: { children: ReactNode }) {
         collapsed={collapsed}
         onToggle={toggleMenu}
         onSearch={() => setSearchOpen(true)}
-        className="hidden lg:flex lg:top-[var(--head)]"
+        className="no-print hidden lg:flex lg:top-[var(--head)]"
       />
       {mobileOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
@@ -172,7 +173,7 @@ function Frame({ children }: { children: ReactNode }) {
           />
         </div>
       )}
-      <div className={clsx("transition-[padding]", collapsed ? "lg:pl-[68px]" : "lg:pl-60")}>
+      <div className={clsx("transition-[padding] print:pl-0!", collapsed ? "lg:pl-[68px]" : "lg:pl-60")}>
         <main className="mx-auto max-w-[1600px] p-3 sm:p-5">
           {blocked ? <NotAllowed reason={blocked} /> : children}
         </main>
@@ -361,13 +362,13 @@ function Logo() {
 // The top bar is dark in light mode AND in dark mode (like Fleetbase).
 function Topbar({ onMenu, onToggle, onSearch }: { onMenu: () => void; onToggle: () => void; onSearch: () => void }) {
   const { user, branding } = useApp();
-  const icon = "relative rounded-lg p-2 text-slate-300 transition hover:bg-white/10 hover:text-white";
+  const icon = "relative rounded-lg p-1.5 min-[400px]:p-2 text-slate-300 transition hover:bg-white/10 hover:text-white";
   return (
     <header className="flex h-14 items-center gap-1.5 border-b border-white/10 bg-[var(--topbar,#111827)] px-3 text-slate-200 sm:px-4">
       <button onClick={onMenu} className={clsx(icon, "lg:hidden")} aria-label="Open menu">
         <Menu className="h-5 w-5" />
       </button>
-      <Link href="/" className="flex min-w-0 items-center gap-2.5 pr-1">
+      <Link href="/" className="flex min-w-0 items-center gap-2.5 overflow-hidden pr-1">
         <Logo />
         <span className="hidden truncate font-semibold text-white sm:block">{branding.name}</span>
       </Link>
@@ -379,7 +380,7 @@ function Topbar({ onMenu, onToggle, onSearch }: { onMenu: () => void; onToggle: 
       >
         <PanelLeft className="h-5 w-5" />
       </button>
-      <div className="ml-auto flex shrink-0 items-center gap-0.5">
+      <div className="ml-auto flex shrink-0 items-center sm:gap-0.5">
         <button onClick={onSearch} className={icon} title="Search (Ctrl K)" aria-label="Search">
           <Search className="h-5 w-5" />
         </button>
@@ -428,10 +429,14 @@ function BellButton({ className }: { className: string }) {
   const unread = data?.unread ?? 0;
   return (
     <div className="relative">
-      <button onClick={() => setOpen(!open)} className={className} aria-label="Alerts">
+      <button
+        onClick={() => setOpen(!open)}
+        className={className}
+        aria-label={unread ? `Alerts: ${unread > 99 ? "more than 99" : unread} not read` : "Alerts"}
+      >
         <Bell className="h-5 w-5" />
         {unread > 0 && (
-          <span className="absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
+          <span className="absolute left-1/2 top-0 grid h-4 min-w-4 place-items-center ring-2 ring-[var(--topbar,#111827)] rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
             {unread > 99 ? "99+" : unread}
           </span>
         )}
@@ -484,7 +489,7 @@ function AlertsPopover({ onClose }: { onClose: () => void }) {
           Mark all as read
         </button>
       </div>
-      <div className="max-h-96 overflow-y-auto">
+      <div className="max-h-[min(24rem,calc(100dvh-var(--head)-7rem))] overflow-y-auto overscroll-contain">
         {!data ? (
           <div className="p-4 text-sm text-slate-500">Loading...</div>
         ) : data.alerts.length === 0 ? (
@@ -704,6 +709,7 @@ function QuickSearch({ open, onClose }: { open: boolean; onClose: () => void }) 
     leaveTo(() => router.push(href));
   };
   useEsc(open, onClose, true);
+  useStillPage(open);
   if (!open) return null;
   return (
     <div

@@ -1,4 +1,5 @@
 "use client";
+import { useAddress } from "@/lib/address";
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -34,12 +35,15 @@ import { many } from "@/lib/plural";
 
 export default function BatchesPage() {
   const { can, date, user } = useApp();
-  const [tab, setTab] = useState<"OPEN" | "">("OPEN");
-  const [step, setStep] = useState("");
-  const list = useServerTable<ApiData<typeof BatchesGet>>("batches", "/batches", { status: tab, step });
+  const [tab, setTab] = useAddress<"OPEN" | "ALL">("tab", "OPEN", ["OPEN", "ALL"]);
+  const [step, setStep] = useAddress("step", "");
+  const list = useServerTable<ApiData<typeof BatchesGet>>("batches", "/batches", {
+    status: tab === "ALL" ? "" : tab,
+    step,
+  });
   const data = list.data;
   const manage = can("batches.manage") && !!(user.branchId || user.allBranches);
-  const { data: w } = useSWR<ApiData<typeof WaitingGet>>(manage ? "/batches/waiting" : null, fetcher, {
+  const { data: w, error: wError } = useSWR<ApiData<typeof WaitingGet>>(manage ? "/batches/waiting" : null, fetcher, {
     refreshInterval: 60_000,
   });
   // The "New batch" form. With "to", the city (and branch) are already picked.
@@ -66,9 +70,9 @@ export default function BatchesPage() {
             {w.waiting.map((x) => (
               <div
                 key={`${x.branchId}>${x.toCityId}`}
-                className="flex min-w-0 items-center gap-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700"
+                className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-slate-200 p-3 dark:border-slate-700"
               >
-                <div className="min-w-0 flex-1">
+                <div className="min-w-40 flex-1">
                   <div className="font-semibold [overflow-wrap:anywhere]">
                     {user.allBranches ? `${x.branchName} → ${x.cityName}` : `To ${x.cityName}`}
                   </div>
@@ -89,69 +93,78 @@ export default function BatchesPage() {
           </div>
         </section>
       )}
-      <Tabs
-        tabs={[
-          { key: "OPEN" as const, label: "Not finished" },
-          { key: "" as const, label: "All" },
-        ]}
-        value={tab}
-        onChange={setTab}
-      />
-      <DataTable
-        id="batches"
-        rows={data?.batches}
-        state={list.state}
-        server={list.server}
-        search={{ ...list.search, placeholder: "Batch, flight, air waybill or city" }}
-        filters={
-          <Select value={step} onChange={(e) => setStep(e.target.value)} aria-label="Step">
-            <option value="">All steps</option>
-            {Object.entries(BATCH_STATUS).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v.label}
-              </option>
-            ))}
-          </Select>
-        }
-        activeFilters={step ? 1 : 0}
-        onClearFilters={() => setStep("")}
-        onRowClick={(b) => router.push(`/batches/${b.id}`)}
-        empty={
-          <Empty
-            icon={<Plane className="h-8 w-8" />}
-            title="No batches"
-            text="Make a batch to send items on a flight."
+      {/* Wait for the box above (it is asked at the same moment). Else the list shows first and then jumps down. */}
+      {manage && !w && !wError ? (
+        <div className="card">
+          <Skeleton rows={8} />
+        </div>
+      ) : (
+        <>
+          <Tabs
+            tabs={[
+              { key: "OPEN" as const, label: "Not finished" },
+              { key: "ALL" as const, label: "All" },
+            ]}
+            value={tab}
+            onChange={setTab}
           />
-        }
-        columns={[
-          {
-            key: "code",
-            label: "Batch",
-            mobile: "title",
-            canHide: false,
-            sort: true,
-            text: (b) => `${b.code} ${b.flightNumber} ${b.awbNumber} ${b.branch.name} ${b.toCity?.name ?? ""}`,
-            render: (b) => <span className="whitespace-nowrap font-mono font-semibold text-brand">{b.code}</span>,
-          },
-          { key: "route", label: "Route", sort: true, render: (b) => `${b.branch.name} → ${b.toCity?.name}` },
-          { key: "flight", label: "Flight", sort: true, render: (b) => b.flightNumber || "—" },
-          { key: "awb", label: "Air waybill", render: (b) => b.awbNumber || "—" },
-          { key: "items", label: "Items", sort: true, render: (b) => b._count.shipments },
-          { key: "date", label: "Made", sort: true, render: (b) => date(b.createdAt, true) },
-          {
-            key: "status",
-            label: "Step",
-            mobile: "sub",
-            sort: true,
-            render: (b) => (
-              <Badge color={BATCH_STATUS[b.status].color} dot>
-                {BATCH_STATUS[b.status].label}
-              </Badge>
-            ),
-          },
-        ]}
-        defaultSort={null}
-      />
+          <DataTable
+            id="batches"
+            rows={data?.batches}
+            state={list.state}
+            server={list.server}
+            search={{ ...list.search, placeholder: "Batch, flight, air waybill or city" }}
+            filters={
+              <Select value={step} onChange={(e) => setStep(e.target.value)} aria-label="Step">
+                <option value="">All steps</option>
+                {Object.entries(BATCH_STATUS).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v.label}
+                  </option>
+                ))}
+              </Select>
+            }
+            activeFilters={step ? 1 : 0}
+            onClearFilters={() => setStep("")}
+            onRowClick={(b) => router.push(`/batches/${b.id}`)}
+            empty={
+              <Empty
+                icon={<Plane className="h-8 w-8" />}
+                title="No batches"
+                text="Make a batch to send items on a flight."
+              />
+            }
+            columns={[
+              {
+                key: "code",
+                label: "Batch",
+                mobile: "title",
+                canHide: false,
+                sort: true,
+                text: (b) => `${b.code} ${b.flightNumber} ${b.awbNumber} ${b.branch.name} ${b.toCity?.name ?? ""}`,
+                render: (b) => <span className="whitespace-nowrap font-mono font-semibold text-brand">{b.code}</span>,
+              },
+              { key: "route", label: "Route", sort: true, render: (b) => `${b.branch.name} → ${b.toCity?.name}` },
+              { key: "flight", label: "Flight", sort: true, render: (b) => b.flightNumber || "—" },
+              { key: "awb", label: "Air waybill", render: (b) => b.awbNumber || "—" },
+              { key: "items", label: "Items", sort: true, render: (b) => b._count.shipments },
+              { key: "date", label: "Made", sort: true, render: (b) => date(b.createdAt, true) },
+              {
+                key: "status",
+                label: "Step",
+                mobile: "sub",
+                sort: true,
+                render: (b) => (
+                  <Badge color={BATCH_STATUS[b.status].color} dot>
+                    {BATCH_STATUS[b.status].label}
+                  </Badge>
+                ),
+              },
+            ]}
+            defaultSort={null}
+          />
+        </>
+      )}
       {open && (
         <NewBatch
           start={open}

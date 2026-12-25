@@ -1,4 +1,5 @@
 "use client";
+import { useAddress } from "@/lib/address";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
@@ -38,7 +39,7 @@ export default function OnlineNowPage() {
     const t = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(t);
   }, [data]);
-  const [show, setShow] = useState<"" | "online">("");
+  const [show, setShow] = useAddress<"" | "online">("show", "", ["", "online"]);
   const [out, setOut] = useState<Row | null>(null);
   const [busy, setBusy] = useState(false);
 

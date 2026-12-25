@@ -1,4 +1,5 @@
 "use client";
+import { useResend } from "@/modules/messages/use-resend";
 import { useState } from "react";
 import useSWR from "swr";
 import {
@@ -124,15 +125,7 @@ export function ShipmentPanel({
           : s.originBranch);
   const payHere = !!s && !!payBranch?.city?.country?.currencies?.includes(s.currency);
 
-  const resend = async (m: { id: string }) => {
-    try {
-      await api(`/messages/${m.id}/resend`, { method: "POST" });
-      toast.ok("Message sent again.");
-      mutate();
-    } catch (e) {
-      toast.error(errorText(e));
-    }
-  };
+  const [resend, sending] = useResend(() => void mutate());
 
   return (
     <SidePanel
@@ -180,14 +173,14 @@ export function ShipmentPanel({
             <Button
               variant="secondary"
               size="sm"
-              className="sm:hidden"
+              className="sm:not-short:hidden"
               icon={<Ellipsis className="h-4 w-4" />}
               aria-expanded={more}
               onClick={() => setMore(!more)}
             >
               {more ? "Less" : "More"}
             </Button>
-            <div className={clsx("contents", !more && "max-sm:hidden")}>
+            <div className={clsx("contents", !more && "max-sm:hidden short:hidden")}>
               {editable && can("shipments.edit") && (
                 <Button
                   variant="secondary"
@@ -495,7 +488,8 @@ export function ShipmentPanel({
                           variant="ghost"
                           className="ml-auto"
                           icon={<Send className="h-3 w-3" />}
-                          onClick={() => resend(m)}
+                          loading={sending === m.id}
+                          onClick={() => resend(m.id)}
                         >
                           Resend
                         </Button>

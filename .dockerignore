@@ -2,6 +2,11 @@ node_modules
 .next
 .git
 .env
+.env.*
+!.env.example
+/staging-backups
+*.dump
+*.gpg
 /uploads
 /backups
 test-results

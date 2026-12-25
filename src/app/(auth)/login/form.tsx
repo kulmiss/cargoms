@@ -1,9 +1,10 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { api, errorStatus, errorText } from "@/lib/client";
 import { safeNext } from "@/lib/safe-next";
+import { usePageReady } from "@/lib/use-page-ready";
 import { Alert, Button, Field } from "@/components/ui";
 import type { ApiData } from "@/lib/api-types";
 import type { POST as Auth2faSetupPost } from "@/app/api/v1/auth/2fa/setup/route";
@@ -32,8 +33,12 @@ export default function LoginForm({
   /** "Password reset by SMS" is on (Feature Switches). When off, only a manager or admin can set a new password. */
   canReset?: boolean;
 }) {
-  const [phone, setPhone] = useState("");
-  const [password, setPassword] = useState("");
+  const ready = usePageReady();
+  // The boxes keep their own text (no "value"). With "value", React empties what people typed before the page was ready.
+  // Never give these boxes a "name": the browser could then put the password in the address.
+  const phoneBox = useRef<HTMLInputElement>(null);
+  const passwordBox = useRef<HTMLInputElement>(null);
+  const [typed, setTyped] = useState({ phone: "", password: "" }); // for coming back from the code step
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -53,8 +58,13 @@ export default function LoginForm({
     setError(msg);
   };
 
-  const submit = async (e?: React.FormEvent, p = phone, pw = password) => {
+  const submit = async (
+    e?: React.FormEvent,
+    p = phoneBox.current?.value ?? "",
+    pw = passwordBox.current?.value ?? "",
+  ) => {
     e?.preventDefault();
+    setTyped({ phone: p, password: pw });
     setBusy(true);
     setError(null);
     try {
@@ -233,8 +243,8 @@ export default function LoginForm({
             inputMode="tel"
             autoComplete="username"
             placeholder="0911 223 344"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
+            ref={phoneBox}
+            defaultValue={typed.phone || undefined}
             autoFocus
           />
         </Field>
@@ -249,8 +259,8 @@ export default function LoginForm({
               className="input h-11 pr-11"
               type={showPassword ? "text" : "password"}
               autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              ref={passwordBox}
+              defaultValue={typed.password || undefined}
             />
             <button
               type="button"
@@ -275,7 +285,7 @@ export default function LoginForm({
           )}
         </div>
         {error && <Alert kind="danger">{error}</Alert>}
-        <Button type="submit" size="lg" className="w-full" loading={busy}>
+        <Button type="submit" size="lg" className="w-full" loading={busy} disabled={!ready}>
           Log in
         </Button>
       </form>

@@ -11,13 +11,15 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    /** The box with the problem, for example "sender.phone". The screen marks it red. */
+    public field?: string,
   ) {
     super(message);
   }
 }
 
-export const fail = (status: number, message: string): never => {
-  throw new ApiError(status, message);
+export const fail = (status: number, message: string, field?: string): never => {
+  throw new ApiError(status, message, field);
 };
 
 type Ctx = { req: Request; user: CurrentUser; params: Record<string, string> };
@@ -57,7 +59,7 @@ export function route<T>(opts: Opts, h: (c: Ctx) => Promise<T>): Handler<T> {
     } catch (e) {
       if (e instanceof ApiError) {
         status = e.status;
-        return json({ error: e.message }, e.status);
+        return json({ error: e.message, field: e.field }, e.status);
       }
       if (e instanceof ZodError) {
         status = 400;
@@ -129,10 +131,10 @@ export function crossSite(req: Request) {
 /** Forms send small JSON. Anything bigger than this is refused early (photos use the upload, not this). */
 export const MAX_JSON_BYTES = 1024 * 1024;
 
-/** Read the request text, but stop at MAX_JSON_BYTES (also when the sender does not say the size). */
-async function readSmall(req: Request): Promise<string> {
-  if (Number(req.headers.get("content-length") ?? 0) > MAX_JSON_BYTES) fail(413, "This is too big. Please send less.");
-  if (!req.body) return "";
+/** Read the request, but stop at the limit (also when the sender does not say the size). */
+export async function readLimited(req: Request, max: number, tooBig = "This is too big. Please send less.") {
+  if (Number(req.headers.get("content-length") ?? 0) > max) fail(413, tooBig);
+  if (!req.body) return Buffer.alloc(0);
   const reader = req.body.getReader();
   const parts: Uint8Array[] = [];
   let size = 0;
@@ -140,17 +142,17 @@ async function readSmall(req: Request): Promise<string> {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > MAX_JSON_BYTES) {
+    if (size > max) {
       await reader.cancel().catch(() => {});
-      fail(413, "This is too big. Please send less.");
+      fail(413, tooBig);
     }
     parts.push(value);
   }
-  return Buffer.concat(parts).toString("utf8");
+  return Buffer.concat(parts);
 }
 
 export async function body<T>(req: Request, schema: ZodType<T>): Promise<T> {
-  const text = await readSmall(req);
+  const text = (await readLimited(req, MAX_JSON_BYTES)).toString("utf8");
   let data: unknown;
   try {
     data = noZeroBytes(JSON.parse(text));

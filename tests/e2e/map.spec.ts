@@ -135,3 +135,30 @@ test("the map fills its box after the side menu changes size", async ({ browser 
     await expect.poll(sizes).toBeLessThanOrEqual(2);
   }
 });
+
+// Security hunt 4: before, the map read a branch name as HTML, so code in a name ran for everybody who saw the map.
+test("a branch name with code in it is only text on the map, for staff and for customers", async ({ browser }) => {
+  const o = await login(PHONES.owner);
+  const all: Branch[] = (await call(o, "GET", "/branches")).data.branches;
+  const b = all.find((x) => x.lat != null && x.lng != null && x.active)!;
+  const bad = "<img src=x onerror=\"document.body.id='hacked'\">Bad";
+  expect((await call(o, "PATCH", `/branches/${b.id}`, { name: bad })).status).toBe(200);
+  try {
+    const page = await loginAs(browser, "0911000001");
+    for (const path of ["/", "/branches"]) {
+      await page.goto(path);
+      const map = page.locator(".leaflet-container");
+      await expect(map.locator("path.leaflet-interactive").first()).toBeAttached();
+      // Open the label of every point, like a mouse that moves over it.
+      for (const dot of await map.locator("path.leaflet-interactive").all()) {
+        await dot.dispatchEvent("mouseover");
+        await dot.dispatchEvent("mousemove");
+      }
+      await expect(map.locator(".leaflet-tooltip", { hasText: "<img src=x" }).first()).toBeAttached();
+      await expect(map.locator(".leaflet-tooltip img")).toHaveCount(0);
+      await expect(page.locator("body#hacked")).toHaveCount(0);
+    }
+  } finally {
+    await call(o, "PATCH", `/branches/${b.id}`, { name: b.name });
+  }
+});

@@ -1,4 +1,5 @@
 "use client";
+import { useList } from "@/lib/use-list";
 import { useCallback, useEffect, useRef, useState } from "react";
 import useSWR from "swr";
 import { useSearchParams } from "next/navigation";
@@ -30,6 +31,7 @@ import {
   Skeleton,
   clsx,
   useToast,
+  OldRows,
 } from "@/components/ui";
 import { StatusBadge, ShipmentPanel } from "@/modules/shipments/detail";
 import { PhotoPick } from "@/modules/shipments/new-form";
@@ -68,12 +70,8 @@ export default function PickupPage() {
     const t = setTimeout(() => setDeb(q.trim()), 200);
     return () => clearTimeout(t);
   }, [q]);
-  const { data, mutate, isValidating } = useSWR<ApiData<typeof PickupGet>>(
+  const { data, mutate, isValidating, loading } = useList<ApiData<typeof PickupGet>>(
     `/pickup?q=${encodeURIComponent(deb)}`,
-    fetcher,
-    {
-      keepPreviousData: true,
-    },
   );
   // The list on screen is for the text in the box now (not an older search that is still shown while waiting).
   const fresh = !!data && deb === q.trim() && !isValidating;
@@ -112,13 +110,13 @@ export default function PickupPage() {
     <div className="mx-auto max-w-3xl">
       <PageHeader title="Pick up" sub="The receiver brings the code and an ID card." />
       <div className="card p-4">
-        <div className="flex gap-2">
-          <div className="relative flex-1">
+        <div className="flex flex-wrap gap-2">
+          <div className="relative min-w-36 flex-1">
             <ScanLine className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
             <input
               ref={inputRef}
               autoFocus
-              className="input h-14 pl-11 font-mono text-lg"
+              className="input h-14 pl-11 pr-1 font-mono text-base max-[340px]:pl-9 max-[340px]:placeholder:font-sans sm:text-lg"
               value={q}
               onChange={(e) => {
                 setQ(e.target.value);
@@ -171,7 +169,7 @@ export default function PickupPage() {
             text={deb ? "Check the code. The item must be at your branch." : undefined}
           />
         ) : (
-          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+          <OldRows on={loading} className="divide-y divide-slate-100 dark:divide-slate-800">
             {data.shipments.map((s) => (
               <button
                 key={s.id}
@@ -195,7 +193,7 @@ export default function PickupPage() {
                 )}
               </button>
             ))}
-          </div>
+          </OldRows>
         )}
       </div>
     </div>

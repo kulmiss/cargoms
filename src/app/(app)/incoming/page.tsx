@@ -1,4 +1,5 @@
 "use client";
+import { useAddress } from "@/lib/address";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import useSWR from "swr";
@@ -19,7 +20,7 @@ type Item = ApiData<typeof IncomingGet>["shipments"][number];
 
 export default function IncomingPage() {
   const { user, date } = useApp();
-  const [branchId, setBranchId] = useState(user.branchId ?? "");
+  const [branchId, setBranchId] = useAddress("branchId", user.branchId ?? "");
   const { data: br } = useSWR<ApiData<typeof BranchesGet>>(user.allBranches ? "/branches" : null, fetcher);
   const { data } = useSWR<ApiData<typeof IncomingGet>>(
     branchId || !user.allBranches ? `/incoming?branchId=${branchId}` : null,
@@ -29,7 +30,7 @@ export default function IncomingPage() {
   );
   const [sound, setSound] = useIncomingSound();
   const [openId, setOpenId] = useState<string | null>(null);
-  const [batch, setBatch] = useState("");
+  const [batch, setBatch] = useAddress("batch", "");
 
   // My own branch: the sound comes on every page (see IncomingWatcher). Here only for another branch I picked.
   const ids = useMemo(() => data?.shipments.filter((s) => s.status !== "IN_BATCH").map((s) => s.id), [data]);
@@ -70,7 +71,7 @@ export default function IncomingPage() {
       />
       {user.allBranches && (
         <Select
-          className="mb-3 w-72"
+          className="mb-3 max-w-72"
           aria-label="Branch"
           value={branchId}
           onChange={(e) => setBranchId(e.target.value)}

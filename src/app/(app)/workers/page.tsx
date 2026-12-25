@@ -1,5 +1,7 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useList } from "@/lib/use-list";
+import { useAddress, useAddressSearch } from "@/lib/address";
+import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import useSWR from "swr";
 import Link from "next/link";
@@ -33,19 +35,12 @@ import { deviceName } from "@/lib/device";
 export default function WorkersPage() {
   const { can, date } = useApp();
   const sp = useSearchParams();
-  const [q, setQ] = useState("");
-  const [deb, setDeb] = useState("");
-  useEffect(() => {
-    const t = setTimeout(() => setDeb(q), 200);
-    return () => clearTimeout(t);
-  }, [q]);
-  const { data, mutate } = useSWR<ApiData<typeof UsersGet>>(`/users?q=${encodeURIComponent(deb)}`, fetcher, {
-    keepPreviousData: true,
-  });
+  const search = useAddressSearch("q", 200);
+  const { data, loading, mutate } = useList<ApiData<typeof UsersGet>>(`/users?q=${encodeURIComponent(search.ready)}`);
   const [adding, setAdding] = useState(false);
   const [openId, setOpenId] = useState<string | null>(sp.get("open"));
-  const [role, setRole] = useState("");
-  const [status, setStatus] = useState("");
+  const [role, setRole] = useAddress("role", "");
+  const [status, setStatus] = useAddress("status", "");
   const roles = [...new Set<string>((data?.users ?? []).map((u) => u.role.name))].sort();
   const rows = data?.users.filter((u) => (!role || u.role.name === role) && (!status || workerStatus(u) === status));
 
@@ -59,7 +54,7 @@ export default function WorkersPage() {
             {can("users.online") && (
               <Link
                 href="/workers/online"
-                className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-medium hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-900"
+                className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-medium hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-900"
               >
                 <span className="h-2 w-2 rounded-full bg-green-500" />
                 Online now
@@ -76,7 +71,8 @@ export default function WorkersPage() {
       <DataTable
         id="workers"
         rows={rows}
-        search={{ value: q, onChange: setQ, placeholder: "Search by name or phone" }}
+        loading={loading}
+        search={{ value: search.text, onChange: search.setText, placeholder: "Search by name or phone" }}
         filters={
           <>
             <Select value={role} onChange={(e) => setRole(e.target.value)} aria-label="Role">

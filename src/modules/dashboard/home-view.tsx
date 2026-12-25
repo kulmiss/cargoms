@@ -65,7 +65,7 @@ export default function HomeView() {
         title={`Hello, ${user.name.split(" ")[0]}`}
         sub={user.branchName ? `${user.roleName} · ${user.branchName}` : `${user.roleName} · ${branding.name}`}
       />
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.75rem),1fr))] gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {links.slice(0, 5).map((l, i) => (
           <Link
             key={l.href}

@@ -29,7 +29,7 @@ import {
   ChevronsUpDown,
   RefreshCw,
 } from "lucide-react";
-import { keepTabInside, useEsc, useFocusInside, useTyped } from "./layers";
+import { keepTabInside, useEsc, useFocusInside, useTyped, useStillPage } from "./layers";
 import { useLoadProblem } from "./load-problem";
 
 export { clsx };
@@ -56,9 +56,9 @@ export const Button = forwardRef<HTMLButtonElement, BtnProps>(function Button(
       onClick={(e) => (loading ? e.preventDefault() : onClick?.(e))}
       className={clsx(
         "inline-flex select-none items-center justify-center gap-2 rounded-lg font-medium transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60",
-        size === "sm" && "h-8 px-3 text-xs",
-        size === "md" && "h-10 px-4 text-sm",
-        size === "lg" && "h-12 px-5 text-base",
+        size === "sm" && "min-h-8 px-3 py-1 text-xs",
+        size === "md" && "min-h-10 px-4 py-1.5 text-sm",
+        size === "lg" && "min-h-12 px-5 py-1.5 text-base",
         variant === "primary" && "bg-brand text-white shadow-sm hover:bg-brand-600",
         variant === "secondary" &&
           "border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800",
@@ -260,6 +260,23 @@ export function Skeleton({ rows = 5 }: { rows?: number }) {
   );
 }
 
+/** Around rows that can be the old ones while the new ones load: they go pale, and "Loading..." shows. */
+export function OldRows({ on, className, children }: { on: boolean; className?: string; children: ReactNode }) {
+  return (
+    <div className="relative" aria-busy={on || undefined}>
+      {/* Always here, so that a screen reader says it when the text comes. */}
+      <div role="status" className="pointer-events-none absolute inset-x-0 top-14 z-10 flex justify-center">
+        {on && (
+          <span className="card animate-late flex items-center gap-2 px-3 py-2 text-sm shadow-lg">
+            <Loader2 className="h-4 w-4 animate-spin" /> Loading...
+          </span>
+        )}
+      </div>
+      <div className={clsx(className, on && "animate-old")}>{children}</div>
+    </div>
+  );
+}
+
 export function LoadProblem({ text, retry }: { text: string; retry: () => void }) {
   return (
     <div role="alert" className="flex flex-col items-center gap-3 px-4 py-10 text-center">
@@ -421,6 +438,10 @@ export type Column<T> = {
 };
 export type Selection = { ids: Set<string>; onChange: (ids: Set<string>) => void };
 
+/** The small lists under and above a table. */
+export const SMALL_SELECT =
+  "h-8 rounded-md border border-slate-200 bg-white px-1.5 text-xs text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200";
+
 export function DataList<T extends { id: string }>({
   rows,
   columns,
@@ -437,7 +458,8 @@ export function DataList<T extends { id: string }>({
   empty?: ReactNode;
   selectedId?: string | null;
   sort?: SortState;
-  onSort?: (key: string) => void;
+  /** dir = this direction (null = no sort). Without dir: the next one (up, down, no sort). */
+  onSort?: (key: string, dir?: SortDir | null) => void;
   selection?: Selection;
 }) {
   if (!rows.length) return <>{empty ?? <Empty title="Nothing here yet" />}</>;
@@ -485,10 +507,16 @@ export function DataList<T extends { id: string }>({
           },
         }
       : {};
+  // The room for the list decides, not the screen: next to the side menu a small laptop has no more room than a tablet.
+  // Cards show everything. A table that is too wide hides its last columns, and the status is one of them.
+  const few = columns.length + (selection ? 1 : 0) <= 6;
+  const table = few ? "hidden @min-[640px]:block" : "hidden @min-[920px]:block";
+  const cards = few ? "@min-[640px]:hidden" : "@min-[920px]:hidden";
+  const sortable = onSort ? columns.filter((c) => c.sort && c.label) : [];
   const ring = "outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand";
   return (
-    <>
-      <SideScroll outer="hidden md:block">
+    <div className="@container">
+      <SideScroll outer={table}>
         <table className="w-full">
           <thead className="border-b border-slate-200 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-900">
             <tr>
@@ -552,7 +580,49 @@ export function DataList<T extends { id: string }>({
           </tbody>
         </table>
       </SideScroll>
-      <div className="divide-y divide-slate-100 md:hidden dark:divide-slate-800">
+      {(sortable.length > 0 || selection) && (
+        <div
+          data-search
+          className={clsx(
+            "flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-100 px-3 py-2 text-xs text-slate-500 dark:border-slate-800",
+            cards,
+          )}
+        >
+          {selection && (
+            <span className="flex items-center gap-3">
+              {box(allOn, flipAll, "Pick all rows on this page")} <span aria-hidden>Pick all</span>
+            </span>
+          )}
+          {sortable.length > 0 && (
+            <span className="ml-auto flex items-center gap-1">
+              <select
+                aria-label="Sort by"
+                value={sort?.key ?? ""}
+                onChange={(e) => onSort!(e.target.value || sort!.key, e.target.value ? "asc" : null)}
+                className={SMALL_SELECT}
+              >
+                <option value="">{sort ? "No sorting" : "Sort by"}</option>
+                {sortable.map((c) => (
+                  <option key={c.key} value={c.key}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+              {sort && (
+                <button
+                  type="button"
+                  className="rounded-md p-2 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  aria-label={sort.dir === "asc" ? "Now up. Change to down" : "Now down. Change to up"}
+                  onClick={() => onSort!(sort.key, sort.dir === "asc" ? "desc" : "asc")}
+                >
+                  {sort.dir === "asc" ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />}
+                </button>
+              )}
+            </span>
+          )}
+        </div>
+      )}
+      <div className={clsx("divide-y divide-slate-100 dark:divide-slate-800", cards)}>
         {rows.map((r) => (
           <div
             key={r.id}
@@ -576,7 +646,7 @@ export function DataList<T extends { id: string }>({
                   ))}
                 </div>
               </div>
-              <div className="mt-1 grid grid-cols-2 [&_.whitespace-nowrap]:whitespace-normal gap-x-3 gap-y-0.5 text-xs text-slate-500">
+              <div className="mt-1 grid grid-cols-2 @xl:grid-cols-3 @3xl:grid-cols-4 [&_.whitespace-nowrap]:whitespace-normal gap-x-3 gap-y-0.5 text-xs text-slate-500">
                 {rest.map((c) => (
                   <div key={c.key} className={c.wide ? "col-span-2 min-w-0 break-words" : "min-w-0 break-words"}>
                     {c.label ? <span className="text-slate-500 dark:text-slate-400">{c.label}: </span> : null}
@@ -588,7 +658,7 @@ export function DataList<T extends { id: string }>({
           </div>
         ))}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -620,9 +690,13 @@ export function SideScroll({
   }, []);
   return (
     <div className={outer}>
-      {more && (
+      {/* At the end of the table the line is empty, but it keeps its room. Else the list jumps up under the finger. */}
+      {wide && (
         <div
-          className="flex items-center justify-end gap-1.5 px-3 py-1.5 text-xs text-slate-500"
+          className={clsx(
+            "flex items-center justify-end gap-1.5 px-3 py-1.5 text-xs text-slate-500",
+            !more && "invisible",
+          )}
           data-testid="slide-hint"
         >
           Slide to see more <ArrowRight className="h-3.5 w-3.5" aria-hidden />
@@ -705,6 +779,7 @@ function useWindow(onClose: () => void, back = true) {
     return "stays" as const;
   };
   useEsc(true, soft, back);
+  useStillPage(true);
   return {
     box: {
       ref: box,
@@ -757,19 +832,19 @@ function ModalBox({
   const win = useWindow(onClose, !noBackStep);
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4 animate-fade-in"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4 short:p-1 animate-fade-in"
       onMouseDown={win.outside}
     >
       <div
         {...win.box}
         aria-labelledby={id}
         className={clsx(
-          "card outline-none flex max-h-[92vh] w-full flex-col rounded-b-none shadow-xl animate-pop-in sm:rounded-xl",
+          "card outline-none flex max-h-[92dvh] short:max-h-dvh w-full flex-col rounded-b-none shadow-xl animate-pop-in sm:rounded-xl",
           wide ? "sm:max-w-3xl" : "sm:max-w-lg",
         )}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 short:py-1.5 dark:border-slate-800">
           <h2 id={id} className="font-semibold">
             {title}
           </h2>
@@ -777,9 +852,12 @@ function ModalBox({
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="overflow-y-auto p-4">{children}</div>
+        <div className="overflow-y-auto overscroll-contain p-4">{children}</div>
         {footer && (
-          <div data-footer className="flex justify-end gap-2 border-t border-slate-200 px-4 py-3 dark:border-slate-800">
+          <div
+            data-footer
+            className="flex flex-wrap justify-end gap-2 border-t border-slate-200 px-4 py-3 short:py-1.5 dark:border-slate-800"
+          >
             {footer}
           </div>
         )}
@@ -839,19 +917,19 @@ function PanelBox({
           width,
         )}
       >
-        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
-          <div id={id} className="min-w-0 font-semibold">
+        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 short:py-1.5 dark:border-slate-800">
+          <div id={id} role="heading" aria-level={2} className="min-w-0 font-semibold">
             {title}
           </div>
           <button onClick={onClose} className={CLOSE_X} aria-label="Close">
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto p-4">{children}</div>
+        <div className="flex-1 overflow-y-auto overscroll-contain p-4">{children}</div>
         {footer && (
           <div
             data-footer
-            className="flex flex-wrap justify-end gap-2 border-t border-slate-200 px-4 py-3 dark:border-slate-800"
+            className="flex flex-wrap justify-end gap-2 border-t border-slate-200 px-4 py-3 short:py-1.5 dark:border-slate-800"
           >
             {footer}
           </div>

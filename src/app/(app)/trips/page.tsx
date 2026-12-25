@@ -64,11 +64,11 @@ function Trip({ t, onChange }: { t: TripRow; onChange: () => void }) {
   const out = t.kind === "OUT";
   const pct = t.boxes ? Math.round((t.scanned / t.boxes) * 100) : 0;
   return (
-    <div className={clsx("card overflow-hidden", t.done && "opacity-80")}>
+    <div className="card overflow-hidden">
       <div
         className={clsx(
           "flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white",
-          out ? "bg-brand" : "bg-emerald-700",
+          t.done ? "bg-slate-600" : out ? "bg-brand" : "bg-emerald-700",
         )}
       >
         {out ? <PlaneTakeoff className="h-4 w-4" /> : <PlaneLanding className="h-4 w-4" />}

@@ -125,6 +125,7 @@ export const HELP_TOPICS: HelpTopic[] = [
           'Bell: shows your alerts. An alert is a short warning or news, like "an item is late". Red means danger, yellow means warning, blue means news.',
           "Sun or moon button: change the screen to light or dark.",
           "Home: the first page. It shows the most important numbers for your work today.",
+          "Lists: your search and filters stay when you press Back. Press the page name in the menu to start with a clean list.",
         ],
       },
       {

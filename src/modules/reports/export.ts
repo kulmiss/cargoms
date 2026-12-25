@@ -2,6 +2,9 @@ import ExcelJS from "exceljs";
 import PDFDocument from "pdfkit";
 import { existsSync } from "fs";
 import path from "path";
+import { PassThrough } from "stream";
+import { finished } from "stream/promises";
+import { breathe } from "@/lib/lines";
 import type { Report, ReportValue } from "./service";
 
 /** pdfkit keeps the current font size and font in fields that its types do not list. */
@@ -30,23 +33,19 @@ function pieces(text: string) {
 
 const fileName = (r: Report, ext: string) => `${r.type}-${r.from}-to-${r.to}.${ext}`;
 
+// Speed: a file with thousands of rows takes a second to make. Every few rows we let the app answer other people.
+const ROWS_AT_ONCE = 20;
+
 export async function reportToXlsx(r: Report, company: string) {
-  const wb = new ExcelJS.Workbook();
+  const chunks: Buffer[] = [];
+  const out = new PassThrough();
+  out.on("data", (c: Buffer) => chunks.push(c));
+  const ended = finished(out);
+  // This writer packs row by row. The normal one makes the whole file in one go, and everybody waits.
+  const wb = new ExcelJS.stream.xlsx.WorkbookWriter({ stream: out, useStyles: true, useSharedStrings: true });
   wb.creator = company;
-  const ws = wb.addWorksheet(r.title.slice(0, 30));
-  ws.addRow([`${company} - ${r.title}`]).font = { bold: true, size: 14 };
-  ws.addRow([`${r.branchName}. From ${r.from} to ${r.to}.`]);
-  ws.addRow([r.note]).font = { italic: true, color: { argb: "FF64748B" } };
-  // The empty line above the table (the table always starts on line 5), or the warning.
-  if (r.warning) ws.addRow([r.warning]).font = { bold: true, color: { argb: "FFB45309" } };
-  else ws.addRow([]);
-  const head = ws.addRow(r.columns.map((c) => c.label));
-  head.font = { bold: true, color: { argb: "FFFFFFFF" } };
-  head.eachCell((c) => (c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF2563EB" } }));
-  for (const row of r.rows) {
-    const x = ws.addRow(r.columns.map((c, i) => (row._total && i === 0 ? "Total" : (row[c.key] ?? ""))));
-    if (row._total) x.font = { bold: true };
-  }
+  const ws = wb.addWorksheet(r.title.slice(0, 30), { views: [{ state: "frozen", ySplit: 5 }] });
+  // A row cannot change after it is written, so the columns come first.
   r.columns.forEach((c, i) => {
     const col = ws.getColumn(i + 1);
     col.width = Math.max(
@@ -56,9 +55,34 @@ export async function reportToXlsx(r: Report, company: string) {
     );
     if (c.type === "money") col.numFmt = "#,##0.00";
   });
-  ws.views = [{ state: "frozen", ySplit: 5 }];
-  const buf = await wb.xlsx.writeBuffer();
-  return new Response(buf as ArrayBuffer, {
+  const add = (values: ReportValue[], font?: Partial<ExcelJS.Font>) => {
+    const row = ws.addRow(values);
+    if (font) row.font = font;
+    return row;
+  };
+  add([`${company} - ${r.title}`], { bold: true, size: 14 }).commit();
+  add([`${r.branchName}. From ${r.from} to ${r.to}.`]).commit();
+  add([r.note], { italic: true, color: { argb: "FF64748B" } }).commit();
+  // The empty line above the table (the table always starts on line 5), or the warning.
+  if (r.warning) add([r.warning], { bold: true, color: { argb: "FFB45309" } }).commit();
+  else add([]).commit();
+  const head = add(
+    r.columns.map((c) => c.label),
+    { bold: true, color: { argb: "FFFFFFFF" } },
+  );
+  head.eachCell((c) => (c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF2563EB" } }));
+  head.commit();
+  for (const [n, row] of r.rows.entries()) {
+    add(
+      r.columns.map((c, i) => (row._total && i === 0 ? "Total" : (row[c.key] ?? ""))),
+      row._total ? { bold: true } : undefined,
+    ).commit();
+    if (n % ROWS_AT_ONCE === 0) await breathe();
+  }
+  ws.commit();
+  await wb.commit();
+  await ended;
+  return new Response(new Uint8Array(Buffer.concat(chunks)), {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       "Content-Disposition": `attachment; filename="${fileName(r, "xlsx")}"`,
@@ -170,7 +194,8 @@ export async function reportToPdf(r: Report, company: string) {
     doc.y = y + rowH;
   };
   header();
-  r.rows.forEach((row, idx) => {
+  for (const [idx, row] of r.rows.entries()) {
+    if (idx && idx % ROWS_AT_ONCE === 0) await breathe();
     if (doc.y + rowH > doc.page.height - 40) {
       doc.addPage();
       header();
@@ -190,7 +215,7 @@ export async function reportToPdf(r: Report, company: string) {
       x += colW[i];
     }
     doc.y = y + rowH;
-  });
+  }
   if (!r.rows.length)
     doc
       .fillColor("#64748B")

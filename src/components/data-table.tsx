@@ -8,8 +8,22 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Columns3, Filter, X } from "lucide-react";
 import { api } from "@/lib/client";
 import { compare, pageNumbers, rowText } from "@/lib/table";
+import { useAddressSearch } from "@/lib/address";
 import { useApp } from "./app-context";
-import { Button, DataList, Empty, SearchBox, Skeleton, clsx, type Column, type Selection, type SortState } from "./ui";
+import {
+  Button,
+  DataList,
+  Empty,
+  OldRows,
+  SearchBox,
+  Skeleton,
+  clsx,
+  type Column,
+  type Selection,
+  type SortState,
+  type SortDir,
+  SMALL_SELECT,
+} from "./ui";
 import { useEsc } from "./layers";
 
 export const PAGE_SIZES = [25, 50, 100] as const;
@@ -92,6 +106,8 @@ function parseSaved(raw: unknown): Saved {
 type ServerMode = {
   total: number;
   page: number;
+  /** The rows are still the ones of the last search. */
+  loading?: boolean;
   onPage: (p: number) => void;
   sort?: SortState;
   onSort?: (s: SortState) => void;
@@ -102,6 +118,8 @@ export function DataTable<T extends { id: string }>(props: {
   id: string;
   /** undefined = still loading */
   rows: T[] | undefined;
+  /** The rows are still the old ones (a new search or filter loads). */
+  loading?: boolean;
   columns: Column<T>[];
   /** Search box. Give value + onChange when the server searches. Give only placeholder to search on the screen. */
   search?: { placeholder?: string; value?: string; onChange?: (v: string) => void };
@@ -147,7 +165,8 @@ export function DataTable<T extends { id: string }>(props: {
   } = props;
   const own = useTableState(id);
   const st = props.state ?? own;
-  const [localQ, setLocalQ] = useState("");
+  // The page can have more tables (one in each tab), so each has its own name in the address.
+  const { text: localQ, setText: setLocalQ } = useAddressSearch(`q-${id}`);
   const [localSort, setLocalSort] = useState<SortState>(defaultSort);
   const [localPage, setLocalPage] = useState(1);
   const [showFilters, setShowFilters] = useState(false);
@@ -183,7 +202,13 @@ export function DataTable<T extends { id: string }>(props: {
 
   const page = server ? server.page : localPage;
   const pages = Math.max(1, Math.ceil(view.total / st.size));
-  const setPage = (p: number) => (server ? server.onPage(p) : setLocalPage(p));
+  const box = useRef<HTMLDivElement>(null);
+  const setPage = (p: number) => {
+    if (server) server.onPage(p);
+    else setLocalPage(p);
+    // The buttons are under the list. Go up, so the person sees the first new rows.
+    if (box.current && box.current.getBoundingClientRect().top < 0) box.current.scrollIntoView({ block: "start" });
+  };
   // Go back to page 1 when the search or the sort changes, or when the page is now too far.
   useEffect(() => {
     if (!server) setLocalPage(1);
@@ -193,8 +218,17 @@ export function DataTable<T extends { id: string }>(props: {
   }, [pages, localPage, server]);
   const pageRows = view.list && (server ? view.list : view.list.slice((page - 1) * st.size, page * st.size));
 
-  const onSort = (key: string) => {
-    const next: SortState = sort?.key !== key ? { key, dir: "asc" } : sort.dir === "asc" ? { key, dir: "desc" } : null;
+  const onSort = (key: string, dir?: SortDir | null) => {
+    const next: SortState =
+      dir !== undefined
+        ? dir
+          ? { key, dir }
+          : null
+        : sort?.key !== key
+          ? { key, dir: "asc" }
+          : sort.dir === "asc"
+            ? { key, dir: "desc" }
+            : null;
     if (server) server.onSort?.(next);
     else setLocalSort(next);
   };
@@ -203,7 +237,13 @@ export function DataTable<T extends { id: string }>(props: {
   const to = Math.min(view.total, page * st.size);
 
   return (
-    <div className={clsx("card overflow-hidden has-[[data-menu]]:overflow-visible", className)}>
+    <div
+      ref={box}
+      className={clsx(
+        "card scroll-mt-[calc(var(--head)+0.75rem)] overflow-hidden has-[[data-menu]]:overflow-visible",
+        className,
+      )}
+    >
       {top}
       <div className="relative flex flex-wrap items-center gap-2 border-b border-slate-200 p-3 dark:border-slate-800">
         {search && (
@@ -261,25 +301,27 @@ export function DataTable<T extends { id: string }>(props: {
       {!pageRows ? (
         <Skeleton rows={8} />
       ) : (
-        <DataList
-          rows={pageRows}
-          columns={shown}
-          sort={sort}
-          onSort={onSort}
-          onRowClick={onRowClick}
-          selectedId={selectedId}
-          selection={selection}
-          empty={
-            q || activeFilters ? <Empty title="Nothing found" text="Try other words, or clear the filters." /> : empty
-          }
-        />
+        <OldRows on={!!(props.loading || server?.loading)}>
+          <DataList
+            rows={pageRows}
+            columns={shown}
+            sort={sort}
+            onSort={onSort}
+            onRowClick={onRowClick}
+            selectedId={selectedId}
+            selection={selection}
+            empty={
+              q || activeFilters ? <Empty title="Nothing found" text="Try other words, or clear the filters." /> : empty
+            }
+          />
+        </OldRows>
       )}
       {pageRows && view.total > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-3 py-2.5 text-sm text-slate-500 dark:border-slate-800">
           <span>
             Showing {from} to {to} of {view.total}
           </span>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <label data-search className="flex items-center gap-1.5 text-xs">
               <span className="hidden sm:inline">Rows</span>
               <select
@@ -289,7 +331,7 @@ export function DataTable<T extends { id: string }>(props: {
                   st.setSize(Number(e.target.value));
                   if (server) server.onPage(1);
                 }}
-                className="h-8 rounded-md border border-slate-200 bg-white px-1.5 text-xs text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                className={SMALL_SELECT}
               >
                 {PAGE_SIZES.map((n) => (
                   <option key={n} value={n}>
@@ -321,7 +363,7 @@ function Pager({ page, pages, onPage }: { page: number; pages: number; onPage: (
       </button>
       {nums.map((n, i) =>
         n === 0 ? (
-          <span key={"gap" + i} className={clsx(cell, "border-l border-slate-200 dark:border-slate-700")}>
+          <span key={"gap" + i} className={clsx(cell, "max-sm:hidden border-l border-slate-200 dark:border-slate-700")}>
             …
           </span>
         ) : (
@@ -356,6 +398,9 @@ function Pager({ page, pages, onPage }: { page: number; pages: number; onPage: (
     </div>
   );
 }
+
+/** A menu that opens under the screen is brought into view (a phone on its side is very low). */
+const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: "nearest" });
 
 function ColumnsButton<T>({
   columns,
@@ -396,7 +441,8 @@ function ColumnsButton<T>({
       {open && (
         <div
           data-menu
-          className="card absolute inset-x-3 top-full z-30 -mt-1 p-1 shadow-xl animate-pop-in sm:inset-x-auto sm:right-0 sm:top-11 sm:mt-0 sm:w-56"
+          ref={intoView}
+          className="card absolute inset-x-3 top-full z-30 -mt-1 max-h-[min(26rem,calc(100dvh-var(--head)-1rem))] scroll-mt-[calc(var(--head)+0.5rem)] scroll-mb-2 overflow-y-auto overscroll-contain p-1 shadow-xl animate-pop-in sm:inset-x-auto sm:right-0 sm:top-11 sm:mt-0 sm:w-56"
         >
           <div className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
             Show these columns

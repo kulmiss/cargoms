@@ -1,7 +1,7 @@
 // All drawings of the customer website. They are plain SVG, so they are sharp on every screen and very small.
 // Only the company name and the example code come from outside, and both go through esc().
 import { hasPicture, type CityWithPicture } from "./city-picture";
-import { qrPath } from "./qr";
+import { qrPath } from "@/lib/qr";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const u = (id: string, x: number, y: number, s = 1, extra = "") =>

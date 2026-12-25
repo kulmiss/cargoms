@@ -280,7 +280,7 @@ export default function MoneyCheckPage() {
           </div>
           <aside className="xl:sticky xl:top-[calc(var(--head,3.5rem)+1.5rem)] xl:self-start">
             <div className="card p-4">
-              <h3 className="font-semibold">Branch total</h3>
+              <h2 className="font-semibold">Branch total</h2>
               <div className="mt-3 space-y-2">
                 {liveTotals.map((t) => {
                   const diff = round2(t.counted - t.expected);

@@ -73,7 +73,7 @@ export async function priceShipment(
   const warnings: string[] = [];
   const priced = input.boxes.map((b, i) => {
     const cat = catMap[b.categoryId];
-    if (!cat || !cat.active) fail(400, `Box ${i + 1}: please pick a category.`);
+    if (!cat || !cat.active) fail(400, `Box ${i + 1}: please pick a category.`, `boxes.${i}.categoryId`);
     const amount = prices[b.categoryId]?.[input.currency] ?? null;
     if (amount == null)
       fail(
@@ -81,7 +81,7 @@ export async function priceShipment(
         `Box ${i + 1}: there is no price for "${cat.name}" on this route in ${input.currency}. It must be added on the Prices page first.`,
       );
     if (cat.mode === "KG" && !b.weightKg)
-      fail(400, `Box ${i + 1}: "${cat.name}" is priced per kg. Please type the weight.`);
+      fail(400, `Box ${i + 1}: "${cat.name}" is priced per kg. Please type the weight.`, `boxes.${i}.weightKg`);
     const price = boxPrice({ categoryId: b.categoryId, mode: cat.mode, amount, weightKg: b.weightKg ?? null })!;
     if (b.weightKg && b.weightKg > settings.maxWeightKg)
       warnings.push(`Box ${i + 1} is ${b.weightKg} kg. This is over the max weight (${settings.maxWeightKg} kg).`);
@@ -120,6 +120,7 @@ export async function createShipment(user: CurrentUser, input: ShipmentInput) {
     fail(
       400,
       `Sender phone is not right for ${o.city.country.name} (${o.city.country.phoneCode}, ${o.city.country.phoneLength} numbers).`,
+      "sender.phone",
     );
   const receiverPhone =
     normalizePhone(input.receiver.phone, d.city.country) ?? normalizePhone(input.receiver.phone, o.city.country);
@@ -127,6 +128,7 @@ export async function createShipment(user: CurrentUser, input: ShipmentInput) {
     fail(
       400,
       `Receiver phone is not right for ${d.city.country.name} (${d.city.country.phoneCode}, ${d.city.country.phoneLength} numbers).`,
+      "receiver.phone",
     );
 
   const { priced, subtotal, warnings } = await priceShipment(
@@ -142,8 +144,8 @@ export async function createShipment(user: CurrentUser, input: ShipmentInput) {
     if (!(await isOn("discounts"))) fail(400, "Discounts are turned off.");
     if (!can(user, "shipments.discount")) fail(403, "Only a branch manager can give a discount.");
     if (!input.discountReason || input.discountReason.length < 3)
-      fail(400, "Please write the reason for the discount.");
-    if (discount > subtotal) fail(400, "The discount cannot be more than the price.");
+      fail(400, "Please write the reason for the discount.", "discountReason");
+    if (discount > subtotal) fail(400, "The discount cannot be more than the price.", "discount");
   } else discount = 0;
 
   if (input.payer === "SENDER") {

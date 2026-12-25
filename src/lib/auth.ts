@@ -1,11 +1,14 @@
 import { usablePermissions } from "./permissions";
 import { cookies, headers } from "next/headers";
 import { createHash, randomBytes } from "crypto";
-import bcrypt from "bcryptjs";
+import { hash as makeHash, verify } from "@node-rs/bcrypt";
 import { db } from "./db";
 import { getSettings } from "./settings";
 
 export const SESSION_COOKIE = "cms_session";
+
+/** A login ends after 30 days, also when it is used every day (the login cookie lives as long). */
+export const SESSION_DAYS = 30;
 
 export type CurrentUser = {
   id: string;
@@ -31,12 +34,15 @@ export function hashToken(t: string) {
   return createHash("sha256").update(t).digest("hex");
 }
 
+// Speed: checking a password is slow on purpose (so nobody can guess fast). This library does it next to the app.
+// The one before (bcryptjs) did it inside the app: with 20 logins at once, everybody waited more than 1 second.
+// Passwords saved before still work.
 export async function hashPassword(p: string) {
-  return bcrypt.hash(p, 10);
+  return makeHash(p, { cost: 10 });
 }
 
 export async function checkPassword(p: string, hash: string) {
-  return bcrypt.compare(p, hash);
+  return verify(p, hash);
 }
 
 export function newToken() {
@@ -79,6 +85,11 @@ export async function getUserByToken(token: string): Promise<CurrentUser | null>
     include: { user: { include: { role: true, branch: { include: { city: { include: { country: true } } } } } } },
   });
   if (!s || !s.user.active) return null;
+  // Before, only the cookie ended. A copied login (or one in an app) worked for ever.
+  if (Date.now() - s.createdAt.getTime() > SESSION_DAYS * 864e5) {
+    await db.session.delete({ where: { id: s.id } }).catch(() => {});
+    return null;
+  }
   const settings = await getSettings();
   const idleMs = settings.idleLogoutMinutes * 60_000;
   if (idleMs > 0 && Date.now() - s.lastSeenAt.getTime() > idleMs) {
@@ -111,6 +122,9 @@ export async function getUserByToken(token: string): Promise<CurrentUser | null>
     prefs: (u.prefs as Record<string, unknown>) ?? {},
     sessionId: s.id,
   };
+  // Take out the copies that are too old to use. Before, each login stayed in the memory until a restart.
+  if (sessionCache.size >= 200)
+    for (const [k, v] of sessionCache) if (Date.now() - v.at >= CACHE_MS) sessionCache.delete(k);
   sessionCache.set(th, { at: Date.now(), user });
   return user;
 }

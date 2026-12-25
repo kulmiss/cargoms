@@ -2,6 +2,7 @@
 // Windows that open on top of the page (small windows, side panels, menus).
 // Only the TOP one listens to the Esc key and to the phone's Back button.
 import { useEffect, useRef, type RefObject } from "react";
+import { rememberAddress, restoreAddress } from "@/lib/address";
 
 /** close() gives "stays" when the window does not close, because the typed text is not saved. */
 type Close = () => void | "stays";
@@ -58,6 +59,7 @@ function addStep() {
   window.history.replaceState({ ...window.history.state, underStep: id }, "");
   window.history.pushState({ ...window.history.state, underStep: undefined, windowStep: id }, "");
   step = id;
+  rememberAddress();
 }
 
 function onBack() {
@@ -69,9 +71,24 @@ function onBack() {
     window.history.back(); // no window is open: this step was only left over
     return;
   }
+  // This step can hold an older address: the person searched or filtered after the step was made.
+  restoreAddress();
   const others = stack.some((x) => x.back && x !== top);
   // This window stays, or another one is still open: then Back must work again.
   if (top.close() === "stays" || others) addStep();
+}
+
+let locks = 0;
+/** While "on" is true, the page behind the window does not scroll. */
+export function useStillPage(on: boolean) {
+  useEffect(() => {
+    if (!on) return;
+    const root = document.documentElement;
+    if (locks++ === 0) root.style.overflow = "hidden";
+    return () => {
+      if (--locks === 0) root.style.overflow = "";
+    };
+  }, [on]);
 }
 
 /** Keyboard: the cursor goes into the window, Tab stays inside it, and it goes back to its old place at the end. */
