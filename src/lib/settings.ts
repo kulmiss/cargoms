@@ -1,5 +1,6 @@
 import { db } from "./db";
 import { FALLBACK_COMPANY_NAME, companyName } from "./company";
+import { DEFAULT_DECORATION, type DecorationSetting } from "./decorations";
 import { DEFAULT_LOYALTY, type LoyaltySettings } from "./loyalty";
 import type { TaxSettings } from "./tax";
 
@@ -46,6 +47,8 @@ export const DEFAULT_SETTINGS = {
   loyalty: DEFAULT_LOYALTY as LoyaltySettings,
   // TIN and VAT of each country (Settings > TIN and VAT). Empty until someone fills it in.
   tax: {} as TaxSettings,
+  // Holiday decorations. Only the super admin can change it (Settings > Decorations).
+  decoration: DEFAULT_DECORATION as DecorationSetting,
 };
 
 export type Settings = typeof DEFAULT_SETTINGS;
