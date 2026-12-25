@@ -1210,6 +1210,7 @@ export const HELP_TOPICS: HelpTopic[] = [
             'Max weight per box, forbidden items, days before "not picked up", late item alert, auto logout time, the calendar for dates (normal or Ethiopian), the pick up reminder, and the daily message.',
           ],
           ["Message texts", "The words of the SMS and WhatsApp messages."],
+          ["Telegram", "The Telegram bot that sends alerts and backups to a phone. Only the super admin sees it."],
           [
             "Payment types",
             'Ways customers can pay, like Cash or Mobile money. Tick "Needs photo" if workers must take a photo of the proof.',

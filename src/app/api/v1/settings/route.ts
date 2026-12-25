@@ -15,7 +15,7 @@ export const GET = route({ perm: "settings.manage" }, async () => ({
   defaults: DEFAULT_SETTINGS,
   /** For the pick up reminder: how many days each item waits that got no reminder yet. */
   waitingDays: await waitingDays(),
-  telegramReady: telegramReady(),
+  telegramReady: await telegramReady(),
   // The backup files have a password. null = no backup box here.
   backupLocked: await backupStatus().then((b) => (b.state === "unknown" ? null : b.locked)),
 }));

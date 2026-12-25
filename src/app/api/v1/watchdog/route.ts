@@ -59,7 +59,7 @@ export const GET = route({ perm: "watchdog.view", feature: "watchdog" }, async (
       slow: slow.map((s) => ({ id: String(s.id), at: s.at, path: s.path, ms: s.ms, status: s.status })),
       // null = no backup box here (a laptop with "npm run dev"). locked = the files have a password.
       backup: bk.state === "unknown" ? null : { state: bk.state, locked: bk.locked, copy: bk.copy },
-      phoneAlerts: { telegram: telegramReady(), heartbeat: !!process.env.HEARTBEAT_URL },
+      phoneAlerts: { telegram: await telegramReady(), heartbeat: !!process.env.HEARTBEAT_URL },
       jobs: Object.entries(jobs).map(([name, r]) => ({ name, at: new Date(r.at), out: r.out })),
     },
   };

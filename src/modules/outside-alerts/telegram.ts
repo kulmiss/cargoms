@@ -1,28 +1,22 @@
 // Sends alerts to the owner's phone with Telegram (a free chat app).
-// Set in .env (see docs/ALERTS.md):
-//   TELEGRAM_BOT_TOKEN = the key of your Telegram bot (from @BotFather)
-//   TELEGRAM_CHAT_ID   = who gets the alerts. Several people: put commas, like "12345,67890"
-//   TELEGRAM_BACKUP_CHAT_ID = who gets the backup FILE (one person). Empty = the first one in TELEGRAM_CHAT_ID.
+// The bot token and the chat numbers come from Settings > Telegram, or from the .env file (see telegram-config.ts).
 // TELEGRAM_API_URL is only for tests (a fake Telegram). Leave it empty in real use.
+import { getTelegramConfig } from "./telegram-config";
 
-export function telegramReady() {
-  return !!(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID);
+const NOT_SET_UP = "Telegram is not set up yet. The super admin can do it in Settings > Telegram.";
+
+const apiBase = () => (process.env.TELEGRAM_API_URL || "https://api.telegram.org").replace(/\/$/, "");
+
+export async function telegramReady() {
+  const c = await getTelegramConfig();
+  return !!(c.token && c.chats.length);
 }
 
 /** Sends one text to every chat. Never throws. `sent` = how many chats got it. */
 export async function sendTelegram(text: string): Promise<{ ok: boolean; sent: number; error?: string }> {
-  const token = process.env.TELEGRAM_BOT_TOKEN;
-  const chats = (process.env.TELEGRAM_CHAT_ID ?? "")
-    .split(",")
-    .map((c) => c.trim())
-    .filter(Boolean);
-  if (!token || !chats.length)
-    return {
-      ok: false,
-      sent: 0,
-      error: "Telegram is not set up. Add TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID to the .env file.",
-    };
-  const base = (process.env.TELEGRAM_API_URL || "https://api.telegram.org").replace(/\/$/, "");
+  const { token, chats } = await getTelegramConfig();
+  if (!token || !chats.length) return { ok: false, sent: 0, error: NOT_SET_UP };
+  const base = apiBase();
   const errors: string[] = [];
   for (const chat of chats) {
     try {
@@ -50,9 +44,70 @@ export async function sendTelegram(text: string): Promise<{ ok: boolean; sent: n
 /** A Telegram bot can send a file of 50 MB at most (core.telegram.org/bots/faq). We stay a little under it. */
 export const TELEGRAM_FILE_LIMIT = 49 * 1024 * 1024;
 
-/** The one chat that gets the backup file: TELEGRAM_BACKUP_CHAT_ID, or the first one in TELEGRAM_CHAT_ID. */
-export function backupChat() {
-  return (process.env.TELEGRAM_BACKUP_CHAT_ID || (process.env.TELEGRAM_CHAT_ID ?? "").split(",")[0] || "").trim();
+/**
+ * The one chat that gets the backup file: the one that was picked, or the first PERSON in the list.
+ * Never a group by itself (its number starts with a minus): a group can have people who should not get the file.
+ */
+export async function backupChat() {
+  const c = await getTelegramConfig();
+  return c.backupChat || c.chats.find((x) => !x.startsWith("-")) || "";
+}
+
+type Update = Record<
+  string,
+  { chat?: { id: number; type?: string; title?: string; first_name?: string; last_name?: string; username?: string } }
+>;
+export type FoundChat = { id: string; name: string; group: boolean };
+
+/** Asks Telegram something with GET. Never throws, and never puts the token in an error text. */
+async function ask(
+  token: string,
+  method: string,
+): Promise<{ ok: true; result: unknown } | { ok: false; status: number }> {
+  try {
+    const res = await fetch(`${apiBase()}/bot${token}/${method}`, { signal: AbortSignal.timeout(10_000) });
+    if (!res.ok) return { ok: false, status: res.status };
+    return { ok: true, result: ((await res.json()) as { result?: unknown }).result };
+  } catch {
+    return { ok: false, status: 0 };
+  }
+}
+
+/** Does Telegram know this token? "unknown" = Telegram could not be reached, so we cannot say. */
+export async function checkToken(token: string): Promise<"ok" | "wrong" | "unknown"> {
+  const r = await ask(token, "getMe");
+  if (r.ok) return "ok";
+  return r.status === 401 || r.status === 404 ? "wrong" : "unknown";
+}
+
+/**
+ * Who wrote to the bot in the last 24 hours (Telegram keeps it no longer)? So nobody has to look for a chat number.
+ * The messages themselves are not read or kept, only who sent them.
+ */
+export async function findChats(
+  token: string,
+): Promise<{ ok: true; chats: FoundChat[] } | { ok: false; error: string }> {
+  const r = await ask(token, "getUpdates");
+  if (!r.ok)
+    return {
+      ok: false,
+      error:
+        r.status === 401 || r.status === 404
+          ? "Telegram does not know this bot token. Please copy it again from @BotFather."
+          : r.status === 409
+            ? "Another program uses this bot. Please make a new bot only for this system."
+            : "Telegram cannot be reached now. Please check the internet and try again.",
+    };
+  const found = new Map<string, FoundChat>();
+  for (const u of (Array.isArray(r.result) ? r.result : []) as Update[])
+    for (const part of Object.values(u)) {
+      const c = part && typeof part === "object" ? part.chat : undefined;
+      if (!c?.id || c.type === "channel") continue;
+      const person = [c.first_name, c.last_name].filter(Boolean).join(" ");
+      const id = String(c.id);
+      found.set(id, { id, name: (c.title || person || c.username || id).slice(0, 80), group: id.startsWith("-") });
+    }
+  return { ok: true, chats: [...found.values()].slice(-20) };
 }
 
 /** Sends one file to ONE chat. Never throws. */
@@ -61,10 +116,10 @@ export async function sendTelegramFile(
   name: string,
   caption: string,
 ): Promise<{ ok: boolean; error?: string }> {
-  const token = process.env.TELEGRAM_BOT_TOKEN;
-  const chat = backupChat();
-  if (!token || !chat) return { ok: false, error: "Telegram is not set up." };
-  const base = (process.env.TELEGRAM_API_URL || "https://api.telegram.org").replace(/\/$/, "");
+  const { token } = await getTelegramConfig();
+  const chat = await backupChat();
+  if (!token || !chat) return { ok: false, error: NOT_SET_UP };
+  const base = apiBase();
   try {
     const { openAsBlob } = await import("fs");
     const form = new FormData();

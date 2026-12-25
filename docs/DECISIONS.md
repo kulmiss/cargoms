@@ -435,3 +435,11 @@ Checked on a test copy with about 100,000 items, 370,000 messages and 20,000 bat
 - **QR codes on receipts and stickers** are drawn as SVG (`src/lib/qr.ts`), not as PNG pictures. A test reads them like a scanner does.
 - **A link in each row of a list** has `prefetch={false}`. Else each row asks the server for a page that mostly nobody opens. The menu links keep their prefetch: it makes the menu fast.
 - **Database settings:** `random_page_cost` 1.1 with `work_mem` 16 MB was tried with the big test copy. It was not faster, so the normal settings stay.
+
+## Telegram in Settings (25 Dec 2026)
+
+- **The owner wants to fill in the Telegram bot in the system**, not in the `.env` file. New tab: Settings > Telegram. Only the super admin sees it, like the Twilio keys.
+- **The token** is locked in the database, never sent to the browser and never in the activity log. The `.env` values are used only when nothing is saved in Settings.
+- **"Find who wrote to the bot"** asks Telegram who wrote to the bot in the last 24 hours, so nobody has to look for a chat number. Anyone can write to a bot, so the super admin picks the names.
+- **When the database is down**, the app uses the last bot it knows. The most important alert must still arrive.
+- **The backup file** never goes to a group by itself. It goes to the first person, or to the person who was picked.
