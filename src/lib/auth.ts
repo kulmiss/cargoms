@@ -1,7 +1,7 @@
 import { usablePermissions } from "./permissions";
 import { cookies, headers } from "next/headers";
 import { createHash, randomBytes } from "crypto";
-import bcrypt from "bcryptjs";
+import { hash as makeHash, verify } from "@node-rs/bcrypt";
 import { db } from "./db";
 import { getSettings } from "./settings";
 
@@ -31,12 +31,15 @@ export function hashToken(t: string) {
   return createHash("sha256").update(t).digest("hex");
 }
 
+// Speed: checking a password is slow on purpose (so nobody can guess fast). This library does it next to the app.
+// The one before (bcryptjs) did it inside the app: with 20 logins at once, everybody waited more than 1 second.
+// Passwords saved before still work.
 export async function hashPassword(p: string) {
-  return bcrypt.hash(p, 10);
+  return makeHash(p, { cost: 10 });
 }
 
 export async function checkPassword(p: string, hash: string) {
-  return bcrypt.compare(p, hash);
+  return verify(p, hash);
 }
 
 export function newToken() {

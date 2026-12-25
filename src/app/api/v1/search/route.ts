@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { route, query } from "@/lib/api";
 import { db } from "@/lib/db";
-import { can } from "@/lib/auth";
+import { can, type CurrentUser } from "@/lib/auth";
 import { searchDigits } from "@/lib/phone";
 import { SHIPMENT_STATUS } from "@/lib/status";
 import { findBranchCustomers } from "@/modules/customers/in-branch";
@@ -10,11 +10,13 @@ import { findBranchCustomers } from "@/modules/customers/in-branch";
 export const GET = route({}, async ({ req, user }) => {
   const q = (query(req).get("q") ?? "").trim();
   if (q.length < 2) return { shipments: [], customers: [], workers: [] };
+  // Speed: a full item code (most searches: typed or scanned) needs no look at all the names.
+  if (can(user, "shipments.view") && /^[a-z]{3}-\d{5,6}$/i.test(q)) {
+    const found = await findItems({ AND: [branchItems(user), { code: { contains: q.toUpperCase() } }] });
+    if (found.length) return { shipments: found, customers: [], workers: [] };
+  }
   const digits = searchDigits(q);
   const isPhone = digits.length >= 4 && /^\+?[\d\s-]+$/.test(q);
-  const scope: Prisma.ShipmentWhereInput = user.allBranches
-    ? {}
-    : { OR: [{ originBranchId: user.branchId ?? "" }, { destBranchId: user.branchId ?? "" }] };
 
   // Speed: first find the matching people (small table), then their items by index.
   // Joining people inside the item search was slow with many items. We look at the 500 newest matching people.
@@ -35,7 +37,7 @@ export const GET = route({}, async ({ req, user }) => {
     : [{ senderName: { contains: q, mode: "insensitive" } }, { receiverName: { contains: q, mode: "insensitive" } }];
   const shipWhere: Prisma.ShipmentWhereInput = {
     AND: [
-      scope,
+      branchItems(user),
       {
         OR: [
           { code: { contains: q.toUpperCase() } },
@@ -46,22 +48,7 @@ export const GET = route({}, async ({ req, user }) => {
     ],
   };
   const [shipments, customers, workers] = await Promise.all([
-    can(user, "shipments.view")
-      ? db.shipment.findMany({
-          where: shipWhere,
-          take: 8,
-          orderBy: { createdAt: "desc" },
-          select: {
-            id: true,
-            code: true,
-            status: true,
-            senderName: true,
-            receiverName: true,
-            sender: { select: { name: true } },
-            receiver: { select: { name: true } },
-          },
-        })
-      : [],
+    can(user, "shipments.view") ? findItems(shipWhere) : [],
     can(user, "customers.view")
       ? user.allBranches
         ? db.customer.findMany({
@@ -82,16 +69,35 @@ export const GET = route({}, async ({ req, user }) => {
         })
       : [],
   ]);
-  return {
-    shipments: shipments.map((s) => ({
-      id: s.id,
-      code: s.code,
-      status: s.status,
-      statusLabel: SHIPMENT_STATUS[s.status]?.label ?? s.status,
-      sender: s.senderName || s.sender.name,
-      receiver: s.receiverName || s.receiver.name,
-    })),
-    customers,
-    workers,
-  };
+  return { shipments, customers, workers };
 });
+
+/** The items this person may see. */
+const branchItems = (user: CurrentUser): Prisma.ShipmentWhereInput =>
+  user.allBranches ? {} : { OR: [{ originBranchId: user.branchId ?? "" }, { destBranchId: user.branchId ?? "" }] };
+
+/** The 8 newest items that match. */
+async function findItems(where: Prisma.ShipmentWhereInput) {
+  const rows = await db.shipment.findMany({
+    where,
+    take: 8,
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      code: true,
+      status: true,
+      senderName: true,
+      receiverName: true,
+      sender: { select: { name: true } },
+      receiver: { select: { name: true } },
+    },
+  });
+  return rows.map((s) => ({
+    id: s.id,
+    code: s.code,
+    status: s.status,
+    statusLabel: SHIPMENT_STATUS[s.status]?.label ?? s.status,
+    sender: s.senderName || s.sender.name,
+    receiver: s.receiverName || s.receiver.name,
+  }));
+}

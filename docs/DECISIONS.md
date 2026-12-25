@@ -380,3 +380,11 @@ Checked on a test copy with about 100,000 items, 370,000 messages and 20,000 bat
 - **Message job:** sends 5 at a time and starts no new ones after 40 seconds. The next minute goes on. So a slow Twilio does not hold up the other background jobs.
 - **Old logins** are deleted 7 days after the auto logout time. If auto logout is off, nothing is deleted.
 - **A box above a list that loads by itself** (Batches, Messages): the list waits for it, so the page does not jump.
+
+## Speed hunt 2 (25 Dec 2026)
+
+- **Passwords:** `@node-rs/bcrypt` checks them next to the app, not inside it. So many logins at once do not stop everybody. The saved passwords stay the same (`bcryptjs` is still used to fill a new database).
+- **Big PDF and Excel files:** made a few rows at a time, with a short rest between (`breathe` in `src/lib/lines.ts`). Use it in any long job inside the app.
+- **Jobs that send messages** (retry and reminders) use `inLines`: 5 at a time, no new ones after 40 seconds.
+- **Quick search by a full code** looks only at the codes. If no item has this code, it looks at the names too.
+- **Pages ask for their data early:** the page from the server already tells the browser what each `useSWR` will ask (`askEarly` in `src/components/load-problem.tsx`). This works by itself for every new page. The address must be the same on the server and in the browser. Else it is asked two times.
