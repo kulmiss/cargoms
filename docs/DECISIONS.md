@@ -381,6 +381,18 @@ Checked on a test copy with about 100,000 items, 370,000 messages and 20,000 bat
 - **Old logins** are deleted 7 days after the auto logout time. If auto logout is off, nothing is deleted.
 - **A box above a list that loads by itself** (Batches, Messages): the list waits for it, so the page does not jump.
 
+## Security hunt 4 (25 Dec 2026)
+
+- **Guesses at the same moment:** a limit must be checked in the same step as the count, not only at the start. Login: `countWrong` counts and locks in one step, and `finishLogin` looks at the lock again. Tracking codes: `oneAtATime`. Password codes by SMS: the worker's row is locked first.
+- **"Change my password"** counts wrong tries like the login page. 5 wrong tries lock the account.
+- **Easy passwords** (123456, password, the own phone number...) are refused where a new password is set (`password-rules.ts`). Old passwords still work.
+- **A login ends after 30 days**, also when it is used every day (`SESSION_DAYS`).
+- **IPv6:** the limits count the first half of the address (`placeOf`). One home has all addresses of that half.
+- **Labels on the map** are plain text. Leaflet reads a normal text as HTML, so never give it a name directly.
+- **Safety header (CSP):** made in `csp.ts`, set in `proxy.ts`. Pages load scripts and send data only to our own site. A new outside service (another map, a payment page) must be added there. Never put this header in `next.config.ts`: it replaces the stronger one of the uploaded files.
+- **Photos:** 200 for each worker in one hour at most.
+- **Docker:** the app runs as the user `node`, not as root. `docker/start.sh` gives this user the photos and the settings key at each start.
+
 ## Speed hunt 2 (25 Dec 2026)
 
 - **Passwords:** `@node-rs/bcrypt` checks them next to the app, not inside it. So many logins at once do not stop everybody. The saved passwords stay the same (`bcryptjs` is still used to fill a new database).

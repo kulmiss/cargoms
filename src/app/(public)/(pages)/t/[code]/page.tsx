@@ -5,7 +5,15 @@ import { isOn } from "@/lib/features";
 import { getSettings } from "@/lib/settings";
 import { formatDate } from "@/lib/dates";
 import { publicTrack } from "@/modules/tracking/service";
-import { needsCaptcha, addWrong, clearWrong, newCaptcha, checkCaptcha, mustWait } from "@/modules/tracking/guard";
+import {
+  needsCaptcha,
+  addWrong,
+  clearWrong,
+  newCaptcha,
+  checkCaptcha,
+  mustWait,
+  oneAtATime,
+} from "@/modules/tracking/guard";
 import { TrackSearch, TrackingOff } from "../../track/search-bar";
 import { TripPicture } from "../../../drawings";
 import { Steps } from "../../../parts";
@@ -54,7 +62,19 @@ export default async function TrackCode({
   const h = await headers();
   const ip = ipFrom((n) => h.get(n)) || "local";
 
-  if (await mustWait(ip))
+  // The limits and the look-up together, one at a time for each address (see oneAtATime).
+  const found = await oneAtATime(ip, async () => {
+    if (await mustWait(ip)) return "wait";
+    if (await needsCaptcha(ip)) {
+      if (!(await checkCaptcha(sp.ct, sp.ca, ip))) return "sum";
+      await clearWrong(ip);
+    }
+    const item = await publicTrack(code);
+    if (!item) await addWrong(ip);
+    return item;
+  });
+
+  if (found === "wait")
     return (
       <Note code={code}>
         <h1>Please wait 15 minutes</h1>
@@ -62,30 +82,26 @@ export default async function TrackCode({
       </Note>
     );
 
-  if (await needsCaptcha(ip)) {
-    if (await checkCaptcha(sp.ct, sp.ca, ip)) await clearWrong(ip);
-    else {
-      const c = newCaptcha();
-      return (
-        <Note code={code}>
-          <h1>Please answer this first</h1>
-          <p className="lead">Many wrong codes were typed. This keeps our customers safe.</p>
-          <form className="sum" method="get">
-            <label htmlFor="sum-answer">{c.question} = ?</label>
-            <input type="hidden" name="ct" value={c.token} />
-            {sp.b && <input type="hidden" name="b" value={sp.b} />}
-            <input id="sum-answer" name="ca" inputMode="numeric" required autoFocus aria-label="Your answer" />
-            <button className="btn">Continue</button>
-          </form>
-          {sp.ca && <p className="bad">Wrong answer. Try again.</p>}
-        </Note>
-      );
-    }
+  if (found === "sum") {
+    const c = newCaptcha();
+    return (
+      <Note code={code}>
+        <h1>Please answer this first</h1>
+        <p className="lead">Many wrong codes were typed. This keeps our customers safe.</p>
+        <form className="sum" method="get">
+          <label htmlFor="sum-answer">{c.question} = ?</label>
+          <input type="hidden" name="ct" value={c.token} />
+          {sp.b && <input type="hidden" name="b" value={sp.b} />}
+          <input id="sum-answer" name="ca" inputMode="numeric" required autoFocus aria-label="Your answer" />
+          <button className="btn">Continue</button>
+        </form>
+        {sp.ca && <p className="bad">Wrong answer. Try again.</p>}
+      </Note>
+    );
   }
 
-  const t = await publicTrack(code);
+  const t = found;
   if (!t) {
-    await addWrong(ip);
     return (
       <Note code={code}>
         <h1>We can not find this code</h1>

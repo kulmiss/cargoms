@@ -11,7 +11,28 @@ export const trustProxy = (env: Env = process.env) => env.TRUST_PROXY === "true"
 /** The visitor's address. Empty when we cannot know it safely (not behind Caddy). */
 export function ipFrom(get: Get, env: Env = process.env) {
   if (!trustProxy(env)) return "";
-  return (get("x-forwarded-for") ?? "").split(",")[0].trim();
+  return placeOf((get("x-forwarded-for") ?? "").split(",")[0].trim());
+}
+
+/**
+ * The place an address belongs to, for the "too many tries" limits. IPv4: the address itself.
+ * IPv6: only the first half ("2001:db8:1:7::/64"). One home or phone gets that whole block, so a stranger could
+ * take a new address for every guess and never reach a limit.
+ */
+export function placeOf(ip: string) {
+  if (!ip.includes(":")) return ip;
+  const v4 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
+  if (v4) return v4[1];
+  const [left, right] = ip.toLowerCase().split("%")[0].split("::");
+  const a = left ? left.split(":") : [];
+  const b = right ? right.split(":") : [];
+  const all = right === undefined ? a : [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill("0"), ...b];
+  return (
+    all
+      .slice(0, 4)
+      .map((x) => x.replace(/^0+(?=.)/, ""))
+      .join(":") + "::/64"
+  );
 }
 
 /** On an https site: plain http pages go to https; plain http saves are refused. */

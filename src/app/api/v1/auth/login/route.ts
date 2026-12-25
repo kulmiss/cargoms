@@ -42,7 +42,9 @@ export const POST = route({ public: true }, async ({ req }) => {
       `This account is locked after ${limits.wrongPasswords} wrong passwords. Try again in ${timeText(left)}, or ask your branch manager to unlock it.`,
     );
   // An old lock is over: start counting again.
-  if (u.lockedAt) await db.user.update({ where: { id: u.id }, data: { lockedAt: null, failedLogins: 0 } });
+  // (Only this old lock: a new lock made at this same moment stays.)
+  if (u.lockedAt)
+    await db.user.updateMany({ where: { id: u.id, lockedAt: u.lockedAt }, data: { lockedAt: null, failedLogins: 0 } });
   const ok = await checkPassword(password, u.passwordHash);
   if (!ok) await countWrong(u, ip, "password");
   // Owner and super admin: the password is only step 1. Step 2 is the authenticator code.

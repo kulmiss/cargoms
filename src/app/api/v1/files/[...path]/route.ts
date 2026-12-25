@@ -1,5 +1,6 @@
 import { cleanFileName, readLocalFile, typeOf } from "@/lib/storage";
 import { getCurrentUser } from "@/lib/auth";
+import { FILE_POLICY } from "@/lib/csp";
 
 // Photos. Branding pictures are public; payment and item photos need login.
 export async function GET(_req: Request, ctx: { params: Promise<{ path: string[] }> }) {
@@ -16,7 +17,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ path: string[]
         "Content-Type": typeOf(name),
         "Cache-Control": "private, max-age=31536000, immutable",
         "X-Content-Type-Options": "nosniff",
-        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+        "Content-Security-Policy": FILE_POLICY,
       },
     });
   } catch {
