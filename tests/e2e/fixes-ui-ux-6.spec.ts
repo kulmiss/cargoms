@@ -95,8 +95,26 @@ test("auto logout asks one minute before, and a move of the mouse keeps the logi
   await p.mouse.move(200, 200);
   await p.mouse.move(210, 210);
   await expect(w).toBeHidden();
+  // The login page is slow, and another request of the old page gets "not logged in" just before it opens.
+  let onTheWay = () => {};
+  const leaving = new Promise<void>((done) => (onTheWay = done));
+  let refused = false;
+  await p.route("**/api/v1/alerts*", async (r) => {
+    await leaving;
+    await r.fulfill({ status: 401, json: { error: "Please log in." } }).then(
+      () => (refused = true),
+      () => {}, // the old page is already closed
+    );
+  });
+  await p.route("**/login?idle=1", async (r) => {
+    onTheWay();
+    await new Promise((done) => setTimeout(done, 700));
+    await r.continue().catch(() => {}); // the browser went to another address
+  });
   await p.clock.fastForward("31:00");
+  await expect(p.getByText("You were logged out because you did not use the system")).toBeVisible();
   await expect(p).toHaveURL(/\/login\?idle=1/);
+  expect(refused).toBe(true);
 });
 
 test("two people change one shipment: nobody's note is wiped, and typed text stays", async ({ browser }) => {

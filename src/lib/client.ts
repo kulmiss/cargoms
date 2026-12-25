@@ -14,7 +14,7 @@ export class ClientError extends Error {
 
 /**
  * Called when the login has ended. true = stay on this page: a half-filled form is open, and the person logs in again
- * in a small window (see relogin.tsx). Otherwise we go to the login page.
+ * in a small window (see login-again.tsx). Otherwise we go to the login page.
  */
 let loggedOut: (() => boolean) | null = null;
 export const onLoggedOut = (fn: () => boolean) => (loggedOut = fn);

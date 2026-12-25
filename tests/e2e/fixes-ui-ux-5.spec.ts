@@ -49,9 +49,12 @@ test("scan: with no internet the code stays on the screen and can be sent again"
   const p = await loginAs(browser, DIRE_COUNTER);
   await p.goto("/scan?step=CHECK");
   await p.route("**/api/v1/scan", (r) => r.abort());
-  await p.getByLabel("Code", { exact: true }).fill(`${it.code}-1`);
-  await p.keyboard.press("Enter");
-  await expect(p.getByText("No connection.")).toBeVisible();
+  // Typed before the page is ready, a code does nothing. Then type it again.
+  await expect(async () => {
+    await p.getByLabel("Code", { exact: true }).fill(`${it.code}-1`);
+    await p.keyboard.press("Enter");
+    await expect(p.getByText("No connection.")).toBeVisible({ timeout: 2000 });
+  }).toPass();
   await expect(p.getByText(`${it.code}-1`, { exact: true })).toBeVisible();
   await p.unroute("**/api/v1/scan");
   await p.getByRole("button", { name: "Try again" }).click();
@@ -193,6 +196,7 @@ test("prices: a new category keeps the typed prices, and a copied route shows it
   const o = await loginAs(browser, OWNER);
   await o.goto("/prices");
   const price = o.getByLabel("Small box, ETB");
+  await expect(price).not.toHaveValue(""); // the prices are loaded
   const before = await price.inputValue();
   await price.fill("7777");
   await o.getByRole("button", { name: "Categories" }).click();

@@ -9,8 +9,10 @@ import { leaveNow } from "./leave-guard";
 import { Alert, Button, Field, Input, Modal, useToast } from "./ui";
 
 let ask: (() => void) | null = null;
+let leaving = false;
 // Something is typed on this page: ask for the password here. Nothing typed: go to the login page at once.
 onLoggedOut(() => {
+  if (leaving) return true; // we are already on the way to the login page
   if (ask && anythingTyped()) {
     ask();
     return true;
@@ -18,6 +20,17 @@ onLoggedOut(() => {
   leaveNow();
   return false;
 });
+
+/**
+ * Logs out and opens the login page. Other requests of this page can get "not logged in" at the same moment.
+ * They must not open the login page in their own way: then the words "you were logged out" are lost.
+ */
+export async function logOut(to: string) {
+  leaving = true;
+  await api("/auth/logout", { method: "POST" }).catch(() => {});
+  leaveNow();
+  location.href = to;
+}
 
 /** "Please log in again", on top of the form. The form and its text stay. */
 export function LoginAgain() {
@@ -148,9 +161,7 @@ export function IdleLogout({ minutes }: { minutes: number }) {
       const rest = Math.max(last, other) + total - Date.now();
       if (rest > 0) return setLeft(rest <= warn ? Math.ceil(rest / 1000) : null);
       clearInterval(t);
-      await api("/auth/logout", { method: "POST" }).catch(() => {});
-      leaveNow();
-      location.href = "/login?idle=1";
+      await logOut("/login?idle=1");
     }, 1_000);
     return () => {
       clearInterval(t);

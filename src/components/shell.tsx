@@ -35,7 +35,7 @@ import { useCanOpen, usePageRule } from "./can-open";
 import { useEsc, useStillPage } from "./layers";
 import { leaveNow, leaveTo } from "./leave-guard";
 import { LoadProblemProvider } from "./load-problem";
-import { IdleLogout, LoginAgain } from "./login-again";
+import { IdleLogout, LoginAgain, logOut } from "./login-again";
 
 export function AppShell({ value, early, children }: { value: AppData; early: boolean; children: ReactNode }) {
   return (
@@ -540,11 +540,7 @@ function UserMenu() {
   const [open, setOpen] = useState(false);
   const [pw, setPw] = useState(false);
   useEsc(open, () => setOpen(false));
-  const logout = async () => {
-    await api("/auth/logout", { method: "POST" }).catch(() => {});
-    leaveNow();
-    location.href = "/login";
-  };
+  const logout = () => logOut("/login");
   return (
     <div className="relative">
       <button
