@@ -18,12 +18,14 @@ export const onLoggedOut = (fn: () => void) => (loggedOut = fn);
 
 const NO_ANSWER = "No connection. Check your internet, then try again.";
 
+export const apiAddress = (path: string) => (path.startsWith("/api") ? path : `/api/v1${path}`);
+
 export async function api<T = unknown>(
   path: string,
   opts: { method?: string; body?: unknown; form?: FormData; headers?: Record<string, string> } = {},
 ): Promise<T> {
   // No answer at all (no internet, or the server is off): easy words, not "Failed to fetch". Status 0 = no answer.
-  const res = await fetch(path.startsWith("/api") ? path : `/api/v1${path}`, {
+  const res = await fetch(apiAddress(path), {
     method: opts.method ?? (opts.body || opts.form ? "POST" : "GET"),
     headers: { ...(opts.body !== undefined ? { "Content-Type": "application/json" } : {}), ...opts.headers },
     body: opts.form ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),

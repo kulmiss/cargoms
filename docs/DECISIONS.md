@@ -392,3 +392,11 @@ Checked on a test copy with about 100,000 items, 370,000 messages and 20,000 bat
 - **Safety header (CSP):** made in `csp.ts`, set in `proxy.ts`. Pages load scripts and send data only to our own site. A new outside service (another map, a payment page) must be added there. Never put this header in `next.config.ts`: it replaces the stronger one of the uploaded files.
 - **Photos:** 200 for each worker in one hour at most.
 - **Docker:** the app runs as the user `node`, not as root. `docker/start.sh` gives this user the photos and the settings key at each start.
+
+## Speed hunt 2 (25 Dec 2026)
+
+- **Passwords:** `@node-rs/bcrypt` checks them next to the app, not inside it. So many logins at once do not stop everybody. The saved passwords stay the same (`bcryptjs` is still used to fill a new database).
+- **Big PDF and Excel files:** made a few rows at a time, with a short rest between (`breathe` in `src/lib/lines.ts`). Use it in any long job inside the app.
+- **Jobs that send messages** (retry and reminders) use `inLines`: 5 at a time, no new ones after 40 seconds.
+- **Quick search by a full code** looks only at the codes. If no item has this code, it looks at the names too.
+- **Pages ask for their data early:** the page from the server already tells the browser what each `useSWR` will ask (`askEarly` in `src/components/load-problem.tsx`). This works by itself for every new page. The address must be the same on the server and in the browser. Else it is asked two times.
