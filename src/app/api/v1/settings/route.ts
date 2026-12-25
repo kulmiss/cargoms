@@ -9,6 +9,7 @@ import { waitingDays } from "@/modules/reminders";
 import { logActivity } from "@/lib/activity";
 import { LOYALTY_COLOR_KEYS, LOYALTY_LIMITS as LL, loyaltyProblem, sortLevels, type LoyaltyColor } from "@/lib/loyalty";
 import { settingName } from "@/lib/activity-names";
+import { DECORATION_KEYS, decorationToday, isDay } from "@/lib/decorations";
 
 export const GET = route({ perm: "settings.manage" }, async () => ({
   settings: await getSettings(),
@@ -159,21 +160,34 @@ const Schema = z.object({
       if (p) ctx.addIssue({ code: "custom", message: p });
     })
     .optional(),
+  decoration: z
+    .object({
+      on: z.boolean(),
+      event: z.enum(DECORATION_KEYS, { message: "Please pick an event from the list." }),
+      until: z.string().refine((d) => d === "" || isDay(d), "Last day: please pick a day, or leave it empty."),
+    })
+    .refine((d) => !d.on || !d.until || d.until >= decorationToday(), {
+      message: "The last day is already over. Please pick today or a later day.",
+    })
+    .optional(),
 });
 
-// Settings only the super admin can change (login safety).
-const SUPER_ADMIN_ONLY: SettingKey[] = ["loginLimits"];
+// Settings only the super admin can change, and what the others read when they try.
+const SUPER_ADMIN_ONLY: Partial<Record<SettingKey, string>> = {
+  loginLimits: "Only the super admin can change the login safety numbers.",
+  decoration: "Only the super admin can change the decorations.",
+};
 
 export const PATCH = route({ perm: "settings.manage" }, async ({ req, user }) => {
   const data = await body(req, Schema);
   const before = await getSettings();
-  for (const k of SUPER_ADMIN_ONLY)
+  for (const [k, message] of Object.entries(SUPER_ADMIN_ONLY))
     if (
       data[k as keyof typeof data] !== undefined &&
-      JSON.stringify(data[k as keyof typeof data]) !== JSON.stringify(before[k]) &&
+      JSON.stringify(data[k as keyof typeof data]) !== JSON.stringify(before[k as SettingKey]) &&
       !user.isSuperAdmin
     )
-      fail(403, "Only the super admin can change the login safety numbers.");
+      fail(403, message);
   for (const [k, v] of Object.entries(data)) {
     if (v === undefined) continue;
     const key = k as SettingKey;

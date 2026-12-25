@@ -1,5 +1,6 @@
 import { db } from "./db";
 import { FALLBACK_COMPANY_NAME, companyName } from "./company";
+import { DEFAULT_DECORATION, type DecorationSetting } from "./decorations";
 import { DEFAULT_LOYALTY, type LoyaltySettings } from "./loyalty";
 
 export { FALLBACK_COMPANY_NAME, companyName };
@@ -43,6 +44,8 @@ export const DEFAULT_SETTINGS = {
   reviews: [] as { name: string; city: string; text: string }[],
   // Customer loyalty rewards (Settings > Loyalty). Off until the owner turns it on.
   loyalty: DEFAULT_LOYALTY as LoyaltySettings,
+  // Holiday decorations. Only the super admin can change it (Settings > Decorations).
+  decoration: DEFAULT_DECORATION as DecorationSetting,
 };
 
 export type Settings = typeof DEFAULT_SETTINGS;
