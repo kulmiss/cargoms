@@ -690,9 +690,13 @@ export function SideScroll({
   }, []);
   return (
     <div className={outer}>
-      {more && (
+      {/* At the end of the table the line is empty, but it keeps its room. Else the list jumps up under the finger. */}
+      {wide && (
         <div
-          className="flex items-center justify-end gap-1.5 px-3 py-1.5 text-xs text-slate-500"
+          className={clsx(
+            "flex items-center justify-end gap-1.5 px-3 py-1.5 text-xs text-slate-500",
+            !more && "invisible",
+          )}
           data-testid="slide-hint"
         >
           Slide to see more <ArrowRight className="h-3.5 w-3.5" aria-hidden />

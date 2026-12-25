@@ -121,3 +121,18 @@ test("print: the paper fits a small phone, and Reports does not print an empty p
   await expect(m.getByRole("heading", { name: "Reports", exact: true })).toBeVisible();
   await expect(m.locator("header")).toBeHidden();
 });
+
+// Before, the line "Slide to see more" went away at the end, and the list jumped up under the finger. In Firefox and
+// Safari a press on the last button of a row then missed it.
+test("a wide table does not jump when you slide it to the end", async ({ browser }) => {
+  const o = await loginAs(browser, OWNER);
+  await o.goto("/customers");
+  await o.addStyleTag({ content: "main table { min-width: 1600px }" });
+  const row = o.locator("main table tbody tr").first();
+  const hint = o.getByTestId("slide-hint");
+  await expect(hint).toBeVisible();
+  const before = (await row.boundingBox())!.y;
+  await o.locator("main table").evaluate((t) => (t.parentElement!.scrollLeft = 9999));
+  await expect(hint).toBeHidden();
+  expect((await row.boundingBox())!.y).toBe(before);
+});
