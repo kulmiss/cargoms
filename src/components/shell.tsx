@@ -432,7 +432,7 @@ function BellButton({ className }: { className: string }) {
       <button
         onClick={() => setOpen(!open)}
         className={className}
-        aria-label={unread ? `Alerts: ${unread} not read` : "Alerts"}
+        aria-label={unread ? `Alerts: ${unread > 99 ? "more than 99" : unread} not read` : "Alerts"}
       >
         <Bell className="h-5 w-5" />
         {unread > 0 && (

@@ -7,6 +7,7 @@ import { logActivity, diff } from "@/lib/activity";
 import { toNum } from "@/lib/money";
 import { loadBatch } from "@/modules/batches/service";
 import { itemNames } from "@/modules/shipments/service";
+import { boxCounts } from "@/modules/shipments/counts";
 import { driverNames } from "@/modules/drivers/service";
 
 export const GET = route({ perm: ["batches.view", "batches.manage"], feature: "batches" }, async ({ user, params }) => {
@@ -47,10 +48,10 @@ export const GET = route({ perm: ["batches.view", "batches.manage"], feature: "b
             code: true,
             createdAt: true,
             destBranch: { select: { name: true } },
-            _count: { select: { boxes: true } },
           },
         })
       : [];
+  const boxes = await boxCounts(available.map((s) => s.id));
   const by = await db.user.findUnique({ where: { id: batch.createdById }, select: { name: true } });
   const names = await driverNames([batch.driverOutId, batch.driverInId]);
   // The airline cost is money for managers of the sending branch and the owner (reports), not for counter workers.
@@ -69,7 +70,7 @@ export const GET = route({ perm: ["batches.view", "batches.manage"], feature: "b
       ...itemNames(s),
       boxes: s.boxes.map((b) => ({ ...b, weightKg: b.weightKg == null ? null : toNum(b.weightKg) })),
     })),
-    available,
+    available: available.map((s) => ({ ...s, _count: { boxes: boxes[s.id] ?? 0 } })),
     isOrigin,
     canManage: isOrigin && can(user, "batches.manage"),
     canSeeCost,

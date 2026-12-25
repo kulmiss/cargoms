@@ -6,6 +6,10 @@ import http from "http";
 export type Mode = "ok" | "fail" | "badphone" | "down";
 export const fake = {
   mode: "ok" as Mode,
+  /** Twilio needs this long to answer (0 = at once). most = the most messages it got at the same moment. */
+  waitMs: 0,
+  now: 0,
+  most: 0,
   calls: [] as { to: string; body: string; from?: string; account?: string; auth?: string }[],
   telegram: [] as { chat: string; text: string }[],
   /** Files sent to the fake Telegram (the backup file). */
@@ -18,7 +22,7 @@ export function startFakeTwilio(port = 4010) {
     server = http.createServer((req, res) => {
       let raw = "";
       req.on("data", (c) => (raw += c));
-      req.on("end", () => {
+      req.on("end", async () => {
         // The same fake also plays Telegram (phone alerts for the owner).
         if (req.url?.endsWith("/sendMessage")) {
           if (fake.mode === "down") return req.socket.destroy();
@@ -50,6 +54,11 @@ export function startFakeTwilio(port = 4010) {
           account,
           auth,
         });
+        if (fake.waitMs) {
+          fake.most = Math.max(fake.most, ++fake.now);
+          await new Promise((r) => setTimeout(r, fake.waitMs));
+          fake.now--;
+        }
         if (fake.mode === "down") return req.socket.destroy();
         res.setHeader("content-type", "application/json");
         if (fake.mode === "fail")

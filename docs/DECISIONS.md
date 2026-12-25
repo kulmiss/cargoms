@@ -369,3 +369,14 @@ The owner said: "Deep bug hunting and fix. No room for mistake."
 - **Buttons:** they have a smallest height, not a fixed one, so two lines of text fit.
 - **Printing a page without a print area** (Reports, a list) prints that page without the menu. Before, the paper was empty.
 - **Receipt and stickers on a phone:** the picture of the paper is made smaller to fit. The print is not changed.
+
+## Speed hunt (25 Dec 2026)
+
+Checked on a test copy with about 100,000 items, 370,000 messages and 20,000 batches (`scripts/perf`).
+
+- **Search in a list whose rows have an item** (refunds, damage): find the items first, then the rows (`rowsWithItem`). Messages: find the messages first, then sort. Over 2,000 matches, the slow way is used, so the answer is always right.
+- **Customers of one branch:** the items are read one time (`src/modules/customers/in-branch.ts`). The rule must stay the same as `customerScope`.
+- **The bell** stops counting at 100 (it shows "99+"). It is asked every 30 seconds on every open screen.
+- **Message job:** sends 5 at a time and starts no new ones after 40 seconds. The next minute goes on. So a slow Twilio does not hold up the other background jobs.
+- **Old logins** are deleted 7 days after the auto logout time. If auto logout is off, nothing is deleted.
+- **A box above a list that loads by itself** (Batches, Messages): the list waits for it, so the page does not jump.

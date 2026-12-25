@@ -318,6 +318,13 @@ export async function healthCheck() {
     await db.healthCheck.deleteMany({ where: { at: { lt: old } } });
     await db.requestStat.deleteMany({ where: { at: { lt: old } } });
     await cleanOldGuesses();
+    // Logins that ended by themselves (not used for longer than the auto logout time). Before, a row was removed only
+    // when the same browser came back, so the list of logins grew for ever. 7 more days, to be on the safe side.
+    const { idleLogoutMinutes } = await getSettings();
+    if (idleLogoutMinutes > 0)
+      await db.session.deleteMany({
+        where: { lastSeenAt: { lt: new Date(Date.now() - idleLogoutMinutes * 60_000 - 7 * 864e5) } },
+      });
   }
   return `db ${dbMs} ms, ${note}`;
 }

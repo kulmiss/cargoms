@@ -12,6 +12,8 @@ import { twilioSend, twilioReady, channelsReady } from "./twilio";
 
 export const MAX_TRIES = 3;
 const RETRY_MINUTES = [2, 10, 30];
+const RETRY_LINES = 5; // the retry job sends this many messages at the same time
+const RETRY_SECONDS = 40; // and starts no new ones after this time
 
 type Kind = "SAVED_SENDER" | "SAVED_RECEIVER" | "READY" | "PICKED_UP" | "RETURN" | "REMINDER" | "RESET_CODE" | "TEST";
 
@@ -180,8 +182,20 @@ export async function retryDue() {
       where: { AND: [{ id: { in: stuck.map((s) => s.id) } }, stuckWhere, { status: "SENDING" }] },
       data: { status: "WAITING" },
     });
-  for (const m of [...due, ...stuck]) await trySend(m.id);
-  return due.length + stuck.length;
+  // Speed: 5 at a time, and no new ones after 40 seconds (the next minute goes on). Before, they went one by one.
+  // When Twilio was slow (up to 30 seconds for each message), this took up to 50 minutes, and all other
+  // background jobs waited for it. Also the one that tells the owner that messages are not sent.
+  const list = [...due, ...stuck];
+  const stopAt = Date.now() + RETRY_SECONDS * 1000;
+  let sent = 0;
+  const line = async () => {
+    while (sent < list.length && Date.now() < stopAt) {
+      const m = list[sent++];
+      await trySend(m.id).catch((e) => console.error("message send", e));
+    }
+  };
+  await Promise.all(Array.from({ length: RETRY_LINES }, line));
+  return sent;
 }
 
 /** Fill in a message text, e.g. "Your item {code}" -> "Your item ADD-48213" */

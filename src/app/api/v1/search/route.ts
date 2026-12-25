@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { can } from "@/lib/auth";
 import { searchDigits } from "@/lib/phone";
 import { SHIPMENT_STATUS } from "@/lib/status";
-import { customerScope } from "@/modules/shipments/service";
+import { findBranchCustomers } from "@/modules/customers/in-branch";
 
 // Quick search: code, phone or name. Answers while you type.
 export const GET = route({}, async ({ req, user }) => {
@@ -63,16 +63,13 @@ export const GET = route({}, async ({ req, user }) => {
         })
       : [],
     can(user, "customers.view")
-      ? db.customer.findMany({
-          where: {
-            AND: [
-              customerScope(user),
-              isPhone ? { phone: { contains: digits } } : { name: { contains: q, mode: "insensitive" } },
-            ],
-          },
-          take: 5,
-          select: { id: true, name: true, phone: true },
-        })
+      ? user.allBranches
+        ? db.customer.findMany({
+            where: isPhone ? { phone: { contains: digits } } : { name: { contains: q, mode: "insensitive" } },
+            take: 5,
+            select: { id: true, name: true, phone: true },
+          })
+        : findBranchCustomers(user.branchId ?? "__none__", isPhone ? { phone: digits } : { name: q }, 5)
       : [],
     can(user, "users.view")
       ? db.user.findMany({

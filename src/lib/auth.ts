@@ -111,6 +111,9 @@ export async function getUserByToken(token: string): Promise<CurrentUser | null>
     prefs: (u.prefs as Record<string, unknown>) ?? {},
     sessionId: s.id,
   };
+  // Take out the copies that are too old to use. Before, each login stayed in the memory until a restart.
+  if (sessionCache.size >= 200)
+    for (const [k, v] of sessionCache) if (Date.now() - v.at >= CACHE_MS) sessionCache.delete(k);
   sessionCache.set(th, { at: Date.now(), user });
   return user;
 }
