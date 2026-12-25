@@ -1,8 +1,6 @@
 // UI and UX fixes, sixth round (25 Dec 2026): bad internet, two people on one item, a new company, few rights,
 // only the keyboard, the Ethiopian calendar and very big letters.
-import { mkdirSync, mkdtempSync, writeFileSync } from "fs";
-import { tmpdir } from "os";
-import { join } from "path";
+import { chromium } from "@playwright/test";
 import { test, expect, type Page } from "./fixtures";
 import { loginAs } from "./helpers";
 import { BASE, PHONES, branch, call, login, mustSave, randomPhone, readyItem, saveItem } from "../api/helpers";
@@ -285,20 +283,19 @@ test("long names and big values stay readable in the shipment window", async ({ 
 
 test("phone with very big letters (200%): no page is wider than the screen", async ({ browser }) => {
   // The real setting of the browser (Font size: very large), not a style on the page.
-  const dir = mkdtempSync(join(tmpdir(), "big-letters-"));
-  mkdirSync(join(dir, "Default"), { recursive: true });
-  writeFileSync(
-    join(dir, "Default/Preferences"),
-    JSON.stringify({ webkit: { webprefs: { default_font_size: 32, default_fixed_font_size: 26 } } }),
-  );
-  const cookies = await (await loginAs(browser, MANAGER)).context().cookies();
-  const ctx = await browser.browserType().launchPersistentContext(dir, {
+  // Only Chrome takes this setting at the start, so this test always opens its own Chrome.
+  const big = await chromium.launch({
     executablePath: process.env.PW_CHROMIUM_PATH || undefined,
-    viewport: { width: 390, height: 800 },
-    baseURL: BASE,
+    args: ["--blink-settings=defaultFontSize=32"],
   });
   try {
-    await ctx.addCookies(cookies);
+    // This window does not read playwright.config.ts. The staging copy uses its own test certificate.
+    const ctx = await big.newContext({
+      viewport: { width: 390, height: 800 },
+      baseURL: BASE,
+      ignoreHTTPSErrors: !!process.env.TEST_IGNORE_HTTPS_ERRORS,
+    });
+    await ctx.addCookies(await (await loginAs(browser, MANAGER)).context().cookies());
     const p = await ctx.newPage();
     for (const page of ["/", "/shipments", "/shipments/new", "/pickup", "/money-check", "/batches"]) {
       await p.goto(page);
@@ -308,6 +305,6 @@ test("phone with very big letters (200%): no page is wider than the screen", asy
       expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), page).toBeLessThanOrEqual(0);
     }
   } finally {
-    await ctx.close();
+    await big.close();
   }
 });
