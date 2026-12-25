@@ -239,7 +239,9 @@ export default function WatchdogPage() {
                 </div>
                 {!(h.phoneAlerts?.telegram && h.phoneAlerts?.heartbeat) && (
                   <p className="mt-2 text-xs text-slate-500">
-                    Your IT person can set this up in 10 minutes. The steps are in docs/ALERTS.md.
+                    {!h.phoneAlerts?.telegram && "The super admin can set up Telegram in Settings > Telegram. "}
+                    {!h.phoneAlerts?.heartbeat &&
+                      "Your IT person can set up the outside checker. The steps are in docs/ALERTS.md."}
                   </p>
                 )}
               </div>

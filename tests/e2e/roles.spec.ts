@@ -159,6 +159,23 @@ test("Settings > Messages (Twilio): the super admin sees it, the owner does not"
   await expect(owner.getByRole("button", { name: "Messages (Twilio)" })).toHaveCount(0);
 });
 
+test("Settings > Telegram: the super admin sees it, the owner does not", async ({ browser }) => {
+  const sa = await loginAs(browser, "+251900000000");
+  await sa.goto("/settings");
+  await sa.getByRole("button", { name: "Telegram", exact: true }).click();
+  await expect(sa.getByRole("button", { name: "Save Telegram" })).toBeVisible();
+  // The bot of the test server comes from the .env file. Its token is never sent to the browser.
+  await expect(sa.getByText("Now the bot comes from the .env file.", { exact: false })).toBeVisible();
+  expect(await sa.content()).not.toContain("test-bot");
+  await sa.getByPlaceholder("123456789", { exact: true }).fill("987654");
+  await sa.getByRole("button", { name: "Add number" }).click();
+  await expect(sa.getByRole("button", { name: "Remove 987654" })).toBeVisible();
+  const owner = await loginAs(browser, "0911000001");
+  await owner.goto("/settings");
+  await expect(owner.getByRole("button", { name: "Login safety" })).toBeVisible();
+  await expect(owner.getByRole("button", { name: "Telegram", exact: true })).toHaveCount(0);
+});
+
 test("R28-12 when 'Password reset by SMS' is off, the login page has no 'Forgot password?' link", async ({ page }) => {
   const { login, call, PHONES } = await import("../api/helpers");
   const sa = await login(PHONES.superAdmin);

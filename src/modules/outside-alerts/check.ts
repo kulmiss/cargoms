@@ -11,6 +11,7 @@ import { backupStatus } from "@/lib/backup";
 import { getSettings, companyName } from "@/lib/settings";
 import { twilioReady } from "@/modules/messages/twilio";
 import { sendTelegram, telegramReady } from "./telegram";
+import { getTelegramConfig } from "./telegram-config";
 import { findProblems, type Facts, type Problem } from "./problems";
 
 async function collectFacts(): Promise<Facts> {
@@ -33,6 +34,8 @@ async function collectFacts(): Promise<Facts> {
   f.backupCopy = bk.copy;
   f.backupCopyHoursAgo = bk.copyHoursAgo;
   if (!dbOk) return f;
+  // Read the Telegram bot on every good check, so it is known when the database stops (see telegram-config.ts).
+  await getTelegramConfig();
   if ((await isOn("messages")) && (await twilioReady())) {
     const since = new Date(Date.now() - 30 * 60_000);
     const [sent, failed, stuck] = await Promise.all([
@@ -91,7 +94,7 @@ export async function outsideCheck(facts?: Facts) {
         })
       : !open.has(p.key);
     open.set(p.key, p);
-    if (isNew && telegramReady()) {
+    if (isNew && (await telegramReady())) {
       await sendTelegram(`⚠️ ${name}: ${p.title}\n${p.help}${where}`);
       sent++;
     }
@@ -101,7 +104,7 @@ export async function outsideCheck(facts?: Facts) {
   for (const [key, p] of open) {
     if (problems.some((x) => x.key === key) || cannotSee.includes(key)) continue;
     open.delete(key);
-    if (telegramReady()) {
+    if (await telegramReady()) {
       await sendTelegram(`✅ ${name}: fixed now\n${p.fixed}`);
       sent++;
     }

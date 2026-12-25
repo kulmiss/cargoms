@@ -9,7 +9,7 @@ import { db } from "@/lib/db";
 import { backupStatus } from "@/lib/backup";
 import { getSettings } from "@/lib/settings";
 import { SUMMARY_TZ } from "./daily-summary";
-import { sendTelegram, sendTelegramFile, telegramReady, TELEGRAM_FILE_LIMIT } from "./telegram";
+import { backupChat, sendTelegram, sendTelegramFile, telegramReady, TELEGRAM_FILE_LIMIT } from "./telegram";
 
 const KEY = "_backupReport"; // a row in the Setting table (not shown in Settings): what we sent for which backup
 const MAX_TRIES = 12; // the job runs every 10 minutes, so it tries for about 2 hours when Telegram cannot be reached
@@ -60,7 +60,7 @@ export async function backupReport(dir = process.env.BACKUP_DIR, now = Date.now(
   const s = await getSettings();
   const want = s.backupOnTelegram;
   if (!want.message && !want.file) return "off";
-  if (!telegramReady()) return "Telegram is not set up";
+  if (!(await telegramReady())) return "Telegram is not set up";
   if (!dir) return "no backup folder";
   const bk = await backupStatus(dir, now);
   if (!bk.at || bk.state !== "ok") return "no new good backup";
@@ -96,6 +96,9 @@ export async function backupReport(dir = process.env.BACKUP_DIR, now = Date.now(
   else if (!bk.locked) {
     st.file = true;
     fileNote = "The file is NOT sent here, because it has no password. Set BACKUP_PASSWORD in the .env file.";
+  } else if (!(await backupChat())) {
+    st.file = true;
+    fileNote = "The file is NOT sent, because only a group gets the messages. Pick one person in Settings > Telegram.";
   } else if (!dumps.length) st.file = true;
   else {
     for (const n of dumps) {

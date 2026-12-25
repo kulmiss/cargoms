@@ -89,7 +89,7 @@ export async function watchdogCheck() {
   // one time each, when the alert is new. On or off: Settings > Rules.
   const settings = await getSettings();
   const phone = async (isNew: boolean, title: string, body: string) => {
-    if (isNew && settings.watchOnTelegram && telegramReady())
+    if (isNew && settings.watchOnTelegram && (await telegramReady()))
       await sendTelegram(`🔔 ${settings.branding.name}: ${title}\n${body}`);
   };
 

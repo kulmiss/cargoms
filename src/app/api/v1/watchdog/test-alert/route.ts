@@ -5,11 +5,8 @@ import { telegramReady } from "@/modules/outside-alerts/telegram";
 
 // "Send a test alert" on the Watchdog page: checks that Telegram alerts reach the owner's phone.
 export const POST = route({ perm: "settings.manage" }, async ({ user }) => {
-  if (!telegramReady())
-    fail(
-      400,
-      "Telegram is not set up yet. Put TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in the .env file and start again. See docs/ALERTS.md.",
-    );
+  if (!(await telegramReady()))
+    fail(400, "Telegram is not set up yet. The super admin can do it in Settings > Telegram.");
   const r = await sendTestAlert();
   await logActivity({
     user,

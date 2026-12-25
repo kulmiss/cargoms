@@ -102,6 +102,7 @@ const SETTING: Record<string, string> = {
   reminderDays: "Pick up reminder",
   dailySummary: "Daily summary on Telegram",
   backupOnTelegram: "Backup messages on Telegram",
+  telegram: "Telegram bot",
   watchOnTelegram: "Watchdog alerts on Telegram",
   idleLogoutMinutes: "Auto logout",
   loginLimits: "Login safety",

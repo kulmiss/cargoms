@@ -60,7 +60,7 @@ export async function summaryText(now = new Date()) {
 export async function dailySummary(now = new Date()) {
   const { dailySummary: d } = await getSettings();
   if (!d.on) return "off";
-  if (!telegramReady()) return "Telegram is not set up";
+  if (!(await telegramReady())) return "Telegram is not set up";
   const hour = Number(
     new Intl.DateTimeFormat("en-GB", { timeZone: SUMMARY_TZ, hour: "2-digit", hourCycle: "h23" }).format(now),
   );
