@@ -647,3 +647,10 @@ The owner did not want the typed text of "What is inside" on the receipt. The ow
 - **Turn off, not delete.** When all are turned off, the worker writes what is inside, as before.
 - **Forbidden items** are looked for only in the text. The super admin chose the names of the list, so they give no warning.
 - **First list:** Clothes, Shoes, Documents, Phones and electronics, Food, Cosmetics, Medicine, Spare parts, House things, Other. "Other" is always last.
+
+## Holiday decorations (27 Dec 2026)
+
+- **6 events:** Ramadan, Eid al-Fitr, Eid al-Adha, Mawlid, New Year (1 January) and Ethiopian New Year. One at a time.
+- **Only the super admin** can turn them on or off (Settings > Decorations). A last day can be set. After it, the decoration turns off by itself.
+- **They show** in the top bar, on Home, on the login page and on the public website. Receipts and stickers do not change.
+- **Light:** small SVG drawings made on the server. Nothing moves, and nothing is sent when it is off.

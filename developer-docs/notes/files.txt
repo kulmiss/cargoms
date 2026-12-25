@@ -227,6 +227,7 @@ src/components/leave-guard.tsx | Asks before a half-filled form is lost
 src/components/load-problem.tsx | "Could not load" bar, and asks for page data early
 src/components/login-again.tsx | Log in again on top of the form, and auto logout
 src/components/loyalty-badge.tsx | The colored loyalty badge by a name
+src/components/decoration.tsx | The drawings and the greeting of the holiday decorations
 src/components/nav.ts | The menu: every page with its permission and feature
 src/components/phone-menu.tsx | The full menu on phones
 src/components/shell.tsx | The frame around staff pages: top bar, side menu, bell and quick search
@@ -268,6 +269,7 @@ src/lib/item-tag.ts | "Clothes, Shoes - red shirts": what is inside a box, for w
 src/lib/late.ts | "3 days 4 hours late" in easy words
 src/lib/lost.ts | When is a box lost?
 src/lib/loyalty.ts | Loyalty math: levels, rewards and discount
+src/lib/decorations.ts | Holiday decorations: the events, and which one shows today
 src/lib/message-note.ts | Easy words for message errors
 src/lib/money.ts | Money math: round, price of a box, read typed numbers
 src/lib/once.ts | A form sent two times is saved one time
@@ -360,6 +362,7 @@ src/modules/scan/parse.ts | Reads a sticker, link or typed code
 src/modules/scan/service.ts | oneScan(): what one scan does
 src/modules/settings/ui/branding.tsx | Settings tab: company name, logo and color
 src/modules/settings/ui/item-tags.tsx | Settings tab: item tags
+src/modules/settings/ui/decorations.tsx | Settings tab: holiday decorations
 src/modules/settings/ui/login.tsx | Settings tab: login safety
 src/modules/settings/ui/loyalty.tsx | Settings tab: loyalty
 src/modules/settings/ui/payments.tsx | Settings tab: payment types
@@ -449,6 +452,7 @@ tests/device.test.ts | Device names and "online now"
 tests/early-answers.test.ts | Which browsers get page data early
 tests/help.test.ts | Every person sees the right help topics
 tests/loyalty.test.ts | Loyalty math
+tests/decorations.test.ts | Holiday decorations: on, off and the last day
 tests/messages.test.ts | Message texts and errors
 tests/outside-alerts.test.ts | When Telegram alerts are sent
 tests/phone-app.test.ts | Colors of the installed app
@@ -459,6 +463,7 @@ tests/ui-words.test.ts | Easy words on the screens
 tests/ui-words-2.test.ts | Easy words on the screens, part 2
 tests/when.test.ts | "Today", "Yesterday" and dates
 tests/e2e/fixes-bug-hunt.spec.ts | Screens fixed in the bug hunt of 22 Dec 2026
+tests/e2e/decorations.spec.ts | Holiday decorations: the switch, and where they show
 
 # ---- driver app ----
 mobile/driver/README.md | How to test and build the driver app

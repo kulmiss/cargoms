@@ -21,6 +21,7 @@
 | Payment types | Cash, banks, mobile money | Owner |
 | Login safety | How many wrong passwords, how long locked | Super admin |
 | Item tags | What can be inside a box, like "Clothes". Own table `ItemTag`, not the price category | Super admin |
+| Decorations | [Holiday decorations](/features/decorations) | Super admin |
 | Messages (Twilio) | Keys of Twilio | Super admin |
 | Telegram | The bot and the people | Super admin |
 | Driver phone alerts | Key of Firebase | Super admin |

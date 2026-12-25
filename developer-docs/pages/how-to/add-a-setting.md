@@ -29,6 +29,7 @@ Look at the settings next to it and write yours the same way.
 | `src/modules/settings/ui/texts.tsx` | Message texts |
 | `src/modules/settings/ui/payments.tsx` | Payment types |
 | `src/modules/settings/ui/login.tsx` | Login safety |
+| `src/modules/settings/ui/decorations.tsx` | Decorations. Only the super admin sees it |
 | `src/modules/settings/ui/twilio.tsx`, `src/modules/settings/ui/telegram.tsx`, `src/modules/settings/ui/phone-alerts.tsx` | Keys. Only the super admin sees them |
 
 For a number use `numberOrEmpty()` from `src/modules/settings/ui/shared.ts`. An empty box must not become 0.
@@ -42,6 +43,6 @@ For a number use `numberOrEmpty()` from `src/modules/settings/ui/shared.ts`. An 
 
 ## Special cases
 
-- **Only for the super admin?** Add the name to `SUPER_ADMIN_ONLY` in `src/app/api/v1/settings/route.ts`.
+- **Only for the super admin?** Add the name, and what the others read when they try, to `SUPER_ADMIN_ONLY` in `src/app/api/v1/settings/route.ts`.
 - **A different value for each country?** Save it with `changeSetting()`. Then two people who save at the same moment both keep their change.
 - **A secret** (a key, a token)? Never put it in `DEFAULT_SETTINGS`. Lock it with `src/lib/secret-box.ts`, like `src/modules/outside-alerts/telegram-config.ts` does. Never send it back to the browser.

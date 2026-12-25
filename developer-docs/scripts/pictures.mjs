@@ -189,6 +189,7 @@ const PICTURES = {
   settings: ["admin", "/settings"],
   "settings-loyalty": ["admin", "/settings?tab=loyalty"],
   "settings-item-tags": ["admin", "/settings?tab=tags"],
+  "settings-decorations": ["admin", "/settings?tab=decorations"],
   "settings-tax": ["admin", "/settings?tab=tax"],
   features: ["admin", "/features"],
   help: ["manager", "/help"],

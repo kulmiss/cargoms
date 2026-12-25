@@ -218,6 +218,46 @@
     .hero .lead {
       color: var(--ink);
     }
+    /* Holiday decoration (Settings > Decorations). Gold is hard to see on yellow, so it is dark here. */
+    header,
+    .hero {
+      --deco-gold: var(--ink);
+      --deco-light: #fff3d0;
+      --deco-white: #1d4ed8;
+      --deco-sky: #1d4ed8;
+      --deco-pink: #be185d;
+      --deco-petal: #fffbeb;
+    }
+    .hero {
+      position: relative;
+    }
+    .greet {
+      display: inline-block;
+      margin-bottom: 14px;
+      padding: 6px 16px;
+      border-radius: 99px;
+      background: var(--ink);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .deco {
+      display: none;
+      position: absolute;
+      top: 0;
+      left: 14px;
+    }
+    .deco.right {
+      left: auto;
+      right: 14px;
+      transform: scaleX(-1);
+    }
+    /* On a smaller screen there is no room next to the big words. */
+    @media (min-width: 1340px) {
+      .deco {
+        display: block;
+      }
+    }
     .hero .lead,
     .hero .code {
       margin-inline: auto;
