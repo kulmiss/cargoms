@@ -7,9 +7,12 @@ export function cleanPhone(input: string) {
 }
 
 /** The numbers to look for when someone searches a phone. Phones are saved as +251912..., but workers
- *  type 0912... or 00251912..., so the "+", "00" and the first "0" are taken away. */
+ *  type 0912... or 00251912..., so the "+", "00" and the first "0" are taken away.
+ *  Gives "" when the text is a name or an item code with some numbers in it (ADD-66929): these numbers are not a
+ *  phone, and the search showed other people whose phone has the same numbers. A name with a full phone still works. */
 export function searchDigits(input: string) {
-  return cleanPhone(input).replace(/^\+/, "").replace(/^0+/, "");
+  const digits = cleanPhone(input).replace(/\D/g, "").replace(/^0+/, "");
+  return /\p{L}/u.test(input) && digits.length < 7 ? "" : digits;
 }
 
 /** Turn what a worker typed into a full phone number for that country. Returns null if wrong. */
