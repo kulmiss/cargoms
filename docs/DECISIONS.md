@@ -392,6 +392,8 @@ Checked on a test copy with about 100,000 items, 370,000 messages and 20,000 bat
 - **Safety header (CSP):** made in `csp.ts`, set in `proxy.ts`. Pages load scripts and send data only to our own site. A new outside service (another map, a payment page) must be added there. Never put this header in `next.config.ts`: it replaces the stronger one of the uploaded files.
 - **Photos:** 200 for each worker in one hour at most.
 - **Docker:** the app runs as the user `node`, not as root. `docker/start.sh` gives this user the photos and the settings key at each start.
+- **Login page on a slow phone:** the button waits until the page is ready (`usePageReady`), and the phone and password boxes keep their own text (no `value`). Else the typed text is lost.
+- **Search:** numbers inside a name or an item code are not a phone (`searchDigits`).
 
 ## Speed hunt 2 (25 Dec 2026)
 

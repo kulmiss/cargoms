@@ -1,13 +1,16 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api, errorText } from "@/lib/client";
+import { usePageReady } from "@/lib/use-page-ready";
 import { Alert, Button, Field, Input } from "@/components/ui";
 import type { ApiData } from "@/lib/api-types";
 import type { POST as AuthForgotPost } from "@/app/api/v1/auth/forgot/route";
 
 export default function ForgotPage() {
+  const ready = usePageReady();
   const [step, setStep] = useState<1 | 2 | 3>(1);
+  const phoneBox = useRef<HTMLInputElement>(null); // keeps its own text, like on the login page
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
@@ -35,6 +38,8 @@ export default function ForgotPage() {
           className="mt-6 space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
+            const phone = phoneBox.current?.value ?? "";
+            setPhone(phone);
             run(async () => {
               const r = await api<ApiData<typeof AuthForgotPost>>("/auth/forgot", { body: { phone } });
               setDemoCode(r.demoCode ?? null);
@@ -44,10 +49,10 @@ export default function ForgotPage() {
         >
           <p className="text-sm text-slate-500">Type your phone number. We will send you a code by SMS.</p>
           <Field label="Phone number">
-            <Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} autoFocus />
+            <Input type="tel" ref={phoneBox} defaultValue={phone || undefined} autoFocus />
           </Field>
           {error && <Alert kind="danger">{error}</Alert>}
-          <Button type="submit" className="w-full" size="lg" loading={busy}>
+          <Button type="submit" className="w-full" size="lg" loading={busy} disabled={!ready}>
             Send me a code
           </Button>
         </form>
