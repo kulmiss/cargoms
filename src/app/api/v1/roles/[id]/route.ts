@@ -3,6 +3,7 @@ import { route, body, fail } from "@/lib/api";
 import { db } from "@/lib/db";
 import { logActivity, diff } from "@/lib/activity";
 import { forgetSessions } from "@/lib/auth";
+import { freeLostTrips } from "@/modules/drivers/service";
 import {
   ALL_PERMISSIONS,
   withNeeds,
@@ -48,6 +49,7 @@ export const PATCH = route({ perm: "roles.manage" }, async ({ req, user, params 
   if (!needsTwoStepRole(before) && needsTwoStepRole(r))
     await db.session.deleteMany({ where: { user: { roleId: r.id } } });
   forgetSessions();
+  if (before.permissions.includes("trips.drive") && !r.permissions.includes("trips.drive")) await freeLostTrips(user);
   const d = diff(before as never, r as never);
   if (d.changed)
     await logActivity({

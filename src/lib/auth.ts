@@ -67,6 +67,17 @@ export function forgetSessions(userId?: string) {
   for (const [k, v] of sessionCache) if (v.user.id === userId) sessionCache.delete(k);
 }
 
+/**
+ * Saves small personal choices next to the ones that are there. The database puts them together, so two saves at the
+ * same moment (two lists, or a list and a new shipment) both stay. Before, the second one wiped the first.
+ */
+export async function savePrefs(userId: string, patch: Record<string, unknown>) {
+  const [row] = await db.$queryRaw<{ prefs: Record<string, unknown> }[]>`
+    UPDATE "User" SET prefs = prefs || ${JSON.stringify(patch)}::jsonb WHERE id = ${userId} RETURNING prefs`;
+  forgetSessions(userId);
+  return row?.prefs ?? {};
+}
+
 async function readToken(): Promise<string | null> {
   const h = await headers();
   const auth = h.get("authorization");

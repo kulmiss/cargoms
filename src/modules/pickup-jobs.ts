@@ -28,18 +28,18 @@ export async function markNotPickedUp() {
     });
     if (!took.count) continue;
     marked.push(sh);
-    if (await isOn("requests")) {
-      await db.ownerRequest.create({
-        data: {
-          type: "NOT_PICKED_UP",
-          shipmentId: sh.id,
-          branchId: sh.destBranchId,
-          reason: `Not picked up after ${s.notPickedUpDays} days.${sh.returnOfId ? " It came back to the sender, and the sender did not take it." : ""}`,
-          askedById: "system",
-          askedByName: "System",
-        },
-      });
-    }
+    // Also when "Refunds and returns" is off: the question waits there (like a refund after a cancel). Before, there
+    // was no question at all, also not later, and the alert below opened a page that is turned off.
+    await db.ownerRequest.create({
+      data: {
+        type: "NOT_PICKED_UP",
+        shipmentId: sh.id,
+        branchId: sh.destBranchId,
+        reason: `Not picked up after ${s.notPickedUpDays} days.${sh.returnOfId ? " It came back to the sender, and the sender did not take it." : ""}`,
+        askedById: "system",
+        askedByName: "System",
+      },
+    });
     await logActivity({
       action: "shipment.not_picked_up",
       entity: "shipment",
@@ -49,12 +49,17 @@ export async function markNotPickedUp() {
     });
   }
   if (marked.length) {
+    const requestsOn = await isOn("requests");
     await addAlert({
       type: "not_picked_up",
       level: "warn",
       title: `${many(marked.length, "item")} not picked up`,
-      body: `Waiting more than ${s.notPickedUpDays} days. Please decide: return or keep.`,
-      link: "/requests",
+      body: `Waiting more than ${s.notPickedUpDays} days. ${
+        requestsOn
+          ? "Please decide: return or keep."
+          : 'Turn on "Refunds and returns" in Feature Switches to decide: return or keep.'
+      }`,
+      link: requestsOn ? "/requests" : "/features",
       permission: "requests.decide",
     });
     for (const b of new Set(marked.map((l) => l.destBranchId))) {

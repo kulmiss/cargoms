@@ -42,15 +42,19 @@ export async function refreshBatch(batchId: string) {
   if (!b || !b.shipments.length) return;
   const all = (s: string[]) => b.shipments.every((x) => s.includes(x.status));
   if (b.status !== "DONE" && all(["READY", "PICKED_UP", "RETURNED"])) {
-    await db.batch.update({
-      where: { id: b.id },
+    await db.batch.updateMany({
+      where: { id: b.id, status: { not: "DONE" } },
       data: { status: "DONE", doneAt: new Date(), arrivedAt: b.arrivedAt ?? new Date() },
     });
   } else if (
     (b.status === "FLYING" || b.status === "AT_AIRPORT") &&
     b.shipments.some((x) => ["ARRIVED", "READY", "PICKED_UP"].includes(x.status))
   ) {
-    await db.batch.update({ where: { id: b.id }, data: { status: "ARRIVED", arrivedAt: new Date() } });
+    // Another scan at the same moment may have finished the batch: "Done" must not go back to "Arrived".
+    await db.batch.updateMany({
+      where: { id: b.id, status: { in: ["FLYING", "AT_AIRPORT"] } },
+      data: { status: "ARRIVED", arrivedAt: new Date() },
+    });
   }
 }
 
@@ -184,9 +188,12 @@ export async function atAirportIfAllOut(
 
 export async function markAtAirport(batchId: string, at = new Date()) {
   return db.$transaction(async (tx) => {
-    // Lock the batch's items first, so a change that is being saved right now finishes before they leave
+    // The batch first, then its items: the same order as when items are added or taken out. In the other order, the
+    // two at the same moment waited for each other, and one worker saw "Something went wrong".
+    await tx.$executeRaw`SELECT id FROM "Batch" WHERE id = ${batchId} FOR UPDATE`;
+    // Lock the batch's items, so a change that is being saved right now finishes before they leave
     // (and a change that comes later sees "At airport" and is refused).
-    await tx.$executeRaw`SELECT id FROM "Shipment" WHERE "batchId" = ${batchId} FOR UPDATE`;
+    await tx.$executeRaw`SELECT id FROM "Shipment" WHERE "batchId" = ${batchId} ORDER BY id FOR UPDATE`;
     // Only one click (or the last scan) moves the batch.
     const won = await tx.batch.updateMany({
       where: { id: batchId, status: "AT_BRANCH" },

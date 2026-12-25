@@ -44,6 +44,8 @@ const TYPES: Record<string, { label: string; color: BadgeColor }> = {
 const JOB_NAMES: Record<string, string> = {
   "messages.retry": "Send messages again",
   "pickup.not_picked_up": "Find items not picked up",
+  "pickup.reminder": "Remind receivers to pick up",
+  "summary.daily": "Send the daily summary to Telegram",
   "late.check": "Find late items",
   "watchdog.check": "Look for strange activity",
   "health.check": "Check system health",

@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { searchDigits } from "@/lib/phone";
 import { itemNames } from "@/modules/shipments/service";
 import { toNum, round2 } from "@/lib/money";
-import { parseScan } from "@/modules/scan/parse";
+import { codeSearch, parseScan } from "@/modules/scan/parse";
 import { boxCounts } from "@/modules/shipments/counts";
 
 // Find items to give out at my branch: by code, by scan, or by receiver phone.
@@ -18,7 +18,7 @@ export const GET = route({ perm: "pickup.do", feature: "pickup" }, async ({ req,
     if (p)
       where.OR = [{ code: p.code }, { returnOf: { code: p.code } }]; // the old code finds the trip back too
     else if (digits.length >= 4 && /^[\d\s+-]+$/.test(q)) where.receiver = { phone: { contains: digits } };
-    else where.OR = [{ code: { contains: q.toUpperCase() } }, { receiverName: { contains: q, mode: "insensitive" } }];
+    else where.OR = [{ code: { contains: codeSearch(q) } }, { receiverName: { contains: q, mode: "insensitive" } }];
   } else where.status = "READY";
   const rows = await db.shipment.findMany({
     where,

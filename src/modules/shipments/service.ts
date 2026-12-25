@@ -215,7 +215,7 @@ export async function createShipment(user: CurrentUser, input: ShipmentInput) {
             }
           : {}),
         total,
-        paid: input.payer === "SENDER",
+        paid: input.payer === "SENDER" || total === 0, // nothing to pay (100% discount): not in the unpaid list
         note: input.note,
         warnings,
         createdById: user.id,

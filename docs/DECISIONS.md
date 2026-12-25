@@ -405,7 +405,7 @@ Checked on a test copy with about 100,000 items, 370,000 messages and 20,000 bat
 - **Customers of one branch:** the items are read one time (`src/modules/customers/in-branch.ts`). The rule must stay the same as `customerScope`.
 - **The bell** stops counting at 100 (it shows "99+"). It is asked every 30 seconds on every open screen.
 - **Message job:** sends 5 at a time and starts no new ones after 40 seconds. The next minute goes on. So a slow Twilio does not hold up the other background jobs.
-- **Old logins** are deleted 7 days after the auto logout time. If auto logout is off, nothing is deleted.
+- **Old logins** are deleted 7 days after the auto logout time. If auto logout is off, they are deleted after 30 days (a login never works longer than that).
 - **A box above a list that loads by itself** (Batches, Messages): the list waits for it, so the page does not jump.
 
 ## Security hunt 4 (25 Dec 2026)
@@ -443,3 +443,23 @@ Checked on a test copy with about 100,000 items, 370,000 messages and 20,000 bat
 - **"Find who wrote to the bot"** asks Telegram who wrote to the bot in the last 24 hours, so nobody has to look for a chat number. Anyone can write to a bot, so the super admin picks the names.
 - **When the database is down**, the app uses the last bot it knows. The most important alert must still arrive.
 - **The backup file** never goes to a group by itself. It goes to the first person, or to the person who was picked.
+
+## Night bug hunt (25/26 Dec 2026)
+
+The person asked to fix every bug found, also when something then works a little differently. The bugs were found by reading the code and with a random test (10 workers do random work at once, then all items and money are checked).
+
+- **Money given back:** the branch that took the money gets the alert "Give money back", with the amount. The branch that asked is told which branch gives it. Paid in two ways: each part goes back the way it came, the newest first (`giveMoneyBack`).
+- **Money check:** one worker with too much and one with too little is a difference too, also when the branch total is right (`differences`).
+- **Before money is saved,** the item is locked and the amount is worked out again (`lockDue`). An answer to a refund counts only for the amount that was on the screen.
+- **Lock order:** first the batch, then the items (by id), then the questions about an item. In another order, two workers at the same moment wait for each other and one sees "Something went wrong".
+- **A free item** (total 0) is always "paid".
+- **New receiver phone** before the item leaves: the new phone gets the "saved" message (it costs one more message). "Send again" goes to the phone that is on the item now.
+- **Password codes** are sent one time only. The message job never sends them again.
+- **Driver turned off, moved, or no driver any more:** he comes off the trips that are not finished, and the branch gets an alert to pick a new driver (`freeLostTrips`).
+- **Airline cost** always has a money type of the sending country.
+- **"Not picked up" while "Refunds and returns" is off:** the question is made and waits, like a refund after a cancel.
+- **Phone alerts (Telegram)** remember the open problems in the database (`_openProblems`). So "fixed now" also comes after a restart, a problem that comes back is told again (at most one message in 30 minutes), and an alert that Telegram did not take is tried again at the next check.
+- **Pick up:** another person = the ID card must be checked again.
+- **Windows that change something send only what was changed there** (flight details, prices). Else an old open window wipes the work of a coworker.
+- **Small choices of a worker** are saved with `savePrefs`, which puts them together in the database. Never write all of `prefs`.
+- **Item codes in a search box** work without the dash and with the box number (`codeSearch`).

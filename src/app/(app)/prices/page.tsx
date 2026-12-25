@@ -234,6 +234,10 @@ function PriceTable({
   const currencies = useMemo(() => [...new Set([...from.country.currencies, ...to.country.currencies])], [from, to]);
   const [vals, setVals] = useState<Record<string, string>>({});
   const typed = useRef(new Set<string>());
+  const latest = useRef(vals);
+  useEffect(() => {
+    latest.current = vals;
+  }, [vals]);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   useEffect(() => {
@@ -251,7 +255,10 @@ function PriceTable({
   const save = async () => {
     setBusy(true);
     try {
-      const items = Object.entries(vals).map(([k, v]) => {
+      // Only the boxes that were typed in. Before, all prices on the screen were sent, so a price that another
+      // manager had changed in the meantime went back to the old one.
+      const sent = [...typed.current].filter((k) => k in vals).map((k) => [k, vals[k]]);
+      const items = sent.map(([k, v]) => {
         const [categoryId, currency] = k.split("|");
         return { categoryId, currency, amount: typedNumber(v) };
       });
@@ -262,7 +269,8 @@ function PriceTable({
         body: { fromCityId: from.id, toCityId: to.id, items },
       });
       toast.ok(r.changed ? `${many(r.changed, "price")} saved.` : "Nothing changed.");
-      typed.current.clear();
+      // What was typed while it was being saved is not saved yet: it stays.
+      for (const [k, v] of sent) if (latest.current[k] === v) typed.current.delete(k);
       mutate();
       onSaved();
     } catch (e) {

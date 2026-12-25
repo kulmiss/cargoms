@@ -95,6 +95,8 @@ copy_away() {
 
 backup_once() {
   STAMP=$(date +%Y-%m-%d_%H%M)
+  # Half files of a backup that was stopped in the middle (the server went off). They only fill the disk.
+  find "$BACKUP_DIR" -maxdepth 1 -name "*.part" -mtime +1 -exec rm -f {} \;
   OK=1
   FILES=""
   LOCKED=false

@@ -104,8 +104,21 @@ export const POST = route({ perm: "moneyout.add", feature: "money_out" }, async 
   });
   const row = await db.moneyOut.findUniqueOrThrow({
     where: { formKey: `${user.id}:${d.formKey}` },
-    select: { id: true },
+    select: { id: true, branchId: true, kind: true, what: true, amount: true, currency: true },
   });
+  // The first press was saved, but its answer was lost. Then the worker changed the form and pressed again: that
+  // change is not saved, so never say "Saved".
+  const same =
+    row.branchId === b.id &&
+    row.kind === d.kind &&
+    row.what === what &&
+    toNum(row.amount) === amount &&
+    row.currency === d.currency;
+  if (!made.count && !same)
+    fail(
+      409,
+      "This was already saved the first time you pressed the button. What you changed after that is not saved. Look for it in the list.",
+    );
   if (made.count)
     await logActivity({
       user,

@@ -3,6 +3,7 @@ import { route, body, fail } from "@/lib/api";
 import { db } from "@/lib/db";
 import { canSeeBranch, forgetSessions } from "@/lib/auth";
 import { logActivity, diff } from "@/lib/activity";
+import { freeLostTrips } from "@/modules/drivers/service";
 import { checkWorker, checkTarget } from "@/modules/workers/service";
 import { needsTwoStepRole } from "@/lib/permissions";
 
@@ -73,6 +74,8 @@ export const PATCH = route({ perm: "users.manage" }, async ({ req, user, params 
   if (newRole && needsTwoStepRole(newRole) && !needsTwoStepRole(before.role))
     await db.session.deleteMany({ where: { userId: u.id } });
   forgetSessions(u.id);
+  if (u.active !== before.active || u.roleId !== before.roleId || u.branchId !== before.branchId)
+    await freeLostTrips(user);
   const d = diff(before as never, u as never);
   delete d.before.passwordHash;
   delete d.after.passwordHash;

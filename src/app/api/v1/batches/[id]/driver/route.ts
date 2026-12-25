@@ -36,6 +36,7 @@ export const POST = route(
       summary: `${batch.code}: ${d.driverId ? names[d.driverId] : "no driver"} ${d.side === "OUT" ? "takes it to the airport" : "collects it at the airport"}`,
       before: { [field]: batch[field] },
       after: { [field]: d.driverId },
+      branchId: d.side === "OUT" ? batch.branchId : (user.branchId ?? batch.branchId),
     });
     return { ok: true };
   },

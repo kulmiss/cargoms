@@ -5,7 +5,7 @@ import { canSeeBranch, can } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
 import { toNum, round2 } from "@/lib/money";
 import { loadShipment } from "@/modules/shipments/service";
-import { checkPaymentType, recordPayment } from "@/modules/payments/service";
+import { checkPaymentType, lockDue, recordPayment } from "@/modules/payments/service";
 import { notifyPickedUp } from "@/modules/messages/notify";
 import { refreshBatch } from "@/modules/batches/service";
 import { closeNotPickedUp, closeReturnAsk } from "@/modules/returns/not-picked-up";
@@ -61,6 +61,9 @@ export const POST = route({ perm: "pickup.do", feature: "pickup" }, async ({ req
       : `${d.otherName} (receiver agreed by ${d.approvedHow === "SMS" ? "SMS" : "call"})`;
   const now = new Date();
   await db.$transaction(async (tx) => {
+    // The money may have just been given back (or taken): then this item must not go out as "paid".
+    if ((await lockDue(tx, sh.id)) !== due)
+      fail(409, "This item was just picked up or paid by someone else. Please open it again.");
     // Only one click can win. If money is due, it must still be unpaid (no payment taken in the meantime).
     const upd = await tx.shipment.updateMany({
       where: { id: sh.id, status: "READY", ...(due > 0 ? { paid: false } : {}) },

@@ -3,12 +3,13 @@ import { route, body, query, fail, dayParam } from "@/lib/api";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
 import { searchDigits } from "@/lib/phone";
+import { codeSearch } from "@/modules/scan/parse";
 import { toNum } from "@/lib/money";
 import { ShipmentSchema } from "@/modules/shipments/schema";
 import { createShipment, shipmentScope, itemNames } from "@/modules/shipments/service";
 import { notifySaved } from "@/modules/messages/notify";
 import { boxCounts } from "@/modules/shipments/counts";
-import { forgetSessions } from "@/lib/auth";
+import { savePrefs } from "@/lib/auth";
 import { alertLow } from "@/modules/supplies/service";
 import { many } from "@/lib/plural";
 
@@ -62,7 +63,7 @@ export const GET = route({ perm: "shipments.view" }, async ({ req, user }) => {
         { receiverName: { contains: s, mode: "insensitive" } },
       ];
     }
-    and.push({ OR: [{ code: { contains: s.toUpperCase() } }, ...byPerson] });
+    and.push({ OR: [{ code: { contains: codeSearch(s) } }, ...byPerson] });
   }
   const page = Math.min(1_000_000, Math.max(1, Math.floor(Number(q.get("page"))) || 1)); // a giant page number must not crash
   const take = Math.min(100, Math.max(1, Math.floor(Number(q.get("take"))) || 50));
@@ -167,19 +168,11 @@ export const POST = route({ perm: "shipments.create", once: true }, async ({ req
     });
   await alertLow(supplyChanges);
   // Remember the last city and branch this worker picked, and the supplies used (the form fills them in next time).
-  const lastSupplies = supplyChanges.length ? input.supplies : user.prefs.lastSupplies;
-  await db.user.update({
-    where: { id: user.id },
-    data: {
-      prefs: {
-        ...user.prefs,
-        lastDestCityId: dest.cityId,
-        lastDestBranchId: dest.id,
-        ...(lastSupplies ? { lastSupplies } : {}),
-      } as never,
-    },
+  await savePrefs(user.id, {
+    lastDestCityId: dest.cityId,
+    lastDestBranchId: dest.id,
+    ...(supplyChanges.length ? { lastSupplies: input.supplies } : {}),
   });
-  forgetSessions(user.id);
   void notifySaved(shipment.id).catch((e) => console.error("notify", e));
   return {
     shipment: { id: shipment.id, code: shipment.code },

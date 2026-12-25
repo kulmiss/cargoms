@@ -5,7 +5,7 @@ import { canSeeBranch } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
 import { toNum, round2 } from "@/lib/money";
 import { loadShipment } from "@/modules/shipments/service";
-import { checkPaymentType, recordPayment } from "@/modules/payments/service";
+import { checkPaymentType, lockDue, recordPayment } from "@/modules/payments/service";
 
 const Schema = z.object({
   paymentTypeId: z.string().min(1, "Please pick how the customer pays."),
@@ -43,6 +43,9 @@ export const POST = route({ perm: "payments.take" }, async ({ req, user, params 
     );
   await checkPaymentType(data.paymentTypeId, branch.city.countryId, data.proofUrl);
   await db.$transaction(async (tx) => {
+    // The price may have just changed: never take the old amount.
+    if ((await lockDue(tx, sh.id)) !== due)
+      fail(409, "The price or the money of this shipment just changed. Please open it again.");
     // Mark it paid first. If two clicks come at the same moment, only one can do this.
     // Also not when the item was just cancelled (by a manager at this same moment).
     const won = await tx.shipment.updateMany({

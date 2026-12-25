@@ -483,12 +483,13 @@ function AddItems({
 }
 
 function CostModal({ b, onClose, onSaved }: { b: Batch["batch"]; onClose: () => void; onSaved: () => void }) {
-  const [f, setF] = useState({
+  const [start] = useState({
     flightNumber: b.flightNumber,
     awbNumber: b.awbNumber,
-    airlineCost: b.airlineCost ?? "",
+    airlineCost: b.airlineCost,
     costCurrency: b.costCurrency ?? b.branch.city.country.currencies[0],
   });
+  const [f, setF] = useState({ ...start, airlineCost: String(start.airlineCost ?? "") });
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   return (
@@ -503,11 +504,17 @@ function CostModal({ b, onClose, onSaved }: { b: Batch["batch"]; onClose: () => 
           onClick={async () => {
             const airlineCost = typedNumber(f.airlineCost);
             if (Number.isNaN(airlineCost)) return toast.error(BAD_NUMBER);
+            // Only what was changed here. The driver may have typed the waybill number while this window was open.
+            const cost = airlineCost !== start.airlineCost || f.costCurrency !== start.costCurrency;
             setBusy(true);
             try {
               await api(`/batches/${b.id}`, {
                 method: "PATCH",
-                body: { ...f, airlineCost },
+                body: {
+                  ...(f.flightNumber !== start.flightNumber ? { flightNumber: f.flightNumber } : {}),
+                  ...(f.awbNumber !== start.awbNumber ? { awbNumber: f.awbNumber } : {}),
+                  ...(cost ? { airlineCost, costCurrency: f.costCurrency } : {}),
+                },
               });
               toast.ok("Saved.");
               onSaved();

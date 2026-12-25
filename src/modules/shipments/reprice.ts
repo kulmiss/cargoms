@@ -174,8 +174,8 @@ export async function changeBoxPrices(
       subtotal,
       loyaltyDiscount: loyaltyOff,
       total,
-      // "Sender pays" is always paid now. "Receiver pays" only when enough money came in before.
-      ...(changed ? { paid: now.payer === "SENDER" || (paid > 0 && paid >= total) } : {}),
+      // "Sender pays" is always paid now. "Receiver pays" only when enough money came in before (or it is free now).
+      ...(changed ? { paid: now.payer === "SENDER" || paid >= total } : {}),
     },
   });
   before.total = oldTotal;

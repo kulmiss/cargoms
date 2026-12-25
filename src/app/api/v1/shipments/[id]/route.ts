@@ -13,6 +13,7 @@ import { forbiddenHits } from "@/lib/rules";
 import { getLoyalty } from "@/modules/loyalty/service";
 import { levelFor } from "@/lib/loyalty";
 import { addAlert } from "@/lib/alerts";
+import { notifyReceiverSaved } from "@/modules/messages/notify";
 import { BoxSchema } from "@/modules/shipments/schema";
 import { changeBoxPrices, readPricing, type PriceChange } from "@/modules/shipments/reprice";
 
@@ -135,6 +136,7 @@ export const PATCH = route({ perm: "shipments.edit" }, async ({ req, user, param
   // Read before the transaction: inside it, only "tx" may use the database (see createShipment).
   const pricing = await readPricing(user, sh, data.boxes ?? [], data.payment);
   let priced: PriceChange | null = null;
+  let newPhone = false;
   await db.$transaction(async (tx) => {
     // Lock the item and check again: the batch may be given to the airline at this same moment.
     await tx.$executeRaw`SELECT id FROM "Shipment" WHERE id = ${sh.id} FOR UPDATE`;
@@ -176,6 +178,7 @@ export const PATCH = route({ perm: "shipments.edit" }, async ({ req, user, param
           where: { id: sh.id },
           data: { receiverId: c.id, receiverName: data.receiver.name },
         });
+        newPhone = c.phone !== sh.receiver.phone && c.phone !== sh.sender.phone;
         before.receiver = { name: oldName, phone: sh.receiver.phone };
         after.receiver = { name: data.receiver.name, phone: c.phone };
       }
@@ -242,6 +245,7 @@ export const PATCH = route({ perm: "shipments.edit" }, async ({ req, user, param
       after,
       branchId: sh.originBranchId,
     });
+  if (newPhone) void notifyReceiverSaved(sh.id).catch((e) => console.error("notify new receiver", e));
   const p = priced as PriceChange | null;
   if (p?.refund)
     await addAlert({

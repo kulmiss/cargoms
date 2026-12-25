@@ -2,6 +2,7 @@
 import { cleanOldForms } from "@/lib/once";
 import { cleanOldGuesses } from "@/modules/tracking/guard";
 import { db } from "@/lib/db";
+import { SESSION_DAYS } from "@/lib/auth";
 import { isOn } from "@/lib/features";
 import { getSettings } from "@/lib/settings";
 import { addAlert } from "@/lib/alerts";
@@ -327,6 +328,8 @@ export async function healthCheck() {
       await db.session.deleteMany({
         where: { lastSeenAt: { lt: new Date(Date.now() - idleLogoutMinutes * 60_000 - 7 * 864e5) } },
       });
+    // Every login ends after 30 days (see lib/auth.ts), also when the auto logout is off.
+    await db.session.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - SESSION_DAYS * 864e5) } } });
   }
   return `db ${dbMs} ms, ${note}`;
 }

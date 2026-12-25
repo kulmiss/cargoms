@@ -3,6 +3,7 @@ import { route, query } from "@/lib/api";
 import { db } from "@/lib/db";
 import { can, type CurrentUser } from "@/lib/auth";
 import { searchDigits } from "@/lib/phone";
+import { codeSearch } from "@/modules/scan/parse";
 import { SHIPMENT_STATUS } from "@/lib/status";
 import { findBranchCustomers } from "@/modules/customers/in-branch";
 
@@ -11,8 +12,8 @@ export const GET = route({}, async ({ req, user }) => {
   const q = (query(req).get("q") ?? "").trim();
   if (q.length < 2) return { shipments: [], customers: [], workers: [] };
   // Speed: a full item code (most searches: typed or scanned) needs no look at all the names.
-  if (can(user, "shipments.view") && /^[a-z]{3}-\d{5,6}$/i.test(q)) {
-    const found = await findItems({ AND: [branchItems(user), { code: { contains: q.toUpperCase() } }] });
+  if (can(user, "shipments.view") && /^[A-Z]{3}-\d{5,6}$/.test(codeSearch(q))) {
+    const found = await findItems({ AND: [branchItems(user), { code: { contains: codeSearch(q) } }] });
     if (found.length) return { shipments: found, customers: [], workers: [] };
   }
   const digits = searchDigits(q);
@@ -40,7 +41,7 @@ export const GET = route({}, async ({ req, user }) => {
       branchItems(user),
       {
         OR: [
-          { code: { contains: q.toUpperCase() } },
+          { code: { contains: codeSearch(q) } },
           ...(people.length ? [{ senderId: { in: people } }, { receiverId: { in: people } }] : []),
           ...byName,
         ],

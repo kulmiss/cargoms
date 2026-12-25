@@ -423,7 +423,9 @@ export function ShipmentPanel({
               {due > 0 ? (
                 <Badge color="amber">
                   Still to pay: {formatMoney(due, s.currency)}
-                  {!payHere && can("payments.take") ? ` (at ${s.destBranch.name})` : ""}
+                  {!payHere && can("payments.take")
+                    ? ` (at ${(s.payer === "SENDER" ? s.originBranch : s.destBranch).name})`
+                    : ""}
                 </Badge>
               ) : (
                 <Badge color="green">Paid</Badge>
@@ -552,6 +554,7 @@ export function ShipmentPanel({
         <TakePayment
           s={s}
           due={due}
+          countryId={payBranch!.city.countryId}
           onFail={refresh}
           onClose={() => setPay(false)}
           onDone={() => {
@@ -814,6 +817,10 @@ function EditShipment({
         </Field>
         <Field label="Pickup branch (same city)" className="sm:col-span-2">
           <Select data-field="destBranchId" value={destBranchId} onChange={(e) => setDest(e.target.value)}>
+            {/* The branch of this item is turned off now: show it, not the first one of the list. */}
+            {br && !same.some((b) => b.id === destBranchId) && (
+              <option value={destBranchId}>{s.destBranch.name} (turned off)</option>
+            )}
             {same.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.name}
@@ -998,21 +1005,21 @@ function CancelShipment({
 export function TakePayment({
   s,
   due,
+  countryId,
   onFail,
   onClose,
   onDone,
 }: {
   s: Shipment;
   due: number;
+  /** The country of the branch that takes the money (not always the country of the person who presses). */
+  countryId: string;
   onFail: OnFail;
   onClose: () => void;
   onDone: () => void;
 }) {
-  const { user } = useApp();
   const photoGoes = usePhotoGoing();
   const { data } = useSWR<ApiData<typeof PaymentTypesGet>>("/payment-types", fetcher);
-  const countryId =
-    user.countryId ?? (s.payer === "RECEIVER" ? s.destBranch.city.countryId : s.originBranch.city.countryId);
   const types = (data?.types ?? []).filter((t) => t.active && (!t.countryId || t.countryId === countryId));
   const [typeId, setTypeId] = useState("");
   const [proof, setProof] = useState<string | null>(null);

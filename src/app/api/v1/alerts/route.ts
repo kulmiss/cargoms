@@ -55,15 +55,21 @@ export const GET = route({}, async ({ req, user }) => {
 
 // Mark all as read
 export const POST = route({}, async ({ user }) => {
-  const list = await db.alert.findMany({
-    where: { AND: [alertWhere(user), { reads: { none: { userId: user.id } } }] },
-    select: { id: true },
-    take: 1000,
-  });
-  if (list.length)
-    await db.alertRead.createMany({
-      data: list.map((a) => ({ alertId: a.id, userId: user.id })),
-      skipDuplicates: true,
+  // 1,000 at a time, until all are read. Before, it stopped after 1,000, and the bell still showed a number.
+  const TAKE = 1000;
+  const until = new Date(); // new alerts that come now are not read yet
+  for (;;) {
+    const list = await db.alert.findMany({
+      where: { AND: [alertWhere(user), { createdAt: { lte: until }, reads: { none: { userId: user.id } } }] },
+      select: { id: true },
+      orderBy: { createdAt: "desc" },
+      take: TAKE,
     });
-  return { ok: true };
+    if (list.length)
+      await db.alertRead.createMany({
+        data: list.map((a) => ({ alertId: a.id, userId: user.id })),
+        skipDuplicates: true,
+      });
+    if (list.length < TAKE) return { ok: true };
+  }
 });

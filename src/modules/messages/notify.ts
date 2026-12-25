@@ -52,15 +52,20 @@ export async function notifySaved(shipmentId: string) {
     shipmentId: s.id,
     branchId: s.originBranchId,
   });
-  if (s.receiver.phone !== s.sender.phone) {
-    await queueMessage({
-      to: s.receiver.phone,
-      body: say((t) => t.savedReceiver),
-      kind: "SAVED_RECEIVER",
-      shipmentId: s.id,
-      branchId: s.originBranchId,
-    });
-  }
+  if (s.receiver.phone !== s.sender.phone) await notifyReceiverSaved(shipmentId);
+}
+
+/** "An item is coming to you." Also when the receiver's phone was changed: the first message went to the old phone. */
+export async function notifyReceiverSaved(shipmentId: string) {
+  const s = await load(shipmentId);
+  const say = await words(s);
+  await queueMessage({
+    to: s.receiver.phone,
+    body: say((t) => t.savedReceiver),
+    kind: "SAVED_RECEIVER",
+    shipmentId: s.id,
+    branchId: s.originBranchId,
+  });
 }
 
 export async function notifyReady(shipmentId: string) {
@@ -106,11 +111,20 @@ export const notifyReturn = (shipmentId: string) => send(shipmentId, "returned",
 /** "Your item still waits for you." Only when the owner turned reminders on. */
 export const notifyReminder = (shipmentId: string) => send(shipmentId, "reminder", "REMINDER");
 
+/** Who gets a message again: the phone that is on the item NOW. A wrong receiver phone may be fixed since then. */
+export function phoneNow(m: { to: string; kind: string; shipment: { receiver: { phone: string } } | null }) {
+  const toReceiver = ["SAVED_RECEIVER", "READY", "REMINDER", "RETURN"].includes(m.kind);
+  return toReceiver && m.shipment ? m.shipment.receiver.phone : m.to;
+}
+
 /** Send one of the messages again (Resend button). */
 export async function resend(messageId: string) {
-  const m = await db.messageLog.findUniqueOrThrow({ where: { id: messageId } });
+  const m = await db.messageLog.findUniqueOrThrow({
+    where: { id: messageId },
+    include: { shipment: { select: { receiver: { select: { phone: true } } } } },
+  });
   return queueMessage({
-    to: m.to,
+    to: phoneNow(m),
     body: m.body,
     kind: m.kind as never,
     shipmentId: m.shipmentId ?? undefined,

@@ -12,7 +12,7 @@ import { getSettings, companyName } from "@/lib/settings";
 import { twilioReady } from "@/modules/messages/twilio";
 import { sendTelegram, telegramReady } from "./telegram";
 import { getTelegramConfig } from "./telegram-config";
-import { findProblems, type Facts, type Problem } from "./problems";
+import { findProblems, type Facts } from "./problems";
 
 async function collectFacts(): Promise<Facts> {
   let dbOk = true;
@@ -59,8 +59,38 @@ async function collectFacts(): Promise<Facts> {
   return f;
 }
 
-const g = globalThis as unknown as { __cmsProblems?: Map<string, Problem> };
+const g = globalThis as unknown as { __cmsProblems?: Open; __cmsUnsaved?: boolean; __cmsCheck?: Promise<unknown> };
 const REPEAT_HOURS = 6; // a problem that stays is sent again every 6 hours
+/** A problem that comes, goes and comes again: at most one message in this time. */
+const QUIET_MS = 30 * 60_000;
+const SAVED = "_openProblems"; // the row in Setting
+
+/**
+ * The problems we know about. fixed = the text for "it works again". toldAt = when Telegram last took a message about
+ * it. open = it is there now. told = this time it was told (so "fixed now" must be told too).
+ */
+type Open = Record<string, { fixed: string; open: boolean; told: boolean; toldAt: number }>;
+
+/**
+ * It is kept in the database, so after a restart of the app the "fixed now" message still comes. In the memory too,
+ * for when the database itself is the problem.
+ */
+async function readOpen(dbOk: boolean): Promise<Open> {
+  if (dbOk && !g.__cmsUnsaved) {
+    const row = await db.setting.findUnique({ where: { key: SAVED } });
+    g.__cmsProblems = (row?.value as Open | undefined) ?? {};
+  }
+  return (g.__cmsProblems ??= {});
+}
+
+async function saveOpen(dbOk: boolean, now: Open, before: string) {
+  g.__cmsProblems = now;
+  if (JSON.stringify(now) === before && !g.__cmsUnsaved) return;
+  g.__cmsUnsaved = true;
+  if (!dbOk) return;
+  await db.setting.upsert({ where: { key: SAVED }, create: { key: SAVED, value: now }, update: { value: now } });
+  g.__cmsUnsaved = false;
+}
 
 async function siteName() {
   try {
@@ -71,44 +101,61 @@ async function siteName() {
 }
 
 /** The job. Returns a short note for the Watchdog page. */
-export async function outsideCheck(facts?: Facts) {
+export function outsideCheck(facts?: Facts) {
+  // One after the other: two checks at the same moment would send the same message twice.
+  const run = (g.__cmsCheck ?? Promise.resolve()).then(() => checkNow(facts));
+  g.__cmsCheck = run.catch(() => {});
+  return run;
+}
+
+async function checkNow(facts?: Facts) {
   const f = facts ?? (await collectFacts());
   const problems = findProblems(f);
-  const open = (g.__cmsProblems ??= new Map());
+  const open = { ...(await readOpen(f.dbOk)) };
+  const before = JSON.stringify(open);
+  const phone = await telegramReady();
+  const now = Date.now();
   const name = await siteName();
   const where = process.env.APP_URL ? `\n${process.env.APP_URL}/watchdog` : "";
   let sent = 0;
   for (const p of problems) {
-    // The bell alert also stops repeats (it is saved, so it works after a restart too).
-    // When the database is down the bell cannot be saved, so we use the memory only.
-    const isNew = f.dbOk
-      ? await addAlert({
-          type: "health",
-          level: "danger",
-          permission: "watchdog.view",
-          key: `outside:${p.key}`,
-          onceHours: REPEAT_HOURS,
-          title: p.title,
-          body: p.help,
-          link: "/watchdog",
-        })
-      : !open.has(p.key);
-    open.set(p.key, p);
-    if (isNew && (await telegramReady())) {
-      await sendTelegram(`⚠️ ${name}: ${p.title}\n${p.help}${where}`);
-      sent++;
+    if (f.dbOk)
+      await addAlert({
+        type: "health",
+        level: "danger",
+        permission: "watchdog.view",
+        key: `outside:${p.key}`,
+        onceHours: REPEAT_HOURS,
+        title: p.title,
+        body: p.help,
+        link: "/watchdog",
+      });
+    const old = open[p.key];
+    const o = { fixed: p.fixed, open: true, told: !!old?.open && old.told, toldAt: old?.toldAt ?? 0 };
+    open[p.key] = o;
+    // The phone message has its own memory, not the one of the bell. Before, a problem that came back after
+    // "fixed now" was not told for 6 hours, and also not when Telegram could not be reached the first time.
+    if (phone && now - o.toldAt >= (o.told ? REPEAT_HOURS * 36e5 : QUIET_MS)) {
+      const r = await sendTelegram(`⚠️ ${name}: ${p.title}\n${p.help}${where}`);
+      if (r.sent) {
+        Object.assign(o, { told: true, toldAt: now });
+        sent++;
+      }
     }
   }
   // When the database is down we cannot see SMS or errors, so we do not say they are fixed.
   const cannotSee = f.dbOk ? [] : ["sms", "errors"];
-  for (const [key, p] of open) {
+  for (const [key, o] of Object.entries(open)) {
     if (problems.some((x) => x.key === key) || cannotSee.includes(key)) continue;
-    open.delete(key);
-    if (await telegramReady()) {
-      await sendTelegram(`✅ ${name}: fixed now\n${p.fixed}`);
+    if (o.open && o.told && phone) {
+      const r = await sendTelegram(`✅ ${name}: fixed now\n${o.fixed}`);
+      if (!r.sent) continue; // Telegram did not take it: try again at the next check
       sent++;
     }
+    if (now - o.toldAt >= QUIET_MS) delete open[key];
+    else open[key] = { ...o, open: false, told: false };
   }
+  await saveOpen(f.dbOk, open, before);
   // Heartbeat: only when the app AND the database work. If it stops, the outside checker warns you.
   const hb = process.env.HEARTBEAT_URL;
   if (hb && f.dbOk)

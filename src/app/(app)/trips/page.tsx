@@ -177,6 +177,13 @@ function Waybill({ t, onChange }: { t: TripRow; onChange: () => void }) {
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const needed = t.scanned > 0 && !t.awbNumber;
+  // Opens with the number that is saved NOW. The branch may have changed it after this page was opened. What was typed
+  // before and cancelled does not come back.
+  const open = () => {
+    setNum(t.awbNumber ?? "");
+    setPhoto(t.awbPhotoUrl ?? null);
+    setEdit(true);
+  };
   if (!edit && t.awbNumber) {
     return (
       <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-700">
@@ -189,7 +196,7 @@ function Waybill({ t, onChange }: { t: TripRow; onChange: () => void }) {
             </a>
           )}
         </span>
-        <button onClick={() => setEdit(true)} className="text-xs text-brand hover:underline">
+        <button onClick={open} className="text-xs text-brand hover:underline">
           change
         </button>
       </div>
@@ -197,16 +204,10 @@ function Waybill({ t, onChange }: { t: TripRow; onChange: () => void }) {
   }
   if (!edit)
     return (
-      <Button variant={needed ? "primary" : "secondary"} className="w-full" onClick={() => setEdit(true)}>
+      <Button variant={needed ? "primary" : "secondary"} className="w-full" onClick={open}>
         Type the air waybill number
       </Button>
     );
-  // What was typed goes away. Before, it came back the next time and looked like it was saved.
-  const cancel = () => {
-    setNum(t.awbNumber ?? "");
-    setPhoto(t.awbPhotoUrl ?? null);
-    setEdit(false);
-  };
   const save = async () => {
     if (photoGoing()) return toast.error(PHOTO_WAIT);
     setBusy(true);
@@ -237,7 +238,7 @@ function Waybill({ t, onChange }: { t: TripRow; onChange: () => void }) {
         <Button loading={busy || photoGoes} onClick={save} className="flex-1">
           Save
         </Button>
-        <Button variant="secondary" onClick={cancel}>
+        <Button variant="secondary" onClick={() => setEdit(false)}>
           Cancel
         </Button>
       </div>

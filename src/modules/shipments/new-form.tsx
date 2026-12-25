@@ -213,9 +213,12 @@ export default function NewShipmentForm() {
   const payTypes = (fd?.paymentTypes ?? []).filter((t) => !t.countryId || t.countryId === origin?.city.country.id);
   const payType = payTypes.find((t) => t.id === paymentTypeId);
   useEffect(() => {
-    if (!paymentTypeId && payTypes.length)
-      setPaymentTypeId(payTypes.find((t) => t.kind === "CASH")?.id ?? payTypes[0].id);
-  }, [payTypes.length]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Also when the sending branch is now in another country: the old way to pay is not used there. The box showed
+    // the first one of the list, but the old one was sent, and the save stopped.
+    if (payType || !payTypes.length) return;
+    setPaymentTypeId(payTypes.find((t) => t.kind === "CASH")?.id ?? payTypes[0].id);
+    setProofUrl(null);
+  }, [payTypes.map((t) => t.id).join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Live price
   const cats = Object.fromEntries((fd?.categories ?? []).map((c) => [c.id, c]));

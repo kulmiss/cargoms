@@ -144,6 +144,8 @@ export default function MoneyCheckPage() {
       mutate();
     } catch (e) {
       toast.error(errorText(e));
+      setConfirm(false);
+      mutate(); // a new payment came in, or another manager confirmed: show the day how it is now
     } finally {
       setBusy(false);
     }

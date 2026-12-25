@@ -64,7 +64,7 @@ function parts(d: Date, timeZone: string) {
     day: "numeric",
     hour: "2-digit",
     minute: "2-digit",
-    hour12: false,
+    hourCycle: "h23",
   });
   const o = Object.fromEntries(f.formatToParts(d).map((p) => [p.type, p.value]));
   return { y: +o.year, m: +o.month, d: +o.day, time: `${o.hour}:${o.minute}` };

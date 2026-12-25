@@ -4,8 +4,8 @@ import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
 import { canSeeBranch } from "@/lib/auth";
 import { addAlert } from "@/lib/alerts";
-import { dayKey } from "@/lib/dates";
-import { toNum, round2 } from "@/lib/money";
+import { formatMoney, toNum, round2 } from "@/lib/money";
+import { giveMoneyBack } from "@/modules/payments/service";
 import { atAirportIfAllOut } from "@/modules/batches/service";
 import { loadShipment } from "@/modules/shipments/service";
 import { closeNotPickedUp } from "@/modules/returns/not-picked-up";
@@ -22,26 +22,30 @@ export const POST = route({ perm: "requests.decide", feature: "requests" }, asyn
   const d = await body(req, Schema);
   const r = await db.ownerRequest.findUnique({
     where: { id: params.id },
-    include: { shipment: { include: { payments: { orderBy: { at: "desc" } } } } },
+    include: { shipment: true },
   });
   // Only requests this person can see (the list shows only them too).
   if (!r || !canSeeBranch(user, r.branchId)) fail(404, "Not found.");
   if (r!.status !== "WAITING") fail(400, "This was already answered.");
   const rq = r!;
   if (rq.type === "NOT_PICKED_UP" && !d.decision) fail(400, "Please choose: return the item or keep it.");
-  // Rule (16 Dec 2026): the money goes back from the branch that TOOK it, in the same money type,
-  // not from the branch that asked. So no branch must give back money it never had.
-  const took = rq.shipment.payments.find((p) => toNum(p.amount) > 0);
-  const branch = await db.branch.findUniqueOrThrow({
-    where: { id: took?.branchId ?? rq.branchId },
-    include: { city: { include: { country: true } } },
-  });
+  let givenBack: Awaited<ReturnType<typeof giveMoneyBack>> = [];
   let leftBatch: string | null = null;
   const giveBack = (rq.type === "RETURN" && d.answer === "YES") || d.decision === "RETURN";
   // Read before the transaction: inside it, only "tx" may use the database (see createShipment).
   const full = giveBack ? await loadShipment(rq.shipmentId) : null;
   let trip: ReturnTrip | null = null;
   await db.$transaction(async (tx) => {
+    // Lock the item, so two answers at the same moment wait for each other. The item comes first, like in a cancel:
+    // in the other order, an answer and a cancel at the same moment waited for each other ("Something went wrong").
+    await tx.$executeRaw`SELECT id FROM "Shipment" WHERE id = ${rq.shipmentId} FOR UPDATE`;
+    // A cancel at this moment makes the amount bigger. The answer is only for the amount that was on the screen.
+    const asked = await tx.ownerRequest.findUniqueOrThrow({ where: { id: rq.id }, select: { amount: true } });
+    if (toNum(asked.amount) !== toNum(rq.amount))
+      fail(
+        409,
+        `The amount just changed to ${formatMoney(asked.amount, rq.shipment.currency)}. Please look at it again, then answer.`,
+      );
     // Only one answer counts, even if "Yes" is clicked twice (no double refund).
     const won = await tx.ownerRequest.updateMany({
       where: { id: rq.id, status: "WAITING" },
@@ -54,15 +58,13 @@ export const POST = route({ perm: "requests.decide", feature: "requests" }, asyn
       },
     });
     if (!won.count) fail(400, "This was already answered.");
-    // Lock the item, so two answers at the same moment wait for each other.
-    await tx.$executeRaw`SELECT id FROM "Shipment" WHERE id = ${rq.shipmentId} FOR UPDATE`;
     const now = await tx.shipment.findUniqueOrThrow({
       where: { id: rq.shipmentId },
       select: {
         status: true,
         batchId: true,
         total: true,
-        payments: { select: { amount: true } },
+        payments: { select: { amount: true, branchId: true, paymentTypeId: true }, orderBy: { at: "desc" } },
         boxes: { select: { airportOutAt: true } },
       },
     });
@@ -71,21 +73,7 @@ export const POST = route({ perm: "requests.decide", feature: "requests" }, asyn
       const left = round2(now.payments.reduce((t, p) => t + toNum(p.amount), 0));
       if (left <= 0) fail(400, "This money was already given back.");
       const amount = Math.min(toNum(rq.amount), left);
-      // The money goes back to the customer from this branch. It shows in the money check as minus.
-      const last = took ?? rq.shipment.payments[0];
-      const cash = await tx.paymentType.findFirst({ where: { kind: "CASH", active: true } });
-      await tx.payment.create({
-        data: {
-          shipmentId: rq.shipmentId,
-          branchId: branch.id,
-          userId: rq.askedById,
-          userName: rq.askedByName,
-          amount: -amount,
-          currency: rq.shipment.currency,
-          paymentTypeId: last?.paymentTypeId ?? cash!.id,
-          dayKey: dayKey(new Date(), branch.city.country.timeZone),
-        },
-      });
+      givenBack = await giveMoneyBack(tx, rq, now.payments, amount);
       // A part refund (the price was made lower) leaves the item paid.
       const stillPaid = now.status !== "CANCELLED" && left - amount > 0 && round2(left - amount) >= toNum(now.total);
       await tx.shipment.update({ where: { id: rq.shipmentId }, data: { paid: stillPaid } });
@@ -141,11 +129,32 @@ export const POST = route({ perm: "requests.decide", feature: "requests" }, asyn
   if (trip) await tellReturnTrip(full!, trip, user);
   // The item left its batch: the boxes left may all be with the airline already.
   if (leftBatch) await atAirportIfAllOut(leftBatch, user);
+  // The branch that took the money must give it back, so that branch is told, with the amount.
+  // Before, only the branch that asked was told "Give the money back", also when it never had the money.
+  const sum = (x: { amount: number }) => formatMoney(x.amount, rq.shipment.currency);
+  const here = givenBack.filter((x) => x.branchId === rq.branchId);
+  const others = givenBack.filter((x) => x.branchId !== rq.branchId);
+  for (const x of others)
+    await addAlert({
+      type: "request_answer",
+      level: "warn",
+      title: `Give money back for ${rq.shipment.code}`,
+      body: `Give ${sum(x)} back to the customer. Your branch took this money.`,
+      link: `/shipments?open=${rq.shipmentId}`,
+      branchId: x.branchId,
+      permission: "payments.take",
+    });
   await addAlert({
     type: "request_answer",
     level: "info",
     title: `Answer for ${rq.shipment.code} — ${what}`,
-    body: d.note || (rq.type === "REFUND" && d.answer === "YES" ? "Give the money back to the customer." : ""),
+    body: [
+      ...here.map((x) => `Give ${sum(x)} back to the customer.`),
+      ...others.map((x) => `${x.branchName} gives ${sum(x)} back to the customer.`),
+      d.note,
+    ]
+      .filter(Boolean)
+      .join(" "),
     link: `/shipments?open=${rq.shipmentId}`,
     branchId: rq.branchId,
     permission: "requests.ask",

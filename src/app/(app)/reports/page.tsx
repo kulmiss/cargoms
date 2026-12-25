@@ -5,6 +5,7 @@ import { useAddress } from "@/lib/address";
 import useSWR from "swr";
 import { Download, FileSpreadsheet, Lightbulb } from "lucide-react";
 import { errorStatus, errorText, fetcher } from "@/lib/client";
+import { dayKey } from "@/lib/dates";
 import { useApp } from "@/components/app-context";
 import { BarChart } from "@/components/charts";
 import {
@@ -38,8 +39,6 @@ const RANGES = [
   { key: "custom", label: "Pick dates" },
 ];
 
-const ymd = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-
 export default function ReportsPage() {
   const { user, can, on } = useApp();
   const [tab, setTab] = useAddress("tab", on("smart_reports") ? "smart" : "money");
@@ -52,8 +51,8 @@ export default function ReportsPage() {
   const [ownFrom, setFrom] = useAddress("from", "");
   const [ownTo, setTo] = useAddress("to", "");
   const custom = range === "custom";
-  const from = custom ? ownFrom : ymd(new Date(Date.now() - (Number(range) - 1) * 864e5));
-  const to = custom ? ownTo : ymd(new Date());
+  const from = custom ? ownFrom : dayKey(new Date(Date.now() - (Number(range) - 1) * 864e5), user.timeZone);
+  const to = custom ? ownTo : dayKey(new Date(), user.timeZone);
   const [branchId, setBranchId] = useAddress("branchId", "");
   const { data: types } = useSWR<ApiData<typeof ReportsGet>>("/reports", fetcher);
   const { data: br } = useSWR<ApiData<typeof BranchesGet>>(user.allBranches ? "/branches" : null, fetcher);

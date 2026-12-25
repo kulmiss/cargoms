@@ -1,6 +1,6 @@
 "use client";
 import { useFormKey } from "@/lib/use-form-key";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Camera, X, AlertTriangle } from "lucide-react";
 import { api, upload, errorText, photoGoing, PHOTO_WAIT } from "@/lib/client";
 import { usePhotoGoing } from "@/lib/use-photo-going";
@@ -47,6 +47,11 @@ export function DecisionBadge({
 export function PhotoList({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
   const [busy, setBusy] = useState(false);
   const toast = useToast();
+  // The list as it is NOW: a photo that is taken away while another one uploads must not come back.
+  const now = useRef(value);
+  useEffect(() => {
+    now.current = value;
+  }, [value]);
   return (
     <div className="flex flex-wrap gap-3">
       {value.map((u, i) => (
@@ -86,7 +91,7 @@ export function PhotoList({ value, onChange }: { value: string[]; onChange: (v: 
               setBusy(true);
               try {
                 const url = await upload(f, "damage");
-                onChange([...value, url].slice(0, MAX_DAMAGE_PHOTOS));
+                onChange([...now.current, url].slice(0, MAX_DAMAGE_PHOTOS));
               } catch (err) {
                 toast.error(errorText(err));
               } finally {

@@ -220,7 +220,7 @@ function PickupFlow({ id, onBack, onDone }: { id: string; onBack: () => void; on
     refreshInterval: 20_000, // a coworker may give the item out while this page is open
   });
   const { data: pt } = useSWR<ApiData<typeof PaymentTypesGet>>("/payment-types", fetcher);
-  const { user, can, on, date } = useApp();
+  const { can, on, date } = useApp();
   const [damage, setDamage] = useState(false);
   const toast = useToast();
   const [idOk, setIdOk] = useState(false);
@@ -236,8 +236,14 @@ function PickupFlow({ id, onBack, onDone }: { id: string; onBack: () => void; on
   if (!s) return <Skeleton rows={6} />;
   const due = Math.max(0, s.total - s.paidAmount);
   const types = (pt?.types ?? []).filter(
-    (t) => t.active && (!t.countryId || t.countryId === (user.countryId ?? s.destBranch.city.countryId)),
+    (t) => t.active && (!t.countryId || t.countryId === s.destBranch.city.countryId),
   );
+  // The ID card of one person says nothing about the other one: it must be checked again.
+  const pickWho = (v: typeof who) => {
+    if (v === who) return;
+    setWho(v);
+    setIdOk(false);
+  };
   const t = types.find((x) => x.id === (typeId || types[0]?.id));
   const blocked =
     s.status !== "READY"
@@ -260,17 +266,18 @@ function PickupFlow({ id, onBack, onDone }: { id: string; onBack: () => void; on
     (due === 0 || (t && (!t.needsPhoto || proof)));
 
   // The big button is gray until everything is done. Say what is still missing.
-  const next = !idOk
-    ? "First check the ID card (1)."
-    : who === "other" && otherName.trim().length < 3
+  const next =
+    who === "other" && otherName.trim().length < 3
       ? "Type the name of the person who picks up (2)."
-      : who === "other" && !approvedHow
-        ? "Pick how the receiver agreed (2)."
-        : due > 0 && pt && !t
-          ? "There is no way to pay for this country yet. Ask your manager."
-          : due > 0 && t?.needsPhoto && !proof
-            ? "Take a photo of the payment proof (3)."
-            : null;
+      : !idOk
+        ? "First check the ID card (1)."
+        : who === "other" && !approvedHow
+          ? "Pick how the receiver agreed (2)."
+          : due > 0 && pt && !t
+            ? "There is no way to pay for this country yet. Ask your manager."
+            : due > 0 && t?.needsPhoto && !proof
+              ? "Take a photo of the payment proof (3)."
+              : null;
 
   const finish = async () => {
     if (photoGoing()) return toast.error(PHOTO_WAIT);
@@ -379,7 +386,9 @@ function PickupFlow({ id, onBack, onDone }: { id: string; onBack: () => void; on
           children: (
             <div className="space-y-3">
               <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800">
-                <div className="text-xs text-slate-500">Receiver name (must match the ID)</div>
+                <div className="text-xs text-slate-500">
+                  {who === "receiver" ? "Receiver name" : "Name of the person"} (must match the ID)
+                </div>
                 <div className="text-xl font-semibold">{who === "receiver" ? s.receiver.name : otherName || "—"}</div>
                 {who === "receiver" && <div className="text-sm text-slate-500">{s.receiver.phone}</div>}
               </div>
@@ -402,7 +411,7 @@ function PickupFlow({ id, onBack, onDone }: { id: string; onBack: () => void; on
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-2">
                 <button
-                  onClick={() => setWho("receiver")}
+                  onClick={() => pickWho("receiver")}
                   aria-pressed={who === "receiver"}
                   className={clsx(
                     "rounded-lg border-2 p-3 text-left text-sm",
@@ -415,7 +424,7 @@ function PickupFlow({ id, onBack, onDone }: { id: string; onBack: () => void; on
                   <b>The receiver</b>
                 </button>
                 <button
-                  onClick={() => setWho("other")}
+                  onClick={() => pickWho("other")}
                   aria-pressed={who === "other"}
                   className={clsx(
                     "rounded-lg border-2 p-3 text-left text-sm",

@@ -44,6 +44,7 @@ describe("phone alerts (Telegram)", () => {
   it("SMS stops working: the owner gets ONE alert, then 'fixed now' when it works again", async () => {
     fake.mode = "ok";
     await testDb.alert.deleteMany({ where: { key: "outside:sms" } });
+    await testDb.setting.deleteMany({ where: { key: "_openProblems" } }); // nothing was told before
     // Earlier test files leave FAILED messages that are tried again later. The jobs below would send
     // up to 50 of them again (the fake SMS works here), and a SENT message means "SMS works".
     // That made this test fail sometimes, after other test files. Move their next try far away.
