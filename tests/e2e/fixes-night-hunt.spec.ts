@@ -156,6 +156,9 @@ test("money check: a payment that comes in during Confirm shows at once", async 
   const s = await mustSave(await login(PHONES.piassaCounter)); // there is some money today
   const piassa = await branch("Piassa");
   const cash = await payType("Cash");
+  const today = dayKey(new Date(), "Africa/Addis_Ababa");
+  // Another test may have confirmed this day already. Then the boxes are locked, so open the day again.
+  await testDb.moneyCheck.deleteMany({ where: { branchId: piassa.id, dayKey: today } });
   const p = await loginAs(browser, "0911000013");
   await p.goto("/money-check");
   const boxes = p.getByPlaceholder(/Counted cash|Checked amount/);
@@ -172,7 +175,7 @@ test("money check: a payment that comes in during Confirm shows at once", async 
       amount: 10,
       currency: "ETB",
       paymentTypeId: cash.id,
-      dayKey: dayKey(new Date(), "Africa/Addis_Ababa"),
+      dayKey: today,
     },
   });
   await p.getByRole("button", { name: "Yes, confirm" }).click();
