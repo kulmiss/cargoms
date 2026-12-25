@@ -399,7 +399,7 @@ Checked on a test copy with about 100,000 items, 370,000 messages and 20,000 bat
 - **Big PDF and Excel files:** made a few rows at a time, with a short rest between (`breathe` in `src/lib/lines.ts`). Use it in any long job inside the app.
 - **Jobs that send messages** (retry and reminders) use `inLines`: 5 at a time, no new ones after 40 seconds.
 - **Quick search by a full code** looks only at the codes. If no item has this code, it looks at the names too.
-- **Pages ask for their data early:** the page from the server already tells the browser what each `useSWR` will ask (`askEarly` in `src/components/load-problem.tsx`). This works by itself for every new page. The address must be the same on the server and in the browser. Else it is asked two times.
+- **Pages ask for their data early:** the page from the server already tells the browser what each `useSWR` will ask (`askEarly` in `src/components/load-problem.tsx`). This works by itself for every new page. The address must be the same on the server and in the browser. Else it is asked two times. Safari gets no early hint: it does not use the early answer and asks again.
 
 ## Speed hunt 3 (25 Dec 2026)
 

@@ -37,11 +37,11 @@ import { LoadProblemProvider } from "./load-problem";
 // The login has ended: go to the login page at once, also with a half-filled form.
 onLoggedOut(leaveNow);
 
-export function AppShell({ value, children }: { value: AppData; children: ReactNode }) {
+export function AppShell({ value, early, children }: { value: AppData; early: boolean; children: ReactNode }) {
   return (
     <AppProvider value={value}>
       <ToastProvider>
-        <LoadProblemProvider>
+        <LoadProblemProvider early={early}>
           <IncomingWatcher />
           <Frame>{children}</Frame>
         </LoadProblemProvider>

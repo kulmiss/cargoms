@@ -1,5 +1,7 @@
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
+import { usesEarlyAnswers } from "@/lib/device";
 import { getFeatures } from "@/lib/features";
 import { getSettings } from "@/lib/settings";
 import { AppShell } from "@/components/shell";
@@ -12,6 +14,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const [features, s] = await Promise.all([getFeatures(), getSettings()]);
   return (
     <AppShell
+      early={usesEarlyAnswers((await headers()).get("user-agent") ?? "")}
       value={{
         user,
         features,
