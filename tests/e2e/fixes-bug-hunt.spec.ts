@@ -18,13 +18,13 @@ test("numbers with a comma are saved right, and a wrong number is not saved", as
   await page.getByLabel("Full name").nth(0).fill("Comma Sender");
   await page.getByLabel("Full name").nth(1).fill("Comma Receiver");
   await page.getByPlaceholder(/What is inside/).fill("Clothes");
-  await page.getByPlaceholder(/Weight kg/).fill("abc");
-  await page.getByPlaceholder("Value (what it is worth)").fill("1,000");
+  await page.getByLabel("Weight in kg").fill("abc");
+  await page.getByLabel("Value (what it is worth)").fill("1,000");
   await expect(page.getByText(/Please type a clear number/).first()).toBeVisible();
   await page.keyboard.press("Control+Enter");
   await expect(page.getByText(/Box 1, weight or value/).first()).toBeVisible();
   expect(sent).toHaveLength(0);
-  await page.getByPlaceholder(/Weight kg/).fill("12,5");
+  await page.getByLabel("Weight in kg").fill("12,5");
   await page.keyboard.press("Control+Enter");
   await expect(page.getByText("Shipment saved")).toBeVisible();
   expect(sent[0].boxes[0]).toMatchObject({ declaredValue: 1000, weightKg: 12.5 });

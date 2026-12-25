@@ -47,7 +47,7 @@ export default function PricesPage() {
   const [catOpen, setCatOpen] = useState(false);
   const [copyOpen, setCopyOpen] = useState(false);
   const [allOpen, setAllOpen] = useState(false);
-  const [version, setVersion] = useState(0); // +1 after "change all": the price table loads again
+  const [version, setVersion] = useState(0); // +1 after "change all" or "copy": the price table loads again
   useEffect(() => {
     if (cities.length >= 2 && !from) {
       setFrom(cities[0].id);
@@ -56,6 +56,11 @@ export default function PricesPage() {
   }, [cities, from]);
   const guard = useLeaveGuard("The prices are not saved.");
   const table = useRef<HTMLDivElement>(null);
+  const priceListsChanged = () => {
+    // Forget all saved price answers, then load again. Else the table still shows the old prices.
+    void mutateAll((k) => typeof k === "string" && k.startsWith("/prices"), undefined, { revalidate: true });
+    setVersion((v) => v + 1);
+  };
   const goRoute = (f: string, t: string) =>
     guard.check(() => {
       setFrom(f);
@@ -193,9 +198,7 @@ export default function PricesPage() {
           onClose={() => setAllOpen(false)}
           onDone={() => {
             setAllOpen(false);
-            // Every route changed: forget all saved price answers, then load again.
-            void mutateAll((k) => typeof k === "string" && k.startsWith("/prices"), undefined, { revalidate: true });
-            setVersion((v) => v + 1);
+            priceListsChanged();
           }}
         />
       )}
@@ -207,8 +210,7 @@ export default function PricesPage() {
           onClose={() => setCopyOpen(false)}
           onDone={() => {
             setCopyOpen(false);
-            mutateOverview();
-            setFrom(from + "");
+            priceListsChanged();
           }}
         />
       )}
@@ -230,6 +232,7 @@ function PriceTable({
   const { data, mutate } = useSWR<Extract<Prices, { prices: unknown }>>(`/prices?from=${from.id}&to=${to.id}`, fetcher);
   const currencies = useMemo(() => [...new Set([...from.country.currencies, ...to.country.currencies])], [from, to]);
   const [vals, setVals] = useState<Record<string, string>>({});
+  const typed = useRef(new Set<string>());
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   useEffect(() => {
@@ -238,7 +241,11 @@ function PriceTable({
     for (const c of categories)
       for (const cur of currencies)
         v[`${c.id}|${cur}`] = data.prices[c.id]?.[cur] != null ? String(data.prices[c.id][cur]) : "";
-    setVals(v);
+    // A new category, or fresh prices from the server, must not wipe what is typed but not saved.
+    setVals((old) => {
+      for (const k of typed.current) if (k in v && k in old) v[k] = old[k];
+      return v;
+    });
   }, [data, categories, currencies]);
   const save = async () => {
     setBusy(true);
@@ -254,6 +261,7 @@ function PriceTable({
         body: { fromCityId: from.id, toCityId: to.id, items },
       });
       toast.ok(r.changed ? `${many(r.changed, "price")} saved.` : "Nothing changed.");
+      typed.current.clear();
       mutate();
       onSaved();
     } catch (e) {
@@ -307,7 +315,10 @@ function PriceTable({
                       aria-label={`${c.name}, ${cur}`}
                       className="min-w-0 md:h-9 md:w-28"
                       value={vals[`${c.id}|${cur}`] ?? ""}
-                      onChange={(e) => setVals({ ...vals, [`${c.id}|${cur}`]: e.target.value })}
+                      onChange={(e) => {
+                        typed.current.add(`${c.id}|${cur}`);
+                        setVals({ ...vals, [`${c.id}|${cur}`]: e.target.value });
+                      }}
                       placeholder="—"
                     />
                   </td>
@@ -338,7 +349,9 @@ function Categories({
   const [name, setName] = useState("");
   const [mode, setMode] = useState("ITEM");
   const toast = useToast();
+  const [busy, setBusy] = useState(false);
   const add = async () => {
+    setBusy(true);
     try {
       await api("/categories", { body: { name, mode } });
       setName("");
@@ -346,6 +359,8 @@ function Categories({
       toast.ok("Category added.");
     } catch (e) {
       toast.error(errorText(e));
+    } finally {
+      setBusy(false);
     }
   };
   const patch = async (id: string, body: { mode?: string; active?: boolean }) => {
@@ -382,7 +397,7 @@ function Categories({
           <option value="KG">Per kg</option>
           <option value="FIXED">Fixed price</option>
         </Select>
-        <Button onClick={add} disabled={name.trim().length < 2}>
+        <Button loading={busy} onClick={add} disabled={name.trim().length < 2}>
           Add
         </Button>
       </div>

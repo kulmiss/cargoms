@@ -370,6 +370,17 @@ The owner said: "Deep bug hunting and fix. No room for mistake."
 - **Printing a page without a print area** (Reports, a list) prints that page without the menu. Before, the paper was empty.
 - **Receipt and stickers on a phone:** the picture of the paper is made smaller to fit. The print is not changed.
 
+### Fifth round (25 Dec 2026): full jobs, from start to end
+
+- **Scan:** scans wait in a line and are sent one after the other. A fast scanner loses nothing. The "ignore for 3 seconds" rule is only for the camera. A scan that got no answer (no internet) keeps its code and has "Try again".
+- **A name that came from a phone number** goes away when the phone is changed. A name typed by the worker stays.
+- **Save waits for photos:** every form with a photo uses `usePhotoGoing` for its button and `photoGoing()` before it saves. Use both in new forms.
+- **A discount bigger than the price** is stopped. Before, the shipment became free.
+- **Pick up:** Back closes the item, not the page. The gray button says what is missing. An item that cannot be given shows no steps.
+- **Search (Ctrl K):** Enter waits for the answer. "Nothing found" is only for a search that worked.
+- **New branch:** the city is not picked by itself, because it cannot be changed later.
+- **A list from the server** that is on a page that does not exist goes to the last page.
+
 ## Speed hunt (25 Dec 2026)
 
 Checked on a test copy with about 100,000 items, 370,000 messages and 20,000 batches (`scripts/perf`).

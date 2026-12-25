@@ -92,12 +92,32 @@ export const fetcher = <T>(url: string) => api<T>(url);
 export const backgroundFetcher = <T>(url: string) =>
   api<T>(url, document.hidden ? { headers: { "x-background": "1" } } : {});
 
+// How many photos are on their way to the server now. Before, "Save" could be pressed while a photo was still going,
+// and the item was saved without it.
+let going = 0;
+const watchers = new Set<() => void>();
+const count = (n: number) => {
+  going += n;
+  watchers.forEach((f) => f());
+};
+export const photoGoing = () => going > 0;
+export const watchPhotos = (f: () => void) => {
+  watchers.add(f);
+  return () => void watchers.delete(f);
+};
+export const PHOTO_WAIT = "Please wait. The photo is not ready yet.";
+
 export async function upload(file: File, folder: "proof" | "items" | "branding" | "damage") {
-  const small = await shrinkImage(file);
-  const form = new FormData();
-  form.set("file", small);
-  const r = await api<{ url: string }>(`/uploads?folder=${folder}`, { form });
-  return r.url;
+  count(1);
+  try {
+    const small = await shrinkImage(file);
+    const form = new FormData();
+    form.set("file", small);
+    const r = await api<{ url: string }>(`/uploads?folder=${folder}`, { form });
+    return r.url;
+  } finally {
+    count(-1);
+  }
 }
 
 /** Make photos smaller before sending, so uploads are fast on slow internet. */

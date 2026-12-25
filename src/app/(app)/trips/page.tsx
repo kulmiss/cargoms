@@ -3,7 +3,8 @@ import { useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import { AlertTriangle, CheckCircle2, MapPin, Phone, PlaneLanding, PlaneTakeoff, ScanLine, Truck } from "lucide-react";
-import { api, fetcher, errorText } from "@/lib/client";
+import { api, fetcher, errorText, photoGoing, PHOTO_WAIT } from "@/lib/client";
+import { usePhotoGoing } from "@/lib/use-photo-going";
 import { PhotoPick } from "@/modules/shipments/new-form";
 import { useApp } from "@/components/app-context";
 import { ReportDamageByCode } from "@/modules/damage/ui";
@@ -167,6 +168,7 @@ function Trip({ t, onChange }: { t: TripRow; onChange: () => void }) {
 }
 
 function Waybill({ t, onChange }: { t: TripRow; onChange: () => void }) {
+  const photoGoes = usePhotoGoing();
   const [edit, setEdit] = useState(false);
   const [num, setNum] = useState(t.awbNumber ?? "");
   const [photo, setPhoto] = useState<string | null>(t.awbPhotoUrl ?? null);
@@ -197,7 +199,14 @@ function Waybill({ t, onChange }: { t: TripRow; onChange: () => void }) {
         Type the air waybill number
       </Button>
     );
+  // What was typed goes away. Before, it came back the next time and looked like it was saved.
+  const cancel = () => {
+    setNum(t.awbNumber ?? "");
+    setPhoto(t.awbPhotoUrl ?? null);
+    setEdit(false);
+  };
   const save = async () => {
+    if (photoGoing()) return toast.error(PHOTO_WAIT);
     setBusy(true);
     try {
       await api(`/trips/${t.batchId}/waybill`, { body: { awbNumber: num, awbPhotoUrl: photo } });
@@ -223,10 +232,10 @@ function Waybill({ t, onChange }: { t: TripRow; onChange: () => void }) {
       </Field>
       <PhotoPick label="Photo of the waybill paper" value={photo} onChange={setPhoto} folder="proof" />
       <div className="flex gap-2">
-        <Button loading={busy} onClick={save} className="flex-1">
+        <Button loading={busy || photoGoes} onClick={save} className="flex-1">
           Save
         </Button>
-        <Button variant="secondary" onClick={() => setEdit(false)}>
+        <Button variant="secondary" onClick={cancel}>
           Cancel
         </Button>
       </div>

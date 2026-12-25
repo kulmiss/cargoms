@@ -51,7 +51,7 @@ export default function MoneyCheckPage() {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
-  const [proofs, setProofs] = useState<Line["proofs"] | null>(null);
+  const [proofs, setProofs] = useState<{ list: Line["proofs"]; currency: string } | null>(null);
   const [hist, setHist] = useState(false);
   const toast = useToast();
   const locked = data?.status === "CONFIRMED";
@@ -210,7 +210,10 @@ export default function MoneyCheckPage() {
         <div {...guard.watch} className="grid gap-4 xl:grid-cols-[1fr_360px]">
           <div className="space-y-4">
             {workers.map((w, i) => {
-              const wTotal = w.lines.every((l) => num(`${l.userId}|${l.paymentTypeId}|${l.currency}`) != null);
+              const wTotal = w.lines.every((l) => {
+                const c = num(`${l.userId}|${l.paymentTypeId}|${l.currency}`);
+                return c != null && !Number.isNaN(c);
+              });
               return (
                 <div key={w.userId} className="card">
                   <div className="flex items-center gap-2 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
@@ -233,7 +236,7 @@ export default function MoneyCheckPage() {
                             </div>
                             {l.proofs.length > 0 && (
                               <button
-                                onClick={() => setProofs(l.proofs)}
+                                onClick={() => setProofs({ list: l.proofs, currency: l.currency })}
                                 className="-mb-1 inline-flex items-center gap-1 py-1.5 text-xs text-brand hover:underline"
                               >
                                 <ImageIcon className="h-3 w-3" /> {many(l.proofs.length, "payment photo")}
@@ -367,10 +370,10 @@ export default function MoneyCheckPage() {
               )}
               {canDo && (
                 <div className="mt-4 grid gap-2">
-                  <Button variant="secondary" loading={busy} onClick={() => save()}>
+                  <Button variant="secondary" loading={busy && !confirm} onClick={() => save()}>
                     Save (not confirmed)
                   </Button>
-                  <Button loading={busy} onClick={() => setConfirm(true)} disabled={liveTotals.some((t) => t.missing)}>
+                  <Button onClick={() => setConfirm(true)} disabled={busy || liveTotals.some((t) => t.missing)}>
                     Confirm branch total
                   </Button>
                   {liveTotals.some((t) => t.missing) && (
@@ -398,7 +401,7 @@ export default function MoneyCheckPage() {
       />
       <Modal open={!!proofs} onClose={() => setProofs(null)} title="Payment photos" wide>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {proofs?.map((p) => (
+          {proofs?.list.map((p) => (
             <a
               key={p.url}
               href={p.url}
@@ -409,7 +412,7 @@ export default function MoneyCheckPage() {
               <img src={p.url} alt="" loading="lazy" decoding="async" className="h-40 w-full rounded object-cover" />
               <div className="mt-1 flex justify-between px-1 text-xs">
                 <span className="font-mono">{p.code}</span>
-                <span>{p.amount}</span>
+                <span>{formatMoney(p.amount, proofs.currency)}</span>
               </div>
             </a>
           ))}

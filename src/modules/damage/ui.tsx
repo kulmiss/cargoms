@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Camera, X, AlertTriangle } from "lucide-react";
-import { api, upload, errorText } from "@/lib/client";
+import { api, upload, errorText, photoGoing, PHOTO_WAIT } from "@/lib/client";
+import { usePhotoGoing } from "@/lib/use-photo-going";
 import { useApp } from "@/components/app-context";
 import { formatMoney } from "@/lib/money";
 import { Alert, Badge, Button, Checkbox, Field, Modal, Select, Textarea, useToast } from "@/components/ui";
@@ -46,7 +47,7 @@ export function PhotoList({ value, onChange }: { value: string[]; onChange: (v: 
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-3">
       {value.map((u, i) => (
         <div key={u} className="relative">
           <img
@@ -59,22 +60,22 @@ export function PhotoList({ value, onChange }: { value: string[]; onChange: (v: 
           <button
             type="button"
             onClick={() => onChange(value.filter((x) => x !== u))}
-            className="absolute -right-2 -top-2 grid h-6 w-6 place-items-center rounded-full bg-slate-800 text-white shadow"
+            className="absolute -right-2 -top-2 grid h-8 w-8 place-items-center rounded-full bg-slate-800 text-white shadow"
             aria-label={`Remove photo ${i + 1}`}
           >
-            <X className="h-3.5 w-3.5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
       ))}
       {value.length < MAX_DAMAGE_PHOTOS && (
-        <label className="inline-flex h-20 w-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-slate-300 text-xs text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-800">
+        <label className="relative inline-flex h-20 w-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-slate-300 text-xs text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-800 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand">
           <Camera className="h-5 w-5 text-slate-400" />
           {busy ? "Uploading..." : "Add photo"}
           <input
             type="file"
             accept="image/*"
             capture="environment"
-            className="hidden"
+            className="sr-only"
             disabled={busy}
             aria-label="Add photo"
             onChange={async (e) => {
@@ -116,9 +117,11 @@ export function ReportDamage({
   const [photos, setPhotos] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
+  const photoGoes = usePhotoGoing();
   const send = async () => {
     if (!boxes.length) return toast.error("Please choose the damaged box.");
     if (note.trim().length < 3) return toast.error("Please write what is damaged.");
+    if (photoGoing()) return toast.error(PHOTO_WAIT);
     if (!photos.length) return toast.error("Please add at least 1 photo.");
     setBusy(true);
     try {
@@ -141,7 +144,7 @@ export function ReportDamage({
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="danger" loading={busy} onClick={send}>
+          <Button variant="danger" loading={busy || photoGoes} onClick={send}>
             Send report
           </Button>
         </>
@@ -258,6 +261,7 @@ export function ReportDamageByCode({
       setItem((await api<ApiData<typeof DamageItemGet>>(`/damage/item?code=${encodeURIComponent(c)}`)).shipment);
     } catch (e) {
       toast.error(errorText(e));
+      if (code) onClose(); // else the next press on the same box does nothing
     } finally {
       setBusy(false);
     }
@@ -277,7 +281,12 @@ export function ReportDamageByCode({
         }}
       />
     );
-  if (code) return null;
+  if (code)
+    return (
+      <Modal open onClose={onClose} title={`Report damage: ${code}`}>
+        <p className="py-4 text-center text-sm text-slate-500">Loading...</p>
+      </Modal>
+    );
   return (
     <Modal
       open

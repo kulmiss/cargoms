@@ -1,9 +1,9 @@
 "use client";
 import { useAddress } from "@/lib/address";
 import Link from "next/link";
-import { api } from "@/lib/client";
+import { api, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
-import { Badge, Button, Empty, PageHeader, Select, clsx } from "@/components/ui";
+import { Badge, Button, Empty, PageHeader, Select, clsx, useToast } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
 import { useServerTable } from "@/lib/use-server-table";
 import type { ApiData } from "@/lib/api-types";
@@ -17,6 +17,7 @@ export default function AlertsPage() {
   const [unread, setUnread] = useAddress("unread", "", ["", "1"]);
   const list = useServerTable<AlertList>("alerts", "/alerts", { level, unread });
   const { data, mutate } = list;
+  const toast = useToast();
   return (
     <div>
       <PageHeader
@@ -26,8 +27,12 @@ export default function AlertsPage() {
           <Button
             variant="secondary"
             onClick={async () => {
-              await api("/alerts", { method: "POST" });
-              mutate();
+              try {
+                await api("/alerts", { method: "POST" });
+                mutate();
+              } catch (e) {
+                toast.error(errorText(e));
+              }
             }}
           >
             Mark all as read
@@ -115,7 +120,7 @@ export default function AlertsPage() {
                 <Link
                   href={a.link}
                   prefetch={false}
-                  onClick={() => api(`/alerts/${a.id}`, { method: "POST" })}
+                  onClick={() => void api(`/alerts/${a.id}`, { method: "POST" }).catch(() => {})}
                   className="-my-1.5 inline-block py-1.5 pr-4 text-sm font-medium text-brand hover:underline"
                 >
                   Open

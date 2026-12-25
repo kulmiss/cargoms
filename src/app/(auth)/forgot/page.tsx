@@ -1,4 +1,5 @@
 "use client";
+import { PASSWORD_HINT } from "@/lib/password-hint";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { api, errorText } from "@/lib/client";
@@ -79,7 +80,7 @@ export default function ForgotPage() {
           <Field label="Code from SMS">
             <Input inputMode="numeric" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} autoFocus />
           </Field>
-          <Field label="New password" hint="At least 6 letters or numbers.">
+          <Field label="New password" hint={PASSWORD_HINT}>
             <Input
               type="password"
               value={password}

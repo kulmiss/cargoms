@@ -940,6 +940,7 @@ function ItemModal({ item, onClose, onDone }: { item: Partial<SupplyItem>; onClo
               <button
                 key={k}
                 type="button"
+                aria-pressed={kind === k}
                 onClick={() => setKind(k)}
                 className={clsx(
                   "rounded-lg border-2 p-3 text-left text-sm transition",

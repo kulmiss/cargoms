@@ -1,4 +1,5 @@
 "use client";
+import { PASSWORD_HINT } from "@/lib/password-hint";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -454,7 +455,8 @@ function BellButton({ className }: { className: string }) {
 }
 
 function AlertsPopover({ onClose }: { onClose: () => void }) {
-  const { data, mutate } = useSWR<Extract<Alerts, { alerts: unknown }>>("/alerts", fetcher);
+  const { data, error, mutate } = useSWR<Extract<Alerts, { alerts: unknown }>>("/alerts", fetcher);
+  const toast = useToast();
   const { date } = useApp();
   const router = useRouter();
   const ref = useRef<HTMLDivElement>(null);
@@ -482,15 +484,26 @@ function AlertsPopover({ onClose }: { onClose: () => void }) {
         <button
           className="-my-1 py-1.5 text-xs text-brand hover:underline"
           onClick={async () => {
-            await api("/alerts", { method: "POST" });
-            mutate();
+            try {
+              await api("/alerts", { method: "POST" });
+              mutate();
+            } catch (e) {
+              toast.error(errorText(e));
+            }
           }}
         >
           Mark all as read
         </button>
       </div>
       <div className="max-h-[min(24rem,calc(100dvh-var(--head)-7rem))] overflow-y-auto overscroll-contain">
-        {!data ? (
+        {!data && error ? (
+          <div className="p-4 text-sm text-slate-500">
+            {errorText(error)}{" "}
+            <button onClick={() => void mutate()} className="font-medium text-brand hover:underline">
+              Try again
+            </button>
+          </div>
+        ) : !data ? (
           <div className="p-4 text-sm text-slate-500">Loading...</div>
         ) : data.alerts.length === 0 ? (
           <div className="p-6 text-center text-sm text-slate-500">No alerts. All is good.</div>
@@ -544,6 +557,7 @@ function UserMenu() {
         onClick={() => setOpen(!open)}
         className="ml-1 flex items-center gap-2 rounded-lg p-1 text-slate-200 hover:bg-white/10"
         aria-label="My account"
+        aria-expanded={open}
       >
         <span className="grid h-8 w-8 place-items-center rounded-full bg-slate-700 text-sm font-semibold text-white ring-2 ring-white/10">
           {user.name.slice(0, 1).toUpperCase()}
@@ -591,14 +605,18 @@ function ChangePassword({ open, onClose }: { open: boolean; onClose: () => void 
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const toast = useToast();
+  // A closed window forgets the passwords. Before, they were still in the boxes the next time.
+  useEffect(() => {
+    if (open) return;
+    setCurrent("");
+    setPassword("");
+  }, [open]);
   const save = async () => {
     setBusy(true);
     try {
       await api("/auth/password", { body: { current, password } });
       toast.ok("Your password is changed.");
       onClose();
-      setCurrent("");
-      setPassword("");
     } catch (e) {
       toast.error(errorText(e));
     } finally {
@@ -627,7 +645,7 @@ function ChangePassword({ open, onClose }: { open: boolean; onClose: () => void 
             autoComplete="current-password"
           />
         </Field>
-        <Field label="New password" hint="At least 6 letters or numbers.">
+        <Field label="New password" hint={PASSWORD_HINT}>
           <Input
             data-field="password"
             type="password"
@@ -653,7 +671,7 @@ function QuickSearch({ open, onClose }: { open: boolean; onClose: () => void }) 
   useEffect(() => {
     if (!open) setQ("");
   }, [open]);
-  const { data, isLoading } = useSWR<ApiData<typeof SearchGet>>(
+  const { data, error, isLoading, mutate } = useSWR<ApiData<typeof SearchGet>>(
     open && deb.length >= 2 ? `/search?q=${encodeURIComponent(deb)}` : null,
     fetcher<ApiData<typeof SearchGet>>,
     { keepPreviousData: true },
@@ -702,12 +720,26 @@ function QuickSearch({ open, onClose }: { open: boolean; onClose: () => void }) 
       });
     return out;
   }, [data, deb, q, nav]);
+  // The list is for the text in the box now, not for an older text that is still shown while the new search runs.
+  const fresh = q.trim() === deb && !isLoading;
+  const failed = fresh && !!error && deb.length >= 2;
+  // Enter was pressed before the answer came (a scanner is fast): open the first result when it is here.
+  const [enterWaiting, setEnterWaiting] = useState(false);
+  const list = useRef<HTMLDivElement>(null);
   const [sel, setSel] = useState(0);
   useEffect(() => setSel(0), [results.length]);
   const go = (href: string) => {
     onClose();
     leaveTo(() => router.push(href));
   };
+  useEffect(() => {
+    if (!enterWaiting || !fresh) return;
+    setEnterWaiting(false);
+    if (open && results[0]) go(results[0].href);
+  }, [enterWaiting, fresh]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    list.current?.querySelector("[data-picked]")?.scrollIntoView({ block: "nearest" });
+  }, [sel]);
   useEsc(open, onClose, true);
   useStillPage(open);
   if (!open) return null;
@@ -728,9 +760,13 @@ function QuickSearch({ open, onClose }: { open: boolean; onClose: () => void }) 
           <input
             autoFocus
             className="h-12 flex-1 bg-transparent text-sm outline-none"
+            aria-label="Search"
             placeholder="Page, code (ADD-48213), phone or name"
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setEnterWaiting(false);
+            }}
             onKeyDown={(e) => {
               if (e.key === "ArrowDown") {
                 e.preventDefault();
@@ -740,7 +776,11 @@ function QuickSearch({ open, onClose }: { open: boolean; onClose: () => void }) 
                 e.preventDefault();
                 setSel((s) => Math.max(s - 1, 0));
               }
-              if (e.key === "Enter" && results[sel]) go(results[sel].href);
+              if (e.key !== "Enter") return;
+              if (!fresh) setEnterWaiting(true);
+              else if (failed && !results.length)
+                void mutate().then(() => setEnterWaiting(true)); // try again
+              else if (results[sel]) go(results[sel].href);
             }}
           />
           <span className="kbd hidden sm:inline">Esc</span>
@@ -748,12 +788,19 @@ function QuickSearch({ open, onClose }: { open: boolean; onClose: () => void }) 
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="max-h-[60vh] overflow-y-auto p-1">
+        <div ref={list} className="max-h-[60vh] overflow-y-auto p-1">
           {!q.trim() ? (
             <p className="p-4 text-center text-sm text-slate-500">Find a page, an item code, a customer or a worker.</p>
-          ) : results.length === 0 && deb.length < 2 ? (
+          ) : results.length === 0 && q.trim().length < 2 ? (
             <p className="p-4 text-center text-sm text-slate-500">Type at least 2 letters or numbers.</p>
-          ) : results.length === 0 && isLoading ? (
+          ) : failed && results.length === 0 ? (
+            <p className="p-4 text-center text-sm text-slate-500">
+              {errorText(error)}{" "}
+              <button onClick={() => void mutate()} className="font-medium text-brand hover:underline">
+                Try again
+              </button>
+            </p>
+          ) : results.length === 0 && !fresh ? (
             <p className="p-4 text-center text-sm text-slate-500">Searching...</p>
           ) : results.length === 0 ? (
             <p className="p-4 text-center text-sm text-slate-500">Nothing found.</p>
@@ -761,6 +808,7 @@ function QuickSearch({ open, onClose }: { open: boolean; onClose: () => void }) 
             results.map((r, i) => (
               <button
                 key={r.key}
+                data-picked={i === sel || undefined}
                 onMouseEnter={() => setSel(i)}
                 onClick={() => go(r.href)}
                 className={clsx(

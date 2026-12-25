@@ -291,7 +291,14 @@ function TestModal({ onClose }: { onClose: () => void }) {
       }
     >
       <Field label="Phone with country code">
-        <Input data-field="to" value={to} onChange={(e) => setTo(e.target.value)} placeholder="+251911223344" />
+        <Input
+          data-field="to"
+          type="tel"
+          inputMode="tel"
+          value={to}
+          onChange={(e) => setTo(e.target.value)}
+          placeholder="+251911223344"
+        />
       </Field>
       {res && (
         <Alert className="mt-3" kind={res.ok ? "ok" : "danger"}>

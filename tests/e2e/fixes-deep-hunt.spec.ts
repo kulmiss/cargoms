@@ -22,8 +22,8 @@ test("F3 the owner changes a price while the new item form is open: the worker s
   await page.getByLabel("Full name").nth(0).fill("Price Sender");
   await page.getByLabel("Full name").nth(1).fill("Price Receiver");
   await page.getByPlaceholder(/What is inside/).fill("Clothes");
-  await page.getByPlaceholder(/Weight kg/).fill("2");
-  await page.getByPlaceholder("Value (what it is worth)").fill("100");
+  await page.getByLabel("Weight in kg").fill("2");
+  await page.getByLabel("Value (what it is worth)").fill("100");
 
   // Now the owner makes every price on this route 7 birr more. The form still shows the old price.
   const old = (await call(o, "GET", `/prices?from=${from}&to=${to}`)).data.prices as Record<

@@ -91,7 +91,7 @@ test("small laptop: the boxes in New shipment are wide enough", async ({ browser
   const c = await loginAs(browser, COUNTER);
   await c.setViewportSize(smallLaptop);
   await c.goto("/shipments/new");
-  for (const box of [c.getByPlaceholder(/What is inside/).first(), c.getByPlaceholder(/Weight kg/).first()]) {
+  for (const box of [c.getByPlaceholder(/What is inside/).first(), c.getByLabel("Weight in kg").first()]) {
     await expect(box).toBeVisible();
     expect((await box.boundingBox())!.width).toBeGreaterThan(140);
   }

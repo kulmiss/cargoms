@@ -48,7 +48,7 @@ test("counter reports damage with a photo, owner decides to pay the customer", a
   await decide.getByRole("button", { name: "Save answer" }).click();
   await expect(owner.getByText("Please choose what to do.")).toBeVisible();
   await decide.getByRole("radio", { name: "Pay the customer" }).click();
-  await decide.getByRole("spinbutton", { name: /How much money/ }).fill("300");
+  await decide.getByRole("textbox", { name: /How much money/ }).fill("300");
   await decide.getByRole("button", { name: "Save answer" }).click();
   await expect(owner.getByText("Answer saved. The branch was told.")).toBeVisible();
   await owner.getByRole("button", { name: "All", exact: true }).click();

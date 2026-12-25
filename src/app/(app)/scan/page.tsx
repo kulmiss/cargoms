@@ -3,10 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Camera, CameraOff, ScanLine, CheckCircle2, XCircle, Info, AlertTriangle } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { api, errorText } from "@/lib/client";
+import { api, errorStatus, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { beep } from "@/lib/sound";
-import { Alert, Button, PageHeader, clsx } from "@/components/ui";
+import { Alert, Button, PageHeader, clsx, useToast } from "@/components/ui";
+import { parseScan } from "@/modules/scan/parse";
 import { CameraScanner } from "@/modules/scan/camera";
 import { ReportDamageByCode } from "@/modules/damage/ui";
 import type { ApiData } from "@/lib/api-types";
@@ -40,6 +41,10 @@ type Result = {
   id: number;
   ok: boolean;
   text: string;
+  /** The code that did not work, so the worker knows which box it was. */
+  typed?: string;
+  /** No internet: this scan can be sent again. */
+  again?: { text: string; step: Step };
   code?: string;
   box?: string;
   progress?: Scanned["progress"];
@@ -66,55 +71,73 @@ export default function ScanPage() {
   const [lastBatch, setLastBatch] = useState<{ id: string; code: string | undefined } | null>(null);
   const [missing, setMissing] = useState<ApiData<typeof ScanPut>["missing"] | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const busy = useRef(false);
+  const toast = useToast();
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const nextId = useRef(1);
+  const [waiting, setWaiting] = useState(0);
+  const [finishing, setFinishing] = useState(false);
   const recent = useRef(new Map<string, number>());
 
   useEffect(() => {
     inputRef.current?.focus();
   }, [step]);
 
-  const send = async (raw: string) => {
+  /** One code after the other. A USB scanner can be faster than the internet: no code may get lost. */
+  const add = (raw: string, camera = false) => {
     const t = raw.trim();
-    if (!t || busy.current) return;
-    // The camera sees the same code many times; ignore repeats for 3 seconds.
-    const last = recent.current.get(t);
-    if (last && Date.now() - last < 3000) return;
-    recent.current.set(t, Date.now());
-    busy.current = true;
+    if (!t) return;
+    if (camera) {
+      // The camera sees the same code many times; ignore repeats for 3 seconds.
+      const last = recent.current.get(t);
+      if (last && Date.now() - last < 3000) return;
+      recent.current.set(t, Date.now());
+    }
+    setWaiting((n) => n + 1);
+    queue.current = queue.current.then(() => send(t, step)).finally(() => setWaiting((n) => n - 1));
+  };
+  const put = (r: Omit<Result, "id">) => setResults((x) => [{ ...r, id: nextId.current++ }, ...x].slice(0, 50));
+  const send = async (t: string, step: Step) => {
     try {
       const r = await api<ApiData<typeof ScanPost>>("/scan", { body: { text: t, step } });
       beep(r.already || r.goesBack ? "alert" : "ok");
-      if (r.progress) setLastBatch({ id: r.progress.batchId, code: r.progress.batch });
-      setResults((x) =>
-        [
-          {
-            id: Date.now(),
-            ok: true,
-            text: r.message,
-            code: r.info?.code,
-            box: r.box?.code ?? r.info?.code,
-            progress: r.progress,
-            ready: r.ready,
-            already: r.already,
-            goesBack: !!r.goesBack,
-          },
-          ...x,
-        ].slice(0, 50),
-      );
+      if (r.progress) {
+        setLastBatch({ id: r.progress.batchId, code: r.progress.batch });
+        setMissing(null); // the list of missing boxes is old now
+      }
+      put({
+        ok: true,
+        text: r.message,
+        code: r.info?.code,
+        box: r.box?.code ?? r.info?.code,
+        progress: r.progress,
+        ready: r.ready,
+        already: r.already,
+        goesBack: !!r.goesBack,
+      });
     } catch (e) {
       beep("error");
-      setResults((x) => [{ id: Date.now(), ok: false, text: errorText(e) }, ...x].slice(0, 50));
-    } finally {
-      busy.current = false;
-      setText("");
-      inputRef.current?.focus();
+      const p = parseScan(t);
+      put({
+        ok: false,
+        text: errorText(e),
+        typed: p ? p.code + (p.box ? `-${p.box}` : "") : t.slice(0, 40),
+        again: errorStatus(e) === 0 ? { text: t, step } : undefined,
+      });
     }
   };
 
   const finish = async () => {
     if (!lastBatch) return;
-    const r = await api<ApiData<typeof ScanPut>>("/scan", { method: "PUT", body: { batchId: lastBatch.id } });
-    setMissing(r.missing);
+    setFinishing(true);
+    try {
+      await queue.current; // the last scans must be saved first
+      const r = await api<ApiData<typeof ScanPut>>("/scan", { method: "PUT", body: { batchId: lastBatch.id } });
+      setMissing(r.missing);
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setFinishing(false);
+    }
   };
 
   const s = STEPS.find((x) => x.key === step)!;
@@ -132,6 +155,7 @@ export default function ScanPage() {
               setStep(x.key);
               setMissing(null);
             }}
+            aria-pressed={step === x.key}
             className={clsx(
               "rounded-lg border-2 px-3 py-2 text-sm font-medium transition",
               step === x.key
@@ -148,7 +172,9 @@ export default function ScanPage() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            send(text);
+            add(text);
+            setText("");
+            inputRef.current?.focus();
           }}
           className="flex flex-wrap gap-2"
         >
@@ -178,13 +204,16 @@ export default function ScanPage() {
             <span className="hidden sm:inline">{camera ? "Stop" : "Camera"}</span>
           </Button>
         </form>
-        {camera && <CameraScanner onCode={send} />}
+        <p role="status" className={clsx("text-sm text-slate-500", waiting > 1 && "mt-2")}>
+          {waiting > 1 ? `Saving. ${waiting} scans are waiting.` : ""}
+        </p>
+        {camera && <CameraScanner onCode={(t) => add(t, true)} />}
       </div>
 
       {worker && lastBatch && step !== "CHECK" && step !== "AIRPORT_OUT" && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <span className="text-sm text-slate-500">Flight batch {lastBatch.code}</span>
-          <Button size="sm" variant="secondary" onClick={finish}>
+          <Button size="sm" variant="secondary" loading={finishing} onClick={finish}>
             I scanned all I have. Show me the missing boxes
           </Button>
         </div>
@@ -242,12 +271,30 @@ export default function ScanPage() {
               {r.code &&
                 (can("shipments.view") ? (
                   <Link href={`/shipments?open=${r.code}`} className="font-mono font-semibold hover:underline">
-                    {r.code}
+                    {r.box ?? r.code}
                   </Link>
                 ) : (
-                  <span className="font-mono font-semibold">{r.code}</span>
+                  <span className="font-mono font-semibold">{r.box ?? r.code}</span>
                 ))}
+              {r.typed && <span className="break-all font-mono font-semibold">{r.typed}</span>}
               <div>{r.text}</div>
+              {r.again && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="mt-2"
+                  onClick={() => {
+                    const again = r.again!;
+                    setResults((x) => x.filter((y) => y.id !== r.id));
+                    setWaiting((n) => n + 1);
+                    queue.current = queue.current
+                      .then(() => send(again.text, again.step))
+                      .finally(() => setWaiting((n) => n - 1));
+                  }}
+                >
+                  Try again
+                </Button>
+              )}
               {canDamage && r.ok && r.box && step !== "CHECK" && (
                 <button
                   onClick={() => setDamage(r.box!)}

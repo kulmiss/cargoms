@@ -149,7 +149,10 @@ function Branches() {
                   wide: true,
                   className: "text-right",
                   render: (b: Branch) => (
-                    <div className="-ml-3 flex gap-1 md:ml-0 md:justify-end" onClick={(e) => e.stopPropagation()}>
+                    <div
+                      className="-ml-3 flex gap-1 @min-[920px]:ml-0 @min-[920px]:justify-end"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       <Button
                         size="sm"
                         variant="ghost"
@@ -225,7 +228,7 @@ function BranchForm({
     lng: number | string;
   }>({
     name: branch.name ?? "",
-    cityId: branch.cityId ?? cities[0]?.id ?? "",
+    cityId: branch.cityId ?? "",
     address: branch.address ?? "",
     phone: branch.phone ?? "",
     lat: branch.lat ?? "",
@@ -261,7 +264,7 @@ function BranchForm({
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button loading={busy} onClick={save}>
+          <Button loading={busy} disabled={!f.cityId} onClick={save}>
             Save
           </Button>
         </>
@@ -284,6 +287,7 @@ function BranchForm({
             onChange={(e) => setF({ ...f, cityId: e.target.value })}
             disabled={!!branch.id}
           >
+            {!branch.id && <option value="">— Pick city —</option>}
             {cities.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name} ({c.code}) — {c.country.name}
@@ -302,6 +306,8 @@ function BranchForm({
         <Field label="Branch phone" className="sm:col-span-2" hint="Shown to customers on the tracking page.">
           <Input
             data-field="phone"
+            type="tel"
+            inputMode="tel"
             value={f.phone}
             onChange={(e) => setF({ ...f, phone: e.target.value })}
             placeholder="+251 11 123 4567"

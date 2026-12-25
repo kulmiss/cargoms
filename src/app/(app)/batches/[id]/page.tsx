@@ -1,5 +1,5 @@
 "use client";
-import { BAD_NUMBER, typedNumber } from "@/lib/money";
+import { BAD_NUMBER, typedNumber, formatMoney } from "@/lib/money";
 import { use, useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
@@ -73,6 +73,15 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
       setBusy(false);
     }
   };
+  // Say at once what is missing, not only after the question.
+  const given = () => {
+    if (!shipments.length) return toast.error("This batch has no items yet. Add items first.");
+    if (!b.flightNumber) {
+      toast.info("Please type the flight number first.");
+      return setEditCost(true);
+    }
+    setMove("AT_AIRPORT");
+  };
   const remove = async (sid: string) => {
     try {
       const r = await api<{ message?: string }>(`/batches/${id}/items`, { body: { remove: [sid] } });
@@ -104,7 +113,7 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
               </Button>
             </a>
             {canManage && b.status === "AT_BRANCH" && (
-              <Button icon={<PackageCheck className="h-4 w-4" />} onClick={() => setMove("AT_AIRPORT")}>
+              <Button icon={<PackageCheck className="h-4 w-4" />} onClick={given}>
                 Given to airline
               </Button>
             )}
@@ -149,7 +158,18 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
         <div className="mt-4 grid gap-3 text-sm sm:grid-cols-4">
           <div>
             <div className="text-xs text-slate-500">Flight</div>
-            <div className="font-medium">{b.flightNumber || "—"}</div>
+            <div className="font-medium">
+              {b.flightNumber || "—"}{" "}
+              {canManage && (
+                <button
+                  onClick={() => setEditCost(true)}
+                  aria-label="Change the flight details"
+                  className="-my-1.5 ml-1 py-1.5 text-xs text-brand hover:underline"
+                >
+                  change
+                </button>
+              )}
+            </div>
           </div>
           <div>
             <div className="text-xs text-slate-500">Air waybill</div>
@@ -159,9 +179,13 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
             <div>
               <div className="text-xs text-slate-500">Airline cost</div>
               <div className="font-medium">
-                {b.airlineCost != null ? `${b.airlineCost} ${b.costCurrency ?? ""}` : "—"}{" "}
+                {b.airlineCost != null ? formatMoney(b.airlineCost, b.costCurrency ?? "") : "—"}{" "}
                 {canManage && (
-                  <button onClick={() => setEditCost(true)} className="ml-1 text-xs text-brand hover:underline">
+                  <button
+                    onClick={() => setEditCost(true)}
+                    aria-label="Change the airline cost"
+                    className="ml-1 text-xs text-brand hover:underline"
+                  >
                     change
                   </button>
                 )}
@@ -229,6 +253,7 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
                 </span>
               </Badge>
             ))}
+            {missing.length > 30 && <span className="self-center">and {missing.length - 30} more</span>}
           </div>
         </Alert>
       )}
@@ -408,7 +433,7 @@ function AddItems({
             }
           }}
         >
-          Add {sel.size} item(s)
+          Add {many(sel.size, "item")}
         </Button>
       }
     >
@@ -458,6 +483,7 @@ function CostModal({ b, onClose, onSaved }: { b: Batch["batch"]; onClose: () => 
     airlineCost: b.airlineCost ?? "",
     costCurrency: b.costCurrency ?? b.branch.city.country.currencies[0],
   });
+  const [busy, setBusy] = useState(false);
   const toast = useToast();
   return (
     <Modal
@@ -467,9 +493,11 @@ function CostModal({ b, onClose, onSaved }: { b: Batch["batch"]; onClose: () => 
       cancel
       footer={
         <Button
+          loading={busy}
           onClick={async () => {
             const airlineCost = typedNumber(f.airlineCost);
             if (Number.isNaN(airlineCost)) return toast.error(BAD_NUMBER);
+            setBusy(true);
             try {
               await api(`/batches/${b.id}`, {
                 method: "PATCH",
@@ -479,6 +507,8 @@ function CostModal({ b, onClose, onSaved }: { b: Batch["batch"]; onClose: () => 
               onSaved();
             } catch (e) {
               toast.error(errorText(e));
+            } finally {
+              setBusy(false);
             }
           }}
         >

@@ -216,6 +216,11 @@ export function DataTable<T extends { id: string }>(props: {
   useEffect(() => {
     if (!server && localPage > pages) setLocalPage(pages);
   }, [pages, localPage, server]);
+  // The same for lists from the server: the last item of the last page is gone, or an old address asks for page 99.
+  const tooFar = !!server && !!rows && !server.loading && !rows.length && server.total > 0 && server.page > pages;
+  useEffect(() => {
+    if (tooFar) server!.onPage(pages);
+  }, [tooFar, pages]); // eslint-disable-line react-hooks/exhaustive-deps
   const pageRows = view.list && (server ? view.list : view.list.slice((page - 1) * st.size, page * st.size));
 
   const onSort = (key: string, dir?: SortDir | null) => {

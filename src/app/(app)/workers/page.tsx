@@ -1,4 +1,5 @@
 "use client";
+import { PASSWORD_HINT } from "@/lib/password-hint";
 import { useList } from "@/lib/use-list";
 import { useAddress, useAddressSearch } from "@/lib/address";
 import { useState } from "react";
@@ -248,7 +249,7 @@ function WorkerForm({
           />
         </Field>
         {!worker && (
-          <Field label="First password" hint="At least 6 letters or numbers. The worker can change it later.">
+          <Field label="First password" hint={`${PASSWORD_HINT} The worker can change it later.`}>
             <Input
               data-field="password"
               value={f.password}
@@ -505,7 +506,7 @@ function SetPassword({ id, onClose }: { id: string; onClose: () => void }) {
         </Button>
       }
     >
-      <Field label="New password" hint="At least 6 letters or numbers. Tell it to the worker.">
+      <Field label="New password" hint={`${PASSWORD_HINT} Tell it to the worker.`}>
         <Input data-field="password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />
       </Field>
     </Modal>

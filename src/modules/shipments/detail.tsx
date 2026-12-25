@@ -14,7 +14,8 @@ import {
   Image as ImageIcon,
   Ellipsis,
 } from "lucide-react";
-import { api, fetcher, errorText } from "@/lib/client";
+import { api, fetcher, errorText, photoGoing, PHOTO_WAIT } from "@/lib/client";
+import { usePhotoGoing } from "@/lib/use-photo-going";
 import { useApp } from "@/components/app-context";
 import Link from "next/link";
 import { BAD_NUMBER, typedNumber, boxPrice, formatMoney, round2 } from "@/lib/money";
@@ -572,6 +573,7 @@ type EditBox = {
 };
 
 function EditShipment({ s, onClose, onSaved }: { s: Shipment; onClose: () => void; onSaved: () => void }) {
+  const photoGoes = usePhotoGoing();
   const { can } = useApp();
   // Category and weight change the price: only a branch manager (the same right as Cancel). The server checks too.
   const canPrice = can("shipments.cancel") && can("shipments.create") && !s.returnOfId;
@@ -647,6 +649,7 @@ function EditShipment({ s, onClose, onSaved }: { s: Shipment; onClose: () => voi
   const payType = types.find((t) => t.id === (typeId || types[0]?.id));
 
   const save = async () => {
+    if (photoGoing()) return toast.error(PHOTO_WAIT);
     setBusy(true);
     try {
       const r = await api<ApiData<typeof ShipmentsOnePatch>>(`/shipments/${s.id}`, {
@@ -689,7 +692,7 @@ function EditShipment({ s, onClose, onSaved }: { s: Shipment; onClose: () => voi
             Cancel
           </Button>
           <Button
-            loading={busy}
+            loading={busy || photoGoes}
             onClick={save}
             disabled={
               badNumber || (priceChanged && (!ready || (more > 0 && (!payType || (payType.needsPhoto && !proof)))))
@@ -709,6 +712,8 @@ function EditShipment({ s, onClose, onSaved }: { s: Shipment; onClose: () => voi
         <Field label="Receiver phone">
           <Input
             data-field="phone"
+            type="tel"
+            inputMode="tel"
             value={receiver.phone}
             onChange={(e) => setReceiver({ ...receiver, phone: e.target.value })}
           />
@@ -738,45 +743,52 @@ function EditShipment({ s, onClose, onSaved }: { s: Shipment; onClose: () => voi
               {canPrice && lines[i].price != null && <span>{formatMoney(lines[i].price, s.currency)}</span>}
             </div>
             <div className="grid gap-2 sm:grid-cols-[1fr_120px]">
-              <Input
-                data-field="description"
-                aria-label={`Box ${b.number}: what is inside`}
-                value={b.description}
-                onChange={(e) => setBox(b.id, { description: e.target.value })}
-              />
-              <Input
-                data-field="declaredValue"
-                aria-label={`Box ${b.number}: value`}
-                value={b.declaredValue}
-                onChange={(e) => setBox(b.id, { declaredValue: e.target.value })}
-                placeholder="Value"
-              />
+              <Field label="What is inside">
+                <Input
+                  data-field="description"
+                  aria-label={`Box ${b.number}: what is inside`}
+                  value={b.description}
+                  onChange={(e) => setBox(b.id, { description: e.target.value })}
+                />
+              </Field>
+              <Field label="Value">
+                <Input
+                  data-field="declaredValue"
+                  aria-label={`Box ${b.number}: value`}
+                  inputMode="decimal"
+                  value={b.declaredValue}
+                  onChange={(e) => setBox(b.id, { declaredValue: e.target.value })}
+                />
+              </Field>
               {canPrice && (
                 <>
-                  <Select
-                    data-field="categoryId"
-                    aria-label={`Box ${b.number}: category`}
-                    value={b.categoryId}
-                    onChange={(e) => setBox(b.id, { categoryId: e.target.value })}
-                  >
-                    {rp && !rp.categories.some((c) => c.id === b.categoryId) && (
-                      <option value={b.categoryId}>(category turned off)</option>
-                    )}
-                    {rp?.categories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                        {c.mode === "KG" ? " (per kg)" : ""}
-                      </option>
-                    ))}
-                  </Select>
-                  <Input
-                    data-field="weightKg"
-                    aria-label={`Box ${b.number}: weight in kg`}
-                    inputMode="decimal"
-                    value={b.weightKg}
-                    onChange={(e) => setBox(b.id, { weightKg: e.target.value })}
-                    placeholder="Weight kg"
-                  />
+                  <Field label="Category">
+                    <Select
+                      data-field="categoryId"
+                      aria-label={`Box ${b.number}: category`}
+                      value={b.categoryId}
+                      onChange={(e) => setBox(b.id, { categoryId: e.target.value })}
+                    >
+                      {rp && !rp.categories.some((c) => c.id === b.categoryId) && (
+                        <option value={b.categoryId}>(category turned off)</option>
+                      )}
+                      {rp?.categories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                          {c.mode === "KG" ? " (per kg)" : ""}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                  <Field label="Weight in kg">
+                    <Input
+                      data-field="weightKg"
+                      aria-label={`Box ${b.number}: weight in kg`}
+                      inputMode="decimal"
+                      value={b.weightKg}
+                      onChange={(e) => setBox(b.id, { weightKg: e.target.value })}
+                    />
+                  </Field>
                 </>
               )}
             </div>
@@ -858,7 +870,7 @@ function CancelShipment({ s, onClose, onDone }: { s: Shipment; onClose: () => vo
                 const r = await api<ApiData<typeof ShipmentsOneCancelPost>>(`/shipments/${s.id}/cancel`, {
                   body: { reason },
                 });
-                toast.ok(r.refundAsked ? "Cancelled. The owner will decide about the refund." : "Cancelled.");
+                toast.ok(r.refundAsked ? "Cancelled. Wait for a yes or no on the refund." : "Cancelled.");
                 onDone();
               } catch (e) {
                 toast.error(errorText(e));
@@ -897,6 +909,7 @@ export function TakePayment({
   onDone: () => void;
 }) {
   const { user } = useApp();
+  const photoGoes = usePhotoGoing();
   const { data } = useSWR<ApiData<typeof PaymentTypesGet>>("/payment-types", fetcher);
   const countryId =
     user.countryId ?? (s.payer === "RECEIVER" ? s.destBranch.city.countryId : s.originBranch.city.countryId);
@@ -914,8 +927,9 @@ export function TakePayment({
       cancel
       footer={
         <Button
-          loading={busy}
+          loading={busy || photoGoes}
           onClick={async () => {
+            if (photoGoing()) return toast.error(PHOTO_WAIT);
             setBusy(true);
             try {
               await api(`/shipments/${s.id}/pay`, { body: { paymentTypeId: t?.id, proofUrl: proof } });

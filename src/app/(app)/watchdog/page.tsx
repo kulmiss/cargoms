@@ -92,6 +92,7 @@ export default function WatchdogPage() {
           <div className="mb-3 flex flex-wrap gap-2">
             <button
               onClick={() => setType("")}
+              aria-pressed={!type}
               className={clsx(
                 "rounded-full border px-3 py-1 text-sm",
                 !type ? "border-brand bg-brand text-white" : "border-slate-200 dark:border-slate-700",
@@ -103,6 +104,7 @@ export default function WatchdogPage() {
               <button
                 key={k}
                 onClick={() => setType(k)}
+                aria-pressed={type === k}
                 className={clsx(
                   "rounded-full border px-3 py-1 text-sm",
                   type === k ? "border-brand bg-brand text-white" : "border-slate-200 dark:border-slate-700",

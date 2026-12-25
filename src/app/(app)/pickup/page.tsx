@@ -13,8 +13,12 @@ import {
   Camera,
   CameraOff,
   AlertTriangle,
+  Wallet,
 } from "lucide-react";
-import { api, fetcher, errorText } from "@/lib/client";
+import { api, fetcher, errorText, photoGoing, PHOTO_WAIT } from "@/lib/client";
+import { usePhotoGoing } from "@/lib/use-photo-going";
+import { useEsc } from "@/components/layers";
+import { SHIPMENT_STATUS } from "@/lib/status";
 import { beep } from "@/lib/sound";
 import { useApp } from "@/components/app-context";
 import { formatMoney } from "@/lib/money";
@@ -93,10 +97,19 @@ export default function PickupPage() {
       setPick(data.shipments[0].id);
   }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Back to the list. A typed phone or name stays; a full code goes away, so the next scan starts in an empty box.
+  const back = () => {
+    setPick(null);
+    if (parseScan(q)) setQ("");
+  };
+  // The Back button of the phone closes the item, not the page.
+  useEsc(!!pick, back, true);
+
   if (pick)
     return (
       <PickupFlow
         id={pick}
+        onBack={back}
         onDone={() => {
           setPick(null);
           setQ("");
@@ -200,7 +213,8 @@ export default function PickupPage() {
   );
 }
 
-function PickupFlow({ id, onDone }: { id: string; onDone: () => void }) {
+function PickupFlow({ id, onBack, onDone }: { id: string; onBack: () => void; onDone: () => void }) {
+  const photoGoes = usePhotoGoing();
   const { data, mutate } = useSWR<ApiData<typeof ShipmentsOneGet>>(`/shipments/${id}`, fetcher);
   const { data: pt } = useSWR<ApiData<typeof PaymentTypesGet>>("/payment-types", fetcher);
   const { user, can, on } = useApp();
@@ -226,7 +240,7 @@ function PickupFlow({ id, onDone }: { id: string; onDone: () => void }) {
     s.status !== "READY"
       ? s.status === "ARRIVED"
         ? "Not all boxes are scanned in yet. Scan them on the Scan page first."
-        : `This item is ${s.status.toLowerCase().replace("_", " ")}.`
+        : `This item is not ready to pick up. Its step now: ${SHIPMENT_STATUS[s.status]?.label ?? s.status}.`
       : s.decision === "RETURN"
         ? "This item must be sent BACK. Do not give it out."
         : due > 0 && !s.destBranch.city.country.currencies.includes(s.currency)
@@ -240,7 +254,21 @@ function PickupFlow({ id, onDone }: { id: string; onDone: () => void }) {
     (who === "receiver" || (otherName.trim().length >= 3 && approvedHow)) &&
     (due === 0 || (t && (!t.needsPhoto || proof)));
 
+  // The big button is gray until everything is done. Say what is still missing.
+  const next = !idOk
+    ? "First check the ID card (1)."
+    : who === "other" && otherName.trim().length < 3
+      ? "Type the name of the person who picks up (2)."
+      : who === "other" && !approvedHow
+        ? "Pick how the receiver agreed (2)."
+        : due > 0 && pt && !t
+          ? "There is no way to pay for this country yet. Ask your manager."
+          : due > 0 && t?.needsPhoto && !proof
+            ? "Take a photo of the payment proof (3)."
+            : null;
+
   const finish = async () => {
+    if (photoGoing()) return toast.error(PHOTO_WAIT);
     setBusy(true);
     try {
       await api(`/shipments/${s.id}/pickup`, {
@@ -268,7 +296,11 @@ function PickupFlow({ id, onDone }: { id: string; onDone: () => void }) {
         <h1 className="mt-3 text-xl font-semibold">Done. Item given out.</h1>
         <p className="mt-1 text-slate-500">
           <span className="font-mono">{s.code}</span>
-          {s.returnOfId ? " is back with the sender." : " — the sender gets a message."}
+          {s.returnOfId
+            ? " is back with the sender."
+            : on("messages")
+              ? " is given out. The sender gets a message."
+              : " is given out."}
         </p>
         <Button size="lg" className="mt-6" onClick={onDone}>
           Next pick up
@@ -310,7 +342,7 @@ function PickupFlow({ id, onDone }: { id: string; onDone: () => void }) {
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <div className="flex items-center justify-between">
-        <button onClick={onDone} className="text-sm text-slate-500 hover:text-brand">
+        <button onClick={onBack} className="-my-2 py-2 text-sm text-slate-500 hover:text-brand">
           ← Back
         </button>
         <button onClick={() => setDetails(true)} className="text-sm text-brand hover:underline">
@@ -332,83 +364,88 @@ function PickupFlow({ id, onDone }: { id: string; onDone: () => void }) {
           </button>
         </Alert>
       )}
-      {Step({
-        n: 1,
-        title: "Check the ID card",
-        icon: <IdCard className="h-4 w-4" />,
-        ok: idOk,
-        children: (
-          <div className="space-y-3">
-            <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800">
-              <div className="text-xs text-slate-500">Receiver name (must match the ID)</div>
-              <div className="text-xl font-semibold">{who === "receiver" ? s.receiver.name : otherName || "—"}</div>
-              {who === "receiver" && <div className="text-sm text-slate-500">{s.receiver.phone}</div>}
-            </div>
-            <Checkbox
-              checked={idOk}
-              onChange={setIdOk}
-              label={<b>I checked the ID card. The name and photo match the person.</b>}
-            />
-            <p className="text-xs text-slate-500">Nothing about the ID is saved.</p>
-          </div>
-        ),
-      })}
-      {Step({
-        n: 2,
-        title: "Who picks up?",
-        icon: <Users className="h-4 w-4" />,
-        ok: who === "receiver" || (otherName.trim().length >= 3 && !!approvedHow),
-        children: (
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                onClick={() => setWho("receiver")}
-                className={clsx(
-                  "rounded-lg border-2 p-3 text-left text-sm",
-                  who === "receiver"
-                    ? "border-brand bg-brand-50 dark:bg-slate-800"
-                    : "border-slate-200 dark:border-slate-700",
-                )}
-              >
-                <UserCheck className="mb-1 h-4 w-4" />
-                <b>The receiver</b>
-              </button>
-              <button
-                onClick={() => setWho("other")}
-                className={clsx(
-                  "rounded-lg border-2 p-3 text-left text-sm",
-                  who === "other"
-                    ? "border-brand bg-brand-50 dark:bg-slate-800"
-                    : "border-slate-200 dark:border-slate-700",
-                )}
-              >
-                <Users className="mb-1 h-4 w-4" />
-                <b>Someone else</b>
-                <div className="text-xs text-slate-500">Only if the receiver agrees</div>
-              </button>
-            </div>
-            {who === "other" && (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Name of the person (as on their ID)">
-                  <Input value={otherName} onChange={(e) => setOtherName(e.target.value)} />
-                </Field>
-                <Field label="How did the receiver agree?">
-                  <Select value={approvedHow} onChange={(e) => setApproved(e.target.value as never)}>
-                    <option value="">— Pick —</option>
-                    <option value="SMS">Receiver replied by SMS</option>
-                    <option value="CALL">I called the receiver</option>
-                  </Select>
-                </Field>
+      {!blocked &&
+        Step({
+          n: 1,
+          title: "Check the ID card",
+          icon: <IdCard className="h-4 w-4" />,
+          ok: idOk,
+          children: (
+            <div className="space-y-3">
+              <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800">
+                <div className="text-xs text-slate-500">Receiver name (must match the ID)</div>
+                <div className="text-xl font-semibold">{who === "receiver" ? s.receiver.name : otherName || "—"}</div>
+                {who === "receiver" && <div className="text-sm text-slate-500">{s.receiver.phone}</div>}
               </div>
-            )}
-          </div>
-        ),
-      })}
-      {due > 0 &&
+              <Checkbox
+                checked={idOk}
+                onChange={setIdOk}
+                label={<b>I checked the ID card. The name and photo match the person.</b>}
+              />
+              <p className="text-xs text-slate-500">Nothing about the ID is saved.</p>
+            </div>
+          ),
+        })}
+      {!blocked &&
+        Step({
+          n: 2,
+          title: "Who picks up?",
+          icon: <Users className="h-4 w-4" />,
+          ok: who === "receiver" || (otherName.trim().length >= 3 && !!approvedHow),
+          children: (
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={() => setWho("receiver")}
+                  aria-pressed={who === "receiver"}
+                  className={clsx(
+                    "rounded-lg border-2 p-3 text-left text-sm",
+                    who === "receiver"
+                      ? "border-brand bg-brand-50 dark:bg-slate-800"
+                      : "border-slate-200 dark:border-slate-700",
+                  )}
+                >
+                  <UserCheck className="mb-1 h-4 w-4" />
+                  <b>The receiver</b>
+                </button>
+                <button
+                  onClick={() => setWho("other")}
+                  aria-pressed={who === "other"}
+                  className={clsx(
+                    "rounded-lg border-2 p-3 text-left text-sm",
+                    who === "other"
+                      ? "border-brand bg-brand-50 dark:bg-slate-800"
+                      : "border-slate-200 dark:border-slate-700",
+                  )}
+                >
+                  <Users className="mb-1 h-4 w-4" />
+                  <b>Someone else</b>
+                  <div className="text-xs text-slate-500">Only if the receiver agrees</div>
+                </button>
+              </div>
+              {who === "other" && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label="Name of the person (as on their ID)">
+                    <Input value={otherName} onChange={(e) => setOtherName(e.target.value)} />
+                  </Field>
+                  <Field label="How did the receiver agree?">
+                    <Select value={approvedHow} onChange={(e) => setApproved(e.target.value as never)}>
+                      <option value="">— Pick —</option>
+                      <option value="SMS">Receiver replied by SMS</option>
+                      <option value="CALL">I called the receiver</option>
+                    </Select>
+                  </Field>
+                </div>
+              )}
+            </div>
+          ),
+        })}
+      {!blocked &&
+        due > 0 &&
         Step({
           n: 3,
           title: "Take payment",
-          icon: <Camera className="h-4 w-4" />,
+          icon: <Wallet className="h-4 w-4" />,
           ok: !!(t && (!t.needsPhoto || proof)),
           children: (
             <div className="space-y-3">
@@ -437,16 +474,23 @@ function PickupFlow({ id, onDone }: { id: string; onDone: () => void }) {
             </div>
           ),
         })}
-      <Button
-        size="lg"
-        variant="success"
-        className="h-14 w-full text-lg"
-        disabled={!canFinish}
-        loading={busy}
-        onClick={finish}
-      >
-        Done — give the item
-      </Button>
+      {!blocked && (
+        <div>
+          <Button
+            size="lg"
+            variant="success"
+            className="h-14 w-full text-lg"
+            disabled={!canFinish}
+            loading={busy || photoGoes}
+            onClick={finish}
+          >
+            Done — give the item
+          </Button>
+          <p role="status" className="mt-2 text-center text-sm text-slate-500">
+            {next}
+          </p>
+        </div>
+      )}
       {on("damage") && can("damage.report") && (
         <Button
           variant="secondary"

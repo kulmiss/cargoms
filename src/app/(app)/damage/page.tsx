@@ -1,4 +1,5 @@
 "use client";
+import { typedNumber, BAD_NUMBER } from "@/lib/money";
 import { datesProblem } from "@/lib/dates";
 import { useAddress } from "@/lib/address";
 import { useState } from "react";
@@ -242,12 +243,14 @@ function DecideModal({
   const toast = useToast();
   const save = async () => {
     if (!decision) return toast.error("Please choose what to do.");
-    if (decision === "PAY" && !(Number(amount) > 0))
+    const money = typedNumber(amount);
+    if (decision === "PAY" && Number.isNaN(money)) return toast.error(BAD_NUMBER);
+    if (decision === "PAY" && !(Number(money) > 0))
       return toast.error("Please type how much money to give the customer.");
     setBusy(true);
     try {
       await api(`/damage/${r.id}`, {
-        body: { decision, amount: decision === "PAY" ? Number(amount) : undefined, note },
+        body: { decision, amount: decision === "PAY" ? money : undefined, note },
       });
       toast.ok("Answer saved. The branch was told.");
       onDone();
@@ -315,13 +318,12 @@ function DecideModal({
         {decision === "PAY" && (
           <Field
             label={`How much money to give the customer? (${r.shipment.currency})`}
+            error={Number.isNaN(typedNumber(amount)) ? BAD_NUMBER : null}
             hint="This is only written down. It does not change the daily money check."
           >
             <Input
               data-field="amount"
-              type="number"
               inputMode="decimal"
-              min={0}
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               autoFocus

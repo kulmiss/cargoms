@@ -145,7 +145,9 @@ export function useTyped(onFirst?: () => void) {
       onInputCapture: (e: React.FormEvent<HTMLElement>) => {
         const t = own(e);
         if (!t) return;
-        if (!first.current.has(t) && !(t instanceof HTMLSelectElement))
+        // A photo box is empty again after the photo is taken, so we remember that a photo came.
+        if (t.type === "file") switches.current.set(t, null);
+        else if (!first.current.has(t) && !(t instanceof HTMLSelectElement))
           first.current.set(t, ticks(t) ? !t.checked : t.defaultValue);
       },
       // Not in the function above: a screen update at that early moment would throw away the first letter typed.

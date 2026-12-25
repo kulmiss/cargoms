@@ -36,6 +36,7 @@ import {
 } from "@/lib/loyalty";
 import { messageNote } from "@/lib/message-note";
 import { LoyaltyBadge } from "@/components/loyalty-badge";
+import { usePhotoGoing } from "@/lib/use-photo-going";
 import { useLeaveGuard } from "@/components/leave-guard";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as CountriesGet } from "@/app/api/v1/countries/route";
@@ -145,14 +146,15 @@ function ImagePick({
             <span className="text-xs text-slate-500">None</span>
           )}
         </div>
-        <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 text-sm hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
+        <label className="relative inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 text-sm hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand">
           <Upload className="h-4 w-4" /> {busy ? "Uploading..." : "Upload"}
           <input
             type="file"
             accept="image/*"
-            className="hidden"
+            className="sr-only"
             onChange={async (e) => {
               const f = e.target.files?.[0];
+              e.target.value = ""; // so the same picture can be picked again after a problem
               if (!f) return;
               setBusy(true);
               try {
@@ -177,6 +179,8 @@ function ImagePick({
 
 function Branding({ s, onSaved }: { s: Settings["settings"]; onSaved: () => void }) {
   const [b, setB] = useState(s.branding);
+  const goodColor = /^#[0-9a-f]{6}$/i.test(b.brandColor);
+  const photoGoes = usePhotoGoing();
   const { busy, save } = useSave(onSaved);
   return (
     <div className="card max-w-2xl space-y-4 p-5">
@@ -198,11 +202,16 @@ function Branding({ s, onSaved }: { s: Settings["settings"]; onSaved: () => void
           maxLength={80}
         />
       </Field>
-      <Field label="Brand color" hint="Used for buttons and the menu.">
+      <Field
+        label="Brand color"
+        error={goodColor ? null : "Type a color like #2563eb, or pick one."}
+        hint="Used for buttons and the menu."
+      >
         <div className="flex items-center gap-2">
           <input
             type="color"
-            value={b.brandColor}
+            aria-label="Pick a brand color"
+            value={goodColor ? b.brandColor : "#000000"}
             onChange={(e) => setB({ ...b, brandColor: e.target.value })}
             className="h-10 w-14 cursor-pointer rounded border border-slate-300 bg-transparent"
           />
@@ -237,7 +246,7 @@ function Branding({ s, onSaved }: { s: Settings["settings"]; onSaved: () => void
         hint="A big picture shown next to the login form on computers."
       />
       <div className="flex justify-end">
-        <Button loading={busy} onClick={() => save({ branding: b }, true)}>
+        <Button loading={busy || photoGoes} disabled={!goodColor} onClick={() => save({ branding: b }, true)}>
           Save branding
         </Button>
       </div>
@@ -702,7 +711,13 @@ function Texts({
           >
             <div className="flex gap-2">
               <Textarea rows={2} maxLength={500} value={t[k]} onChange={(e) => setT({ ...t, [k]: e.target.value })} />
-              <Button data-change variant="ghost" size="sm" onClick={() => setT({ ...t, [k]: defaultTexts[k] })}>
+              <Button
+                data-change
+                variant="ghost"
+                size="sm"
+                aria-label={`Reset: ${TEXT_LABELS[k]}`}
+                onClick={() => setT({ ...t, [k]: defaultTexts[k] })}
+              >
                 Reset
               </Button>
             </div>
@@ -911,7 +926,12 @@ function LoginSafety({ s, onSaved }: { s: Settings["settings"]; onSaved: () => v
           <Button
             loading={busy}
             onClick={() =>
-              save({ loginLimits: { wrongPasswords: Number(f.wrongPasswords), lockMinutes: Number(f.lockMinutes) } })
+              save({
+                loginLimits: {
+                  wrongPasswords: numberOrEmpty(f.wrongPasswords),
+                  lockMinutes: numberOrEmpty(f.lockMinutes),
+                },
+              })
             }
           >
             Save login safety

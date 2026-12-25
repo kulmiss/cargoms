@@ -18,7 +18,17 @@ import {
   ShoppingBag,
   Gift,
 } from "lucide-react";
-import { ClientError, api, fetcher, markField, upload, errorStatus, errorText } from "@/lib/client";
+import {
+  ClientError,
+  api,
+  fetcher,
+  markField,
+  upload,
+  errorStatus,
+  errorText,
+  photoGoing,
+  PHOTO_WAIT,
+} from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { BAD_NUMBER, typedNumber, boxPrice, formatMoney, round2 } from "@/lib/money";
 import { forbiddenHits } from "@/lib/rules";
@@ -45,6 +55,7 @@ import type { GET as ShipmentsFormDataGet } from "@/app/api/v1/shipments/form-da
 import type { GET as CustomersLookupGet } from "@/app/api/v1/customers/lookup/route";
 import type { POST as ShipmentsPost } from "@/app/api/v1/shipments/route";
 import type { GET as ShipmentsOneGet } from "@/app/api/v1/shipments/[id]/route";
+import { usePhotoGoing } from "@/lib/use-photo-going";
 import { useLeaveGuard } from "@/components/leave-guard";
 
 type LastReceiver = NonNullable<ApiData<typeof CustomersLookupGet>["receivers"]>[number];
@@ -59,6 +70,7 @@ type Box = {
   weightKg: string;
   photoUrl: string | null;
 };
+const TOO_MUCH = "The discount is bigger than the price.";
 const emptyBox = (k: number, categoryId = ""): Box => ({
   key: k,
   categoryId,
@@ -103,6 +115,10 @@ export default function NewShipmentForm() {
   const wrongAt = (field: string) => (wrong?.field === field ? wrong.text : null);
   const [done, setDone] = useState<null | { id: string; code: string; warnings: string[] }>(null);
   // The people this sender sent to before. One tap fills in the receiver, city and branch.
+  // Names that came from the phone number, not from the worker. When the phone is changed, they go away again.
+  const filled = useRef({ sender: "", receiver: "" });
+  const nameFor = (who: "sender" | "receiver", name: string) => (name && name === filled.current[who] ? "" : name);
+  const photoGoes = usePhotoGoing();
   const [lastReceivers, setLastReceivers] = useState<{ phone: string; list: LastReceiver[] } | null>(null);
   const keyRef = useRef(2);
   const senderPhoneRef = useRef<HTMLInputElement>(null);
@@ -218,6 +234,8 @@ export default function NewShipmentForm() {
   const loyOff = loyNow?.ready && !loyRemove ? loyaltyDiscount(subtotal, loyNow.percent) : 0;
   // 2 decimals, like the server: the total on the screen must be the total that is saved.
   const disc = round2(Math.min(typedNumber(discount) || 0, round2(subtotal - loyOff)));
+  // Before, a discount that was typed too big became the whole price, and the shipment was free.
+  const tooMuch = lines.every((l) => l.price != null) && (typedNumber(discount) || 0) > round2(subtotal - loyOff);
   const total = round2(subtotal - loyOff - disc);
   const warnings: string[] = [];
   boxes.forEach((b, i) => {
@@ -251,7 +269,11 @@ export default function NewShipmentForm() {
       );
       const { customer } = r;
       if (customer && on("customers"))
-        setSender((s) => (s.phone === phone ? { ...s, name: s.name || customer.name } : s));
+        setSender((s) => {
+          if (s.phone !== phone || s.name) return s;
+          filled.current.sender = customer.name;
+          return { ...s, name: customer.name };
+        });
       setLastReceivers({ phone, list: r.receivers ?? [] });
       const loyalty = "loyalty" in r ? r.loyalty : undefined;
       const info = loyalty ? { ...loyalty, phone } : null;
@@ -262,6 +284,7 @@ export default function NewShipmentForm() {
   );
 
   const fillReceiver = (x: LastReceiver) => {
+    filled.current.receiver = x.name;
     setReceiver({ phone: x.phone, name: x.name });
     // The branch may be turned off now, or in this same city: then the worker picks another one.
     const b = branches.find((y) => y.id === x.destBranchId);
@@ -314,6 +337,8 @@ export default function NewShipmentForm() {
       return stop(`Box ${bad + 1}, weight or value: ${BAD_NUMBER}`, `boxes.${bad}.${box}`);
     }
     if (Number.isNaN(typedNumber(discount))) return stop(`Discount: ${BAD_NUMBER}`, "discount");
+    if (tooMuch) return stop(TOO_MUCH, "discount");
+    if (photoGoing()) return setError(PHOTO_WAIT);
     saving.current = true;
     setBusy(true);
     setError(null);
@@ -394,6 +419,7 @@ export default function NewShipmentForm() {
     loadPrices,
     loadForm,
     discount,
+    tooMuch,
     discountReason,
     note,
     packs,
@@ -596,7 +622,7 @@ export default function NewShipmentForm() {
                       autoFocus
                       value={sender.phone}
                       onChange={(e) => {
-                        setSender({ ...sender, phone: e.target.value });
+                        setSender({ phone: e.target.value, name: nameFor("sender", sender.name) });
                         setLoyRemove(false);
                       }}
                       onBlur={() => void lookupSender(sender.phone).catch(() => {})}
@@ -666,10 +692,14 @@ export default function NewShipmentForm() {
                       inputMode="tel"
                       data-field="receiver.phone"
                       value={receiver.phone}
-                      onChange={(e) => setReceiver({ ...receiver, phone: e.target.value })}
+                      onChange={(e) => setReceiver({ phone: e.target.value, name: nameFor("receiver", receiver.name) })}
                       onBlur={() =>
                         lookup(receiver.phone, destId || undefined, (n) =>
-                          setReceiver((s) => ({ ...s, name: s.name || n })),
+                          setReceiver((s) => {
+                            if (s.phone !== receiver.phone || s.name) return s;
+                            filled.current.receiver = n;
+                            return { ...s, name: n };
+                          }),
                         )
                       }
                     />
@@ -706,7 +736,7 @@ export default function NewShipmentForm() {
                     line={lines[i]}
                     currency={currency}
                     photos={fd.photos}
-                    onChange={(nb) => setBoxes((all) => all.map((x) => (x.key === b.key ? nb : x)))}
+                    onChange={(nb) => setBoxes((all) => all.map((x) => (x.key === b.key ? { ...x, ...nb } : x)))}
                     onRemove={
                       boxes.length > 1 ? () => setBoxes((all) => all.filter((x) => x.key !== b.key)) : undefined
                     }
@@ -796,6 +826,7 @@ export default function NewShipmentForm() {
                       key={p}
                       disabled={p === "SENDER" && !takesMoney}
                       onClick={() => setPayer(p)}
+                      aria-pressed={payer === p}
                       className={clsx(
                         "rounded-lg border-2 p-3 text-left text-sm transition disabled:cursor-not-allowed disabled:opacity-50",
                         payer === p
@@ -856,7 +887,7 @@ export default function NewShipmentForm() {
                 )}
                 {fd.discounts && (
                   <div className="grid gap-3 sm:grid-cols-[140px_1fr]">
-                    <Field label="Discount" error={wrongAt("discount")}>
+                    <Field label="Discount" error={wrongAt("discount") ?? (tooMuch ? TOO_MUCH : null)}>
                       <Input
                         data-field="discount"
                         inputMode="decimal"
@@ -932,7 +963,7 @@ export default function NewShipmentForm() {
                 {error}
               </Alert>
             )}
-            <Button size="lg" className="mt-4 w-full" loading={busy} onClick={save} disabled={!destId}>
+            <Button size="lg" className="mt-4 w-full" loading={busy || photoGoes} onClick={save} disabled={!destId}>
               Save shipment
             </Button>
             {!destId && <p className="mt-2 text-center text-xs text-slate-500">Pick the pickup branch first.</p>}
@@ -1026,11 +1057,12 @@ function BoxRow({
   line: { price: number | null; problem: string | null; cat: Category | undefined };
   currency: string;
   photos: boolean;
-  onChange: (b: Box) => void;
+  /** Only what changed. A photo is ready later, and must not bring back the old text of the other boxes. */
+  onChange: (b: Partial<Box>) => void;
   onRemove?: () => void;
 }) {
   return (
-    <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+    <div role="group" aria-label={`Box ${n}`} className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
       <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-slate-500">
         BOX {n}
         <span className="ml-auto text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -1051,7 +1083,7 @@ function BoxRow({
           data-field={`boxes.${n - 1}.categoryId`}
           aria-label={`Box ${n}: category`}
           value={box.categoryId}
-          onChange={(e) => onChange({ ...box, categoryId: e.target.value })}
+          onChange={(e) => onChange({ categoryId: e.target.value })}
         >
           {categories.map((c) => (
             <option key={c.id} value={c.id}>
@@ -1064,28 +1096,29 @@ function BoxRow({
           data-field={`boxes.${n - 1}.description`}
           aria-label={`Box ${n}: what is inside`}
           value={box.description}
-          onChange={(e) => onChange({ ...box, description: e.target.value })}
+          onChange={(e) => onChange({ description: e.target.value })}
           placeholder="What is inside? e.g. clothes, shoes"
         />
       </div>
-      <div className="mt-2 grid grid-cols-2 gap-2 max-[400px]:grid-cols-1 sm:grid-cols-[1fr_1fr_auto] lg:max-xl:grid-cols-2">
-        <Input
-          inputMode="decimal"
-          data-field={`boxes.${n - 1}.weightKg`}
-          value={box.weightKg}
-          onChange={(e) => onChange({ ...box, weightKg: e.target.value })}
-          placeholder={line.cat?.mode === "KG" ? "Weight kg (needed)" : "Weight kg (if big)"}
-        />
-        <Input
-          inputMode="decimal"
-          data-field={`boxes.${n - 1}.declaredValue`}
-          value={box.declaredValue}
-          onChange={(e) => onChange({ ...box, declaredValue: e.target.value })}
-          placeholder="Value (what it is worth)"
-        />
-        {photos && (
-          <PhotoPick small value={box.photoUrl} onChange={(v) => onChange({ ...box, photoUrl: v })} folder="items" />
-        )}
+      <div className="mt-2 grid grid-cols-2 items-end gap-2 max-[400px]:grid-cols-1 sm:grid-cols-[1fr_1fr_auto] lg:max-xl:grid-cols-2">
+        <Field label="Weight in kg">
+          <Input
+            inputMode="decimal"
+            data-field={`boxes.${n - 1}.weightKg`}
+            value={box.weightKg}
+            onChange={(e) => onChange({ weightKg: e.target.value })}
+            placeholder={line.cat?.mode === "KG" ? "Needed" : "Only if it is big"}
+          />
+        </Field>
+        <Field label="Value (what it is worth)">
+          <Input
+            inputMode="decimal"
+            data-field={`boxes.${n - 1}.declaredValue`}
+            value={box.declaredValue}
+            onChange={(e) => onChange({ declaredValue: e.target.value })}
+          />
+        </Field>
+        {photos && <PhotoPick small value={box.photoUrl} onChange={(v) => onChange({ photoUrl: v })} folder="items" />}
       </div>
       {wrong && <p className="mt-2 text-xs text-red-600">{wrong}</p>}
       {!wrong && line.problem && (
@@ -1113,40 +1146,66 @@ export function PhotoPick({
 }) {
   const [busy, setBusy] = useState(false);
   const toast = useToast();
-  const input = (
-    <label
-      className={clsx(
-        "inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 text-sm hover:bg-slate-50 dark:border-slate-600 dark:hover:bg-slate-800",
-        small ? "h-10 px-3 min-[401px]:max-sm:col-span-2 lg:max-xl:col-span-2" : "h-20 w-full",
-      )}
+  const what = small ? "photo of the box" : "photo";
+  return (
+    // Not a <label> around everything: a press on "Remove" would open the camera too.
+    <div
+      role="group"
+      aria-label={label}
+      className={clsx(small && "min-[401px]:max-sm:col-span-2 lg:max-xl:col-span-2")}
     >
-      {value ? (
-        <img src={value} alt="" className={clsx("rounded object-cover", small ? "h-7 w-7" : "h-16 w-16")} />
-      ) : (
-        <Camera className="h-4 w-4 text-slate-400" />
-      )}
-      <span className="text-slate-600 dark:text-slate-300">
-        {busy ? "Uploading..." : value ? "Change photo" : small ? "Photo" : "Take photo"}
-      </span>
-      <input
-        type="file"
-        accept="image/*"
-        capture="environment"
-        className="hidden"
-        onChange={async (e) => {
-          const f = e.target.files?.[0];
-          if (!f) return;
-          setBusy(true);
-          try {
-            onChange(await upload(f, folder));
-          } catch (err) {
-            toast.error(errorText(err));
-          } finally {
-            setBusy(false);
-          }
-        }}
-      />
-    </label>
+      {label && <span className="label">{label}</span>}
+      <div className="flex items-center gap-1">
+        <label
+          className={clsx(
+            "relative inline-flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 text-sm hover:bg-slate-50 dark:border-slate-600 dark:hover:bg-slate-800",
+            "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand",
+            small ? "h-10 px-3" : "h-20",
+          )}
+        >
+          {value ? (
+            <img src={value} alt="" className={clsx("rounded object-cover", small ? "h-7 w-7" : "h-16 w-16")} />
+          ) : (
+            <Camera className="h-4 w-4 text-slate-400" />
+          )}
+          <span className="text-slate-600 dark:text-slate-300">
+            {busy ? "Uploading..." : value ? "Change photo" : small ? "Photo" : "Take photo"}
+          </span>
+          <input
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="sr-only"
+            disabled={busy}
+            onChange={async (e) => {
+              const f = e.target.files?.[0];
+              // Empty it, so the same photo can be picked again after a problem.
+              e.target.value = "";
+              if (!f) return;
+              setBusy(true);
+              try {
+                onChange(await upload(f, folder));
+              } catch (err) {
+                toast.error(errorText(err));
+              } finally {
+                setBusy(false);
+              }
+            }}
+          />
+        </label>
+        {value && !busy && (
+          <button
+            type="button"
+            data-change
+            onClick={() => onChange(null)}
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950"
+            aria-label={`Remove the ${what}`}
+            title={`Remove the ${what}`}
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+    </div>
   );
-  return label ? <Field label={label}>{input}</Field> : input;
 }

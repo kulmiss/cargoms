@@ -240,7 +240,16 @@ function NewBatch({
       <div className="space-y-3">
         {user.allBranches && (
           <Field label="Sending branch">
-            <Select data-field="branchId" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+            <Select
+              data-field="branchId"
+              value={branchId}
+              onChange={(e) => {
+                setBranchId(e.target.value);
+                // Another branch has other drivers, and maybe is in the city that was picked.
+                setDriver("");
+                if (br?.branches?.find((b) => b.id === e.target.value)?.cityId === toCityId) setTo("");
+              }}
+            >
               <option value="">— Pick —</option>
               {br?.branches?.map((b) => (
                 <option key={b.id} value={b.id}>

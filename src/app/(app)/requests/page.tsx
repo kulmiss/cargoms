@@ -75,7 +75,12 @@ export default function RequestsPage() {
         }
         activeFilters={type ? 1 : 0}
         onClearFilters={() => setType("")}
-        empty={<Empty icon={<Inbox className="h-8 w-8" />} title="Nothing waiting" />}
+        empty={
+          <Empty
+            icon={<Inbox className="h-8 w-8" />}
+            title={tab === "WAITING" ? "Nothing waiting" : "No refunds or returns"}
+          />
+        }
         columns={[
           {
             key: "code",
@@ -194,17 +199,17 @@ export default function RequestsPage() {
           }}
         />
       )}
-      {openId && <ShipmentPanel id={openId} onClose={() => setOpenId(null)} />}
+      {openId && <ShipmentPanel id={openId} onClose={() => setOpenId(null)} onChanged={() => mutate()} />}
     </div>
   );
 }
 
 function AnswerModal({ r, onClose, onDone }: { r: OwnerRequest; onClose: () => void; onDone: () => void }) {
   const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(""); // the answer that is being saved
   const toast = useToast();
   const send = async (answer: "YES" | "NO", decision?: "RETURN" | "KEEP") => {
-    setBusy(true);
+    setBusy(decision ?? answer);
     try {
       await api(`/requests/${r.id}`, { body: { answer, decision, note } });
       toast.ok("Answer saved. The branch was told.");
@@ -212,7 +217,7 @@ function AnswerModal({ r, onClose, onDone }: { r: OwnerRequest; onClose: () => v
     } catch (e) {
       toast.error(errorText(e));
     } finally {
-      setBusy(false);
+      setBusy("");
     }
   };
   return (
@@ -223,21 +228,21 @@ function AnswerModal({ r, onClose, onDone }: { r: OwnerRequest; onClose: () => v
       footer={
         r.type === "NOT_PICKED_UP" ? (
           <>
-            <Button variant="secondary" loading={busy} onClick={() => send("YES", "KEEP")}>
+            <Button variant="secondary" loading={busy === "KEEP"} disabled={!!busy} onClick={() => send("YES", "KEEP")}>
               Keep it at the branch
             </Button>
             {!r.shipment.returnOfId && (
-              <Button loading={busy} onClick={() => send("YES", "RETURN")}>
+              <Button loading={busy === "RETURN"} disabled={!!busy} onClick={() => send("YES", "RETURN")}>
                 Return it
               </Button>
             )}
           </>
         ) : (
           <>
-            <Button variant="danger" loading={busy} onClick={() => send("NO")}>
+            <Button variant="danger" loading={busy === "NO"} disabled={!!busy} onClick={() => send("NO")}>
               No
             </Button>
-            <Button variant="success" loading={busy} onClick={() => send("YES")}>
+            <Button variant="success" loading={busy === "YES"} disabled={!!busy} onClick={() => send("YES")}>
               Yes
             </Button>
           </>

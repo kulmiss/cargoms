@@ -4,7 +4,8 @@ import { useAddress } from "@/lib/address";
 import { useState } from "react";
 import useSWR from "swr";
 import { Banknote, Image as ImageIcon, Plus } from "lucide-react";
-import { api, fetcher, errorText } from "@/lib/client";
+import { api, fetcher, errorText, photoGoing, PHOTO_WAIT } from "@/lib/client";
+import { usePhotoGoing } from "@/lib/use-photo-going";
 import { useApp } from "@/components/app-context";
 import { dayKey } from "@/lib/dates";
 import { BAD_NUMBER, typedNumber, formatMoney } from "@/lib/money";
@@ -152,7 +153,9 @@ export default function MoneyOutPage() {
             render: (r) =>
               r.removedAt ? (
                 <span title={`${r.removedBy}: ${r.removedReason}`}>
-                  <Badge color="gray">Removed: {r.removedReason}</Badge>
+                  <Badge color="gray" className="max-w-full !whitespace-normal break-words">
+                    Removed: {r.removedReason}
+                  </Badge>
                 </span>
               ) : (
                 <Badge color={r.kind === "BANK" ? "blue" : "amber"}>{r.kind === "BANK" ? "To the bank" : "Cost"}</Badge>
@@ -267,7 +270,9 @@ function AddMoneyOut({
   const typed = typedNumber(amount);
   const ok = !!branch && !!type && (typed ?? 0) > 0 && (kind === "BANK" || what.trim().length >= 2);
 
+  const photoGoes = usePhotoGoing();
   const save = async () => {
+    if (photoGoing()) return toast.error(PHOTO_WAIT);
     setBusy(true);
     try {
       await api("/money-out", {
@@ -301,7 +306,7 @@ function AddMoneyOut({
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button loading={busy} disabled={!ok} onClick={save}>
+          <Button loading={busy || photoGoes} disabled={!ok} onClick={save}>
             Save
           </Button>
         </>
