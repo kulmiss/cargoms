@@ -54,6 +54,8 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
   const stepIdx = STEPS.indexOf(b.status);
   const boxes = shipments.flatMap((s) => s.boxes);
   const outN = boxes.filter((x) => x.airportOutAt).length;
+  // A lost box is not at the branch (a trip back of an item with a lost box), so nobody gives it to the airline.
+  const notScanned = boxes.filter((x) => !x.airportOutAt && !isLost(x)).length;
   const inN = boxes.filter((x) => x.branchInAt).length;
   const missing =
     b.status === "ARRIVED" || b.status === "DONE"
@@ -394,7 +396,7 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
       <Confirm
         open={!!move}
         title="Given to the airline?"
-        text={`${shipments.length === 1 ? "The item" : `All ${shipments.length} items`} will show "At airport". The pickup branch will see them coming. ${outN < boxes.length ? `Only ${outN} of ${boxes.length} boxes were scanned. The rest will be marked as given too.` : ""}`}
+        text={`${shipments.length === 1 ? "The item" : `All ${shipments.length} items`} will show "At airport". The pickup branch will see them coming. ${notScanned ? `Only ${outN} of ${outN + notScanned} boxes were scanned. The rest will be marked as given too.` : ""}`}
         yes="Yes"
         loading={busy}
         onNo={() => setMove(null)}

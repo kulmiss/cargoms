@@ -44,6 +44,28 @@ export const PATCH = route({ perm: "roles.manage" }, async ({ req, user, params 
   if (company.length)
     fail(400, `"${permLabel(company[0])}" is for the whole company. Tick "Sees all branches" too, or take it away.`);
   if (before.key === "owner" && !user.isSuperAdmin) fail(403, "Only the super admin can change the owner role.");
+  if (
+    data.name &&
+    (await db.role.findFirst({
+      where: { id: { not: before.id }, name: { equals: data.name, mode: "insensitive" } },
+      select: { id: true },
+    }))
+  )
+    fail(400, "A role with this name already exists.", "name");
+  // Before, these workers were left without any branch: they could log in, but every page was empty.
+  if (before.allBranches && data.allBranches === false) {
+    const lost = await db.user.findMany({
+      where: { roleId: before.id, branchId: null, active: true },
+      select: { name: true },
+      orderBy: { name: "asc" },
+      take: 3,
+    });
+    if (lost.length)
+      fail(
+        400,
+        `These workers have no branch: ${lost.map((u) => u.name).join(", ")}. Give them a branch first (on the Workers page), then take away "Sees all branches".`,
+      );
+  }
   const r = await db.role.update({ where: { id: params.id }, data });
   // The role became strong (it now needs the second login code): its workers log in again, with the code.
   if (!needsTwoStepRole(before) && needsTwoStepRole(r))

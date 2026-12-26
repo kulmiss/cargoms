@@ -85,8 +85,12 @@ export function LostBox({ s, box, onDone }: { s: Shipment; box: Shipment["boxes"
               <Alert kind="warn">
                 {last
                   ? "This is the last box of the item. The item is closed as cancelled. If it is paid, the refund (money back) waits for a yes or no."
-                  : "Ask the airline first. The receiver can pick up the other boxes. The money for the lost box waits for an answer."}{" "}
-                Please call the receiver and tell them.
+                  : `Ask the airline first. ${
+                      s.decision === "RETURN"
+                        ? "The other boxes go back to the sender."
+                        : "The receiver can pick up the other boxes."
+                    } The money for the lost box waits for an answer.`}{" "}
+                Please call the {s.decision === "RETURN" ? "sender" : "receiver"} and tell them.
               </Alert>
               <Field label="What did the airline say?">
                 <Textarea data-field="note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />

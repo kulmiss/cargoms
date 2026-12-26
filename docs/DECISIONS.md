@@ -560,3 +560,14 @@ The person asked to fix every bug found, also when something then works a little
 - **Report "VAT for each month":** by the day the item was saved, always whole months, in the calendar from Settings (Ethiopian months too). Money given back is taken away from the month of the item, so an old month can get lower later. A cancelled or returned item counts only when its money was kept.
 - **Profit report:** VAT is not income.
 - **Not checked by us:** the right percent, and if a printed receipt is enough by law. The owner asks the accountant.
+
+## Third night scan (26/27 Dec 2026)
+
+All code was read again, and every fix has a test (`tests/api/fixes-night-scan-3.test.ts`). What to know for later changes:
+
+- **A lost box that comes after the item was sent back** is scanned in at the pickup branch with its old sticker. If the other boxes are still there, it goes back with them (it joins the trip back). If they left already, the box is only saved as found, and the message says to tell the manager.
+- **A driver's trip does not count lost boxes.** Before, a trip with a lost box was never "Done".
+- **Two managers can count the same day.** The page sends only the amounts that this person typed, and the server puts them together, one at a time (`changeDay`). Confirm stops when a counted amount is not the one on the screen.
+- **A role cannot lose "Sees all branches"** while an active worker with this role has no branch. Before, that worker saw only empty pages.
+- **Logos stay PNG** when they are made smaller. As a JPEG, the empty background became black.
+- **Settings, message texts:** a text that is not sent stays as it is.
