@@ -135,6 +135,11 @@ export default function BatchesPage() {
                 text="Make a batch to send items on a flight."
               />
             }
+            short={(b) => ({
+              right: many(b._count.shipments, "item"),
+              line: `${b.branch.name} → ${b.toCity?.name}`,
+              note: b.flightNumber || when(b.createdAt),
+            })}
             columns={[
               {
                 key: "code",

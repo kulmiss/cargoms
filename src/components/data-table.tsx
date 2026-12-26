@@ -5,7 +5,7 @@
 //  - On the server: give `server` (total, page, sort). The page asks the API for the right rows.
 // Each worker's choices (hidden columns, rows per page) are remembered on their account.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Columns3, Filter, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Columns3, Filter, X } from "lucide-react";
 import { api } from "@/lib/client";
 import { compare, pageNumbers, rowText } from "@/lib/table";
 import { useAddressSearch } from "@/lib/address";
@@ -20,6 +20,7 @@ import {
   clsx,
   type Column,
   type Selection,
+  type ShortRow,
   type SortState,
   type SortDir,
   SMALL_SELECT,
@@ -140,6 +141,8 @@ export function DataTable<T extends { id: string }>(props: {
   selection?: Selection;
   /** Shown when rows are picked (tick boxes). */
   bulkBar?: ReactNode;
+  /** Phones: two short lines for each row, so more rows fit. Without it a row shows every column. */
+  short?: ShortRow<T>;
   /** The default sort on the screen. */
   defaultSort?: SortState;
   className?: string;
@@ -160,6 +163,7 @@ export function DataTable<T extends { id: string }>(props: {
     empty,
     selection,
     bulkBar,
+    short,
     defaultSort = null,
     className,
   } = props;
@@ -238,6 +242,11 @@ export function DataTable<T extends { id: string }>(props: {
     else setLocalSort(next);
   };
 
+  // Like the list itself: only the columns that are shown can be sorted, and the short rows can use all of them.
+  const canSort = !server || !!server.onSort;
+  const sortable = canSort ? (short ? columns : shown).filter((c) => c.sort && c.label) : [];
+  const allPicked = !!selection && !!pageRows?.length && pageRows.every((r) => selection.ids.has(r.id));
+
   const from = view.total ? (page - 1) * st.size + 1 : 0;
   const to = Math.min(view.total, page * st.size);
 
@@ -256,28 +265,32 @@ export function DataTable<T extends { id: string }>(props: {
             value={q}
             onChange={(v) => (serverSearch ? search!.onChange!(v) : setLocalQ(v))}
             placeholder={search.placeholder ?? "Search..."}
-            // Phone: with buttons next to it the box was too small to read. So it gets its own line.
-            className={clsx("min-w-0 flex-1 sm:max-w-xs", (actions || filters) && "max-sm:basis-full")}
+            // Phone: the buttons next to it show only their picture, so all of them fit on one line.
+            className="min-w-32 flex-1 sm:max-w-xs"
           />
         )}
         {filters && (
           <Button
             variant="secondary"
-            className="px-3"
+            className="px-3 max-sm:relative"
             icon={<Filter className="h-4 w-4" />}
             onClick={() => setShowFilters(!showFilters)}
             aria-expanded={showFilters}
           >
-            Filter
+            <span className="max-sm:sr-only">Filter</span>
             {activeFilters > 0 && (
-              <span className="grid h-5 min-w-5 place-items-center rounded-full bg-brand px-1 text-[11px] font-bold text-white">
+              <span className="grid h-5 min-w-5 place-items-center rounded-full bg-brand px-1 text-[11px] font-bold text-white max-sm:absolute max-sm:-right-1.5 max-sm:-top-1.5">
                 {activeFilters}
               </span>
             )}
           </Button>
         )}
-        {hideable.length > 1 && <ColumnsButton columns={hideable} hidden={hiddenKeys} onChange={st.setHidden} />}
-        {actions && <div className="flex flex-wrap items-center gap-2 sm:ml-auto">{actions}</div>}
+        {sortable.length > 0 && <PhoneSort columns={sortable} sort={sort} onSort={onSort} />}
+        {hideable.length > 1 && (
+          // Short rows on a phone have no columns, so there is nothing to choose.
+          <ColumnsButton columns={hideable} hidden={hiddenKeys} onChange={st.setHidden} notOnPhone={!!short} />
+        )}
+        {actions && <div className="flex flex-wrap items-center gap-2 max-sm:basis-full sm:ml-auto">{actions}</div>}
       </div>
       {filters && showFilters && (
         <div className="border-b border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-950/40">
@@ -296,6 +309,23 @@ export function DataTable<T extends { id: string }>(props: {
       )}
       {selection && selection.ids.size > 0 && bulkBar && (
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-brand-50 px-3 py-2 text-sm dark:border-slate-800 dark:bg-slate-800">
+          {pageRows && (
+            <label className="-m-2 inline-flex cursor-pointer p-2 sm:hidden">
+              <input
+                type="checkbox"
+                aria-label="Pick all rows on this page"
+                className="h-5 w-5 rounded accent-[var(--brand)]"
+                checked={allPicked}
+                onChange={() => {
+                  const next = new Set(selection.ids);
+                  for (const r of pageRows)
+                    if (allPicked) next.delete(r.id);
+                    else next.add(r.id);
+                  selection.onChange(next);
+                }}
+              />
+            </label>
+          )}
           <span className="font-medium">{selection.ids.size} picked</span>
           <button onClick={() => selection.onChange(new Set())} className="text-xs text-slate-500 hover:underline">
             Clear
@@ -315,6 +345,8 @@ export function DataTable<T extends { id: string }>(props: {
             onRowClick={onRowClick}
             selectedId={selectedId}
             selection={selection}
+            short={short}
+            sortAbove
             empty={
               q || activeFilters ? <Empty title="Nothing found" text="Try other words, or clear the filters." /> : empty
             }
@@ -407,14 +439,67 @@ function Pager({ page, pages, onPage }: { page: number; pages: number; onPage: (
 /** A menu that opens under the screen is brought into view (a phone on its side is very low). */
 const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: "nearest" });
 
+/** Phones: the list of sorts behind one small button. Bigger screens sort with the column names. */
+function PhoneSort<T>({
+  columns,
+  sort,
+  onSort,
+}: {
+  columns: Column<T>[];
+  sort: SortState;
+  onSort: (key: string, dir?: SortDir | null) => void;
+}) {
+  const look =
+    "grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900";
+  return (
+    <div data-search className="flex gap-2 sm:hidden">
+      <span
+        className={clsx(
+          look,
+          "relative focus-within:ring-2 focus-within:ring-brand",
+          sort && "border-brand text-brand",
+        )}
+      >
+        <ArrowUpDown className="h-4 w-4" aria-hidden />
+        {/* The phone's own list opens: it is big and easy to use. The box itself is not seen, only the button. */}
+        <select
+          aria-label="Sort by"
+          value={sort?.key ?? ""}
+          onChange={(e) => onSort(e.target.value || sort!.key, e.target.value ? "asc" : null)}
+          className="absolute inset-0 h-full w-full cursor-pointer text-base opacity-0"
+        >
+          <option value="">{sort ? "No sorting" : "Sort by"}</option>
+          {columns.map((c) => (
+            <option key={c.key} value={c.key}>
+              {c.label}
+            </option>
+          ))}
+        </select>
+      </span>
+      {sort && (
+        <button
+          type="button"
+          className={look}
+          aria-label={sort.dir === "asc" ? "Now up. Change to down" : "Now down. Change to up"}
+          onClick={() => onSort(sort.key, sort.dir === "asc" ? "desc" : "asc")}
+        >
+          {sort.dir === "asc" ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />}
+        </button>
+      )}
+    </div>
+  );
+}
+
 function ColumnsButton<T>({
   columns,
   hidden,
   onChange,
+  notOnPhone,
 }: {
   columns: Column<T>[];
   hidden: string[];
   onChange: (h: string[]) => void;
+  notOnPhone?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -432,7 +517,7 @@ function ColumnsButton<T>({
     onChange(next);
   };
   return (
-    <div ref={ref} className="sm:relative">
+    <div ref={ref} className={clsx("sm:relative", notOnPhone && "max-sm:hidden")}>
       <Button
         variant="secondary"
         className="px-3"

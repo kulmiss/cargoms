@@ -101,6 +101,10 @@ export default function WorkersPage() {
         onRowClick={(u) => setOpenId(u.id)}
         selectedId={openId}
         empty={<Empty title="No workers found" />}
+        short={(u) => ({
+          line: `${u.role.name} · ${u.branch?.name ?? "All branches"}`,
+          note: u.lastLoginAt ? when(u.lastLoginAt) : "Never logged in",
+        })}
         columns={[
           {
             key: "name",

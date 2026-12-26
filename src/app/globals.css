@@ -87,6 +87,12 @@ html:has(#staff-look) body {
 html:has([data-own-bar]) .bottom-bar {
   display: none;
 }
+/* "Menu" is in that bar. So the menu button at the top is only for pages and screens without the bar. */
+@media (max-width: 1023px) and (min-height: 480.1px) {
+  html:not(:has([data-own-bar])) .top-menu {
+    display: none;
+  }
+}
 @media (max-width: 1023px) {
   html:has(#staff-look) {
     scroll-padding-bottom: 6rem;
@@ -189,6 +195,17 @@ html:has([data-own-bar]) .bottom-bar {
     opacity: 1;
     transform: none;
   }
+}
+@keyframes slide-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+.animate-slide-up {
+  animation: slide-up 0.2s ease-out;
 }
 .animate-slide-in {
   animation: slide-in 0.18s ease-out;

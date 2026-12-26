@@ -20,6 +20,7 @@ import {
 import { api, fetcher, errorText, photoGoing, PHOTO_WAIT } from "@/lib/client";
 import { usePhotoGoing } from "@/lib/use-photo-going";
 import { useApp } from "@/components/app-context";
+import { ContactButtons } from "@/components/contact-buttons";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BAD_NUMBER, typedNumber, boxPrice, formatMoney, round2 } from "@/lib/money";
@@ -385,10 +386,12 @@ export function ShipmentPanel({
                 )}
               </div>
               <div className="text-slate-500">{s.sender.phone}</div>
+              <ContactButtons name={s.sender.name} phone={s.sender.phone} className="mt-1.5" />
             </Field>
             <Field label="Receiver">
               <div className="font-medium [overflow-wrap:anywhere]">{s.receiver.name}</div>
               <div className="text-slate-500">{s.receiver.phone}</div>
+              <ContactButtons name={s.receiver.name} phone={s.receiver.phone} className="mt-1.5" />
             </Field>
             <Field label="Saved">
               <div>{date(s.createdAt, true)}</div>

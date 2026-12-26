@@ -17,20 +17,19 @@ const inside = (page: Page, css: string) =>
 
 const phoneSize = { width: 360, height: 700 };
 
-test("phone: menus and boxes stay on the screen, and the route is shown", async ({ browser }) => {
+test("phone: menus and boxes stay on the screen, and a tap shows the route", async ({ browser }) => {
   const m = await loginAs(browser, MANAGER);
   await m.setViewportSize(phoneSize);
   await m.goto("/shipments");
-  const card = m.locator("div[tabindex='0']").filter({ hasText: "Route:" }).first();
-  await expect(card).toBeVisible();
-  // The route has both branch names, and nothing in the card is cut.
-  const route = card
-    .locator("div")
-    .filter({ hasText: /^Route: / })
-    .last();
-  await expect(route).toHaveText(/^Route: \S.+\S/);
-  expect(await route.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  // A short row: code, step, money, and who sends to who. A tap opens the item with the route.
+  const row = m.getByTestId("short-row").first();
+  await expect(row).toBeVisible();
+  await row.click();
+  await expect(m.getByText("Pickup at", { exact: true })).toBeVisible();
+  await m.keyboard.press("Escape");
 
+  // Lists without short rows still have the Columns button.
+  await m.goto("/requests");
   await m.getByRole("button", { name: "Columns" }).click();
   await expect(m.getByText("Show these columns")).toBeVisible();
   expect(await inside(m, "[data-menu]")).toBe(true);
@@ -48,7 +47,8 @@ test("phone: menus and boxes stay on the screen, and the route is shown", async 
   await o.goto("/places");
   const search = o.locator("[data-search]").first();
   await expect(search).toBeVisible();
-  expect((await search.boundingBox())!.width).toBeGreaterThan(250);
+  // The small buttons are on the same line. "Add branch" is not, so there is room for the words.
+  expect((await search.boundingBox())!.width).toBeGreaterThan(200);
   await o.goto("/prices");
   await expect(o.getByRole("textbox", { name: /, ETB$/ }).first()).toBeVisible();
   for (const b of await o.getByRole("textbox", { name: /, [A-Z]{3}$/ }).all()) {

@@ -1,7 +1,17 @@
 "use client";
 import { useState } from "react";
 import useSWR from "swr";
-import { AlertTriangle, CheckCircle2, MapPin, Phone, PlaneLanding, PlaneTakeoff, ScanLine, Truck } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ChevronDown,
+  MapPin,
+  Phone,
+  PlaneLanding,
+  PlaneTakeoff,
+  ScanLine,
+  Truck,
+} from "lucide-react";
 import { api, fetcher, errorText, photoGoing, PHOTO_WAIT } from "@/lib/client";
 import { usePhotoGoing } from "@/lib/use-photo-going";
 import { PhotoPick } from "@/modules/shipments/new-form";
@@ -40,8 +50,8 @@ export default function TripsPage() {
         </div>
       )}
       <div className="space-y-3">
-        {open.map((t) => (
-          <Trip key={t.kind + t.batchId} t={t} onChange={mutate} />
+        {open.map((t, i) => (
+          <Trip key={t.kind + t.batchId} t={t} first={i === 0} onChange={mutate} />
         ))}
       </div>
       {done.length > 0 && (
@@ -58,13 +68,24 @@ export default function TripsPage() {
   );
 }
 
-function Trip({ t, onChange }: { t: TripRow; onChange: () => void }) {
+/** Phones: a short card. A tap opens it. The first trip is open at the start (first). Bigger screens show everything. */
+function Trip({ t, first, onChange }: { t: TripRow; first?: boolean; onChange: () => void }) {
+  const [open, setOpen] = useState(!!first);
   const { on } = useApp();
   const [damage, setDamage] = useState(false);
   const out = t.kind === "OUT";
+  const needsWaybill = out && t.scanned > 0 && !t.awbNumber;
+  const more = clsx(!open && "max-sm:hidden");
   const pct = t.boxes ? Math.round((t.scanned / t.boxes) * 100) : 0;
   return (
-    <div className="card overflow-hidden">
+    <div className="card relative overflow-hidden">
+      {/* The whole top part is the button. */}
+      <button
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-label={`${open ? "Close" : "Open"} trip ${t.code}`}
+        className={clsx("absolute inset-x-0 top-0 z-10 sm:hidden", open ? "h-20" : "h-full")}
+      />
       <div
         className={clsx(
           "flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white",
@@ -78,8 +99,9 @@ function Trip({ t, onChange }: { t: TripRow; onChange: () => void }) {
             Done
           </Badge>
         )}
+        <ChevronDown className={clsx("h-4 w-4 transition sm:hidden", !t.done && "ml-auto", open && "rotate-180")} />
       </div>
-      <div className="space-y-3 p-4">
+      <div className={clsx("space-y-3 p-4", !open && "max-sm:space-y-2 max-sm:py-3")}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <span className="font-mono text-lg font-bold">{t.code}</span>
           <span className="text-sm text-slate-500">
@@ -89,7 +111,7 @@ function Trip({ t, onChange }: { t: TripRow; onChange: () => void }) {
         </div>
 
         {out ? (
-          <div className="text-sm">
+          <div className={clsx("text-sm", more)}>
             <div className="flex items-start gap-2">
               <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
               <span>
@@ -105,7 +127,7 @@ function Trip({ t, onChange }: { t: TripRow; onChange: () => void }) {
             )}
           </div>
         ) : (
-          <div className="text-sm">
+          <div className={clsx("text-sm", more)}>
             {t.awbNumber && (
               <div className="mb-2 rounded-lg bg-slate-100 p-3 text-center dark:bg-slate-800">
                 <div className="text-xs text-slate-500">Air waybill (show at the cargo office)</div>
@@ -144,19 +166,28 @@ function Trip({ t, onChange }: { t: TripRow; onChange: () => void }) {
 
         {!t.done && (
           <LinkButton
-            href={`/scan?step=${out ? "AIRPORT_OUT" : "AIRPORT_IN"}&camera=1`}
+            href={`/scan?step=${out ? "AIRPORT_OUT" : "AIRPORT_IN"}&camera=1&trip=${t.batchId}`}
             size="lg"
-            className="w-full"
+            className={clsx("w-full", more)}
             icon={<ScanLine className="h-5 w-5" />}
           >
             {out ? "Scan boxes at the airport" : "Scan boxes I collect"}
           </LinkButton>
         )}
-        {out && <Waybill t={t} onChange={onChange} />}
+        {needsWaybill && !open && (
+          <p className="text-sm font-medium text-amber-700 sm:hidden dark:text-amber-500">
+            The air waybill number is still needed.
+          </p>
+        )}
+        {out && (
+          <div className={more}>
+            <Waybill t={t} onChange={onChange} />
+          </div>
+        )}
         {on("damage") && t.codes?.length > 0 && (
           <Button
             variant="secondary"
-            className="w-full"
+            className={clsx("w-full", more)}
             icon={<AlertTriangle className="h-4 w-4" />}
             onClick={() => setDamage(true)}
           >

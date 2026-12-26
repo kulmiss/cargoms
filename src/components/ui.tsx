@@ -490,6 +490,17 @@ export type Column<T> = {
   /** false = this column is always shown (it cannot be hidden). */
   canHide?: boolean;
 };
+/** One row on a phone: two short lines. The other things are shown when the person taps the row. */
+export type ShortRow<T> = (row: T) => {
+  /** Bold, on the right of the first line (money, a date). */
+  right?: ReactNode;
+  /** The second line. */
+  line: ReactNode;
+  /** Small and gray, on the right of the second line. */
+  note?: ReactNode;
+  /** Buttons under the two lines, for lists where a tap does not open anything. */
+  below?: ReactNode;
+};
 export type Selection = { ids: Set<string>; onChange: (ids: Set<string>) => void };
 
 /** The small lists under and above a table. */
@@ -505,6 +516,8 @@ export function DataList<T extends { id: string }>({
   sort,
   onSort,
   selection,
+  short,
+  sortAbove,
 }: {
   rows: T[];
   columns: Column<T>[];
@@ -515,6 +528,9 @@ export function DataList<T extends { id: string }>({
   /** dir = this direction (null = no sort). Without dir: the next one (up, down, no sort). */
   onSort?: (key: string, dir?: SortDir | null) => void;
   selection?: Selection;
+  short?: ShortRow<T>;
+  /** On a phone, the sort and "pick all" are in the bar above the list (DataTable), so they take no line here. */
+  sortAbove?: boolean;
 }) {
   if (!rows.length) return <>{empty ?? <Empty title="Nothing here yet" />}</>;
   const title = columns.find((c) => c.mobile === "title") ?? columns[0];
@@ -640,6 +656,7 @@ export function DataList<T extends { id: string }>({
           className={clsx(
             "flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-100 px-3 py-2 text-xs text-slate-500 dark:border-slate-800",
             cards,
+            sortAbove && "max-sm:hidden",
           )}
         >
           {selection && (
@@ -682,7 +699,8 @@ export function DataList<T extends { id: string }>({
             key={r.id}
             {...opens(r)}
             className={clsx(
-              "flex gap-3 p-3",
+              "flex gap-3",
+              short ? "px-3 py-2.5 @min-[640px]:p-3" : "p-3",
               ring,
               onRowClick && "active:bg-slate-50 dark:active:bg-slate-800",
               selection?.ids.has(r.id) && "bg-brand-50 dark:bg-slate-800",
@@ -691,7 +709,8 @@ export function DataList<T extends { id: string }>({
             {selection && (
               <div className="pt-0.5">{box(selection.ids.has(r.id), () => flip(r.id), "Pick this row")}</div>
             )}
-            <div className="min-w-0 flex-1">
+            {short && <ShortLines row={short(r)} title={title.render(r)} badges={sub.map((c) => c.render(r))} />}
+            <div className={clsx("min-w-0 flex-1", short && "hidden @min-[640px]:block")}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 font-medium">{title.render(r)}</div>
                 <div className="flex shrink-0 gap-1">
@@ -712,6 +731,37 @@ export function DataList<T extends { id: string }>({
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+function ShortLines({
+  row,
+  title,
+  badges,
+}: {
+  row: ReturnType<ShortRow<unknown>>;
+  title: ReactNode;
+  badges: ReactNode[];
+}) {
+  return (
+    <div className="min-w-0 flex-1 @min-[640px]:hidden" data-testid="short-row">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 font-medium">
+          {title}
+          {badges.map((b, i) => (
+            <span key={i} className="flex flex-wrap gap-1">
+              {b}
+            </span>
+          ))}
+        </div>
+        {row.right && <div className="shrink-0 text-right text-sm font-semibold">{row.right}</div>}
+      </div>
+      <div className="mt-0.5 flex items-baseline justify-between gap-3 text-sm">
+        <div className="min-w-0 truncate text-slate-700 dark:text-slate-300">{row.line}</div>
+        {row.note && <div className="shrink-0 text-xs text-slate-500">{row.note}</div>}
+      </div>
+      {row.below}
     </div>
   );
 }

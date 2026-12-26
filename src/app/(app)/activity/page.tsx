@@ -126,6 +126,10 @@ export default function ActivityPage() {
         }}
         onRowClick={(a) => setOpen(a)}
         empty={<Empty title="Nothing found" />}
+        short={(a) => ({
+          line: activityText(a.summary, dayText),
+          note: when(a.at),
+        })}
         columns={[
           {
             key: "at",

@@ -89,7 +89,7 @@ test("phone: Back closes a window or the menu, keeps typed text, and then one pr
   await o.setViewportSize(phoneSize);
   await o.goto("/customers");
   await o.goto("/workers");
-  await o.getByRole("button", { name: "Open menu" }).click();
+  await o.getByRole("button", { name: "Menu", exact: true }).click();
   await expect(o.getByRole("button", { name: "Close menu" })).toBeVisible();
   await o.goBack();
   await expect(o.getByRole("button", { name: "Close menu" })).toHaveCount(0);

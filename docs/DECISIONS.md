@@ -497,3 +497,14 @@ The person asked to fix every bug found, also when something then works a little
 - **Each step has its own color** (`lib/status.ts`): Saved gray, In batch yellow, At airport blue, Arrived light blue, Ready green, Picked up purple. Returned is pink. Late, not picked up and cancelled are red.
 - **"Today" and "Yesterday"** (`when()`) are only for lists on the screen. Prints, files and the history of an item always show the full date.
 - **Late items:** the alert of a branch has the branch name in it. Who sees all branches gets one alert with all branches, and not one more for each branch.
+
+## Phone edition (26 Dec 2026)
+
+- **Short rows** (`short` of `DataTable`): on a phone a row has two lines. Shipments, Customers, Workers, Flight batches, Coming to my branch and Activity Log use it. The route and the other details come after a tap. Lists where a tap opens nothing (Refunds and returns, Damage, Alerts...) still show every column, so nothing gets lost.
+- **"Pick all"** on a phone shows after the first tick. The Columns button is not there for short rows, because they have no columns.
+- **Call and WhatsApp** (`contact-buttons.tsx`, feature `contact_buttons`): only links (`tel:` and `wa.me`). They open on the worker's own phone and number. The system sends nothing and saves nothing.
+- **App on the phone:** `/staff.webmanifest` and `/app-icon/<size>`, made from Settings > Branding. Only the staff pages and the login page name that file, so customers are not asked to install anything. Phones allow it only on a real https address. There is no offline mode on purpose: old numbers on the screen would be dangerous for money and boxes.
+- **Big camera:** it fills the screen only after the camera works. When it is blocked, the page stays, to type the code. iPhones cannot shake (`shake()` in `lib/sound.ts`).
+- **Menu on phones** (`phone-menu.tsx`) comes from the bottom. The menu button at the top shows only when the bar at the bottom is not there (a page with its own bar, or a phone on its side).
+- **New shipment on phones:** bags, discount and note are closed until needed (`Later`). A part with something in it opens by itself.
+- **Pick up, Reports, My trips:** "Done" stays at the bottom. Report lines are cards, with the totals first. The first open trip is open, the others are short.

@@ -21,6 +21,12 @@ export const FEATURES: FeatureDef[] = [
 
   { key: "customers", name: "Saved customers", description: "Typing a phone fills in the name.", needs: ["shipments"] },
   {
+    key: "contact_buttons",
+    name: "Call and WhatsApp buttons",
+    description: "On phones: call or write to a customer with one tap. WhatsApp opens on the worker's own phone.",
+    needs: ["shipments"],
+  },
+  {
     key: "discounts",
     name: "Discounts",
     description: "Branch managers can give a discount with a reason.",

@@ -18,8 +18,9 @@ import { api, fetcher, errorText, photoGoing, PHOTO_WAIT } from "@/lib/client";
 import { usePhotoGoing } from "@/lib/use-photo-going";
 import { useEsc } from "@/components/layers";
 import { SHIPMENT_STATUS } from "@/lib/status";
-import { beep } from "@/lib/sound";
+import { beep, shake } from "@/lib/sound";
 import { useApp } from "@/components/app-context";
+import { ContactButtons } from "@/components/contact-buttons";
 import { formatMoney } from "@/lib/money";
 import {
   Alert,
@@ -70,6 +71,7 @@ export default function PickupPage() {
     const p = parseScan(text);
     if (!p) return setCamError("This is not our QR code. Scan the sticker on the box or the receipt.");
     beep("ok");
+    shake("ok");
     setCamError("");
     setCamera(false);
     setQ(p.code);
@@ -370,7 +372,7 @@ function PickupFlow({
   );
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
+    <div className={clsx("mx-auto max-w-2xl space-y-4", !blocked && "max-lg:pb-10")}>
       <div className="flex items-center justify-between">
         <button onClick={onBack} className="-my-2 py-2 text-sm text-slate-500 hover:text-brand">
           ← Back
@@ -408,6 +410,7 @@ function PickupFlow({
                 </div>
                 <div className="text-xl font-semibold">{who === "receiver" ? s.receiver.name : otherName || "—"}</div>
                 {who === "receiver" && <div className="text-sm text-slate-500">{s.receiver.phone}</div>}
+                <ContactButtons name={s.receiver.name} phone={s.receiver.phone} className="mt-2" />
               </div>
               <Checkbox
                 checked={idOk}
@@ -507,18 +510,22 @@ function PickupFlow({
           ),
         })}
       {!blocked && (
-        <div>
+        // Phones and tablets: always at the bottom of the screen, so nobody has to look for it.
+        <div
+          data-own-bar
+          className="max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 max-lg:m-0 max-lg:border-t max-lg:border-slate-200 max-lg:bg-white max-lg:px-3 max-lg:py-2.5 max-lg:shadow-[0_-4px_14px_rgb(0_0_0/0.08)] max-lg:sm:px-5 max-lg:dark:border-slate-800 max-lg:dark:bg-slate-900"
+        >
           <Button
             size="lg"
             variant="success"
-            className="h-14 w-full text-lg"
+            className="h-14 w-full text-lg max-lg:short:h-11"
             disabled={!canFinish}
             loading={busy || photoGoes}
             onClick={finish}
           >
             Done — give the item
           </Button>
-          <p role="status" className="mt-2 text-center text-sm text-slate-500">
+          <p role="status" className="mt-2 text-center text-sm text-slate-500 empty:mt-0 max-lg:mt-1.5">
             {next}
           </p>
         </div>

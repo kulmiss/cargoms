@@ -119,7 +119,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     blocks: [
       {
         list: [
-          'Menu: on the left side. On a phone, the pages you use most are at the bottom, and "Menu" shows all the others. You only see the pages your role may use.',
+          'Menu: on the left side. On a phone, the pages you use most are at the bottom. "Menu" there opens a big button for every page. You only see the pages your role may use.',
           'Small menu: press the "Make the menu small or big" button to show icons only. Press it again to show the full menu.',
           "Search: press the search box at the top, or press Ctrl and K together. Type a page name, a code (ADD-48213), a phone or a name.",
           'Bell: shows your alerts. An alert is a short warning or news, like "an item is late". Red means danger, yellow means warning, blue means news.',
@@ -131,6 +131,31 @@ export const HELP_TOPICS: HelpTopic[] = [
       {
         tip: "On a computer you can use keys. Hold Alt and press: N new shipment, S shipments, P pick up, C scan, B flight batches, I coming to my branch, H home. (Only if shortcuts are turned on.)",
       },
+    ],
+  },
+  {
+    id: "phone-app",
+    part: "general",
+    title: "Put {{company}} on your phone",
+    sub: "Open it like an app, with its own picture and the full screen.",
+    blocks: [
+      { p: "You do not need an app store. It is the same system, with the same login." },
+      { p: "Android phone (Chrome):" },
+      {
+        steps: [
+          "Open {{company}} and log in.",
+          'Press "Menu". Go to the end.',
+          'Press "Put {{company}} on this phone".',
+        ],
+      },
+      { p: "iPhone (Safari):" },
+      {
+        steps: ["Open {{company}}.", "Press the Share button (a square with an arrow).", 'Press "Add to Home Screen".'],
+      },
+      {
+        tip: 'You do not see the button on Android? Open the menu of Chrome (3 dots) and press "Add to Home screen" or "Install app".',
+      },
+      { warn: "It still needs the internet." },
     ],
   },
   {
@@ -151,7 +176,9 @@ export const HELP_TOPICS: HelpTopic[] = [
           "Click a row to open it and see all the details.",
         ],
       },
-      { p: "On a phone, the rows show as cards, one under the other." },
+      {
+        p: "On a phone, each row is short, so you see more of them. Tap a row to see everything. The small buttons next to the search box are Filter and Sort.",
+      },
     ],
   },
   {
@@ -598,7 +625,9 @@ export const HELP_TOPICS: HelpTopic[] = [
         p: "Every sender and receiver is saved here. When you type a phone at the counter, the name fills in from this list.",
       },
       { p: '"Sent" and "Received" count the shipments of your own branch only.' },
-      { p: 'Search by phone or name. Press "Shipments" to see their shipments.' },
+      {
+        p: 'Search by phone or name. Press "Shipments" to see their shipments. On a phone, the two small buttons call the customer or open WhatsApp.',
+      },
       {
         p: 'Workers who save shipments: press "New shipment" next to a customer. The phone and name of the sender are filled in.',
       },
@@ -946,7 +975,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     page: { href: "/trips", label: "Open My trips" },
     blocks: [
       {
-        p: 'When a branch manager gives you a batch, it shows on "My trips". You see where to pick up the boxes, the branch phone, and where to bring them.',
+        p: 'When a branch manager gives you a batch, it shows on "My trips". You see where to pick up the boxes, the branch phone, and where to bring them. On a phone, tap a trip to open it.',
       },
       { p: "Take to the airport:" },
       {
@@ -980,7 +1009,8 @@ export const HELP_TOPICS: HelpTopic[] = [
     blocks: [
       {
         list: [
-          'Press "Camera" and hold the sticker inside the white square.',
+          'Press "Camera" and hold the sticker inside the white square. On a phone the camera fills the screen. Press "Close" to go back.',
+          "After each scan you hear a sound and the phone shakes a little. An iPhone does not shake.",
           'Green: saved. You also see how many boxes of the batch are done, like "12 of 24".',
           "Yellow: you scanned this box before. Nothing changed.",
           "Red: a problem. Read the message.",

@@ -16,14 +16,15 @@ import {
   Search,
   Sun,
   KeyRound,
-  X,
   Package,
   User as UserIcon,
   UserCog,
+  X,
 } from "lucide-react";
 import { AppProvider, useApp, type AppData } from "./app-context";
 import { NAV } from "./nav";
 import { BottomBar } from "./bottom-bar";
+import { PhoneMenu } from "./phone-menu";
 import { IncomingWatcher } from "@/modules/incoming/new-items";
 import { api, fetcher, errorText } from "@/lib/client";
 import type { ApiData } from "@/lib/api-types";
@@ -88,6 +89,7 @@ function Frame({ children }: { children: ReactNode }) {
   useEffect(() => setMobileOpen(false), [path]);
   useEsc(mobileOpen, () => setMobileOpen(false), true);
   useStillPage(mobileOpen);
+  const groups = useNav();
   const blocked = usePageRule()(path);
 
   // Keyboard shortcuts
@@ -152,18 +154,14 @@ function Frame({ children }: { children: ReactNode }) {
         className="no-print hidden lg:flex lg:top-[var(--head)]"
       />
       {mobileOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-slate-950/50" onClick={() => setMobileOpen(false)} />
-          <Sidebar
-            collapsed={false}
-            className="relative flex h-full"
-            onSearch={() => {
-              setMobileOpen(false);
-              setSearchOpen(true);
-            }}
-            onClose={() => setMobileOpen(false)}
-          />
-        </div>
+        <PhoneMenu
+          groups={groups}
+          onSearch={() => {
+            setMobileOpen(false);
+            setSearchOpen(true);
+          }}
+          onClose={() => setMobileOpen(false)}
+        />
       )}
       <div className={clsx("transition-[padding] print:pl-0!", collapsed ? "lg:pl-[68px]" : "lg:pl-60")}>
         <main
@@ -204,13 +202,11 @@ function Sidebar({
   onToggle,
   onSearch,
   className,
-  onClose,
 }: {
   collapsed: boolean;
   onToggle?: () => void;
   onSearch: () => void;
   className?: string;
-  onClose?: () => void;
 }) {
   const groups = useNav();
   const path = usePathname();
@@ -239,19 +235,6 @@ function Sidebar({
         className,
       )}
     >
-      {onClose && (
-        <div className="flex h-14 shrink-0 items-center gap-2 border-b border-slate-200 px-3 dark:border-slate-800">
-          <Logo />
-          <span className="truncate font-semibold">{branding.name}</span>
-          <button
-            onClick={onClose}
-            className="ml-auto rounded p-1 hover:bg-slate-100 dark:hover:bg-slate-800"
-            aria-label="Close menu"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-      )}
       <nav ref={nav} className="flex-1 overflow-y-auto px-2.5 py-3">
         {cta && (
           <Link
@@ -364,7 +347,8 @@ function Topbar({ onMenu, onToggle, onSearch }: { onMenu: () => void; onToggle: 
   const icon = "relative rounded-lg p-1.5 min-[400px]:p-2 text-slate-300 transition hover:bg-white/10 hover:text-white";
   return (
     <header className="flex h-14 items-center gap-1.5 max-[13rem]:gap-0 max-[13rem]:px-1.5 border-b border-white/10 bg-[var(--topbar,#111827)] px-3 text-slate-200 sm:px-4">
-      <button onClick={onMenu} className={clsx(icon, "lg:hidden")} aria-label="Open menu">
+      {/* Only when the bar at the bottom is not there: a phone on its side, or a page with its own bar. */}
+      <button onClick={onMenu} className={clsx(icon, "top-menu lg:hidden")} aria-label="Open menu">
         <Menu className="h-5 w-5" />
       </button>
       <Link href="/" className="flex min-w-0 items-center gap-2.5 overflow-hidden pr-1 max-[13rem]:hidden">

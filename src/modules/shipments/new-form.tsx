@@ -113,6 +113,7 @@ export default function NewShipmentForm() {
   const [loyReason, setLoyReason] = useState("");
   // Branch supplies used to pack (bags, tape...). The last ones used are filled in, and kept for the next shipment.
   const [packs, setPacks] = useState<{ key: number; itemId: string; qty: string }[] | null>(null);
+  const [packsOpen, setPacksOpen] = useState(false); // phones: the lines are open to change
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The box with the problem, and the text under it. The Save button is far away on a phone.
@@ -574,6 +575,11 @@ export default function NewShipmentForm() {
     );
   }
 
+  // Phones show the bags in one line: "Small bag × 2, Tape × 1".
+  const packText = (packs ?? [])
+    .map((p) => `${supplies?.find((x) => x.id === p.itemId)?.name ?? ""} × ${p.qty || 0}`)
+    .join(", ");
+
   const Section = ({
     icon,
     title,
@@ -822,62 +828,69 @@ export default function NewShipmentForm() {
                   size="sm"
                   variant="secondary"
                   icon={<Plus className="h-3.5 w-3.5" />}
-                  onClick={() =>
-                    setPacks((p) => [...(p ?? []), { key: keyRef.current++, itemId: supplies[0].id, qty: "1" }])
-                  }
+                  onClick={() => {
+                    setPacksOpen(true);
+                    setPacks((p) => [...(p ?? []), { key: keyRef.current++, itemId: supplies[0].id, qty: "1" }]);
+                  }}
                 >
                   Add
                 </Button>
               ),
               children: (
-                <div className="space-y-2">
-                  {(packs ?? []).length === 0 && (
-                    <p className="text-sm text-slate-500">No bags or supplies used. Press Add if you used some.</p>
-                  )}
-                  {(packs ?? []).map((p) => (
-                    <div
-                      key={p.key}
-                      className="grid grid-cols-[minmax(0,1fr)_90px_auto] items-end gap-2 max-[400px]:grid-cols-[minmax(0,1fr)_auto] max-[400px]:[&>:first-child]:col-span-2"
-                    >
-                      <Field label="What">
-                        <Select
-                          value={p.itemId}
-                          onChange={(e) =>
-                            setPacks((all) => all!.map((x) => (x.key === p.key ? { ...x, itemId: e.target.value } : x)))
-                          }
-                        >
-                          {supplies.map((s) => (
-                            <option key={s.id} value={s.id}>
-                              {s.name}
-                            </option>
-                          ))}
-                        </Select>
-                      </Field>
-                      <Field label="How many">
-                        <Input
-                          inputMode="numeric"
-                          value={p.qty}
-                          onChange={(e) =>
-                            setPacks((all) =>
-                              all!.map((x) => (x.key === p.key ? { ...x, qty: e.target.value.replace(/\D/g, "") } : x)),
-                            )
-                          }
+                <Later label="Change" open={packsOpen} before={packText}>
+                  <div className="space-y-2">
+                    {(packs ?? []).length === 0 && (
+                      <p className="text-sm text-slate-500">No bags or supplies used. Press Add if you used some.</p>
+                    )}
+                    {(packs ?? []).map((p) => (
+                      <div
+                        key={p.key}
+                        className="grid grid-cols-[minmax(0,1fr)_90px_auto] items-end gap-2 max-[400px]:grid-cols-[minmax(0,1fr)_auto] max-[400px]:[&>:first-child]:col-span-2"
+                      >
+                        <Field label="What">
+                          <Select
+                            value={p.itemId}
+                            onChange={(e) =>
+                              setPacks((all) =>
+                                all!.map((x) => (x.key === p.key ? { ...x, itemId: e.target.value } : x)),
+                              )
+                            }
+                          >
+                            {supplies.map((s) => (
+                              <option key={s.id} value={s.id}>
+                                {s.name}
+                              </option>
+                            ))}
+                          </Select>
+                        </Field>
+                        <Field label="How many">
+                          <Input
+                            inputMode="numeric"
+                            value={p.qty}
+                            onChange={(e) =>
+                              setPacks((all) =>
+                                all!.map((x) =>
+                                  x.key === p.key ? { ...x, qty: e.target.value.replace(/\D/g, "") } : x,
+                                ),
+                              )
+                            }
+                          />
+                        </Field>
+                        <Button
+                          variant="ghost"
+                          aria-label="Remove"
+                          icon={<Trash2 className="h-4 w-4" />}
+                          onClick={() => setPacks((all) => all!.filter((x) => x.key !== p.key))}
                         />
-                      </Field>
-                      <Button
-                        variant="ghost"
-                        aria-label="Remove"
-                        icon={<Trash2 className="h-4 w-4" />}
-                        onClick={() => setPacks((all) => all!.filter((x) => x.key !== p.key))}
-                      />
-                    </div>
-                  ))}
-                  {(packs ?? []).length > 0 && (
-                    <p className="text-xs text-slate-500">
-                      These come off your branch count when you save. Next time they are filled in for you.
-                    </p>
-                  )}
-                </div>
+                      </div>
+                    ))}
+                    {(packs ?? []).length > 0 && (
+                      <p className="text-xs text-slate-500">
+                        These come off your branch count when you save. Next time they are filled in for you.
+                      </p>
+                    )}
+                  </div>
+                </Later>
               ),
             })}
 
@@ -952,30 +965,34 @@ export default function NewShipmentForm() {
                   />
                 )}
                 {fd.discounts && (
-                  <div className="grid gap-3 sm:grid-cols-[140px_1fr]">
-                    <Field label="Discount" error={wrongAt("discount") ?? (tooMuch ? TOO_MUCH : null)}>
-                      <Input
-                        data-field="discount"
-                        inputMode="decimal"
-                        value={discount}
-                        onChange={(e) => setDiscount(e.target.value)}
-                        placeholder="0"
-                      />
-                    </Field>
-                    <Field label="Reason for discount" error={wrongAt("discountReason")}>
-                      <Input
-                        data-field="discountReason"
-                        value={discountReason}
-                        onChange={(e) => setDiscountReason(e.target.value)}
-                        disabled={!typedNumber(discount)}
-                        placeholder="Why?"
-                      />
-                    </Field>
-                  </div>
+                  <Later label="Add a discount" open={!!discount || !!wrongAt("discount")}>
+                    <div className="grid gap-3 sm:grid-cols-[140px_1fr]">
+                      <Field label="Discount" error={wrongAt("discount") ?? (tooMuch ? TOO_MUCH : null)}>
+                        <Input
+                          data-field="discount"
+                          inputMode="decimal"
+                          value={discount}
+                          onChange={(e) => setDiscount(e.target.value)}
+                          placeholder="0"
+                        />
+                      </Field>
+                      <Field label="Reason for discount" error={wrongAt("discountReason")}>
+                        <Input
+                          data-field="discountReason"
+                          value={discountReason}
+                          onChange={(e) => setDiscountReason(e.target.value)}
+                          disabled={!typedNumber(discount)}
+                          placeholder="Why?"
+                        />
+                      </Field>
+                    </div>
+                  </Later>
                 )}
-                <Field label="Note (optional)">
-                  <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
-                </Field>
+                <Later label="Add a note" open={!!note}>
+                  <Field label="Note (optional)">
+                    <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+                  </Field>
+                </Later>
               </div>
             ),
           })}
@@ -1074,6 +1091,53 @@ export default function NewShipmentForm() {
         </aside>
       </div>
     </div>
+  );
+}
+
+/**
+ * Phones: a part that is not needed each time is closed behind a button, so the form is shorter.
+ * Bigger screens always show it. open = something is in it, so it opens by itself (and then it stays open).
+ */
+function Later({
+  label,
+  open,
+  before,
+  children,
+}: {
+  label: string;
+  open: boolean;
+  /** What is in it now, in one line. Empty = nothing to change yet: no button. */
+  before?: string;
+  children: React.ReactNode;
+}) {
+  const [pressed, setPressed] = useState(false);
+  if (open && !pressed) setPressed(true);
+  const shown = open || pressed;
+  const summary = before !== undefined;
+  return (
+    <>
+      {!shown && summary && (
+        <div className="flex items-center justify-between gap-2 text-sm sm:hidden">
+          <span className="min-w-0 text-slate-500">{before || "None. Press Add if you used some."}</span>
+          {before && (
+            <Button size="sm" variant="ghost" onClick={() => setPressed(true)}>
+              {label}
+            </Button>
+          )}
+        </div>
+      )}
+      {!shown && !summary && (
+        <Button
+          variant="ghost"
+          className="-ml-3 flex! text-brand! sm:hidden!"
+          icon={<Plus className="h-4 w-4" />}
+          onClick={() => setPressed(true)}
+        >
+          {label}
+        </Button>
+      )}
+      <div className={clsx(!shown && "max-sm:hidden")}>{children}</div>
+    </>
   );
 }
 

@@ -234,7 +234,11 @@ export default function ShipmentsPage() {
             )}
           </span>
         }
-        sub={view === "board" ? "Items that are not finished, by step." : "All items you can see, newest first."}
+        sub={
+          <span className="max-sm:hidden">
+            {view === "board" ? "Items that are not finished, by step." : "All items you can see, newest first."}
+          </span>
+        }
         actions={
           <>
             <div
@@ -265,7 +269,12 @@ export default function ShipmentsPage() {
               ))}
             </div>
             {can("shipments.create") && (
-              <LinkButton href="/shipments/new" icon={<PackagePlus className="h-4 w-4" />}>
+              <LinkButton
+                href="/shipments/new"
+                icon={<PackagePlus className="h-4 w-4" />}
+                // Phones have "New" in the bar at the bottom.
+                className="max-sm:not-short:hidden"
+              >
                 New shipment
               </LinkButton>
             )}
@@ -322,6 +331,17 @@ export default function ShipmentsPage() {
             )
           }
           empty={<Empty icon={<Package className="h-8 w-8" />} title="No shipments found" />}
+          short={(s) => ({
+            right: formatMoney(s.total, s.currency),
+            line: (
+              <>
+                {s.sender.name}
+                <ArrowRight className="mx-1 inline h-3 w-3 text-slate-400" aria-label="to" />
+                {s.receiver.name}
+              </>
+            ),
+            note: s.paid ? when(s.createdAt) : <span className="text-amber-700 dark:text-amber-500">not paid</span>,
+          })}
           columns={[
             {
               key: "code",

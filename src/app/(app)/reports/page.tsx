@@ -2,8 +2,9 @@
 import { DateBox } from "@/components/date-box";
 import { useList } from "@/lib/use-list";
 import { useAddress } from "@/lib/address";
+import { useState } from "react";
 import useSWR from "swr";
-import { Download, FileSpreadsheet, Lightbulb } from "lucide-react";
+import { CalendarDays, Download, FileSpreadsheet, Lightbulb } from "lucide-react";
 import { errorStatus, errorText, fetcher } from "@/lib/client";
 import { dayKey } from "@/lib/dates";
 import { useApp } from "@/components/app-context";
@@ -40,7 +41,8 @@ const RANGES = [
 ];
 
 export default function ReportsPage() {
-  const { user, can, on } = useApp();
+  const { user, can, on, dayText } = useApp();
+  const [open, setOpen] = useState(false); // phones: the dates and the branch are shown
   const [tab, setTab] = useAddress("tab", on("smart_reports") ? "smart" : "money");
   const [range, setRange] = useAddress(
     "days",
@@ -70,6 +72,11 @@ export default function ReportsPage() {
     setFrom(a);
     setTo(b);
   };
+  const branchName = user.allBranches
+    ? branchId
+      ? (br?.branches.find((b) => b.id === branchId)?.name ?? "")
+      : "All branches"
+    : (user.branchName ?? "");
   const qs = new URLSearchParams({ from, to, ...(branchId ? { branchId } : {}) }).toString();
   const tabs = [
     ...(on("smart_reports") ? [{ key: "smart", label: "Smart report" }] : []),
@@ -79,7 +86,24 @@ export default function ReportsPage() {
   return (
     <div>
       <PageHeader title="Reports" sub="Choose a report and the dates. You can download it as Excel or PDF." />
-      <div className="card mb-4 grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Phone: the dates and the branch are behind one button. */}
+      <button
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        className="card mb-3 flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-sm sm:hidden"
+      >
+        <CalendarDays className="h-4 w-4 shrink-0 text-brand" />
+        <span className="min-w-0 flex-1">
+          {[
+            !noDates && (custom ? `${dayText(from)} to ${dayText(to)}` : RANGES.find((r) => r.key === range)?.label),
+            branchName,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </span>
+        <span className="font-medium text-brand">{open ? "Close" : "Change"}</span>
+      </button>
+      <div className={clsx("card mb-4 grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4", !open && "max-sm:hidden")}>
         <Field label="Dates">
           <Select disabled={noDates} value={range} onChange={(e) => pickRange(e.target.value)}>
             {RANGES.map((r) => (
@@ -142,6 +166,9 @@ function Table({ type, qs, canExport }: { type: string; qs: string; canExport: b
         : t === "number"
           ? Number(v).toLocaleString("en-US")
           : dayText(String(v)); // "2026-12-24" -> "24 Dec 2026".
+  /** Money that is lost or missing is red. */
+  const minus = (r: Record<string, ReportValue>, key: string) =>
+    (key === "profit" || key === "left") && Number(r[key]) < 0;
   if (!data)
     return errorStatus(error) === 403 ? (
       <Alert kind="danger">{errorText(error)}</Alert>
@@ -188,37 +215,78 @@ function Table({ type, qs, canExport }: { type: string; qs: string; canExport: b
             text={data.noDates ? "Nothing waits too long now." : "There is nothing for these dates. Try other dates."}
           />
         ) : (
-          <SideScroll className="max-h-[65vh]">
-            <table className="w-full">
-              <thead className="sticky top-0 bg-slate-50 dark:bg-slate-900">
-                <tr>
-                  {data.columns.map((c) => (
-                    <th key={c.key} className={clsx("th whitespace-nowrap", c.type && "text-right")}>
-                      {c.label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {data.rows.map((r, i: number) => (
-                  <tr key={i} className={clsx(r._total && "bg-slate-50 font-semibold dark:bg-slate-800/60")}>
-                    {data.columns.map((c, j: number) => (
-                      <td
-                        key={c.key}
-                        className={clsx(
-                          "td whitespace-nowrap",
-                          c.type && "text-right tabular-nums",
-                          (c.key === "profit" || c.key === "left") && Number(r[c.key]) < 0 && "text-red-600",
-                        )}
-                      >
-                        {r._total && j === 0 ? "Total" : fmt(r[c.key], c.type)}
-                      </td>
+          <>
+            {/* Phone: one card for each line, so nobody has to slide a wide table. The totals come first. */}
+            <div
+              className="flex flex-col divide-y divide-slate-100 sm:hidden dark:divide-slate-800"
+              data-testid="report-cards"
+            >
+              {data.rows.map((r, i: number) => (
+                <div
+                  key={i}
+                  className={clsx(
+                    "p-3 text-sm",
+                    r._total && "order-first border-b bg-slate-50 font-semibold dark:bg-slate-800/60",
+                  )}
+                >
+                  <div className="font-semibold">
+                    {r._total ? "Total" : fmt(r[data.columns[0].key], data.columns[0].type) || "—"}
+                  </div>
+                  <dl className="mt-1 space-y-0.5">
+                    {data.columns.slice(1).map((c) => {
+                      const v = fmt(r[c.key], c.type);
+                      return (
+                        v && (
+                          <div key={c.key} className="flex justify-between gap-3">
+                            <dt className="text-slate-500">{c.label}</dt>
+                            <dd
+                              className={clsx(
+                                "min-w-0 text-right tabular-nums [overflow-wrap:anywhere]",
+                                minus(r, c.key) && "text-red-600",
+                              )}
+                            >
+                              {v}
+                            </dd>
+                          </div>
+                        )
+                      );
+                    })}
+                  </dl>
+                </div>
+              ))}
+            </div>
+            <SideScroll outer="max-sm:hidden" className="max-h-[65vh]">
+              <table className="w-full">
+                <thead className="sticky top-0 bg-slate-50 dark:bg-slate-900">
+                  <tr>
+                    {data.columns.map((c) => (
+                      <th key={c.key} className={clsx("th whitespace-nowrap", c.type && "text-right")}>
+                        {c.label}
+                      </th>
                     ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </SideScroll>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {data.rows.map((r, i: number) => (
+                    <tr key={i} className={clsx(r._total && "bg-slate-50 font-semibold dark:bg-slate-800/60")}>
+                      {data.columns.map((c, j: number) => (
+                        <td
+                          key={c.key}
+                          className={clsx(
+                            "td whitespace-nowrap",
+                            c.type && "text-right tabular-nums",
+                            minus(r, c.key) && "text-red-600",
+                          )}
+                        >
+                          {r._total && j === 0 ? "Total" : fmt(r[c.key], c.type)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </SideScroll>
+          </>
         )}
       </div>
     </OldRows>

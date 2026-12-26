@@ -118,6 +118,11 @@ export default function IncomingPage() {
               text="New items will show here, with a sound."
             />
           }
+          short={(s) => ({
+            right: `${s.boxes.filter((b) => b.branchInAt).length} of ${s.boxes.length} in`,
+            line: `${s.originBranch.name} → ${s.receiver.name}`,
+            note: s.batch?.code ?? "No batch",
+          })}
           columns={[
             {
               key: "code",

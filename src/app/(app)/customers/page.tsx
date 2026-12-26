@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Users, PackagePlus, Pencil } from "lucide-react";
 import { api, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
+import { ContactButtons } from "@/components/contact-buttons";
 import { Button, LinkButton, Empty, Field, Input, Modal, PageHeader, useToast } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
 import { useServerTable } from "@/lib/use-server-table";
@@ -18,6 +19,31 @@ export default function CustomersPage() {
   // One page at a time from the server, so every customer can be reached with Next and Previous.
   const list = useServerTable<ApiData<typeof CustomersGet>>("customers", "/customers");
   const { data, mutate } = list;
+  const buttons = (c: Customer) => (
+    <div className="-mx-3 flex flex-wrap gap-1 @min-[920px]:mx-0 @min-[920px]:flex-nowrap @min-[920px]:justify-end">
+      {/* Speed: no prefetch. Else each row asks the server for a page that mostly nobody opens. */}
+      <LinkButton href={`/shipments?q=${encodeURIComponent(c.phone)}`} prefetch={false} size="sm" variant="ghost">
+        Shipments
+      </LinkButton>
+      {can("shipments.create") && (
+        <LinkButton
+          href={`/shipments/new?phone=${encodeURIComponent(c.phone)}`}
+          prefetch={false}
+          size="sm"
+          variant="ghost"
+          icon={<PackagePlus className="h-3.5 w-3.5" />}
+          aria-label={`New shipment from ${c.name}`}
+        >
+          New shipment
+        </LinkButton>
+      )}
+      {can("customers.edit") && (
+        <Button size="sm" variant="ghost" icon={<Pencil className="h-3.5 w-3.5" />} onClick={() => setEdit(c)}>
+          Change name
+        </Button>
+      )}
+    </div>
+  );
   return (
     <div>
       <PageHeader
@@ -31,6 +57,12 @@ export default function CustomersPage() {
         server={list.server}
         search={{ ...list.search, placeholder: "Search by phone or name" }}
         empty={<Empty icon={<Users className="h-8 w-8" />} title="No customers found" />}
+        short={(c) => ({
+          line: c.phone,
+          note: `${c._count.sent} sent · ${c._count.received} received`,
+          right: <ContactButtons small name={c.name} phone={c.phone} />,
+          below: <div className="-mb-1 mt-1">{buttons(c)}</div>,
+        })}
         columns={[
           {
             key: "name",
@@ -75,41 +107,7 @@ export default function CustomersPage() {
             label: "",
             className: "text-right",
             wide: true,
-            render: (c) => (
-              <div className="-mx-3 flex flex-wrap gap-1 @min-[920px]:mx-0 @min-[920px]:flex-nowrap @min-[920px]:justify-end">
-                {/* Speed: no prefetch. Else each row asks the server for a page that mostly nobody opens. */}
-                <LinkButton
-                  href={`/shipments?q=${encodeURIComponent(c.phone)}`}
-                  prefetch={false}
-                  size="sm"
-                  variant="ghost"
-                >
-                  Shipments
-                </LinkButton>
-                {can("shipments.create") && (
-                  <LinkButton
-                    href={`/shipments/new?phone=${encodeURIComponent(c.phone)}`}
-                    prefetch={false}
-                    size="sm"
-                    variant="ghost"
-                    icon={<PackagePlus className="h-3.5 w-3.5" />}
-                    aria-label={`New shipment from ${c.name}`}
-                  >
-                    New shipment
-                  </LinkButton>
-                )}
-                {can("customers.edit") && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    icon={<Pencil className="h-3.5 w-3.5" />}
-                    onClick={() => setEdit(c)}
-                  >
-                    Change name
-                  </Button>
-                )}
-              </div>
-            ),
+            render: buttons,
           },
         ]}
       />
