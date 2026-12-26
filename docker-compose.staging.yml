@@ -42,6 +42,11 @@ services:
       - uploads:/uploads
       - uploads-demo:/uploads-demo
   caddy:
+    # Only this computer can open the copy. It also leaves 127.0.0.2:443 free: GitHub's own network program uses it on
+    # some test computers, and then Caddy could not start ("address already in use").
+    ports: !override
+      - "127.0.0.1:80:80"
+      - "127.0.0.1:443:443"
     volumes: !override
       - ./docker/Caddyfile.staging:/etc/caddy/Caddyfile:ro
       - caddydata:/data

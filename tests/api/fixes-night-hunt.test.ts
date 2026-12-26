@@ -11,7 +11,6 @@ import {
   payType,
   randomPhone,
   readyItem,
-  scanIn,
   sendToAirport,
   shipment,
   sleep,

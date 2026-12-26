@@ -210,7 +210,7 @@ export default function ActivityPage() {
 
 /** What changed, in easy words: one line for each thing. */
 function Changes({ entry }: { entry: Entry }) {
-  const { date, when } = useApp();
+  const { date } = useApp();
   const lines = changedLines(entry.before, entry.after, (d) => date(d, true));
   if (!lines.length) return null;
   const both = lines.some((l) => l.before !== null) && lines.some((l) => l.after !== null);

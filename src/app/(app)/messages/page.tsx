@@ -18,7 +18,6 @@ import {
   PageHeader,
   Select,
   Stat,
-  useToast,
   type BadgeColor,
   SideScroll,
   Skeleton,
@@ -62,7 +61,6 @@ export default function MessagesPage() {
   const { data, loading, mutate } = useList<ApiData<typeof MessagesGet>>(
     `/messages?${new URLSearchParams({ status, kind, page: String(page), take: String(table.size), q: search.ready.trim() })}`,
   );
-  const toast = useToast();
   const now = stats?.months?.[0];
   const [resend, sending] = useResend(() => void mutate());
   const codeButton = (s: { id: string; code: string }) => (

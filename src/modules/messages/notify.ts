@@ -52,12 +52,13 @@ export async function notifySaved(shipmentId: string) {
     shipmentId: s.id,
     branchId: s.originBranchId,
   });
-  if (s.receiver.phone !== s.sender.phone) await notifyReceiverSaved(shipmentId);
+  if (s.receiver.phone !== s.sender.phone) await tellReceiver(s);
 }
 
 /** "An item is coming to you." Also when the receiver's phone was changed: the first message went to the old phone. */
-export async function notifyReceiverSaved(shipmentId: string) {
-  const s = await load(shipmentId);
+export const notifyReceiverSaved = async (shipmentId: string) => tellReceiver(await load(shipmentId));
+
+async function tellReceiver(s: Awaited<ReturnType<typeof load>>) {
   const say = await words(s);
   await queueMessage({
     to: s.receiver.phone,

@@ -168,11 +168,15 @@ export const POST = route({ perm: "shipments.create", once: true }, async ({ req
     });
   await alertLow(supplyChanges);
   // Remember the last city and branch this worker picked, and the supplies used (the form fills them in next time).
-  await savePrefs(user.id, {
+  // Speed: only when something is new. Each save of choices also makes the next click read this login from the
+  // database again, and most items of one counter go to the same few places.
+  const choices = {
     lastDestCityId: dest.cityId,
     lastDestBranchId: dest.id,
     ...(supplyChanges.length ? { lastSupplies: input.supplies } : {}),
-  });
+  };
+  if (Object.entries(choices).some(([k, v]) => JSON.stringify(v) !== JSON.stringify(user.prefs[k])))
+    await savePrefs(user.id, choices);
   void notifySaved(shipment.id).catch((e) => console.error("notify", e));
   return {
     shipment: { id: shipment.id, code: shipment.code },

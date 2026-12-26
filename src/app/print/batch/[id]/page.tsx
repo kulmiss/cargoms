@@ -37,7 +37,7 @@ export default async function ManifestPage({ params }: { params: Promise<{ id: s
   const totalBoxes = items.reduce((t, s) => t + s.boxes.length, 0);
   const totalKg = items.reduce((t, s) => t + s.boxes.reduce((x, b) => x + (b.weightKg ? toNum(b.weightKg) : 0), 0), 0);
   return (
-    <div className="min-h-screen bg-white p-3 text-black sm:p-6">
+    <main className="min-h-screen bg-white p-3 text-black sm:p-6">
       <style>
         {
           "@page { size: A4; margin: 12mm; } @media print { body * { visibility: visible !important; } .print-area { position: static !important; } }"
@@ -47,7 +47,7 @@ export default async function ManifestPage({ params }: { params: Promise<{ id: s
       <div className="print-area mx-auto max-w-4xl text-sm">
         <div className="flex items-start justify-between border-b-2 border-black pb-2">
           <div>
-            <div className="text-xl font-bold">{st.branding.name} — Item list (manifest)</div>
+            <h1 className="text-xl font-bold">{st.branding.name} — Item list (manifest)</h1>
             <div>
               {batch.branch.name}, {batch.branch.city.name} → {toCity.name} ({toCity.code})
             </div>
@@ -113,6 +113,6 @@ export default async function ManifestPage({ params }: { params: Promise<{ id: s
           <div className="border-t border-black pt-1">Received by (airline)</div>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

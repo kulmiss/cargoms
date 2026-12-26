@@ -25,7 +25,7 @@ import {
   useToast,
 } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
-import { PhotoPick } from "@/modules/shipments/new-form";
+import { PhotoPick } from "@/modules/shipments/new/photo-pick";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as BranchesGet } from "@/app/api/v1/branches/route";
 import type { GET as PaymentTypesGet } from "@/app/api/v1/payment-types/route";
