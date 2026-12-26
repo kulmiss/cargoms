@@ -42,13 +42,13 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
   return (
     <div id="staff-look" className="grid min-h-screen bg-white lg:grid-cols-2 dark:bg-slate-950">
       <div className="flex min-h-screen flex-col px-6 py-7 sm:px-12 sm:py-8">
-        <div className="flex items-center gap-2.5">
+        <header className="flex items-center gap-2.5">
           <Logo url={b.logoUrl} />
           <span className="text-[17px] font-semibold">{b.name}</span>
           <div className="ml-auto">
             <ThemeSwitch />
           </div>
-        </div>
+        </header>
         <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-start pb-12 pt-16 lg:justify-center lg:pt-12">
           {demo && (
             <div className="mb-6 rounded-lg bg-amber-100 px-3 py-2 text-sm text-amber-900">
@@ -57,11 +57,11 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
           )}
           {children}
         </main>
-        <div className="text-[13px] text-slate-500 dark:text-slate-400">
+        <footer className="text-[13px] text-slate-500 dark:text-slate-400">
           © {new Date().getFullYear()} {b.name} · Need help? Ask your branch manager.
-        </div>
+        </footer>
       </div>
-      <div className="relative hidden overflow-hidden bg-brand-50 lg:flex lg:flex-col lg:justify-center lg:px-20 dark:bg-slate-900">
+      <aside className="relative hidden overflow-hidden bg-brand-50 lg:flex lg:flex-col lg:justify-center lg:px-20 dark:bg-slate-900">
         {b.loginImageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={b.loginImageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
@@ -76,7 +76,7 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
             </p>
           </div>
         )}
-      </div>
+      </aside>
     </div>
   );
 }

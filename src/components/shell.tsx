@@ -230,7 +230,7 @@ function Sidebar({
   }, [path, collapsed]);
   const cta = groups.flatMap((g) => g.items).find((i) => i.href === "/shipments/new");
   return (
-    <aside
+    <div
       className={clsx(
         "fixed bottom-0 left-0 top-0 z-30 flex-col border-r border-slate-200 bg-white text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300",
         collapsed ? "w-[68px]" : "w-60",
@@ -328,7 +328,7 @@ function Sidebar({
           )}
         </button>
       )}
-    </aside>
+    </div>
   );
 }
 
@@ -536,17 +536,17 @@ function UserMenu() {
       <button
         onClick={() => setOpen(!open)}
         className="ml-1 flex items-center gap-2 rounded-lg p-1 text-slate-200 hover:bg-white/10"
-        // The words on the button come first: people who talk to the computer say what they see.
-        aria-label={`${user.name}, ${user.roleName}. My account`}
         aria-expanded={open}
       >
         <span className="grid h-8 w-8 place-items-center rounded-full bg-slate-700 text-sm font-semibold text-white ring-2 ring-white/10">
-          {user.name.slice(0, 1).toUpperCase()}
+          <span aria-hidden>{user.name.slice(0, 1).toUpperCase()}</span>
         </span>
-        <span className="hidden text-left text-xs leading-tight xl:block">
+        {/* People who talk to the computer say what they see, so the name of the button is the words on it. */}
+        <span className="text-left text-xs leading-tight max-xl:sr-only">
           <span className="block font-medium text-white">{user.name}</span>
           <span className="text-slate-400">{user.roleName}</span>
         </span>
+        <span className="sr-only">My account</span>
       </button>
       {open && (
         <>

@@ -166,7 +166,7 @@ export function DataList<T extends { id: string }>({
                       )}
                     </button>
                   ) : (
-                    c.label
+                    c.label || <span className="sr-only">Buttons</span>
                   )}
                 </th>
               ))}

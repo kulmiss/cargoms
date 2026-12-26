@@ -41,7 +41,7 @@ export function Later({
       {!shown && !summary && (
         <Button
           variant="ghost"
-          className="-ml-3 flex! text-brand! sm:hidden!"
+          className="-ml-3 flex! text-brand! sm:hidden! dark:text-slate-200!"
           icon={<Plus className="h-4 w-4" />}
           onClick={() => setPressed(true)}
         >

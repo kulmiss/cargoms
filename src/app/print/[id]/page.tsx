@@ -68,8 +68,9 @@ export default async function PrintPage({
     .join(" ");
 
   return (
-    <div className="min-h-screen bg-slate-200 py-6 text-black print:bg-white print:py-0">
+    <main className="min-h-screen bg-slate-200 py-6 text-black print:bg-white print:py-0">
       <style>{`${pageCss} ${smaller} @media print { .print-area { position: static !important; } body * { visibility: visible !important; } } .sheet { background: white; }`}</style>
+      <h1 className="sr-only">Print {s.code}</h1>
       <PrintBar id={s.id} doc={doc} size={size} code={s.code} go={sp.go === "1"} />
       <div className="print-area mx-auto" style={{ width: size === "label" ? "100mm" : "210mm" }}>
         {doc !== "stickers" && (
@@ -262,7 +263,7 @@ export default async function PrintPage({
           </div>
         )}
       </div>
-    </div>
+    </main>
   );
 }
 

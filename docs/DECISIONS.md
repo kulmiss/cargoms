@@ -539,3 +539,10 @@ The person asked to fix every bug found, also when something then works a little
 - **A pull request is tested one time.** Before, every change ran all tests twice, and a newer change did not stop the older tests. This matters when the repository is private, because GitHub then counts the minutes.
 - **Three computers share the browser tests**, so the answer comes sooner.
 - **Safety check in every pull request** (`safety` in `check.yml`): libraries with a known serious hole, passwords or keys in the code, and API addresses that do not say who may use them (`npm run check:routes`).
+
+## Tidy code (26 Dec 2026)
+
+- **No file with more than 900 lines.** The six longest files are now many small files, next to the page they belong to (`src/modules/<part>/ui/`, `src/modules/shipments/new/`, `src/modules/shipments/detail/`, `src/components/ui/`, `src/modules/help/topics-*.ts`). `@/components/ui` still gives everything, so other files did not change.
+- **The compiler says when something is not used** (`noUnusedLocals`).
+- **Saving an item:** the last city and bags of a worker are saved only when they change. A message without a template does not read the item again.
+- **Every page is checked for screen readers**, on a computer and on a small phone: 0 problems on 26 Dec 2026.
