@@ -532,3 +532,9 @@ The person asked to fix every bug found, also when something then works a little
 - **Alert:** from 10:00 the next day (branch time), the branch gets an alert, and who sees all branches gets one alert with all these branches in it. It also goes to Telegram when "Watchdog alerts on Telegram" is on. At most one time a day, for the last 7 days (`money-check/open-days.ts`).
 - **"Past checks"** shows the days with money that nobody confirmed at the top (the last 60 days). Before, a day that no one opened was in no list.
 - **WhatsApp templates:** the "goes back" and "please pick up" messages have their own template too, so there are 6.
+
+## Tests on GitHub (26 Dec 2026)
+
+- **A pull request is tested one time.** Before, every change ran all tests twice, and a newer change did not stop the older tests. This matters when the repository is private, because GitHub then counts the minutes.
+- **Three computers share the browser tests**, so the answer comes sooner.
+- **Safety check in every pull request** (`safety` in `check.yml`): libraries with a known serious hole, passwords or keys in the code, and API addresses that do not say who may use them (`npm run check:routes`).

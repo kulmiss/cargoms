@@ -79,6 +79,7 @@ npm run dev            Start the app on your computer (http://localhost:3000)
 npm run lint           Type check
 npm run format         Lay out all code (Prettier)
 npm run check:any      Find "any" types
+npm run check:routes   Every API address says who may use it
 npm test               Unit tests (fast, no database)
 npm run test:api       API tests (needs the test app: see tests/README.md)
 npm run test:e2e       Browser tests (needs the test app)
@@ -87,5 +88,5 @@ npm run build          Build the app, like the server does
 
 ## Before you open a pull request
 
-`npm run lint`, `npm run format:check`, `npm run check:any` and `npm test` should all pass.
+`npm run lint`, `npm run format:check`, `npm run check:any`, `npm run check:routes` and `npm test` should all pass.
 GitHub then runs all of them again, plus the API tests and the browser tests on a real test copy of the app.

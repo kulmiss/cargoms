@@ -13,6 +13,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check:any": "node scripts/check-any.mjs",
+    "check:routes": "node scripts/check-routes.mjs",
     "db:migrate": "prisma migrate deploy",
     "db:dev": "prisma migrate dev",
     "db:setup": "prisma migrate deploy && tsx prisma/seed.ts",
