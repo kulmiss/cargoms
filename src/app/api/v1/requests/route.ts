@@ -15,6 +15,8 @@ export const GET = route({ perm: ["requests.decide", "requests.ask"], feature: "
   const q = query(req);
   const where: Prisma.OwnerRequestWhereInput = {};
   if (!user.allBranches) where.branchId = user.branchId ?? "__none__";
+  const id = q.get("id"); // one question, from an alert
+  if (id) where.id = id;
   const st = q.get("status");
   if (st) where.status = st as never;
   // Pages: the refunds screen asks for one page at a time. Other screens get the 200 newest, as before.
@@ -129,7 +131,7 @@ export const POST = route({ perm: "requests.ask", feature: "requests", once: tru
     level: "warn",
     title: `${d.type === "REFUND" ? "Refund" : "Return"} asked: ${s!.code}`,
     body: d.reason,
-    link: "/requests",
+    link: `/requests?answer=${r.id}`,
     permission: "requests.decide",
   });
   return { request: r };

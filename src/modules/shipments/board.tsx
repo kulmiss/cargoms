@@ -159,7 +159,7 @@ function BoardCard({
         : s.status === "ARRIVED" && atDest && can("scan.do") && on("scan")
           ? { href: "/scan", label: "Scan at branch", icon: ScanLine }
           : s.status === "READY" && atDest && can("pickup.do") && on("pickup")
-            ? { href: `/pickup?code=${encodeURIComponent(s.code)}`, label: "Hand over", icon: HandHelping }
+            ? { href: `/pickup?code=${encodeURIComponent(s.code)}`, label: "Give out", icon: HandHelping }
             : null;
   return (
     <article className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xs dark:border-slate-700/70 dark:bg-slate-900">

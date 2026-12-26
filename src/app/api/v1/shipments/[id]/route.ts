@@ -253,7 +253,7 @@ export const PATCH = route({ perm: "shipments.edit" }, async ({ req, user, param
       level: "warn",
       title: `Refund asked: ${sh.code}`,
       body: `The price is now lower. ${p.refund} ${sh.currency} should go back to the customer. Please say yes or no.`,
-      link: "/requests",
+      link: `/requests?answer=${p.refundId}`,
       permission: "requests.decide",
     });
   const fresh = await loadShipment(sh.id);

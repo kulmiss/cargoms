@@ -4,11 +4,23 @@ import { Printer } from "lucide-react";
 import { Button, useToast } from "@/components/ui";
 
 /**
+ * auto = "Save and print" was pressed: the print window opens by itself.
+ *
  * Prints the receipt and the stickers with one press. The print window opens on this page: no new tab to close.
  * The page to print is loaded in a hidden frame. On phones and tablets a hidden frame does not print well
  * (some print the page behind it), so there a new tab opens and prints by itself.
  */
-export function PrintAll({ id, size = "lg", className }: { id: string; size?: "sm" | "lg"; className?: string }) {
+export function PrintAll({
+  id,
+  size = "lg",
+  className,
+  auto,
+}: {
+  id: string;
+  size?: "sm" | "lg";
+  className?: string;
+  auto?: boolean;
+}) {
   const frame = useRef<HTMLIFrameElement | null>(null);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
@@ -41,6 +53,13 @@ export function PrintAll({ id, size = "lg", className }: { id: string; size?: "s
     f.src = `/print/${id}?doc=all`;
     document.body.appendChild(f);
   };
+  // One time only. The button stays, for when the paper was empty or the browser stopped it.
+  const started = useRef(false);
+  useEffect(() => {
+    if (!auto || started.current) return;
+    started.current = true;
+    print();
+  }, [auto]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Button size={size} className={className} loading={busy} onClick={print} icon={<Printer className="h-5 w-5" />}>
       Print receipt and stickers

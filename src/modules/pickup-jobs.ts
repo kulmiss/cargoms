@@ -19,6 +19,7 @@ export async function markNotPickedUp() {
     include: { destBranch: true },
   });
   const marked: typeof late = [];
+  let askId = ""; // the last question that was made
   for (const sh of late) {
     // Take the item first: if the job runs twice at the same moment (two servers, or the cron link too),
     // only one run asks the owner about it.
@@ -30,7 +31,7 @@ export async function markNotPickedUp() {
     marked.push(sh);
     // Also when "Refunds and returns" is off: the question waits there (like a refund after a cancel). Before, there
     // was no question at all, also not later, and the alert below opened a page that is turned off.
-    await db.ownerRequest.create({
+    const ask = await db.ownerRequest.create({
       data: {
         type: "NOT_PICKED_UP",
         shipmentId: sh.id,
@@ -40,6 +41,7 @@ export async function markNotPickedUp() {
         askedByName: "System",
       },
     });
+    askId = ask.id;
     await logActivity({
       action: "shipment.not_picked_up",
       entity: "shipment",
@@ -59,7 +61,8 @@ export async function markNotPickedUp() {
           ? "Please decide: return or keep."
           : 'Turn on "Refunds and returns" in Feature Switches to decide: return or keep.'
       }`,
-      link: requestsOn ? "/requests" : "/features",
+      // One item: the alert opens its answer window. More items: the list.
+      link: requestsOn ? (marked.length === 1 ? `/requests?answer=${askId}` : "/requests") : "/features",
       permission: "requests.decide",
     });
     for (const b of new Set(marked.map((l) => l.destBranchId))) {

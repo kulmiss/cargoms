@@ -72,7 +72,7 @@ test("shipments board shows the 5 steps; a counter worker sees no 'Add to a batc
   await expect(page.getByRole("region", { name: "Ready" })).toBeVisible();
   const ready = page.getByRole("region", { name: "Ready" });
   if (await ready.locator("article").count())
-    await expect(ready.getByRole("link", { name: "Hand over" }).first()).toHaveAttribute("href", /\/pickup\?code=/);
+    await expect(ready.getByRole("link", { name: "Give out" }).first()).toHaveAttribute("href", /\/pickup\?code=/);
 });
 
 test("manager can tick items in the list and add them to a batch (only allowed items are added)", async ({

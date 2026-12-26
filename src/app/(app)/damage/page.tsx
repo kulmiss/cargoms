@@ -23,6 +23,7 @@ import {
 } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
 import { useServerTable } from "@/lib/use-server-table";
+import { useAnswerLink } from "@/lib/use-answer-link";
 import { ShipmentPanel, StatusBadge } from "@/modules/shipments/detail";
 import { DECISION, DecisionBadge } from "@/modules/damage/ui";
 import type { ApiData } from "@/lib/api-types";
@@ -50,6 +51,7 @@ export default function DamagePage() {
   const { data, mutate } = list;
   const [answer, setAnswer] = useState<Report | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  useAnswerLink<ApiData<typeof DamageGet>, Report>("/damage", (d) => d.reports, setAnswer);
   const [photo, setPhoto] = useState<string | null>(null);
   return (
     <div>

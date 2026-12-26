@@ -3,7 +3,7 @@ import { useFormKey } from "@/lib/use-form-key";
 import { useAddress } from "@/lib/address";
 import { useEffect, useRef, useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
-import { Boxes, Plus, Trash2, Send, HandHelping } from "lucide-react";
+import { Boxes, ClipboardList, Plus, Trash2, Send, HandHelping } from "lucide-react";
 import { api, fetcher, errorText, newKey, type FormKey } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import {
@@ -146,6 +146,7 @@ function Counts({ branchId, onPick }: { branchId: string; onPick: (id: string) =
   const { data } = useSWR<ApiData<typeof SuppliesGet>>(`/supplies${branchId ? `?branchId=${branchId}` : ""}`, fetcher);
   const mutate = useRefresh();
   const [change, setChange] = useState<null | { item: CountItem; count: number }>(null);
+  const [countAll, setCountAll] = useState(false);
   const [busy, setBusy] = useState("");
   const toast = useToast();
   // One key for each supply, so "Use" pressed again after a cut in the internet takes only one.
@@ -238,6 +239,14 @@ function Counts({ branchId, onPick }: { branchId: string; onPick: (id: string) =
         id="supplies-branch"
         rows={rows}
         search={{ placeholder: "Supply name" }}
+        actions={
+          can("supplies.change") &&
+          !!rows?.length && (
+            <Button icon={<ClipboardList className="h-4 w-4" />} onClick={() => setCountAll(true)}>
+              Count all
+            </Button>
+          )
+        }
         empty={empty}
         columns={[
           {
@@ -300,6 +309,18 @@ function Counts({ branchId, onPick }: { branchId: string; onPick: (id: string) =
             : []),
         ]}
       />
+      {countAll && b && rows && (
+        <CountAllModal
+          branchId={b.id}
+          branchName={b.name}
+          items={rows}
+          onClose={() => setCountAll(false)}
+          onDone={() => {
+            setCountAll(false);
+            void mutate();
+          }}
+        />
+      )}
       {change && b && (
         <ChangeModal
           branchId={b.id}
@@ -313,6 +334,85 @@ function Counts({ branchId, onPick }: { branchId: string; onPick: (id: string) =
         />
       )}
     </>
+  );
+}
+
+/** All supplies of one branch in one window. An empty box means "not counted": that supply does not change. */
+function CountAllModal({
+  branchId,
+  branchName,
+  items,
+  onClose,
+  onDone,
+}: {
+  branchId: string;
+  branchName: string;
+  items: (CountItem & { count: number })[];
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [typed, setTyped] = useState<Record<string, string>>({});
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const once = useFormKey();
+  const toast = useToast();
+  const lines = items.filter((i) => typed[i.id]).map((i) => ({ itemId: i.id, qty: Number(typed[i.id]) }));
+  const save = async () => {
+    setBusy(true);
+    try {
+      await api("/supplies/count", { once, body: { branchId, lines, reason } });
+      toast.ok(`Saved. ${many(lines.length, "supply", "supplies")} counted.`);
+      onDone();
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Count all supplies"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button loading={busy} onClick={save} disabled={!lines.length}>
+            Save
+          </Button>
+        </>
+      }
+    >
+      <p className="mb-3 text-sm text-slate-600 dark:text-slate-300">
+        Count the supplies of {branchName} and type the real numbers. Leave a box empty if you did not count it. Then it
+        does not change.
+      </p>
+      <div className="divide-y divide-slate-100 dark:divide-slate-800">
+        {items.map((i, n) => (
+          <label key={i.id} className="flex items-center gap-3 py-2">
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium [overflow-wrap:anywhere]">{i.name}</span>
+              <span className="block text-xs text-slate-500">
+                The system says {i.count} {i.unit}
+              </span>
+            </span>
+            <Input
+              className="w-28"
+              inputMode="numeric"
+              autoFocus={n === 0}
+              aria-label={`${i.name}: how many do you really have?`}
+              value={typed[i.id] ?? ""}
+              onChange={(e) => setTyped({ ...typed, [i.id]: e.target.value.replace(/\D/g, "") })}
+            />
+          </label>
+        ))}
+      </div>
+      <Field label="Note (optional)" hint="For example: weekly count, some were broken." className="mt-3">
+        <Input data-field="reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+      </Field>
+    </Modal>
   );
 }
 

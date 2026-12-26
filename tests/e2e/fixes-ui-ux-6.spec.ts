@@ -220,16 +220,16 @@ test("a role with few rights: Home shows its pages, and only links that open", a
   await expect(b).toHaveURL(/\/shipments\?status=READY/);
 });
 
-test("board: no Scan or Hand over button for an item at another branch", async ({ browser }) => {
+test("board: no Scan or Give out button for an item at another branch", async ({ browser }) => {
   const s = await readyItem();
   const card = (p: Page) => p.locator("article", { hasText: s.code });
   const m = await loginAs(browser, MANAGER);
   await m.goto(`/shipments?view=board&q=${s.code}`);
   await expect(card(m)).toBeVisible();
-  await expect(card(m).getByRole("link", { name: "Hand over" })).toHaveCount(0);
+  await expect(card(m).getByRole("link", { name: "Give out" })).toHaveCount(0);
   const d = await loginAs(browser, DIRE_COUNTER);
   await d.goto(`/shipments?view=board&dir=in&q=${s.code}`);
-  await expect(card(d).getByRole("link", { name: "Hand over" })).toBeVisible();
+  await expect(card(d).getByRole("link", { name: "Give out" })).toBeVisible();
 });
 
 test("only the keyboard: skip the menu, links are one Tab, arrow keys change the tab", async ({ browser }) => {

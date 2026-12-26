@@ -116,7 +116,8 @@ export default function NewShipmentForm() {
   // The box with the problem, and the text under it. The Save button is far away on a phone.
   const [wrong, setWrong] = useState<{ field: string; text: string } | null>(null);
   const wrongAt = (field: string) => (wrong?.field === field ? wrong.text : null);
-  const [done, setDone] = useState<null | { id: string; code: string; warnings: string[] }>(null);
+  const [done, setDone] = useState<null | { id: string; code: string; warnings: string[]; print: boolean }>(null);
+  const [printing, setPrinting] = useState(false); // which button was pressed: "Save and print" or "Save shipment"
   // The people this sender sent to before. One tap fills in the receiver, city and branch.
   // Names that came from the phone number, not from the worker. When the phone is changed, they go away again.
   const filled = useRef({ sender: "", receiver: "" });
@@ -158,7 +159,8 @@ export default function NewShipmentForm() {
 
   // "Copy to a new shipment": ?copy=<id> fills the form with everything from an old item (photos and money are not copied).
   const router = useRouter();
-  const copyId = useSearchParams().get("copy");
+  const params = useSearchParams();
+  const copyId = params.get("copy");
   const copied = useRef<string | null>(null);
   useEffect(() => {
     if (!fd || !copyId || copied.current === copyId) return;
@@ -190,6 +192,18 @@ export default function NewShipmentForm() {
     router.replace("/shipments/new");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fd, copyId]);
+
+  // "New shipment" in the Customers list: ?phone=<phone> fills in the sender (the name and the last receivers too).
+  const startPhone = params.get("phone");
+  const started = useRef<string | null>(null);
+  useEffect(() => {
+    if (!fd || !startPhone || started.current === startPhone) return;
+    started.current = startPhone;
+    setSender({ phone: startPhone, name: "" });
+    lookupSender(startPhone).catch(() => {});
+    router.replace("/shipments/new"); // a refresh does not fill the form again
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fd, startPhone]);
 
   useEffect(() => {
     if (destBranches.length === 1) setDestId(destBranches[0].id);
@@ -331,116 +345,120 @@ export default function NewShipmentForm() {
   // A ref changes at once (state waits for the next screen update). So two fast key presses save only once.
   const saving = useRef(false);
   const once = useFormKey();
-  const save = useCallback(async () => {
-    if (busy || saving.current) return;
-    // A number we cannot read must never be saved as 0 or empty.
-    const bad = boxes.findIndex((b) => [b.weightKg, b.declaredValue].some((v) => Number.isNaN(typedNumber(v))));
-    const stop = (text: string, field: string) => {
-      setError(text);
-      if (markField(field)) setWrong({ field, text });
-    };
-    if (bad >= 0) {
-      const box = Number.isNaN(typedNumber(boxes[bad].weightKg)) ? "weightKg" : "declaredValue";
-      return stop(`Box ${bad + 1}, weight or value: ${BAD_NUMBER}`, `boxes.${bad}.${box}`);
-    }
-    if (Number.isNaN(typedNumber(discount))) return stop(`Discount: ${BAD_NUMBER}`, "discount");
-    if (tooMuch) return stop(TOO_MUCH, "discount");
-    if (photoGoing()) return setError(PHOTO_WAIT);
-    saving.current = true;
-    setBusy(true);
-    setError(null);
-    setWrong(null);
-    try {
-      // Loyalty: the worker must see the right price before saving. If the sender's numbers are not loaded yet
-      // and a discount is ready, stop here and show it.
-      let info = loyNow;
-      if (loyaltyOn && !info) {
-        info = await lookupSender(sender.phone).catch(() => null);
-        if (info?.ready) {
-          setError(
-            `This customer gets a ${info.percent}% loyalty discount. Please check the new price, then press Save again.`,
-          );
-          return;
+  const save = useCallback(
+    async (print = false) => {
+      if (busy || saving.current) return;
+      setPrinting(print);
+      // A number we cannot read must never be saved as 0 or empty.
+      const bad = boxes.findIndex((b) => [b.weightKg, b.declaredValue].some((v) => Number.isNaN(typedNumber(v))));
+      const stop = (text: string, field: string) => {
+        setError(text);
+        if (markField(field)) setWrong({ field, text });
+      };
+      if (bad >= 0) {
+        const box = Number.isNaN(typedNumber(boxes[bad].weightKg)) ? "weightKg" : "declaredValue";
+        return stop(`Box ${bad + 1}, weight or value: ${BAD_NUMBER}`, `boxes.${bad}.${box}`);
+      }
+      if (Number.isNaN(typedNumber(discount))) return stop(`Discount: ${BAD_NUMBER}`, "discount");
+      if (tooMuch) return stop(TOO_MUCH, "discount");
+      if (photoGoing()) return setError(PHOTO_WAIT);
+      saving.current = true;
+      setBusy(true);
+      setError(null);
+      setWrong(null);
+      try {
+        // Loyalty: the worker must see the right price before saving. If the sender's numbers are not loaded yet
+        // and a discount is ready, stop here and show it.
+        let info = loyNow;
+        if (loyaltyOn && !info) {
+          info = await lookupSender(sender.phone).catch(() => null);
+          if (info?.ready) {
+            setError(
+              `This customer gets a ${info.percent}% loyalty discount. Please check the new price, then press Save again.`,
+            );
+            return;
+          }
         }
-      }
-      const r = await api<ApiData<typeof ShipmentsPost>>("/shipments", {
-        once,
-        body: {
-          originBranchId: user.allBranches ? originId : undefined,
-          destBranchId: destId,
-          sender,
-          receiver,
-          boxes: boxes.map((b) => ({
-            categoryId: b.categoryId,
-            description: b.description,
-            declaredValue: typedNumber(b.declaredValue) ?? 0,
-            weightKg: typedNumber(b.weightKg) || null,
-            photoUrl: b.photoUrl,
-          })),
-          payer,
-          currency,
-          discount: disc,
-          // The total on the screen. If a price changed since the form was opened, the server stops the save.
-          expectTotal: total,
-          discountReason: disc ? discountReason : undefined,
-          loyalty: {
-            expectPercent: info?.ready ? info.percent : 0,
-            remove: !!info?.ready && loyRemove,
-            removeReason: info?.ready && loyRemove ? loyReason : undefined,
+        const r = await api<ApiData<typeof ShipmentsPost>>("/shipments", {
+          once,
+          body: {
+            originBranchId: user.allBranches ? originId : undefined,
+            destBranchId: destId,
+            sender,
+            receiver,
+            boxes: boxes.map((b) => ({
+              categoryId: b.categoryId,
+              description: b.description,
+              declaredValue: typedNumber(b.declaredValue) ?? 0,
+              weightKg: typedNumber(b.weightKg) || null,
+              photoUrl: b.photoUrl,
+            })),
+            payer,
+            currency,
+            discount: disc,
+            // The total on the screen. If a price changed since the form was opened, the server stops the save.
+            expectTotal: total,
+            discountReason: disc ? discountReason : undefined,
+            loyalty: {
+              expectPercent: info?.ready ? info.percent : 0,
+              remove: !!info?.ready && loyRemove,
+              removeReason: info?.ready && loyRemove ? loyReason : undefined,
+            },
+            note,
+            supplies: (packs ?? [])
+              .filter((p) => p.itemId && Number(p.qty) > 0)
+              .map((p) => ({ itemId: p.itemId, qty: Number(p.qty) })),
+            payment: payer === "SENDER" ? { paymentTypeId, proofUrl } : undefined,
           },
-          note,
-          supplies: (packs ?? [])
-            .filter((p) => p.itemId && Number(p.qty) > 0)
-            .map((p) => ({ itemId: p.itemId, qty: Number(p.qty) })),
-          payment: payer === "SENDER" ? { paymentTypeId, proofUrl } : undefined,
-        },
-      });
-      setDone({ id: r.shipment.id, code: r.shipment.code, warnings: r.warnings });
-      setLoy(null);
-      toast.ok(`Saved. Code ${r.shipment.code}`);
-    } catch (e) {
-      setError(errorText(e));
-      if (e instanceof ClientError && e.field) setWrong({ field: e.field, text: e.message });
-      // The loyalty discount changed (another branch saved for this customer, or the owner changed it): load it again.
-      if (errorStatus(e) === 409 && loyaltyOn) lookupSender(sender.phone).catch(() => {});
-      // A price changed (the owner changed the price list while this form was open): load the prices again.
-      if (errorStatus(e) === 409) {
-        void loadPrices();
-        void loadForm(); // a category may be priced another way now (per box or per kg)
+        });
+        setDone({ id: r.shipment.id, code: r.shipment.code, warnings: r.warnings, print });
+        setLoy(null);
+        toast.ok(`Saved. Code ${r.shipment.code}`);
+      } catch (e) {
+        setError(errorText(e));
+        if (e instanceof ClientError && e.field) setWrong({ field: e.field, text: e.message });
+        // The loyalty discount changed (another branch saved for this customer, or the owner changed it): load it again.
+        if (errorStatus(e) === 409 && loyaltyOn) lookupSender(sender.phone).catch(() => {});
+        // A price changed (the owner changed the price list while this form was open): load the prices again.
+        if (errorStatus(e) === 409) {
+          void loadPrices();
+          void loadForm(); // a category may be priced another way now (per box or per kg)
+        }
+      } finally {
+        saving.current = false;
+        setBusy(false);
       }
-    } finally {
-      saving.current = false;
-      setBusy(false);
-    }
-  }, [
-    busy,
-    user.allBranches,
-    originId,
-    destId,
-    sender,
-    receiver,
-    boxes,
-    payer,
-    currency,
-    disc,
-    total,
-    loadPrices,
-    loadForm,
-    discount,
-    tooMuch,
-    discountReason,
-    note,
-    packs,
-    paymentTypeId,
-    proofUrl,
-    toast,
-    loyNow,
-    loyaltyOn,
-    lookupSender,
-    loyRemove,
-    loyReason,
-    once,
-  ]);
+    },
+    [
+      busy,
+      user.allBranches,
+      originId,
+      destId,
+      sender,
+      receiver,
+      boxes,
+      payer,
+      currency,
+      disc,
+      total,
+      loadPrices,
+      loadForm,
+      discount,
+      tooMuch,
+      discountReason,
+      note,
+      packs,
+      paymentTypeId,
+      proofUrl,
+      toast,
+      loyNow,
+      loyaltyOn,
+      lookupSender,
+      loyRemove,
+      loyReason,
+      once,
+    ],
+  );
 
   // Keyboard shortcuts: Ctrl+Enter = save, Alt+A = add box
   useEffect(() => {
@@ -455,7 +473,7 @@ export default function NewShipmentForm() {
       }
       if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
         e.preventDefault();
-        if (!e.repeat) save();
+        if (!e.repeat) void save();
       }
       if (e.altKey && e.key.toLowerCase() === "a") {
         e.preventDefault();
@@ -509,7 +527,7 @@ export default function NewShipmentForm() {
         <div className="mt-6 grid gap-2 sm:grid-cols-2">
           {on("printing") && (
             <>
-              <PrintAll id={done.id} className="w-full sm:col-span-2" />
+              <PrintAll id={done.id} auto={done.print} className="w-full sm:col-span-2" />
               <LinkButton
                 file
                 href={`/print/${done.id}?doc=receipt`}
@@ -1002,9 +1020,29 @@ export default function NewShipmentForm() {
                 {error}
               </Alert>
             )}
-            <Button size="lg" className="mt-4 w-full" loading={busy || photoGoes} onClick={save} disabled={!destId}>
+            <Button
+              size="lg"
+              className="mt-4 w-full"
+              loading={(busy && !printing) || photoGoes}
+              onClick={() => void save()}
+              disabled={!destId || busy}
+            >
               Save shipment
             </Button>
+            {/* Not on phones and tablets: there the print page is a new tab, and the browser stops it after the wait. */}
+            {on("printing") && (
+              <Button
+                size="lg"
+                variant="secondary"
+                className="mt-2 w-full pointer-coarse:hidden"
+                icon={<Printer className="h-5 w-5" />}
+                loading={busy && printing}
+                onClick={() => void save(true)}
+                disabled={!destId || busy || photoGoes}
+              >
+                Save and print
+              </Button>
+            )}
             {!destId && <p className="mt-2 text-center text-xs text-slate-500">Pick the pickup branch first.</p>}
           </div>
         </aside>

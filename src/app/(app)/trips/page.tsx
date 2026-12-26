@@ -144,7 +144,7 @@ function Trip({ t, onChange }: { t: TripRow; onChange: () => void }) {
 
         {!t.done && (
           <LinkButton
-            href={`/scan?step=${out ? "AIRPORT_OUT" : "AIRPORT_IN"}`}
+            href={`/scan?step=${out ? "AIRPORT_OUT" : "AIRPORT_IN"}&camera=1`}
             size="lg"
             className="w-full"
             icon={<ScanLine className="h-5 w-5" />}

@@ -20,6 +20,7 @@ import {
 } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
 import { useServerTable } from "@/lib/use-server-table";
+import { useAnswerLink } from "@/lib/use-answer-link";
 import { ShipmentPanel, StatusBadge } from "@/modules/shipments/detail";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as RequestsGet } from "@/app/api/v1/requests/route";
@@ -43,6 +44,7 @@ export default function RequestsPage() {
   const { date } = useApp();
   const [answer, setAnswer] = useState<OwnerRequest | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  useAnswerLink<ApiData<typeof RequestsGet>, OwnerRequest>("/requests", (d) => d.requests, setAnswer);
   return (
     <div>
       <PageHeader

@@ -1,13 +1,12 @@
 "use client";
 import { useList } from "@/lib/use-list";
 import { useCallback, useEffect, useRef, useState } from "react";
-import useSWR from "swr";
+import useSWR, { useSWRConfig } from "swr";
 import { useSearchParams } from "next/navigation";
 import {
   HandHelping,
   ScanLine,
   IdCard,
-  CheckCircle2,
   UserCheck,
   Users,
   Camera,
@@ -59,6 +58,12 @@ export default function PickupPage() {
   const [enterWaiting, setEnterWaiting] = useState(false);
   const [camera, setCamera] = useState(false);
   const [camError, setCamError] = useState("");
+  // The item that was just given out. It shows above the empty box, so the next customer needs no extra click.
+  const { mutate: changeLists } = useSWRConfig();
+  const [given, setGiven] = useState<{ code: string; text: string } | null>(null);
+  useEffect(() => {
+    if (pick) setGiven(null);
+  }, [pick]);
   const inputRef = useRef<HTMLInputElement>(null);
   // The camera read a sticker or a receipt: put the code in the box. If it is one item, it opens by itself.
   const fromCamera = useCallback((text: string) => {
@@ -111,10 +116,16 @@ export default function PickupPage() {
       <PickupFlow
         id={pick}
         onBack={back}
-        onDone={() => {
+        onDone={(done) => {
           setPick(null);
+          setGiven(done);
           setQ("");
-          mutate();
+          // Take the item out of every list on this page at once. Else it still shows as "Ready" for a moment.
+          void changeLists<ApiData<typeof PickupGet>>(
+            (k) => typeof k === "string" && k.startsWith("/pickup?"),
+            (old) => old && { ...old, shipments: old.shipments.filter((x) => x.id !== pick) },
+          );
+          window.scrollTo(0, 0);
           setTimeout(() => inputRef.current?.focus(), 50);
         }}
       />
@@ -123,6 +134,15 @@ export default function PickupPage() {
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader title="Pick up" sub="The receiver brings the code and an ID card." />
+      <div role="status">
+        {given && (
+          <Alert kind="ok" className="mb-4">
+            <span className="font-semibold">Done. Item given out.</span>{" "}
+            <span className="font-mono font-semibold">{given.code}</span>
+            {given.text}
+          </Alert>
+        )}
+      </div>
       <div className="card p-4">
         <div className="flex flex-wrap gap-2">
           <div className="relative min-w-36 flex-1">
@@ -214,7 +234,15 @@ export default function PickupPage() {
   );
 }
 
-function PickupFlow({ id, onBack, onDone }: { id: string; onBack: () => void; onDone: () => void }) {
+function PickupFlow({
+  id,
+  onBack,
+  onDone,
+}: {
+  id: string;
+  onBack: () => void;
+  onDone: (done: { code: string; text: string }) => void;
+}) {
   const photoGoes = usePhotoGoing();
   const { data, mutate } = useSWR<ApiData<typeof ShipmentsOneGet>>(`/shipments/${id}`, fetcher, {
     refreshInterval: 20_000, // a coworker may give the item out while this page is open
@@ -230,7 +258,6 @@ function PickupFlow({ id, onBack, onDone }: { id: string; onBack: () => void; on
   const [typeId, setTypeId] = useState("");
   const [proof, setProof] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
   const [details, setDetails] = useState(false);
   const s = data?.shipment;
   if (!s) return <Skeleton rows={6} />;
@@ -293,7 +320,14 @@ function PickupFlow({ id, onBack, onDone }: { id: string; onBack: () => void; on
         },
       });
       beep("ok");
-      setDone(true);
+      onDone({
+        code: s.code,
+        text: s.returnOfId
+          ? " is back with the sender."
+          : on("messages")
+            ? " is given out. The sender gets a message."
+            : " is given out.",
+      });
     } catch (e) {
       toast.error(errorText(e));
       void mutate(); // it may be given out or paid by a coworker: show how it is now
@@ -301,26 +335,6 @@ function PickupFlow({ id, onBack, onDone }: { id: string; onBack: () => void; on
       setBusy(false);
     }
   };
-
-  if (done) {
-    return (
-      <div className="mx-auto max-w-md py-10 text-center">
-        <CheckCircle2 className="mx-auto h-16 w-16 text-emerald-500" />
-        <h1 className="mt-3 text-xl font-semibold">Done. Item given out.</h1>
-        <p className="mt-1 text-slate-500">
-          <span className="font-mono">{s.code}</span>
-          {s.returnOfId
-            ? " is back with the sender."
-            : on("messages")
-              ? " is given out. The sender gets a message."
-              : " is given out."}
-        </p>
-        <Button size="lg" className="mt-6" onClick={onDone}>
-          Next pick up
-        </Button>
-      </div>
-    );
-  }
 
   const Step = ({
     n,

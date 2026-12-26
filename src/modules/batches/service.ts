@@ -186,7 +186,8 @@ export async function atAirportIfAllOut(
   return moved;
 }
 
-export async function markAtAirport(batchId: string, at = new Date()) {
+/** newFlight = a flight number typed together with this step. It is saved only when the batch has none yet. */
+export async function markAtAirport(batchId: string, at = new Date(), newFlight?: string) {
   return db.$transaction(async (tx) => {
     // The batch first, then its items: the same order as when items are added or taken out. In the other order, the
     // two at the same moment waited for each other, and one worker saw "Something went wrong".
@@ -196,8 +197,8 @@ export async function markAtAirport(batchId: string, at = new Date()) {
     await tx.$executeRaw`SELECT id FROM "Shipment" WHERE "batchId" = ${batchId} ORDER BY id FOR UPDATE`;
     // Only one click (or the last scan) moves the batch.
     const won = await tx.batch.updateMany({
-      where: { id: batchId, status: "AT_BRANCH" },
-      data: { status: "AT_AIRPORT", atAirportAt: at },
+      where: { id: batchId, status: "AT_BRANCH", ...(newFlight ? { flightNumber: "" } : {}) },
+      data: { status: "AT_AIRPORT", atAirportAt: at, ...(newFlight ? { flightNumber: newFlight } : {}) },
     });
     if (!won.count) return false;
     await tx.shipment.updateMany({ where: { batchId, status: "IN_BATCH" }, data: { status: "AT_AIRPORT" } });

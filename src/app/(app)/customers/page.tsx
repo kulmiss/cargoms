@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Users, Pencil } from "lucide-react";
+import { Users, PackagePlus, Pencil } from "lucide-react";
 import { api, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { Button, LinkButton, Empty, Field, Input, Modal, PageHeader, useToast } from "@/components/ui";
@@ -86,6 +86,18 @@ export default function CustomersPage() {
                 >
                   Shipments
                 </LinkButton>
+                {can("shipments.create") && (
+                  <LinkButton
+                    href={`/shipments/new?phone=${encodeURIComponent(c.phone)}`}
+                    prefetch={false}
+                    size="sm"
+                    variant="ghost"
+                    icon={<PackagePlus className="h-3.5 w-3.5" />}
+                    aria-label={`New shipment from ${c.name}`}
+                  >
+                    New shipment
+                  </LinkButton>
+                )}
                 {can("customers.edit") && (
                   <Button
                     size="sm"

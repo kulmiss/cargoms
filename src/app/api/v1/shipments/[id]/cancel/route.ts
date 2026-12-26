@@ -31,6 +31,7 @@ export const POST = route({ perm: "shipments.cancel" }, async ({ req, user, para
   if (sh.boxes.some((b) => b.airportOutAt))
     fail(400, "A box of this item is already with the airline. It cannot be cancelled now.");
   let paid = 0;
+  let refundId = "";
   await db.$transaction(async (tx) => {
     // Lock the item first: a box may be scanned out to the airline at this same moment. The check below
     // then sees that scan (before, both could win: a cancelled item with a box at the airline).
@@ -61,8 +62,9 @@ export const POST = route({ perm: "shipments.cancel" }, async ({ req, user, para
         data: { amount: paid, reason: `Cancelled: ${reason}` },
       });
     // Also when "Refunds and returns" is turned off: the question waits there, so the money is never forgotten.
+    refundId = waiting?.id ?? "";
     if (paid > 0 && !waiting) {
-      await tx.ownerRequest.create({
+      const ask = await tx.ownerRequest.create({
         data: {
           type: "REFUND",
           shipmentId: sh.id,
@@ -73,6 +75,7 @@ export const POST = route({ perm: "shipments.cancel" }, async ({ req, user, para
           askedByName: user.name,
         },
       });
+      refundId = ask.id;
     }
   });
   await logActivity({
@@ -96,7 +99,7 @@ export const POST = route({ perm: "shipments.cancel" }, async ({ req, user, para
       body: `${sh.originBranch.name} cancelled a paid shipment (${paid} ${sh.currency}). ${
         requestsOn ? "Please say yes or no." : 'Turn on "Refunds and returns" in Feature Switches to answer.'
       }`,
-      link: requestsOn ? "/requests" : "/features",
+      link: requestsOn ? `/requests?answer=${refundId}` : "/features",
       permission: "requests.decide",
     });
   }

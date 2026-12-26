@@ -67,7 +67,8 @@ export default function ScanPage() {
   );
   const [results, setResults] = useState<Result[]>([]);
   const [text, setText] = useState("");
-  const [camera, setCamera] = useState(false);
+  // ?camera=1 (from "My trips"): the camera opens by itself.
+  const [camera, setCamera] = useState(sp.get("camera") === "1");
   const [lastBatch, setLastBatch] = useState<{ id: string; code: string | undefined } | null>(null);
   const [missing, setMissing] = useState<ApiData<typeof ScanPut>["missing"] | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -79,8 +80,9 @@ export default function ScanPage() {
   const recent = useRef(new Map<string, number>());
 
   useEffect(() => {
-    inputRef.current?.focus();
-  }, [step]);
+    // With the camera open, the number keys of the phone would cover it.
+    if (!camera) inputRef.current?.focus();
+  }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** One code after the other. A USB scanner can be faster than the internet: no code may get lost. */
   const add = (raw: string, camera = false) => {

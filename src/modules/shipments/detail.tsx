@@ -14,11 +14,13 @@ import {
   AlertTriangle,
   Image as ImageIcon,
   Ellipsis,
+  HandHelping,
 } from "lucide-react";
 import { api, fetcher, errorText, photoGoing, PHOTO_WAIT } from "@/lib/client";
 import { usePhotoGoing } from "@/lib/use-photo-going";
 import { useApp } from "@/components/app-context";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { BAD_NUMBER, typedNumber, boxPrice, formatMoney, round2 } from "@/lib/money";
 import { loyaltyDiscount } from "@/lib/loyalty";
 import { SHIPMENT_STATUS } from "@/lib/status";
@@ -133,6 +135,16 @@ export function ShipmentPanel({
           : s.originBranch);
   const payHere = !!s && !!payBranch?.city?.country?.currencies?.includes(s.currency);
 
+  // Ready at my branch: go to the Pick up page with this item open. (Not when this panel is on that page already.)
+  const path = usePathname();
+  const giveOut =
+    s?.status === "READY" &&
+    s.decision !== "RETURN" &&
+    can("pickup.do") &&
+    on("pickup") &&
+    (user.allBranches || user.branchId === s.destBranchId) &&
+    path !== "/pickup";
+
   const [resend, sending] = useResend(() => void mutate());
 
   return (
@@ -154,6 +166,15 @@ export function ShipmentPanel({
         s && (
           <>
             {actions?.(s, reload)}
+            {giveOut && (
+              <LinkButton
+                href={`/pickup?code=${encodeURIComponent(s.code)}`}
+                size="sm"
+                icon={<HandHelping className="h-4 w-4" />}
+              >
+                Give out
+              </LinkButton>
+            )}
             {on("printing") && (
               <LinkButton
                 file

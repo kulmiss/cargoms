@@ -42,6 +42,7 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
   const toast = useToast();
   const [adding, setAdding] = useState(false);
   const [move, setMove] = useState<null | "AT_AIRPORT">(null);
+  const [flight, setFlight] = useState(""); // typed in the "Given to the airline?" window
   const [busy, setBusy] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [editCost, setEditCost] = useState(false);
@@ -62,14 +63,16 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
       : [];
 
   const doMove = async () => {
+    if (!b.flightNumber && !flight.trim()) return toast.error("Please type the flight number first.");
     setBusy(true);
     try {
-      await api(`/batches/${id}/status`, { body: { to: move } });
+      await api(`/batches/${id}/status`, { body: { to: move, ...(b.flightNumber ? {} : { flightNumber: flight }) } });
       toast.ok("Batch step changed.");
       setMove(null);
       mutate();
     } catch (e) {
       toast.error(errorText(e));
+      void mutate(); // a coworker may have changed the batch: show how it is now
     } finally {
       setBusy(false);
     }
@@ -77,10 +80,7 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
   // Say at once what is missing, not only after the question.
   const given = () => {
     if (!shipments.length) return toast.error("This batch has no items yet. Add items first.");
-    if (!b.flightNumber) {
-      toast.info("Please type the flight number first.");
-      return setEditCost(true);
-    }
+    setFlight("");
     setMove("AT_AIRPORT");
   };
   const remove = async (sid: string) => {
@@ -382,7 +382,20 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
         loading={busy}
         onNo={() => setMove(null)}
         onYes={doMove}
-      />
+      >
+        {!b.flightNumber && (
+          <Field label="Flight number" className="mt-3">
+            <Input
+              data-field="flightNumber"
+              autoFocus
+              value={flight}
+              onChange={(e) => setFlight(e.target.value.toUpperCase())}
+              onKeyDown={(e) => e.key === "Enter" && !busy && void doMove()}
+              placeholder="ET 108"
+            />
+          </Field>
+        )}
+      </Confirm>
       {editCost && (
         <CostModal
           b={b}

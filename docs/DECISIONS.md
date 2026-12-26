@@ -468,3 +468,12 @@ The person asked to fix every bug found, also when something then works a little
 
 - **"Same as should be"** fills in the amount for one bank transfer line. The manager looks at the bank account or the payment photos first. It shows only when the box is empty, so it never changes an amount that is typed.
 - **Cash has no button** and there is no button that fills everything. Why: people could press it without counting, and then missing money is not found.
+
+## Fewer clicks, part 2 (26 Dec 2026)
+
+- **Pick up:** after "Done", the scan box is open again at once, with a green line for the item that was given out. No "Next pick up" button any more.
+- **"Save and print"** is only on computers. On phones and tablets the print page is a new tab, and the browser stops a tab that opens after a wait.
+- **"Given to airline"** asks the flight number in the same window when it is missing. The number and the step are saved together. If a coworker typed another number first, nothing is written over it.
+- **Alerts** for a refund, a return, damage or one item not picked up open the answer window (`?answer=<id>`, see `useAnswerLink`). The person still reads it and presses the answer. An old alert says "This question already has an answer".
+- **"Count all"** starts with empty boxes. Why: with the old numbers filled in, people could press Save without counting. An empty box does not change.
+- **Not made shorter on purpose:** the ID card check, typing the counted cash, and the "Yes" before a day is locked.

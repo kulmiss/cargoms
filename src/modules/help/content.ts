@@ -274,6 +274,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { p: "After saving, you see the code in big letters. Then:" },
       {
         steps: [
+          'Quicker on a computer: press "Save and print" and not "Save shipment". Then the print window opens by itself.',
           'Press "Print receipt and stickers". The receipt comes first, then one sticker for each box.',
           "Give the receipt to the sender. Put one sticker on each box. Each box has its own sticker.",
           'Press "New shipment" for the next customer.',
@@ -597,7 +598,10 @@ export const HELP_TOPICS: HelpTopic[] = [
         p: "Every sender and receiver is saved here. When you type a phone at the counter, the name fills in from this list.",
       },
       { p: '"Sent" and "Received" count the shipments of your own branch only.' },
-      { p: "Search by phone or name. Click a customer to see their shipments." },
+      { p: 'Search by phone or name. Press "Shipments" to see their shipments.' },
+      {
+        p: 'Workers who save shipments: press "New shipment" next to a customer. The phone and name of the sender are filled in.',
+      },
     ],
   },
   {
@@ -653,7 +657,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { p: "The batch moves through 4 steps: At branch, At airport, Arrived, At pickup branch." },
       {
         list: [
-          'At airport: when the driver scans all boxes at the airport, or when you press "Given to airline".',
+          'At airport: when the driver scans all boxes at the airport, or when you press "Given to airline". No flight number yet? Type it in the same window.',
           "Arrived: when the driver collects the boxes at the other airport.",
           "At pickup branch: when all boxes are scanned in at the branches.",
         ],
@@ -757,7 +761,8 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         list: [
-          '"Count again": count them and type the real number (for example, once a week).',
+          '"Count all": count everything (for example, once a week) and type all real numbers in one window. An empty box does not change.',
+          '"Count again": count one supply and type the real number.',
           'Need more? Press "Ask for supplies". Branches do not ask each other.',
           '"History" shows every change: who, when and why.',
         ],
@@ -947,7 +952,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       {
         steps: [
           "Pick up the boxes at the branch. Check them with the item list.",
-          'At the airport, press "Scan boxes at the airport".',
+          'At the airport, press "Scan boxes at the airport". The camera opens by itself.',
           "Scan the sticker of every box when you give it to the airline.",
           'Type the air waybill number from the airline paper. Take a photo of the paper. Press "Save".',
         ],
@@ -956,7 +961,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       {
         steps: [
           "At the airport, show the air waybill at the cargo office.",
-          'Press "Scan boxes I collect".',
+          'Press "Scan boxes I collect". The camera opens by itself.',
           "Scan the sticker of every box when you take it from the airline.",
           'Bring the boxes to the branches shown under "Bring the boxes to".',
         ],
@@ -1005,7 +1010,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         steps: [
-          'Open "Refunds and returns". The tab "Waiting for an answer" shows open cases.',
+          'Open "Refunds and returns". The tab "Waiting for an answer" shows open cases. Quicker: press the alert on the bell. The question opens at once.',
           'Press "Answer" on a case.',
           'Read the reason. Say yes or no. For items not picked up: "Keep it at the branch" or "Return it".',
           "Write a note to the branch if you want. Save.",

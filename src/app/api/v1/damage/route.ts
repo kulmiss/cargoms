@@ -18,6 +18,8 @@ import { rowsWithItem } from "@/modules/shipments/find";
 export const GET = route({ perm: ["damage.report", "damage.decide"], feature: "damage" }, async ({ req, user }) => {
   const q = query(req);
   const and: Prisma.DamageReportWhereInput[] = [damageScope(user)];
+  const id = q.get("id"); // one report, from an alert
+  if (id) and.push({ id });
   const st = q.get("status");
   if (st === "WAITING" || st === "DONE") and.push({ status: st });
   else if (st) fail(400, "Unknown status.");
@@ -145,7 +147,7 @@ export const POST = route(
       level: "warn",
       title: `Damage reported: ${sh.code}`,
       body: `Box ${boxes}. ${d.note}`,
-      link: "/damage",
+      link: `/damage?answer=${r.id}`,
       permission: "damage.decide",
     });
     return { report: r };
