@@ -7,6 +7,8 @@ import type { Role } from "../../tests/api/types";
 
 const USERS = Number(process.env.USERS ?? 50);
 const SECONDS = Number(process.env.SECONDS ?? 60);
+/** Seconds between two clicks of one worker. 0 = no pause at all: the hardest test. 3 = like a very busy counter. */
+const THINK = Number(process.env.THINK ?? 0);
 const BRANCHES = ["Bole", "Piassa", "Merkato", "Dire Dawa Center", "Mekelle Center", "Bahir Dar Center"];
 
 type Sample = { action: string; ms: number; status: number };
@@ -15,6 +17,7 @@ async function timed<R extends { status: number }>(action: string, fn: () => Pro
   const t0 = performance.now();
   const r = await fn();
   samples.push({ action, ms: performance.now() - t0, status: r.status });
+  if (THINK) await new Promise((ok) => setTimeout(ok, THINK * 1000 * (0.5 + Math.random())));
   return r;
 }
 const pct = (a: number[], p: number) =>
