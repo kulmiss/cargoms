@@ -51,7 +51,7 @@ describe("money: the amount on the screen must still be right", () => {
     const save = async (lines: Line[]) => {
       const counted = lines.map((l) => ({ ...l, counted: l.expected }));
       expect((await call(m, "PUT", "/money-check", { day, lines: counted })).status).toBe(200);
-      return call(m, "POST", "/money-check/confirm", { day, seen: lines });
+      return call(m, "POST", "/money-check/confirm", { day, seen: counted }); // what the screen shows now
     };
     const screen = await read();
     await add();

@@ -93,6 +93,24 @@ export async function tellReturnTrip(sh: FullShipment, trip: ReturnTrip, user: C
   void notifyReturn(trip.id).catch((e) => console.error("notify return", e));
 }
 
+/**
+ * A box that was lost came to the pickup branch after the trip back was made. If the other boxes are still there, it
+ * goes back with them. null = they left already.
+ */
+export function joinReturnTrip(shipmentId: string, number: number): Promise<ReturnTrip | null> {
+  return db.$transaction(async (tx) => {
+    // Lock the trip back, so it does not leave at this same moment.
+    await tx.$executeRaw`SELECT id FROM "Shipment" WHERE "returnOfId" = ${shipmentId} FOR UPDATE`;
+    const trip = await tx.shipment.findUnique({
+      where: { returnOfId: shipmentId },
+      select: { id: true, code: true, status: true },
+    });
+    if (!trip || !["SAVED", "IN_BATCH"].includes(trip.status)) return null;
+    await tx.box.updateMany({ where: { shipmentId: trip.id, number }, data: { lostAt: null } });
+    return trip;
+  });
+}
+
 /** The trip back of an item, if it has one. */
 export function returnTripOf(shipmentId: string) {
   return db.shipment.findUnique({ where: { returnOfId: shipmentId }, select: { id: true, code: true, status: true } });

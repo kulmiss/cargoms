@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { fail } from "@/lib/api";
 import type { CurrentUser } from "@/lib/auth";
@@ -26,15 +27,28 @@ export async function resolveBranch(user: CurrentUser, branchId?: string | null)
   return b!;
 }
 
+/**
+ * One change of a day at a time. Two managers can count the same day: each one reads the newest numbers, changes
+ * them, and only then the other one can start.
+ */
+export function changeDay<T>(branchId: string, day: string, job: (tx: Prisma.TransactionClient) => Promise<T>) {
+  return db.$transaction(async (tx) => {
+    // Not "upsert": two of them at the same moment can both try to make the row, and one fails.
+    await tx.moneyCheck.createMany({ data: [{ branchId, dayKey: day }], skipDuplicates: true });
+    await tx.$executeRaw`SELECT id FROM "MoneyCheck" WHERE "branchId" = ${branchId} AND "dayKey" = ${day} FOR UPDATE`;
+    return job(tx);
+  });
+}
+
 /** What the branch should have for one day: per worker, per payment type, per money type. */
-export async function buildDay(branchId: string, day: string) {
+export async function buildDay(branchId: string, day: string, from: Prisma.TransactionClient = db) {
   const [payments, check] = await Promise.all([
-    db.payment.findMany({
+    from.payment.findMany({
       where: { branchId, dayKey: day },
       include: { paymentType: true, shipment: { select: { code: true } } },
       orderBy: { at: "asc" },
     }),
-    db.moneyCheck.findUnique({ where: { branchId_dayKey: { branchId, dayKey: day } } }),
+    from.moneyCheck.findUnique({ where: { branchId_dayKey: { branchId, dayKey: day } } }),
   ]);
   const saved = new Map<string, number | null>(
     ((check?.lines as Line[] | undefined) ?? []).map((l) => [
@@ -92,6 +106,19 @@ export async function buildDay(branchId: string, day: string) {
       at: p.at,
     })),
   };
+}
+
+/** Are the counted amounts on the screen still the ones of now? (Not sent = not checked, like a page from before an update.) */
+export function sameCounted(
+  seen: (Pick<Line, "userId" | "paymentTypeId" | "currency"> & { counted?: number | null })[],
+  now: Line[],
+) {
+  return seen.every((s) => {
+    const l = now.find(
+      (x) => x.userId === s.userId && x.paymentTypeId === s.paymentTypeId && x.currency === s.currency,
+    );
+    return s.counted == null || l?.counted === s.counted;
+  });
 }
 
 /** Are the "should be" amounts on the screen still the ones of now? */

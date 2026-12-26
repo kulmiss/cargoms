@@ -167,6 +167,8 @@ const SUPER_ADMIN_ONLY: SettingKey[] = ["loginLimits"];
 export const PATCH = route({ perm: "settings.manage" }, async ({ req, user }) => {
   const data = await body(req, Schema);
   const before = await getSettings();
+  // A page that was open since before an update does not know every message. Those texts stay as they are.
+  if (data.messageTexts) data.messageTexts = { ...before.messageTexts, ...data.messageTexts };
   for (const k of SUPER_ADMIN_ONLY)
     if (
       data[k as keyof typeof data] !== undefined &&

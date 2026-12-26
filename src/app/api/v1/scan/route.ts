@@ -14,7 +14,7 @@ import {
   atAirportIfAllOut,
   loadBatch,
 } from "@/modules/batches/service";
-import { returnTripOf } from "@/modules/returns/service";
+import { joinReturnTrip, returnTripOf } from "@/modules/returns/service";
 import { many } from "@/lib/plural";
 import { isLost } from "@/lib/lost";
 import { lostBoxFound } from "@/modules/lost/service";
@@ -44,9 +44,16 @@ export const POST = route({ perm: ["scan.do", "trips.drive"], feature: "scan" },
   const p = parseScan(text);
   if (!p)
     fail(400, "We cannot read this code. Please scan the QR sticker on a box, or type the box code, like ADD-48213-1.");
+  const coming = step === "AIRPORT_IN" || step === "BRANCH_IN";
   let s = await db.shipment.findUnique({ where: { code: p!.code }, include: scanInclude });
-  // A returned item: the old sticker now means its trip back.
-  if (s?.status === "RETURNED")
+  // A returned item: the old sticker now means its trip back. But a box that was lost on the way to the pickup branch
+  // is not in that trip. When it comes to the pickup branch after all, it is scanned in on the first trip.
+  const lostOnFirstTrip =
+    s?.status === "RETURNED" &&
+    coming &&
+    s.boxes.some((b) => b.number === p!.box && isLost(b)) &&
+    (canSeeBranch(user, s.destBranchId) || s.batch?.driverInId === user.id);
+  if (s?.status === "RETURNED" && !lostOnFirstTrip)
     s = (await db.shipment.findUnique({ where: { returnOfId: s.id }, include: scanInclude })) ?? s;
   if (!s) fail(404, `${p!.code}: no item has this code. Check the code and try again.`);
   const sh = s!;
@@ -73,13 +80,12 @@ export const POST = route({ perm: ["scan.do", "trips.drive"], feature: "scan" },
     };
   }
   // A lost box may still come after the item ended (the other boxes were picked up, or all were lost).
-  const coming = step === "AIRPORT_IN" || step === "BRANCH_IN";
-  const ended = sh.status === "PICKED_UP" || sh.status === "CANCELLED";
+  let ended = sh.status === "PICKED_UP" || sh.status === "CANCELLED" || lostOnFirstTrip;
   const lostCame = ended && coming && sh.boxes.some((b) => isLost(b) && (!p!.box || b.number === p!.box));
   if (sh.status === "CANCELLED" && !lostCame)
     fail(400, `STOP: ${sh.code} is cancelled. Do not send it. Put it to the side.`);
   // Returned before it left the sending branch: there is no trip back, the sender takes it there.
-  if (sh.status === "RETURNED")
+  if (sh.status === "RETURNED" && !lostCame)
     fail(400, `STOP: ${sh.code} is returned. Do not send it. Give it back to the sender at ${sh.originBranch.name}.`);
   if (sh.status === "PICKED_UP" && !lostCame) fail(400, `${sh.code} was already picked up by the receiver.`);
   const boxNo = p!.box ?? (sh.boxes.length === 1 ? 1 : null);
@@ -96,7 +102,7 @@ export const POST = route({ perm: ["scan.do", "trips.drive"], feature: "scan" },
     );
 
   if (ended && !isLost(box!)) fail(400, `${sh.code}-${boxNo} is not a lost box, and this item is closed already.`);
-  const wasLost = isLost(box!);
+  let wasLost = isLost(box!);
 
   const now = new Date();
   let message = "";
@@ -157,7 +163,17 @@ export const POST = route({ perm: ["scan.do", "trips.drive"], feature: "scan" },
           data: { branchInAt: now, airportInAt: box!.airportInAt ?? now },
         })
       ).count;
-      if (!already) await arrived(sh.id);
+      if (!already) {
+        await arrived(sh.id);
+        // A manager may have marked this box as lost just before this scan. Before, the question "do we pay the
+        // customer?" then stayed open for a box that is here.
+        const now = await db.box.findUniqueOrThrow({
+          where: { id: box!.id },
+          select: { lostAt: true, shipment: { select: { status: true } } },
+        });
+        wasLost = !!now.lostAt;
+        ended ||= now.shipment.status === "CANCELLED";
+      }
       message = `Arrived at your branch.`;
     }
   }
@@ -178,7 +194,8 @@ export const POST = route({ perm: ["scan.do", "trips.drive"], feature: "scan" },
     if (step === "BRANCH_IN") {
       if (wasLost) await lostBoxFound(sh, boxNo!, user);
       ready = await checkReady(sh.id, user);
-      if (!ready) back = await returnTripOf(sh.id);
+      if (lostOnFirstTrip) back = await joinReturnTrip(sh.id, boxNo!);
+      else if (!ready) back = await returnTripOf(sh.id);
     }
     if (sh.batchId) await refreshBatch(sh.batchId);
   }
@@ -204,9 +221,13 @@ export const POST = route({ perm: ["scan.do", "trips.drive"], feature: "scan" },
     ? `You scanned this box before. Nothing changed. ${boxText}`
     : wasLost && coming && !ready && !back
       ? `${message} ${boxText} This box was marked as lost. ${
-          ended
-            ? "The item is closed already. Put the box to the side, call the receiver and tell your manager."
-            : "Put it with the other boxes of this item."
+          lostOnFirstTrip
+            ? step === "AIRPORT_IN"
+              ? `Bring it to ${sh.destBranch.name}.`
+              : `The other boxes are on the way back to ${sh.originBranch.name}. Put this box to the side and tell your manager.`
+            : ended
+              ? "The item is closed already. Put the box to the side, call the receiver and tell your manager."
+              : "Put it with the other boxes of this item."
         }`
       : ready
         ? `${message} ${boxText} ${sh.boxes.some((b) => b.number !== boxNo && isLost(b)) ? `The other boxes of ${sh.code} are here or lost.` : `All boxes of ${sh.code} are here.`} It is READY. The receiver gets a message.`

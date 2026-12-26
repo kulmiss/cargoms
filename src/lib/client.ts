@@ -142,7 +142,10 @@ export const PHOTO_WAIT = "Please wait. The photo is not ready yet.";
 export async function upload(file: File, folder: "proof" | "items" | "branding" | "damage") {
   count(1);
   try {
-    const small = await shrinkImage(file);
+    // A logo often has no background. As a JPEG the empty part became black, so it stays a PNG.
+    const small = await (folder === "branding" && file.type !== "image/jpeg"
+      ? shrinkImage(file, 1200, "image/png")
+      : shrinkImage(file));
     const form = new FormData();
     form.set("file", small);
     const r = await api<{ url: string }>(`/uploads?folder=${folder}`, { form });
@@ -153,7 +156,11 @@ export async function upload(file: File, folder: "proof" | "items" | "branding" 
 }
 
 /** Make photos smaller before sending, so uploads are fast on slow internet. */
-export async function shrinkImage(file: File, max = 1600): Promise<File> {
+export async function shrinkImage(
+  file: File,
+  max = 1600,
+  type: "image/jpeg" | "image/png" = "image/jpeg",
+): Promise<File> {
   if (!file.type.startsWith("image/") || file.type === "image/svg+xml" || file.size < 300_000) return file;
   try {
     const bmp = await createImageBitmap(file);
@@ -162,8 +169,9 @@ export async function shrinkImage(file: File, max = 1600): Promise<File> {
     c.width = Math.round(bmp.width * scale);
     c.height = Math.round(bmp.height * scale);
     c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
-    const blob: Blob = await new Promise((r) => c.toBlob((b) => r(b!), "image/jpeg", 0.8));
-    return new File([blob], file.name.replace(/\.\w+$/, ".jpg"), { type: "image/jpeg" });
+    const blob: Blob = await new Promise((r) => c.toBlob((b) => r(b!), type, 0.8));
+    if (type === "image/png" && blob.size > file.size) return file; // it did not get smaller
+    return new File([blob], file.name.replace(/\.\w+$/, type === "image/png" ? ".png" : ".jpg"), { type });
   } catch {
     return file;
   }
