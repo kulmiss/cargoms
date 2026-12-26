@@ -722,9 +722,13 @@ function GiveModal({
   const items = useActiveItems();
   const { data: br } = useSWR<ApiData<typeof BranchesGet>>("/branches", fetcher);
   const [branchId, setBranchId] = useState(start.branchId ?? "");
-  const [lines, setLines] = useState<{ itemId: string; qty: string }[]>(
+  const [typed, setLines] = useState<{ itemId: string; qty: string }[]>(
     start.lines?.map((l) => ({ itemId: l.itemId, qty: String(l.qty) })) ?? [],
   );
+  // The branch asked for something that is not used any more. Before, the box showed another supply (the first one of
+  // the list), and Send did not work.
+  const gone = items.length ? (start.lines ?? []).filter((l) => !items.some((i) => i.id === l.itemId)) : [];
+  const lines = typed.filter((l) => !gone.some((x) => x.itemId === l.itemId));
   const [note, setNote] = useState("");
   const once = useFormKey();
   const [busy, setBusy] = useState(false);
@@ -789,6 +793,12 @@ function GiveModal({
               ))}
             </Select>
           </Field>
+          {gone.length > 0 && (
+            <Alert kind="warn">
+              Not used any more, so it is not in this list: {linesText(gone)}. To send it, turn it on in the Supply list
+              tab first.
+            </Alert>
+          )}
           <LinesEditor lines={lines} onChange={setLines} items={items} />
           <Field label="Note (optional)">
             <Textarea data-field="note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />

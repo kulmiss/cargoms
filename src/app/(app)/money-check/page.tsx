@@ -137,7 +137,17 @@ export default function MoneyCheckPage() {
     setBusy(true);
     try {
       const r = await api<ApiData<typeof MoneyCheckConfirmPost>>("/money-check/confirm", {
-        body: { branchId: data.branch.id, day: data.day, note },
+        body: {
+          branchId: data.branch.id,
+          day: data.day,
+          note,
+          seen: data.lines.map(({ userId, paymentTypeId, currency, expected }) => ({
+            userId,
+            paymentTypeId,
+            currency,
+            expected,
+          })),
+        },
       });
       toast.ok(r.hasDiff ? "Confirmed. The difference was reported." : "Confirmed. The day is locked.");
       setConfirm(false);

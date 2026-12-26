@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { isOn } from "@/lib/features";
-import { getSettings } from "@/lib/settings";
+import { getSettings, type Settings } from "@/lib/settings";
 import { queueMessage, fillText } from "./service";
 
 // The 3 customer messages:
@@ -117,15 +117,28 @@ export function phoneNow(m: { to: string; kind: string; shipment: { receiver: { 
   return toReceiver && m.shipment ? m.shipment.receiver.phone : m.to;
 }
 
+/** Which text in Settings belongs to which kind of message. */
+const TEXT_OF: Record<string, keyof Settings["messageTexts"]> = {
+  SAVED_SENDER: "savedSender",
+  SAVED_RECEIVER: "savedReceiver",
+  READY: "ready",
+  PICKED_UP: "pickedUp",
+  RETURN: "returned",
+  REMINDER: "reminder",
+};
+
 /** Send one of the messages again (Resend button). */
 export async function resend(messageId: string) {
   const m = await db.messageLog.findUniqueOrThrow({
     where: { id: messageId },
-    include: { shipment: { select: { receiver: { select: { phone: true } } } } },
+    include: { shipment: { include: { receiver: true, destBranch: true } } },
   });
+  // The words of NOW. Before, the old text went out again, also with the old pickup branch.
+  const text = Object.hasOwn(TEXT_OF, m.kind) ? TEXT_OF[m.kind] : undefined;
+  const body = m.shipment && text ? (await words(m.shipment))((t) => t[text]) : m.body;
   return queueMessage({
     to: phoneNow(m),
-    body: m.body,
+    body,
     kind: m.kind as never,
     shipmentId: m.shipmentId ?? undefined,
     branchId: m.branchId,

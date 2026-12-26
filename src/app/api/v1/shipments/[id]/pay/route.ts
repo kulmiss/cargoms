@@ -5,11 +5,13 @@ import { canSeeBranch } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
 import { toNum, round2 } from "@/lib/money";
 import { loadShipment } from "@/modules/shipments/service";
-import { checkPaymentType, lockDue, recordPayment } from "@/modules/payments/service";
+import { checkPaymentType, checkSeenDue, lockDue, recordPayment } from "@/modules/payments/service";
 
 const Schema = z.object({
   paymentTypeId: z.string().min(1, "Please pick how the customer pays."),
   proofUrl: z.string().nullable().optional(),
+  // The amount on the worker's screen. Nothing is saved if it is different now.
+  expectDue: z.number().optional(),
 });
 
 // Take the money that is still owed (for example the receiver pays at pickup).
@@ -25,6 +27,7 @@ export const POST = route({ perm: "payments.take" }, async ({ req, user, params 
   const paid = round2(sh.payments.reduce((t, p) => t + toNum(p.amount), 0));
   const due = round2(toNum(sh.total) - paid);
   if (due <= 0) fail(400, "This shipment is already paid.");
+  checkSeenDue(data.expectDue, due, sh.currency);
   // Money is taken at the worker's branch (receiver pays at the pickup branch).
   const branch =
     user.branchId && (user.branchId === sh.destBranchId || user.branchId === sh.originBranchId)

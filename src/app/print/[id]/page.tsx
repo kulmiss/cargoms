@@ -6,7 +6,7 @@ import { getSettings } from "@/lib/settings";
 import { db } from "@/lib/db";
 import { isOn } from "@/lib/features";
 import { formatDate } from "@/lib/dates";
-import { formatMoney, toNum } from "@/lib/money";
+import { formatMoney, round2, toNum } from "@/lib/money";
 import { loadShipment, itemNames } from "@/modules/shipments/service";
 import { trackLink } from "@/modules/messages/notify";
 import { PrintBar } from "./print-bar";
@@ -46,6 +46,7 @@ export default async function PrintPage({
   const tz = s.originBranch.city.country.timeZone;
   const when = formatDate(s.createdAt, { timeZone: tz, calendar: st.calendar, time: true });
   const paid = s.payments.reduce((t, p) => t + toNum(p.amount), 0);
+  const due = round2(toNum(s.total) - paid);
 
   const pageCss = size === "label" ? "@page { size: 100mm 150mm; margin: 4mm; }" : "@page { size: A4; margin: 12mm; }";
 
@@ -184,6 +185,13 @@ export default async function PrintPage({
                       : "NOT PAID"}
                 </span>
               </div>
+              {/* The price went up after a part was paid. Before, only "Paid: ..." showed, like all of it was paid. */}
+              {paid > 0 && due > 0 && (
+                <div className="flex justify-between font-bold">
+                  <span>Still to pay</span>
+                  <span>{formatMoney(due, s.currency)}</span>
+                </div>
+              )}
               {s.payments[0] && (
                 <div className="text-[10px]">Paid with: {s.payments.map((p) => p.paymentType.name).join(", ")}</div>
               )}

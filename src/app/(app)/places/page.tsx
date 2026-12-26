@@ -4,7 +4,7 @@ import { useAddress } from "@/lib/address";
 import { useState } from "react";
 import useSWR from "swr";
 import { Plus, Building2, Pencil, Power } from "lucide-react";
-import { api, fetcher, errorText } from "@/lib/client";
+import { api, fetcher, errorText, onlyChanged } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import {
   Badge,
@@ -252,6 +252,7 @@ function BranchForm({
     lat: branch.lat ?? "",
     lng: branch.lng ?? "",
   });
+  const [start] = useState(f);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const save = async () => {
@@ -259,10 +260,15 @@ function BranchForm({
     try {
       // "9,0108" is 9.0108. Anything else that is not a number must not be saved as empty.
       const spot = (v: number | string) => (String(v).trim() === "" ? null : Number(String(v).replace(",", ".")));
-      const body = { ...f, lat: spot(f.lat), lng: spot(f.lng) };
+      const toBody = (x: typeof f) => ({ ...x, lat: spot(x.lat), lng: spot(x.lng) });
+      const body = toBody(f);
       if (Number.isNaN(body.lat) || Number.isNaN(body.lng))
         throw new Error("Latitude and longitude must be numbers, like 9.0108.");
-      if (branch.id) await api(`/branches/${branch.id}`, { method: "PATCH", body: { ...body, cityId: undefined } });
+      if (branch.id)
+        await api(`/branches/${branch.id}`, {
+          method: "PATCH",
+          body: { ...onlyChanged(body, toBody(start)), cityId: undefined },
+        });
       else await api("/branches", { body });
       toast.ok("Branch saved.");
       onSaved();

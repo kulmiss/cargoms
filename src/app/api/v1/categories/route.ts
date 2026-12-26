@@ -14,7 +14,9 @@ const Schema = z.object({
 
 export const POST = route({ perm: "prices.manage" }, async ({ req, user }) => {
   const data = await body(req, Schema);
-  if (await db.category.findUnique({ where: { name: data.name } })) fail(400, "This category already exists.");
+  // "small box" is the same as "Small box".
+  if (await db.category.findFirst({ where: { name: { equals: data.name, mode: "insensitive" } } }))
+    fail(400, "This category already exists.");
   const count = await db.category.count();
   const c = await db.category.create({ data: { ...data, sort: count } });
   await logActivity({

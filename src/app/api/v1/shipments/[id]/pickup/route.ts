@@ -5,7 +5,7 @@ import { canSeeBranch, can } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
 import { toNum, round2 } from "@/lib/money";
 import { loadShipment } from "@/modules/shipments/service";
-import { checkPaymentType, lockDue, recordPayment } from "@/modules/payments/service";
+import { checkPaymentType, checkSeenDue, lockDue, recordPayment } from "@/modules/payments/service";
 import { notifyPickedUp } from "@/modules/messages/notify";
 import { refreshBatch } from "@/modules/batches/service";
 import { closeNotPickedUp, closeReturnAsk } from "@/modules/returns/not-picked-up";
@@ -16,6 +16,8 @@ const Schema = z.object({
   otherName: z.string().trim().max(100, "The name is too long.").optional(),
   approvedHow: z.enum(["SMS", "CALL"]).optional(),
   payment: z.object({ paymentTypeId: z.string(), proofUrl: z.string().nullable().optional() }).optional(),
+  // The amount on the worker's screen (0 = nothing to pay). Nothing is saved if it is different now.
+  expectDue: z.number().optional(),
 });
 
 // Give the item to the receiver. Nothing about the ID is saved.
@@ -39,6 +41,7 @@ export const POST = route({ perm: "pickup.do", feature: "pickup" }, async ({ req
   }
   const paid = round2(sh.payments.reduce((t, p) => t + toNum(p.amount), 0));
   const due = round2(toNum(sh.total) - paid);
+  checkSeenDue(d.expectDue, Math.max(0, due), sh.currency);
   if (due > 0) {
     if (!can(user, "payments.take"))
       fail(

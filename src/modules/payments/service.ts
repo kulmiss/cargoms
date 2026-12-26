@@ -4,7 +4,7 @@ import { fail } from "@/lib/api";
 import { dayKey } from "@/lib/dates";
 import { isOurFile } from "@/lib/storage";
 import type { CurrentUser } from "@/lib/auth";
-import { round2, toNum } from "@/lib/money";
+import { formatMoney, round2, toNum } from "@/lib/money";
 
 type Tx = Prisma.TransactionClient;
 
@@ -29,6 +29,15 @@ export async function lockDue(tx: Tx, shipmentId: string) {
     select: { total: true, payments: { select: { amount: true } } },
   });
   return round2(toNum(s.total) - s.payments.reduce((t, p) => t + toNum(p.amount), 0));
+}
+
+/**
+ * The worker took the amount that was on the screen. If the price changed after that, saving the new amount would say
+ * that more (or less) money was taken than the customer gave.
+ */
+export function checkSeenDue(seen: number | undefined, due: number, currency: string) {
+  if (seen !== undefined && round2(seen) !== due)
+    fail(409, `The amount to pay changed. It is ${formatMoney(due, currency)} now. Please check it, then save again.`);
 }
 
 /**

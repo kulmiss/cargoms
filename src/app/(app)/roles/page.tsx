@@ -2,7 +2,7 @@
 import { useState } from "react";
 import useSWR from "swr";
 import { Plus, Lock, Trash2 } from "lucide-react";
-import { api, fetcher, errorText } from "@/lib/client";
+import { api, fetcher, errorText, onlyChanged } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { NEEDS, withNeeds, ALWAYS_GIVABLE, COMPANY_PERMS } from "@/lib/permissions";
 import {
@@ -95,6 +95,7 @@ function RoleEditor({
     permissions: new Set<string>(role.permissions),
     allBranches: !!role.allBranches,
   });
+  const [start] = useState(f);
   const [busy, setBusy] = useState(false);
   const [del, setDel] = useState(false);
   const toast = useToast();
@@ -126,14 +127,9 @@ function RoleEditor({
   const save = async () => {
     setBusy(true);
     try {
-      const body = {
-        name: f.name,
-        description: f.description,
-        permissions: [...f.permissions],
-        allBranches: f.allBranches,
-      };
-      if (role.id) await api(`/roles/${role.id}`, { method: "PATCH", body });
-      else await api("/roles", { body });
+      const toBody = (x: typeof f) => ({ ...x, permissions: [...x.permissions].sort() });
+      if (role.id) await api(`/roles/${role.id}`, { method: "PATCH", body: onlyChanged(toBody(f), toBody(start)) });
+      else await api("/roles", { body: toBody(f) });
       toast.ok("Role saved.");
       onSaved();
     } catch (e) {

@@ -477,3 +477,13 @@ The person asked to fix every bug found, also when something then works a little
 - **Alerts** for a refund, a return, damage or one item not picked up open the answer window (`?answer=<id>`, see `useAnswerLink`). The person still reads it and presses the answer. An old alert says "This question already has an answer".
 - **"Count all"** starts with empty boxes. Why: with the old numbers filled in, people could press Save without counting. An empty box does not change.
 - **Not made shorter on purpose:** the ID card check, typing the counted cash, and the "Yes" before a day is locked.
+
+## Bug hunt, round 2 (26 Dec 2026)
+
+- **Money is saved only when the amount on the screen is still right.** Money check: `seen`. Take payment and pick up: `expectDue`. Else the save stops and shows the new amount.
+- **Receipt:** when only a part is paid, it also says "Still to pay".
+- **Message tried again later:** not sent any more when the item is cancelled, returned or picked up, or when a newer message of the same kind was made (`outOfDate`). The "picked up" message is always still right.
+- **New pickup branch** before the item leaves: the sender and the receiver get the "saved" message again, with the new branch (it costs 2 more messages). "Send again" uses the words and the branch of now, not the old text.
+- **Trips back in reports:** not counted as new items in Items, Profit and Smart reports (like Home and Workers). "Items arrived" and "Picked up" still count them, because the branch does that work.
+- **Change windows** (worker, role, branch) send only what was changed (`onlyChanged`).
+- **Category names:** big and small letters make no difference.

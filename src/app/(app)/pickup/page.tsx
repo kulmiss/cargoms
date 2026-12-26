@@ -316,6 +316,7 @@ function PickupFlow({
           who,
           otherName: who === "other" ? otherName : undefined,
           approvedHow: who === "other" ? approvedHow : undefined,
+          expectDue: due,
           payment: due > 0 ? { paymentTypeId: t!.id, proofUrl: proof } : undefined,
         },
       });

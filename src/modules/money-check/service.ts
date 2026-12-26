@@ -94,6 +94,16 @@ export async function buildDay(branchId: string, day: string) {
   };
 }
 
+/** Are the "should be" amounts on the screen still the ones of now? */
+export function sameExpected(
+  seen: Pick<Line, "userId" | "paymentTypeId" | "currency" | "expected">[],
+  now: Pick<Line, "userId" | "paymentTypeId" | "currency" | "expected">[],
+) {
+  const list = (ls: typeof seen) =>
+    ls.map((l) => `${l.userId}|${l.paymentTypeId}|${l.currency}|${round2(l.expected)}`).sort();
+  return list(seen).join() === list(now).join();
+}
+
 export function totals(lines: Line[]) {
   const t = new Map<
     string,

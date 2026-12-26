@@ -13,7 +13,7 @@ import { forbiddenHits } from "@/lib/rules";
 import { getLoyalty } from "@/modules/loyalty/service";
 import { levelFor } from "@/lib/loyalty";
 import { addAlert } from "@/lib/alerts";
-import { notifyReceiverSaved } from "@/modules/messages/notify";
+import { notifyReceiverSaved, notifySaved } from "@/modules/messages/notify";
 import { BoxSchema } from "@/modules/shipments/schema";
 import { changeBoxPrices, readPricing, type PriceChange } from "@/modules/shipments/reprice";
 
@@ -137,6 +137,7 @@ export const PATCH = route({ perm: "shipments.edit" }, async ({ req, user, param
   const pricing = await readPricing(user, sh, data.boxes ?? [], data.payment);
   let priced: PriceChange | null = null;
   let newPhone = false;
+  let newBranch = false;
   await db.$transaction(async (tx) => {
     // Lock the item and check again: the batch may be given to the airline at this same moment.
     await tx.$executeRaw`SELECT id FROM "Shipment" WHERE id = ${sh.id} FOR UPDATE`;
@@ -189,6 +190,7 @@ export const PATCH = route({ perm: "shipments.edit" }, async ({ req, user, param
       if (b!.cityId !== sh.toCityId)
         fail(400, "You can only pick another branch in the same city. To change the city, cancel and save again.");
       await tx.shipment.update({ where: { id: sh.id }, data: { destBranchId: b!.id } });
+      newBranch = true;
       before.destBranch = sh.destBranch.name;
       after.destBranch = b!.name;
     }
@@ -245,7 +247,9 @@ export const PATCH = route({ perm: "shipments.edit" }, async ({ req, user, param
       after,
       branchId: sh.originBranchId,
     });
-  if (newPhone) void notifyReceiverSaved(sh.id).catch((e) => console.error("notify new receiver", e));
+  // The first messages said another pickup branch: both people get the right one. Before, nobody was told.
+  if (newBranch) void notifySaved(sh.id).catch((e) => console.error("notify new branch", e));
+  else if (newPhone) void notifyReceiverSaved(sh.id).catch((e) => console.error("notify new receiver", e));
   const p = priced as PriceChange | null;
   if (p?.refund)
     await addAlert({

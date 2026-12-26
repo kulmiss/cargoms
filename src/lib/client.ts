@@ -19,6 +19,16 @@ export class ClientError extends Error {
 let loggedOut: (() => boolean) | null = null;
 export const onLoggedOut = (fn: () => boolean) => (loggedOut = fn);
 
+/**
+ * For a window that changes something: only the boxes that are different from when it was opened. Else an old open
+ * window puts back what a coworker changed in the meantime.
+ */
+export function onlyChanged<T extends object>(now: T, start: T): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(now).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(start[k as keyof T])),
+  ) as Partial<T>;
+}
+
 const NO_ANSWER = "No connection. Check your internet, then try again.";
 
 export const apiAddress = (path: string) => (path.startsWith("/api") ? path : `/api/v1${path}`);

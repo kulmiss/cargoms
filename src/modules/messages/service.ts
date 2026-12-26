@@ -150,7 +150,7 @@ export async function onStatus(providerId: string, status: string, errorCode?: s
         where: { id: m.id },
         data: { status: "FAILED", error: err, tries: Math.max(0, m.tries - 1) },
       });
-      await trySend(m.id, true);
+      await tryAgain(m.id, true);
     } else {
       await db.messageLog.update({
         where: { id: m.id },
@@ -160,6 +160,36 @@ export async function onStatus(providerId: string, status: string, errorCode?: s
       if (m.tries >= MAX_TRIES) await tellNotSent(m);
     }
   }
+}
+
+/** Why this message must not be sent any more (null = send it). Asked before each new try, not before the first one. */
+async function outOfDate(m: { id: string; kind: string; shipmentId: string | null; createdAt: Date }) {
+  if (!m.shipmentId) return null;
+  // The pickup branch or the phone changed, or a worker pressed "Send again": only the newest one goes out.
+  const newer = await db.messageLog.findFirst({
+    where: { shipmentId: m.shipmentId, kind: m.kind, id: { not: m.id }, createdAt: { gt: m.createdAt } },
+    select: { id: true },
+  });
+  if (newer) return "Not sent: there is a newer message.";
+  if (m.kind === "PICKED_UP") return null;
+  const s = await db.shipment.findUnique({ where: { id: m.shipmentId }, select: { status: true } });
+  if (!s) return null;
+  if (s.status === "CANCELLED") return "Not sent: the item was cancelled.";
+  if (s.status === "RETURNED") return "Not sent: the item goes back to the sender.";
+  if (s.status === "PICKED_UP") return "Not sent: the item was already picked up.";
+  return null;
+}
+
+/** Send it again, but not when it is wrong by now, like "Your item is ready" for an item that was picked up. */
+async function tryAgain(id: string, smsOnly = false) {
+  const m = await db.messageLog.findUnique({ where: { id } });
+  const why = m && (await outOfDate(m));
+  if (!why) return trySend(id, smsOnly);
+  await db.messageLog.updateMany({
+    where: { id, status: { in: ["WAITING", "FAILED"] } },
+    data: { status: "OFF", error: why },
+  });
+  return false;
 }
 
 /** Called every minute: try again the messages that failed. */
@@ -196,7 +226,7 @@ export async function retryDue() {
   // Speed: 5 at a time, and no new ones after 40 seconds (the next minute goes on). Before, they went one by one.
   // When Twilio was slow (up to 30 seconds for each message), this took up to 50 minutes, and all other
   // background jobs waited for it. Also the one that tells the owner that messages are not sent.
-  return inLines([...due, ...stuck], (m) => trySend(m.id));
+  return inLines([...due, ...stuck], (m) => tryAgain(m.id));
 }
 
 /** Fill in a message text, e.g. "Your item {code}" -> "Your item ADD-48213" */

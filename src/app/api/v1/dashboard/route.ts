@@ -34,7 +34,8 @@ export const GET = route({ perm: "shipments.view" }, async ({ user }) => {
     moneyView === "none"
       ? { id: "__none__" }
       : { ...(all ? {} : { branchId: b }), ...(moneyView === "mine" ? { userId: user.id } : {}) };
-  const since = new Date(Date.now() - 13 * 864e5);
+  // From the START of the first day. Before, the first day counted only from this hour on, so its bar was too low.
+  const since = startOfLocalDay(tz, new Date(Date.now() - 13 * 864e5));
   const days: string[] = [];
   for (let i = 13; i >= 0; i--) days.push(dayKey(new Date(Date.now() - i * 864e5), tz));
 

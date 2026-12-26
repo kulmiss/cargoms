@@ -206,6 +206,7 @@ export async function buildReport(user: CurrentUser, input: ReportInput): Promis
       ? Prisma.sql`AND (s."originBranchId" = ${r.branchId} OR s."destBranchId" = ${r.branchId})`
       : Prisma.empty;
     // force_custom_plan: the database plans this query for the real dates. A plan made without the dates was 2 times slower.
+    // A trip back is not a new item, so it is not in "Items sent" (the same as on Home and in the workers report).
     // Speed: items and boxes are counted in 2 simple searches. One search with "count(DISTINCT ...)" had to sort every
     // box of the year (about 3 times slower with 100,000 items). The numbers are the same.
     const [, counts, boxRows] = await db.$transaction([
@@ -213,11 +214,11 @@ export async function buildReport(user: CurrentUser, input: ReportInput): Promis
       db.$queryRaw<{ b: string; n: bigint; cancelled: bigint }[]>`
       SELECT s."originBranchId" AS b, count(*) FILTER (WHERE s.status <> 'CANCELLED') AS n,
         count(*) FILTER (WHERE s.status = 'CANCELLED') AS cancelled
-      FROM "Shipment" s WHERE s."createdAt" >= ${r.start} AND s."createdAt" < ${r.end} ${bf} GROUP BY 1`,
+      FROM "Shipment" s WHERE s."createdAt" >= ${r.start} AND s."createdAt" < ${r.end} AND s."returnOfId" IS NULL ${bf} GROUP BY 1`,
       db.$queryRaw<{ b: string; boxes: bigint; kg: number | null }[]>`
       SELECT s."originBranchId" AS b, count(x.id) AS boxes, sum(x."weightKg")::float AS kg
       FROM "Shipment" s JOIN "Box" x ON x."shipmentId" = s.id
-      WHERE s."createdAt" >= ${r.start} AND s."createdAt" < ${r.end} AND s.status <> 'CANCELLED' ${bf} GROUP BY 1`,
+      WHERE s."createdAt" >= ${r.start} AND s."createdAt" < ${r.end} AND s.status <> 'CANCELLED' AND s."returnOfId" IS NULL ${bf} GROUP BY 1`,
     ]);
     const sent = counts.map((c) => {
       const x = boxRows.find((y) => y.b === c.b);
@@ -542,6 +543,7 @@ export async function buildReport(user: CurrentUser, input: ReportInput): Promis
       where: {
         createdAt: inRange,
         status: { notIn: ["CANCELLED"] },
+        returnOfId: null, // a trip back is free and is not a new item
         ...(r.branchId ? { originBranchId: r.branchId } : {}),
       },
       _sum: { total: true },
@@ -646,7 +648,7 @@ export async function smartReport(user: CurrentUser, input: ReportInput) {
   const [routes, slow, days, hours] = await Promise.all([
     db.$queryRaw<{ f: string; t: string; n: bigint }[]>`
       SELECT "fromCityId" AS f, "toCityId" AS t, count(*) AS n FROM "Shipment"
-      WHERE "createdAt" >= ${r.start} AND "createdAt" < ${r.end} AND status <> 'CANCELLED' ${bf}
+      WHERE "createdAt" >= ${r.start} AND "createdAt" < ${r.end} AND status <> 'CANCELLED' AND "returnOfId" IS NULL ${bf}
       GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 10`,
     db.$queryRaw<{ b: string; hours: number; n: bigint }[]>`
       SELECT "destBranchId" AS b, avg(extract(epoch FROM ("readyAt" - "createdAt")) / 3600)::float AS hours, count(*) AS n FROM "Shipment"
@@ -654,10 +656,10 @@ export async function smartReport(user: CurrentUser, input: ReportInput) {
       GROUP BY 1 HAVING count(*) >= 3 ORDER BY 2 DESC`,
     db.$queryRaw<{ d: number; n: bigint }[]>`
       SELECT extract(isodow FROM ("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${r.tz})::int AS d, count(*) AS n FROM "Shipment"
-      WHERE "createdAt" >= ${r.start} AND "createdAt" < ${r.end} AND status <> 'CANCELLED' ${bf} GROUP BY 1`,
+      WHERE "createdAt" >= ${r.start} AND "createdAt" < ${r.end} AND status <> 'CANCELLED' AND "returnOfId" IS NULL ${bf} GROUP BY 1`,
     db.$queryRaw<{ h: number; n: bigint }[]>`
       SELECT extract(hour FROM ("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${r.tz})::int AS h, count(*) AS n FROM "Shipment"
-      WHERE "createdAt" >= ${r.start} AND "createdAt" < ${r.end} AND status <> 'CANCELLED' ${bf} GROUP BY 1`,
+      WHERE "createdAt" >= ${r.start} AND "createdAt" < ${r.end} AND status <> 'CANCELLED' AND "returnOfId" IS NULL ${bf} GROUP BY 1`,
   ]);
   const dayNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
   const dayVals = dayNames.map((_, i) => Number(days.find((d) => d.d === i + 1)?.n ?? 0));

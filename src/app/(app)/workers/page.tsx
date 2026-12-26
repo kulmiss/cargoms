@@ -8,7 +8,7 @@ import { useSearchParams } from "next/navigation";
 import useSWR from "swr";
 import Link from "next/link";
 import { Plus, Lock, Unlock, LogOut, KeyRound, UserX, UserCheck, ShieldOff } from "lucide-react";
-import { api, fetcher, errorText } from "@/lib/client";
+import { api, fetcher, errorText, onlyChanged } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import {
   Badge,
@@ -199,19 +199,16 @@ function WorkerForm({
     roleId: worker?.roleId ?? "",
     branchId: worker?.branchId ?? "",
   });
+  const [start] = useState(f);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const role = roles.find((r) => r.id === f.roleId);
   const save = async () => {
     setBusy(true);
     try {
-      const body = { ...f, branchId: f.branchId || null };
-      if (worker)
-        await api(`/users/${worker.id}`, {
-          method: "PATCH",
-          body: { name: body.name, phone: body.phone, roleId: body.roleId, branchId: body.branchId },
-        });
-      else await api("/users", { body });
+      const toBody = (x: typeof f) => ({ ...x, branchId: x.branchId || null });
+      if (worker) await api(`/users/${worker.id}`, { method: "PATCH", body: onlyChanged(toBody(f), toBody(start)) });
+      else await api("/users", { body: toBody(f) });
       toast.ok("Worker saved.");
       onSaved();
     } catch (e) {

@@ -1060,7 +1060,7 @@ export function TakePayment({
             if (photoGoing()) return toast.error(PHOTO_WAIT);
             setBusy(true);
             try {
-              await api(`/shipments/${s.id}/pay`, { body: { paymentTypeId: t?.id, proofUrl: proof } });
+              await api(`/shipments/${s.id}/pay`, { body: { paymentTypeId: t?.id, proofUrl: proof, expectDue: due } });
               toast.ok("Payment saved.");
               onDone();
             } catch (e) {
