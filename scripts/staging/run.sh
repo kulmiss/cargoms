@@ -71,15 +71,7 @@ $C run --rm --no-deps -e DEMO_MODE=true app sh -c "npx prisma migrate deploy >/d
 psql_db "UPDATE \"User\" SET \"totpSecret\" = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', \"totpOnAt\" = now() WHERE \"roleId\" IN (SELECT id FROM \"Role\" WHERE key IN ('owner', 'super_admin'))" >/dev/null
 
 echo "Starting app, demo website, Caddy (HTTPS) and backup box..."
-# On GitHub another program sometimes holds port 443 for a moment, and Caddy could not start. Say who, wait, try again.
-started=""
-for try in 1 2 3 4 5 6; do
-  $C up -d --no-build && { started=1; break; }
-  echo "Start $try did not work. Programs on ports 80 and 443:"
-  sudo -n ss -Htanp '( sport = :80 or sport = :443 )' 2>/dev/null || true
-  sleep 10
-done
-[ -n "$started" ] || { say "FAIL  start the copy (is port 80 or 443 in use?)"; exit 1; }
+$C up -d --no-build || exit 1
 wait_for 60 $C exec -T caddy test -f /data/caddy/pki/authorities/local/root.crt
 $C cp caddy:/data/caddy/pki/authorities/local/root.crt staging-backups/caddy-root.crt >/dev/null 2>&1
 CA="$PWD/staging-backups/caddy-root.crt"
