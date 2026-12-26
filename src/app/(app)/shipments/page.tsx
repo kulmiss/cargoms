@@ -57,7 +57,7 @@ function readList(sp: URLSearchParams) {
 }
 
 export default function ShipmentsPage() {
-  const { user, can, on, date } = useApp();
+  const { user, can, on, date, when } = useApp();
   const sp = useSearchParams();
   const router = useRouter();
   // The search, filters, sort and page are in the address. So Back and a refresh bring the same list again.
@@ -361,7 +361,11 @@ export default function ShipmentsPage() {
               key: "createdAt",
               label: "Saved",
               sort: true,
-              render: (s) => <span className="whitespace-nowrap">{date(s.createdAt, true)}</span>,
+              render: (s) => (
+                <span className="whitespace-nowrap" title={date(s.createdAt, true)}>
+                  {when(s.createdAt)}
+                </span>
+              ),
             },
             {
               key: "status",

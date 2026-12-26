@@ -224,6 +224,8 @@ const BADGE = {
   amber: "bg-amber-50 text-amber-800 ring-amber-200 dark:bg-amber-900/40 dark:text-amber-200 dark:ring-amber-800/60",
   purple:
     "bg-violet-50 text-violet-700 ring-violet-200 dark:bg-violet-900/40 dark:text-violet-200 dark:ring-violet-800/60",
+  cyan: "bg-cyan-50 text-cyan-800 ring-cyan-200 dark:bg-cyan-900/40 dark:text-cyan-200 dark:ring-cyan-800/60",
+  pink: "bg-pink-50 text-pink-800 ring-pink-200 dark:bg-pink-900/40 dark:text-pink-200 dark:ring-pink-800/60",
 };
 export type BadgeColor = keyof typeof BADGE;
 /** A small label. dot = a small colored dot in front (used for status). */
@@ -338,10 +340,12 @@ export function Tabs<T extends string>({
   tabs,
   value,
   onChange,
+  wrap,
 }: {
   tabs: { key: T; label: ReactNode }[];
   value: T;
   onChange: (v: T) => void;
+  wrap?: boolean; // many tabs: use more lines, so no tab is hidden at the side
 }) {
   // On a phone not all tabs fit. Slide the bar so the open tab is always fully on the screen.
   const bar = useRef<HTMLDivElement>(null);
@@ -367,7 +371,10 @@ export function Tabs<T extends string>({
         onChange(tabs[next].key);
         bar.current?.querySelectorAll<HTMLElement>("[role=tab]")[next]?.focus();
       }}
-      className="mb-4 flex gap-1 overflow-x-auto border-b border-slate-200 dark:border-slate-800"
+      className={clsx(
+        "mb-4 flex gap-1 border-b border-slate-200 dark:border-slate-800",
+        wrap ? "flex-wrap" : "overflow-x-auto",
+      )}
     >
       {tabs.map((t) => (
         <button

@@ -4,6 +4,7 @@ import { can } from "@/lib/auth";
 import { isOn } from "@/lib/features";
 import { dayKey, startOfLocalDay } from "@/lib/dates";
 import { toNum, round2 } from "@/lib/money";
+import { todoList } from "@/modules/dashboard/todo";
 
 /** What a new company has so far (for the "First steps" on Home). */
 async function setupCounts() {
@@ -152,6 +153,7 @@ export const GET = route({ perm: "shipments.view" }, async ({ user }) => {
 
   return {
     setup,
+    todo: await todoList(user, { notPicked, late }),
     role: all ? "owner" : isWorker ? "worker" : "manager",
     money: moneyView,
     today,

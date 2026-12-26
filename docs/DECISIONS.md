@@ -487,3 +487,13 @@ The person asked to fix every bug found, also when something then works a little
 - **Trips back in reports:** not counted as new items in Items, Profit and Smart reports (like Home and Workers). "Items arrived" and "Picked up" still count them, because the branch does that work.
 - **Change windows** (worker, role, branch) send only what was changed (`onlyChanged`).
 - **Category names:** big and small letters make no difference.
+
+## Look and ease of use (26 Dec 2026)
+
+- **"To do now" on Home** (`modules/dashboard/todo.ts`) shows only jobs that this person may do and that wait now. The office sees no "make a batch" or "scan in", because the branches do that. Who answers "Refunds and returns" sees the items not picked up there, not a second time.
+- **Money check in "To do now":** days of the last 7 days that are not confirmed show at once. Today shows only from 16:00 (`MONEY_HOUR`), because before that more money still comes in.
+- **Bar at the bottom** on phones and tablets (`bottom-bar.tsx`): Home, the first 3 pages of the list that the person may open, and Menu. A page with its own bar at the bottom (`data-own-bar`, New shipment) hides it. On a phone on its side there is no bar, because the screen is too low.
+- **City buttons** in New shipment: up to 12 cities. With more, the list comes back (`MAX_CITY_BUTTONS`).
+- **Each step has its own color** (`lib/status.ts`): Saved gray, In batch yellow, At airport blue, Arrived light blue, Ready green, Picked up purple. Returned is pink. Late, not picked up and cancelled are red.
+- **"Today" and "Yesterday"** (`when()`) are only for lists on the screen. Prints, files and the history of an item always show the full date.
+- **Late items:** the alert of a branch has the branch name in it. Who sees all branches gets one alert with all branches, and not one more for each branch.

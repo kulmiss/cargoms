@@ -8,7 +8,7 @@ test("numbers with a comma are saved right, and a wrong number is not saved", as
     if (r.method() === "POST" && r.url().endsWith("/api/v1/shipments")) sent.push(r.postDataJSON());
   });
   await page.goto("/shipments/new");
-  await page.getByRole("combobox", { name: "Pickup city" }).selectOption({ label: "Dire Dawa (DIR)" });
+  await page.getByRole("radio", { name: "Dire Dawa (DIR)" }).check();
   await page
     .getByRole("combobox", { name: "Pickup branch" })
     .selectOption({ label: "Dire Dawa Center — Kezira, main street" });

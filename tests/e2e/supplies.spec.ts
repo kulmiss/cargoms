@@ -45,7 +45,7 @@ test("owner sends bags, counter uses them in a shipment, manager uses tape by ha
   // Counter: the shipment form has "Bags and supplies used"
   const counter = await loginAs(browser, "0911000011");
   await counter.goto("/shipments/new");
-  await counter.getByRole("combobox", { name: "Pickup city" }).selectOption({ label: "Dire Dawa (DIR)" });
+  await counter.getByRole("radio", { name: "Dire Dawa (DIR)" }).check();
   await counter
     .getByRole("combobox", { name: "Pickup branch" })
     .selectOption({ label: "Dire Dawa Center — Kezira, main street" });

@@ -4,6 +4,7 @@ import { useResend } from "@/modules/messages/use-resend";
 import { useState } from "react";
 import useSWR from "swr";
 import {
+  Check,
   Copy,
   Printer,
   Pencil,
@@ -23,7 +24,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BAD_NUMBER, typedNumber, boxPrice, formatMoney, round2 } from "@/lib/money";
 import { loyaltyDiscount } from "@/lib/loyalty";
-import { SHIPMENT_STATUS } from "@/lib/status";
+import { SHIPMENT_STATUS, STEPS } from "@/lib/status";
 import {
   Alert,
   Badge,
@@ -71,6 +72,49 @@ export function StatusBadge({ status, late, notPickedUp }: { status: string; lat
     <Badge color={s.color} dot>
       {s.label}
     </Badge>
+  );
+}
+
+/** Where is the item? One line with all steps: green = done, brand color = now, gray = still to come. */
+function StepLine({ status }: { status: string }) {
+  const now = (STEPS as readonly string[]).indexOf(status === "FLYING" ? "AT_AIRPORT" : status);
+  if (now < 0) return null; // cancelled or returned: the item is not on its way any more
+  const end = now === STEPS.length - 1;
+  return (
+    <ol className="flex" aria-label="Steps of this item" data-testid="step-line">
+      {STEPS.map((k, i) => {
+        const done = i < now || end;
+        return (
+          <li
+            key={k}
+            aria-current={i === now ? "step" : undefined}
+            className={clsx(
+              "relative min-w-0 flex-1 text-center text-[11px] leading-tight",
+              i === now ? "font-semibold text-slate-900 dark:text-white" : "text-slate-500",
+            )}
+          >
+            {i > 0 && (
+              <span
+                className={clsx(
+                  "absolute right-1/2 top-2 h-1 w-full",
+                  i <= now ? "bg-emerald-600" : "bg-slate-200 dark:bg-slate-700",
+                )}
+              />
+            )}
+            <span
+              className={clsx(
+                "relative z-10 mx-auto mb-1 grid h-5 w-5 place-items-center rounded-full text-white",
+                done ? "bg-emerald-600" : i === now ? "bg-brand" : "bg-slate-200 dark:bg-slate-700",
+                i === now && !end && "ring-4 ring-brand/20",
+              )}
+            >
+              {done && <Check className="h-3.5 w-3.5" aria-label="Done:" />}
+            </span>
+            {SHIPMENT_STATUS[k].label}
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -314,6 +358,7 @@ export function ShipmentPanel({
           {on("damage") && s.damages?.length > 0 && (
             <Alert kind="danger">This item has a damage report. See &quot;Damage&quot; below.</Alert>
           )}
+          <StepLine status={s.status} />
           <div className="flex items-center gap-3 rounded-lg bg-slate-50 p-3 dark:bg-slate-800/50">
             <div className="min-w-0 flex-1">
               <div className="text-xs text-slate-500">From</div>

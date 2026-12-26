@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { AppProvider, useApp, type AppData } from "./app-context";
 import { NAV } from "./nav";
+import { BottomBar } from "./bottom-bar";
 import { IncomingWatcher } from "@/modules/incoming/new-items";
 import { api, fetcher, errorText } from "@/lib/client";
 import type { ApiData } from "@/lib/api-types";
@@ -165,10 +166,15 @@ function Frame({ children }: { children: ReactNode }) {
         </div>
       )}
       <div className={clsx("transition-[padding] print:pl-0!", collapsed ? "lg:pl-[68px]" : "lg:pl-60")}>
-        <main id="page" tabIndex={-1} className="mx-auto max-w-[1600px] p-3 outline-none sm:p-5">
+        <main
+          id="page"
+          tabIndex={-1}
+          className="mx-auto max-w-[1600px] p-3 outline-none sm:p-5 max-lg:not-print:not-short:pb-24!"
+        >
           {blocked ? <NotAllowed reason={blocked} /> : children}
         </main>
       </div>
+      <BottomBar onMenu={() => setMobileOpen(true)} menuOpen={mobileOpen} />
       <QuickSearch open={searchOpen} onClose={() => setSearchOpen(false)} />
       <LoginAgain />
       <IdleLogout minutes={app.idleLogoutMinutes} />
@@ -449,7 +455,7 @@ function BellButton({ className }: { className: string }) {
 function AlertsPopover({ onClose }: { onClose: () => void }) {
   const { data, error, mutate } = useSWR<Extract<Alerts, { alerts: unknown }>>("/alerts", fetcher);
   const toast = useToast();
-  const { date } = useApp();
+  const { when } = useApp();
   const router = useRouter();
   const canOpen = useCanOpen();
   const ref = useRef<HTMLDivElement>(null);
@@ -521,9 +527,7 @@ function AlertsPopover({ onClose }: { onClose: () => void }) {
                 <span className="truncate">{a.title}</span>
               </div>
               {a.body && <div className="mt-0.5 line-clamp-2 pl-4 text-xs text-slate-500">{a.body}</div>}
-              <div className="mt-0.5 pl-4 text-[11px] text-slate-500 dark:text-slate-400">
-                {date(a.createdAt, true)}
-              </div>
+              <div className="mt-0.5 pl-4 text-[11px] text-slate-500 dark:text-slate-400">{when(a.createdAt)}</div>
             </button>
           ))
         )}

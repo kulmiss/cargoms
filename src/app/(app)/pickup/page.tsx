@@ -48,7 +48,7 @@ import type { GET as ShipmentsOneGet } from "@/app/api/v1/shipments/[id]/route";
 import { many } from "@/lib/plural";
 
 export default function PickupPage() {
-  const { date } = useApp();
+  const { date, waited } = useApp();
   const sp = useSearchParams();
   // ?code=ADD-48213 (from the Shipments board) fills the box.
   const [q, setQ] = useState(sp.get("code") ?? "");
@@ -221,8 +221,10 @@ export default function PickupPage() {
                   <StatusBadge status={s.status} notPickedUp={!!s.notPickedUpAt} />
                 </span>
                 {s.readyAt && (
-                  <span className="w-full text-xs text-slate-500 dark:text-slate-400">
-                    Ready since {date(s.readyAt, true)}
+                  <span className="w-full text-xs text-slate-500 dark:text-slate-400" title={date(s.readyAt, true)}>
+                    {waited(s.readyAt) > 0
+                      ? `Waiting ${many(waited(s.readyAt), "day")}, since ${date(s.readyAt)}`
+                      : "Ready since today"}
                   </span>
                 )}
               </button>

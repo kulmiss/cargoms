@@ -43,7 +43,7 @@ test("save and print: one press saves and opens the print window, one time", asy
     const phones = page.getByRole("textbox", { name: /^Phone/ });
     const names = page.getByRole("textbox", { name: "Full name" });
     const dire = await branch("Dire Dawa Center");
-    await page.getByRole("combobox", { name: "Pickup city" }).selectOption(dire.cityId);
+    await page.locator(`input[type=radio][value="${dire.cityId}"]`).check();
     await page.getByRole("combobox", { name: "Pickup branch" }).selectOption(dire.id);
     await phones.nth(0).fill(uniquePhone("0917"));
     await names.nth(0).fill("Print Sender");

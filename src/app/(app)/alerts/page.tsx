@@ -13,7 +13,7 @@ import type { GET } from "@/app/api/v1/alerts/route";
 type AlertList = Extract<ApiData<typeof GET>, { alerts: unknown }>;
 
 export default function AlertsPage() {
-  const { date } = useApp();
+  const { date, when } = useApp();
   const canOpen = useCanOpen();
   const [level, setLevel] = useAddress("kind", "");
   const [unread, setUnread] = useAddress("unread", "", ["", "1"]);
@@ -99,7 +99,11 @@ export default function AlertsPage() {
             key: "when",
             label: "When",
             sort: true,
-            render: (a) => <span className="whitespace-nowrap text-slate-500">{date(a.createdAt, true)}</span>,
+            render: (a) => (
+              <span className="whitespace-nowrap text-slate-500" title={date(a.createdAt, true)}>
+                {when(a.createdAt)}
+              </span>
+            ),
           },
           {
             key: "read",

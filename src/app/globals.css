@@ -82,6 +82,20 @@ html:has(#staff-look) body {
 /* A very low screen: a phone on its side. Windows use less room for their top and bottom. */
 @custom-variant short (@media (max-height: 480px));
 
+/* The bar at the bottom of phones and tablets (bottom-bar.tsx). A page with its own bar there (New shipment: price and
+   Save) shows only that one. The browser keeps the box you type in above the bar. */
+html:has([data-own-bar]) .bottom-bar {
+  display: none;
+}
+@media (max-width: 1023px) {
+  html:has(#staff-look) {
+    scroll-padding-bottom: 6rem;
+  }
+  html:has([data-own-bar]) {
+    scroll-padding-bottom: 10rem;
+  }
+}
+
 /* Small helpers used across the app */
 @layer components {
   .card {

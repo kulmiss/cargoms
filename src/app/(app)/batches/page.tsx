@@ -35,7 +35,7 @@ import type { POST as BatchesPost } from "@/app/api/v1/batches/route";
 import { many } from "@/lib/plural";
 
 export default function BatchesPage() {
-  const { can, date, user } = useApp();
+  const { can, date, when, user } = useApp();
   const [tab, setTab] = useAddress<"OPEN" | "ALL">("tab", "OPEN", ["OPEN", "ALL"]);
   const [step, setStep] = useAddress("step", "");
   const list = useServerTable<ApiData<typeof BatchesGet>>("batches", "/batches", {
@@ -78,7 +78,7 @@ export default function BatchesPage() {
                     {user.allBranches ? `${x.branchName} → ${x.cityName}` : `To ${x.cityName}`}
                   </div>
                   <div className="text-xs text-slate-500">
-                    {x.count} {x.count === 1 ? "item" : "items"} · oldest from {date(x.oldest)}
+                    {x.count} {x.count === 1 ? "item" : "items"} · oldest: {when(x.oldest, false)}
                   </div>
                 </div>
                 <Button
@@ -149,7 +149,12 @@ export default function BatchesPage() {
               { key: "flight", label: "Flight", sort: true, render: (b) => b.flightNumber || "—" },
               { key: "awb", label: "Air waybill", render: (b) => b.awbNumber || "—" },
               { key: "items", label: "Items", sort: true, render: (b) => b._count.shipments },
-              { key: "date", label: "Made", sort: true, render: (b) => date(b.createdAt, true) },
+              {
+                key: "date",
+                label: "Made",
+                sort: true,
+                render: (b) => <span title={date(b.createdAt, true)}>{when(b.createdAt)}</span>,
+              },
               {
                 key: "status",
                 label: "Step",

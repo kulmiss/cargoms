@@ -112,7 +112,19 @@ export default function ReportsPage() {
           </Field>
         )}
       </div>
-      <Tabs tabs={tabs} value={tab} onChange={setTab} />
+      {/* Phone: a list with every report. Bigger screens: all names, on two lines when there is no room for one. */}
+      <Field label="Report" className="mb-4 sm:hidden">
+        <Select value={tab} onChange={(e) => setTab(e.target.value)}>
+          {tabs.map((t) => (
+            <option key={t.key} value={t.key}>
+              {t.label}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <div className="hidden sm:block">
+        <Tabs wrap tabs={tabs} value={tab} onChange={setTab} />
+      </div>
       {tab === "smart" ? <Smart qs={qs} /> : <Table type={tab} qs={qs} canExport={can("reports.export")} />}
     </div>
   );

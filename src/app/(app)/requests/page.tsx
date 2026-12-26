@@ -41,7 +41,7 @@ export default function RequestsPage() {
     type,
   });
   const { data, mutate } = list;
-  const { date } = useApp();
+  const { date, when } = useApp();
   const [answer, setAnswer] = useState<OwnerRequest | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   useAnswerLink<ApiData<typeof RequestsGet>, OwnerRequest>("/requests", (d) => d.requests, setAnswer);
@@ -154,7 +154,11 @@ export default function RequestsPage() {
             key: "when",
             label: "Asked",
             sort: true,
-            render: (r) => <span className="whitespace-nowrap">{date(r.createdAt, true)}</span>,
+            render: (r) => (
+              <span className="whitespace-nowrap" title={date(r.createdAt, true)}>
+                {when(r.createdAt)}
+              </span>
+            ),
           },
           {
             key: "answer",

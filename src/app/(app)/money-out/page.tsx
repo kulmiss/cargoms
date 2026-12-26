@@ -42,7 +42,7 @@ const DAYS = [
 ];
 
 export default function MoneyOutPage() {
-  const { user, can, date } = useApp();
+  const { user, can, date, when } = useApp();
   const [branchId, setBranchId] = useAddress("branchId", "");
   const [days, setDays] = useAddress(
     "days",
@@ -178,7 +178,11 @@ export default function MoneyOutPage() {
             key: "at",
             label: "When",
             sort: (r) => new Date(r.at).getTime(),
-            render: (r) => <span className="whitespace-nowrap">{date(r.at, true)}</span>,
+            render: (r) => (
+              <span className="whitespace-nowrap" title={date(r.at, true)}>
+                {when(r.at)}
+              </span>
+            ),
           },
           { key: "by", label: "By", sort: (r) => r.userName, render: (r) => r.userName },
           {

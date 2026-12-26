@@ -34,7 +34,7 @@ type Report = ApiData<typeof DamageGet>["reports"][number];
 
 // All damage reports. Workers see their branch. The owner sees all and decides.
 export default function DamagePage() {
-  const { user, date } = useApp();
+  const { user, date, when } = useApp();
   const [tab, setTab] = useAddress<"WAITING" | "ALL">("tab", "WAITING", ["WAITING", "ALL"]);
   const [branchId, setBranchId] = useAddress("branchId", "");
   const [decision, setDecision] = useAddress("answer", "");
@@ -184,7 +184,11 @@ export default function DamagePage() {
             key: "when",
             label: "When",
             sort: true,
-            render: (r) => <span className="whitespace-nowrap">{date(r.createdAt, true)}</span>,
+            render: (r) => (
+              <span className="whitespace-nowrap" title={date(r.createdAt, true)}>
+                {when(r.createdAt)}
+              </span>
+            ),
           },
           {
             key: "answer",

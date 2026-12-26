@@ -491,7 +491,7 @@ function ChangeModal({
 // ---------- Asks ----------
 
 function Asks({ branchId, onGive }: { branchId: string; onGive: (a: Ask) => void }) {
-  const { date } = useApp();
+  const { date, when } = useApp();
   const [status, setStatus] = useState("WAITING");
   const mutate = useRefresh();
   const { data } = useSWR<ApiData<typeof SuppliesAsksGet>>(
@@ -535,7 +535,11 @@ function Asks({ branchId, onGive }: { branchId: string; onGive: (a: Ask) => void
             label: "Asked",
             mobile: "sub",
             sort: (r) => r.createdAt,
-            render: (r) => <span className="whitespace-nowrap">{date(r.createdAt, true)}</span>,
+            render: (r) => (
+              <span className="whitespace-nowrap" title={date(r.createdAt, true)}>
+                {when(r.createdAt)}
+              </span>
+            ),
           },
           {
             key: "branch",
@@ -873,7 +877,7 @@ function AskModal({ onClose }: { onClose: () => void }) {
 // ---------- History ----------
 
 function History({ branchId }: { branchId: string }) {
-  const { date } = useApp();
+  const { date, when } = useApp();
   const { data } = useSWR<ApiData<typeof SuppliesMovesGet>>(
     `/supplies/moves${branchId ? `?branchId=${branchId}` : ""}`,
     fetcher,
@@ -890,7 +894,11 @@ function History({ branchId }: { branchId: string }) {
           label: "When",
           mobile: "sub",
           sort: (r) => r.at,
-          render: (r) => <span className="whitespace-nowrap">{date(r.at, true)}</span>,
+          render: (r) => (
+            <span className="whitespace-nowrap" title={date(r.at, true)}>
+              {when(r.at)}
+            </span>
+          ),
         },
         {
           key: "item",

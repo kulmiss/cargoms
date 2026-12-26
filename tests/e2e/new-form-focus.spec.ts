@@ -6,7 +6,7 @@ import { loginAs, uniquePhone } from "./helpers";
 test("typing at once after New shipment: every box keeps its own text", async ({ browser }) => {
   const m = await loginAs(browser, "0911000010");
   await m.goto("/shipments/new");
-  await m.getByRole("combobox", { name: "Pickup city" }).selectOption({ label: "Dire Dawa (DIR)" });
+  await m.getByRole("radio", { name: "Dire Dawa (DIR)" }).check();
   await m
     .getByRole("combobox", { name: "Pickup branch" })
     .selectOption({ label: "Dire Dawa Center — Kezira, main street" });

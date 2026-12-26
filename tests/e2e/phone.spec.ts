@@ -39,7 +39,7 @@ test("@phone the menu opens, and a page can be picked from it", async ({ browser
 test("@phone a counter saves a full item on a phone", async ({ browser }) => {
   const page = await loginAs(browser, "0911000011");
   await page.goto("/shipments/new");
-  await page.getByRole("combobox", { name: "Pickup city" }).selectOption({ label: "Dire Dawa (DIR)" });
+  await page.getByRole("radio", { name: "Dire Dawa (DIR)" }).check();
   await page
     .getByRole("combobox", { name: "Pickup branch" })
     .selectOption({ label: "Dire Dawa Center — Kezira, main street" });

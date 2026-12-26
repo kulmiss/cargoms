@@ -50,7 +50,7 @@ const ACTIONS = [
 ];
 
 export default function ActivityPage() {
-  const { user, date, dayText } = useApp();
+  const { user, date, when, dayText } = useApp();
   const sp = useSearchParams();
   const router = useRouter();
   const [action, setAction] = useAddress("action", "");
@@ -131,7 +131,11 @@ export default function ActivityPage() {
             key: "at",
             label: "When",
             sort: true,
-            render: (a) => <span className="whitespace-nowrap text-xs text-slate-500">{date(a.at, true)}</span>,
+            render: (a) => (
+              <span className="whitespace-nowrap text-xs text-slate-500" title={date(a.at, true)}>
+                {when(a.at)}
+              </span>
+            ),
           },
           {
             key: "action",
@@ -202,7 +206,7 @@ export default function ActivityPage() {
 
 /** What changed, in easy words: one line for each thing. */
 function Changes({ entry }: { entry: Entry }) {
-  const { date } = useApp();
+  const { date, when } = useApp();
   const lines = changedLines(entry.before, entry.after, (d) => date(d, true));
   if (!lines.length) return null;
   const both = lines.some((l) => l.before !== null) && lines.some((l) => l.after !== null);

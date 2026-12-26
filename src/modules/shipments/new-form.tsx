@@ -73,6 +73,8 @@ type Box = {
   weightKg: string;
   photoUrl: string | null;
 };
+/** With more cities than this, a list is faster to read than buttons. */
+const MAX_CITY_BUTTONS = 12;
 const TOO_MUCH = "The discount is bigger than the price.";
 const emptyBox = (k: number, categoryId = ""): Box => ({
   key: k,
@@ -135,6 +137,7 @@ export default function NewShipmentForm() {
     for (const b of branches) if (b.cityId !== origin?.cityId) m.set(b.cityId, b.city);
     return [...m.values()].sort((a, b) => a.name.localeCompare(b.name));
   }, [branches, origin]);
+  const cityButtons = cities.length > 0 && cities.length <= MAX_CITY_BUTTONS;
   const destBranches = branches.filter((b) => b.cityId === cityId);
   const dest = branches.find((b) => b.id === destId);
 
@@ -614,7 +617,7 @@ export default function NewShipmentForm() {
             children: (
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {user.allBranches && (
-                  <Field label="Sending branch">
+                  <Field label="Sending branch" className={cityButtons ? "sm:col-span-2" : ""}>
                     <Select
                       value={originId}
                       onChange={(e) => {
@@ -631,17 +634,23 @@ export default function NewShipmentForm() {
                     </Select>
                   </Field>
                 )}
-                <Field label="Pickup city">
-                  <Select value={cityId} onChange={(e) => setCityId(e.target.value)}>
-                    <option value="">— Pick city —</option>
-                    {cities.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name} ({c.code})
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                <Field label="Pickup branch" className={user.allBranches ? "" : "sm:col-span-2"}>
+                {cityButtons ? (
+                  <div className="col-span-full">
+                    <CityButtons cities={cities} value={cityId} onPick={setCityId} />
+                  </div>
+                ) : (
+                  <Field label="Pickup city">
+                    <Select value={cityId} onChange={(e) => setCityId(e.target.value)}>
+                      <option value="">— Pick city —</option>
+                      {cities.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name} ({c.code})
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                )}
+                <Field label="Pickup branch" className={user.allBranches && !cityButtons ? "" : "sm:col-span-2"}>
                   <Select value={destId} onChange={(e) => setDestId(e.target.value)} disabled={!cityId}>
                     <option value="">— Pick branch —</option>
                     {destBranches.map((b) => (
@@ -1000,13 +1009,6 @@ export default function NewShipmentForm() {
                 </div>
               )}
             </div>
-            <div className="mt-3 flex items-end justify-between border-t border-slate-200 pt-3 dark:border-slate-800">
-              <span className="text-sm text-slate-500">Total</span>
-              <span className="text-2xl font-bold tracking-tight">{formatMoney(total, currency)}</span>
-            </div>
-            <div className="mt-1 text-right text-xs text-slate-500">
-              {payer === "SENDER" ? "Sender pays now" : "Receiver pays at pickup"}
-            </div>
             {warnings.length > 0 && (
               <Alert kind="warn" className="mt-3">
                 {warnings.map((w) => (
@@ -1015,39 +1017,104 @@ export default function NewShipmentForm() {
                 <div className="mt-1 text-xs">You can still save.</div>
               </Alert>
             )}
-            {error && (
-              <Alert kind="danger" className="mt-3">
-                {error}
-              </Alert>
-            )}
-            <Button
-              size="lg"
-              className="mt-4 w-full"
-              loading={(busy && !printing) || photoGoes}
-              onClick={() => void save()}
-              disabled={!destId || busy}
+            {/* Phones and tablets: this part stays at the bottom of the screen, so the price and Save are always there. */}
+            <div
+              data-own-bar
+              className="mt-3 border-t border-slate-200 pt-3 dark:border-slate-800 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 max-lg:m-0 max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-3 max-lg:bg-white max-lg:px-3 max-lg:py-2.5 max-lg:shadow-[0_-4px_14px_rgb(0_0_0/0.08)] max-lg:sm:px-5 max-lg:dark:bg-slate-900"
             >
-              Save shipment
-            </Button>
-            {/* Not on phones and tablets: there the print page is a new tab, and the browser stops it after the wait. */}
-            {on("printing") && (
+              <div>
+                <div className="flex items-end justify-between max-lg:justify-start max-lg:gap-2">
+                  <span className="text-sm text-slate-500">Total</span>
+                  <span className="text-2xl font-bold tracking-tight max-lg:text-xl">
+                    {formatMoney(total, currency)}
+                  </span>
+                </div>
+                <div className="mt-1 text-right text-xs text-slate-500 max-lg:mt-0 max-lg:text-left">
+                  {payer === "SENDER" ? "Sender pays now" : "Receiver pays at pickup"}
+                </div>
+              </div>
+              {error && (
+                <Alert
+                  kind="danger"
+                  className="mt-3 max-lg:order-first max-lg:col-span-full max-lg:mb-2 max-lg:mt-0 max-lg:max-h-28 max-lg:overflow-y-auto"
+                >
+                  {error}
+                </Alert>
+              )}
               <Button
                 size="lg"
-                variant="secondary"
-                className="mt-2 w-full pointer-coarse:hidden"
-                icon={<Printer className="h-5 w-5" />}
-                loading={busy && printing}
-                onClick={() => void save(true)}
-                disabled={!destId || busy || photoGoes}
+                className="mt-4 w-full max-lg:mt-0 max-lg:w-auto"
+                loading={(busy && !printing) || photoGoes}
+                onClick={() => void save()}
+                disabled={!destId || busy}
               >
-                Save and print
+                Save shipment
               </Button>
-            )}
-            {!destId && <p className="mt-2 text-center text-xs text-slate-500">Pick the pickup branch first.</p>}
+              {/* Not on phones and tablets: there the print page is a new tab, and the browser stops it after the wait. */}
+              {on("printing") && (
+                <Button
+                  size="lg"
+                  variant="secondary"
+                  className="mt-2 w-full max-lg:hidden pointer-coarse:hidden"
+                  icon={<Printer className="h-5 w-5" />}
+                  loading={busy && printing}
+                  onClick={() => void save(true)}
+                  disabled={!destId || busy || photoGoes}
+                >
+                  Save and print
+                </Button>
+              )}
+              {!destId && (
+                <p className="mt-2 text-center text-xs text-slate-500 max-lg:col-span-full max-lg:mt-1 max-lg:text-left">
+                  Pick the pickup branch first.
+                </p>
+              )}
+            </div>
           </div>
         </aside>
       </div>
     </div>
+  );
+}
+
+/** One tap picks the city. Real radio buttons are under the look, so the arrow keys and screen readers work too. */
+function CityButtons({
+  cities,
+  value,
+  onPick,
+}: {
+  cities: { id: string; name: string; code: string }[];
+  value: string;
+  onPick: (id: string) => void;
+}) {
+  return (
+    <fieldset>
+      <legend className="label">Pickup city</legend>
+      <div className="flex flex-wrap gap-2">
+        {cities.map((c) => (
+          <label
+            key={c.id}
+            className={clsx(
+              "relative flex min-h-10 cursor-pointer items-center rounded-lg border px-3 py-1.5 text-sm font-medium transition has-focus-visible:ring-2 has-focus-visible:ring-brand/40",
+              value === c.id
+                ? "border-brand bg-brand text-white"
+                : "border-slate-300 bg-white hover:border-brand dark:border-slate-700 dark:bg-slate-800/70",
+            )}
+          >
+            <input
+              type="radio"
+              name="pickup-city"
+              value={c.id}
+              checked={value === c.id}
+              onChange={() => onPick(c.id)}
+              aria-label={`${c.name} (${c.code})`}
+              className="absolute inset-0 cursor-pointer appearance-none opacity-0"
+            />
+            {c.name}
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 

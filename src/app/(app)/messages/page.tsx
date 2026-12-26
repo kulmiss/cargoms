@@ -49,7 +49,7 @@ const STATUS: Record<string, { label: string; color: BadgeColor }> = {
 };
 
 export default function MessagesPage() {
-  const { can, date, dayText } = useApp();
+  const { can, date, when, dayText } = useApp();
   const [status, setStatus] = useAddress("status", "");
   const [kind, setKind] = useAddress("kind", "");
   const [page, setPage] = useAddressPage();
@@ -199,7 +199,11 @@ export default function MessagesPage() {
             {
               key: "when",
               label: "When",
-              render: (m) => <span className="whitespace-nowrap">{date(m.createdAt, true)}</span>,
+              render: (m) => (
+                <span className="whitespace-nowrap" title={date(m.createdAt, true)}>
+                  {when(m.createdAt)}
+                </span>
+              ),
             },
             { key: "kind", label: "Message", mobile: "title", canHide: false, render: (m) => KIND[m.kind] ?? m.kind },
             {

@@ -55,7 +55,7 @@ test("phone: New shipment goes to the empty box and says what to do", async ({ b
   const c = await loginAs(browser, COUNTER);
   await c.setViewportSize(phoneSize);
   await c.goto("/shipments/new");
-  await c.getByLabel("Pickup city").selectOption({ index: 1 });
+  await c.getByRole("group", { name: "Pickup city" }).getByRole("radio").first().check();
   const branch = c.getByLabel("Pickup branch");
   if (!(await branch.inputValue())) await branch.selectOption({ index: 1 });
   const save = c.getByRole("button", { name: "Save shipment" });

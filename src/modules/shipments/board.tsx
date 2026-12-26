@@ -16,7 +16,13 @@ import type { GET as ShipmentsGet } from "@/app/api/v1/shipments/route";
 import { many } from "@/lib/plural";
 
 const COLUMNS = ["SAVED", "IN_BATCH", "AT_AIRPORT", "ARRIVED", "READY"] as const;
-const DOT: Record<string, string> = { gray: "bg-slate-400", blue: "bg-blue-500", green: "bg-emerald-500" };
+const DOT: Record<string, string> = {
+  gray: "bg-slate-400",
+  amber: "bg-amber-500",
+  blue: "bg-blue-500",
+  cyan: "bg-cyan-500",
+  green: "bg-emerald-500",
+};
 const STEP = 20;
 
 export function ShipmentBoard({

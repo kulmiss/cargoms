@@ -56,6 +56,11 @@ export async function lateCheck() {
   for (const x of late)
     for (const b of new Set([x.originBranchId, x.destBranchId])) byBranch.set(b, [...(byBranch.get(b) ?? []), x.code]);
   const day = dayKey(new Date(), "UTC");
+  const names = new Map(
+    (await db.branch.findMany({ where: { id: { in: [...byBranch.keys()] } }, select: { id: true, name: true } })).map(
+      (b) => [b.id, b.name],
+    ),
+  );
   for (const [branchId, codes] of byBranch) {
     await addAlert({
       type: "late",
@@ -63,18 +68,27 @@ export async function lateCheck() {
       branchId,
       permission: "shipments.view",
       key: `late:${branchId}:${day}:${codes[0]}`,
-      title: `${codes.length} item${codes.length > 1 ? "s are" : " is"} late`,
+      title: `${names.get(branchId) ?? "Branch"}: ${codes.length} item${codes.length > 1 ? "s are" : " is"} late`,
       body: `Slower than normal: ${codes.slice(0, 8).join(", ")}${codes.length > 8 ? " ..." : ""}`,
       link: "/shipments?status=LATE",
     });
   }
+  // The office gets one alert with all branches in it (alertWhere hides the branch ones there).
+  // An item is late for two branches: the one that sends and the one that waits for it.
+  const list = [...byBranch]
+    .map(([id, codes]) => ({ name: names.get(id) ?? "Branch", n: codes.length }))
+    .sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+  const more = list.length - 8;
   await addAlert({
     type: "late",
     level: "warn",
     permission: "watchdog.view",
     key: `late:all:${day}:${late[0].code}`,
     title: `${late.length} item${late.length > 1 ? "s are" : " is"} late`,
-    body: `${many(late.length, "item")} ${late.length === 1 ? "is" : "are"} slower than normal on their route.`,
+    body: `Slower than normal. Sent from or going to: ${list
+      .slice(0, 8)
+      .map((x) => `${x.name} (${x.n})`)
+      .join(", ")}${more > 0 ? ` and ${many(more, "more branch", "more branches")}` : ""}.`,
     link: "/shipments?status=LATE",
   });
   return `${late.length} late`;

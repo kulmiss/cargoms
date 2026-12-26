@@ -119,12 +119,12 @@ export const HELP_TOPICS: HelpTopic[] = [
     blocks: [
       {
         list: [
-          "Menu: on the left side. On a phone, press the menu button at the top left. You only see the pages your role may use.",
+          'Menu: on the left side. On a phone, the pages you use most are at the bottom, and "Menu" shows all the others. You only see the pages your role may use.',
           'Small menu: press the "Make the menu small or big" button to show icons only. Press it again to show the full menu.',
           "Search: press the search box at the top, or press Ctrl and K together. Type a page name, a code (ADD-48213), a phone or a name.",
           'Bell: shows your alerts. An alert is a short warning or news, like "an item is late". Red means danger, yellow means warning, blue means news.',
           "Sun or moon button: change the screen to light or dark.",
-          "Home: the first page. It shows the most important numbers for your work today.",
+          'Home: the first page. "To do now" shows what waits for you, with a button for each job. Under it are the most important numbers of today.',
           "Lists: your search and filters stay when you press Back. Press the page name in the menu to start with a clean list.",
         ],
       },
@@ -261,13 +261,13 @@ export const HELP_TOPICS: HelpTopic[] = [
       {
         steps: [
           'Press the blue "New shipment" button at the top of the menu.',
-          "Where to: pick the pickup city, then the pickup branch.",
+          "Where to: press the pickup city, then pick the pickup branch.",
           "Sender: type the phone number. If we know this customer, the name fills in by itself. Check the name.",
           "Receiver: type the phone number and the full name. The name must match the receiver's ID card. Did this sender send before? Then you see the last receivers. Press one to fill it in.",
           'Boxes: for each box, pick the type (category) and write what is inside, like "clothes, shoes". Type the weight if the price is per kg. Type the value (what it is worth).',
           'More boxes? Press "Add box". To remove a box, press the bin button.',
           'Payment: pick "Sender pays now" or "Receiver pays at pickup".',
-          "Check the price on the right side.",
+          "Check the price: on the right side, or at the bottom of a phone.",
           'Press "Save shipment".',
         ],
       },

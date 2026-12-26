@@ -12,7 +12,7 @@ test("F3 the owner changes a price while the new item form is open: the worker s
   const to = (await branch("Dire Dawa Center")).cityId;
   const page = await loginAs(browser, "0911000011");
   await page.goto("/shipments/new");
-  await page.getByRole("combobox", { name: "Pickup city" }).selectOption({ label: "Dire Dawa (DIR)" });
+  await page.getByRole("radio", { name: "Dire Dawa (DIR)" }).check();
   await page
     .getByRole("combobox", { name: "Pickup branch" })
     .selectOption({ label: "Dire Dawa Center — Kezira, main street" });

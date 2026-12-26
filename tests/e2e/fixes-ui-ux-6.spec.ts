@@ -23,7 +23,7 @@ const cutOnce = async (p: Page, url: string) => {
 };
 async function fillShipment(p: Page, name: string) {
   await p.goto("/shipments/new");
-  await p.getByLabel("Pickup city").selectOption({ label: "Dire Dawa (DIR)" });
+  await p.getByRole("radio", { name: "Dire Dawa (DIR)" }).check();
   await field(p, "sender.phone").fill(randomPhone());
   await field(p, "sender.name").fill(name);
   await field(p, "receiver.phone").fill(randomPhone());

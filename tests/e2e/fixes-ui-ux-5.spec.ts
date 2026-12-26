@@ -114,7 +114,7 @@ test("new shipment: a discount bigger than the price is stopped", async ({ brows
   const m = await loginAs(browser, MANAGER);
   await m.goto("/shipments/new");
   await expect(field(m, "discount")).toBeVisible();
-  await m.getByLabel("Pickup city").selectOption({ label: "Dire Dawa (DIR)" });
+  await m.getByRole("radio", { name: "Dire Dawa (DIR)" }).check();
   // Wait for the price, then type a 0 too much.
   await expect(m.getByRole("group", { name: "Box 1", exact: true })).toContainText("ETB");
   await field(m, "discount").fill("99999");

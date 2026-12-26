@@ -44,7 +44,7 @@ test("new shipment: another country for the sending branch also changes the way 
   await pay.selectOption(local.id);
   await from.selectOption(km4.id);
   // Fill the rest, and look at what is sent.
-  await p.getByLabel("Pickup city").selectOption({ label: "Dire Dawa (DIR)" });
+  await p.getByRole("radio", { name: "Dire Dawa (DIR)" }).check();
   await field(p, "sender.phone").fill("0612345678");
   await field(p, "sender.name").fill("Night Sender");
   await field(p, "receiver.phone").fill(randomPhone());

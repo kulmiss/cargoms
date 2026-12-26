@@ -90,6 +90,26 @@ export function formatDate(
   return opts.time ? `${s}, ${p.time}` : s;
 }
 
+/** How many days ago this was, by the calendar of the time zone. 0 = today, 1 = yesterday. */
+export function daysAgo(input: Date | string, timeZone: string, now = new Date()) {
+  const day = (d: Date) => Date.parse(dayKey(d, timeZone) + "T00:00:00Z");
+  return Math.round((day(now) - day(new Date(input))) / 864e5);
+}
+
+/** Like formatDate, but easier to read: "Today, 09:56", "Yesterday, 18:33". Older (or later) days show the date. */
+export function formatWhen(
+  input: Date | string | null | undefined,
+  opts: { timeZone?: string; calendar?: Calendar; time?: boolean } = {},
+  now = new Date(),
+) {
+  if (!input) return "";
+  const tz = opts.timeZone || "Africa/Addis_Ababa";
+  const ago = daysAgo(input, tz, now);
+  if (ago !== 0 && ago !== 1) return formatDate(input, opts);
+  const word = ago ? "Yesterday" : "Today";
+  return opts.time ? `${word}, ${parts(new Date(input), tz).time}` : word;
+}
+
 /**
  * A day as text: "2026-12-24" -> "24 Dec 2026". A month: "2026-12" -> "Dec 2026". Any other text comes back as it is.
  * An Ethiopian month starts on another day, so there a month shows its first and last day:

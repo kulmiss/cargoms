@@ -42,7 +42,7 @@ test("owner sets up loyalty; the counter sees the count, the discount and the ba
   // 3. The counter types the phone: the message, and the price goes down by itself.
   const page = await loginAs(browser, "0911000011");
   await page.goto("/shipments/new");
-  await page.getByRole("combobox", { name: "Pickup city" }).selectOption({ label: "Dire Dawa (DIR)" });
+  await page.getByRole("radio", { name: "Dire Dawa (DIR)" }).check();
   await page
     .getByRole("combobox", { name: "Pickup branch" })
     .selectOption({ label: "Dire Dawa Center — Kezira, main street" });
@@ -109,7 +109,7 @@ test("manager removes the discount with a reason; the save stops if the discount
 
   const m = await loginAs(browser, "0911000010");
   await m.goto("/shipments/new");
-  await m.getByRole("combobox", { name: "Pickup city" }).selectOption({ label: "Dire Dawa (DIR)" });
+  await m.getByRole("radio", { name: "Dire Dawa (DIR)" }).check();
   await m
     .getByRole("combobox", { name: "Pickup branch" })
     .selectOption({ label: "Dire Dawa Center — Kezira, main street" });
