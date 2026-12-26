@@ -1,6 +1,7 @@
 import { db } from "./db";
 import { FALLBACK_COMPANY_NAME, companyName } from "./company";
 import { DEFAULT_LOYALTY, type LoyaltySettings } from "./loyalty";
+import type { TaxSettings } from "./tax";
 
 export { FALLBACK_COMPANY_NAME, companyName };
 
@@ -43,6 +44,8 @@ export const DEFAULT_SETTINGS = {
   reviews: [] as { name: string; city: string; text: string }[],
   // Customer loyalty rewards (Settings > Loyalty). Off until the owner turns it on.
   loyalty: DEFAULT_LOYALTY as LoyaltySettings,
+  // TIN and VAT of each country (Settings > TIN and VAT). Empty until someone fills it in.
+  tax: {} as TaxSettings,
 };
 
 export type Settings = typeof DEFAULT_SETTINGS;
@@ -78,5 +81,16 @@ export async function saveSetting<K extends SettingKey>(key: K, value: Settings[
     create: { key, value: value as never },
     update: { value: value as never },
   });
+  store.__cargomsSettings = null;
+}
+
+/**
+ * Changes only a part of a setting. The database puts the parts together, so two people who change two different
+ * parts at the same moment (two countries) both keep their change.
+ */
+export async function mergeSetting<K extends SettingKey>(key: K, patch: Partial<Settings[K]>) {
+  await db.$executeRaw`
+    INSERT INTO "Setting" (key, value, "updatedAt") VALUES (${key}, ${JSON.stringify(patch)}::jsonb, now())
+    ON CONFLICT (key) DO UPDATE SET value = "Setting".value || excluded.value, "updatedAt" = now()`;
   store.__cargomsSettings = null;
 }

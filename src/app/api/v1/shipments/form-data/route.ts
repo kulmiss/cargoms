@@ -1,6 +1,7 @@
 import { route } from "@/lib/api";
 import { db } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
+import { vatPercentOf } from "@/lib/tax";
 import { getFeatures } from "@/lib/features";
 
 /** A saved choice (prefs) that should be text. Anything else counts as not saved. */
@@ -47,6 +48,8 @@ export const GET = route({ perm: "shipments.create" }, async ({ user }) => {
     myBranchId: user.branchId,
     discounts: features.discounts && (user.isSuperAdmin || user.permissions.includes("shipments.discount")),
     photos: features.item_photos,
+    // The VAT % of each sending country (0 = no VAT), for the live price.
+    vat: Object.fromEntries(branches.map((b) => [b.city.country.id, vatPercentOf(s.tax, b.city.country.id)])),
     // Loyalty rewards: the counter shows the customer's count and the discount. canRemove = may set it to 0.
     loyalty: { on: s.loyalty.on, canRemove: user.isSuperAdmin || user.permissions.includes("loyalty.remove") },
     // Branch supplies used to pack (null = feature off). The last ones used are filled in.

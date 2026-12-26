@@ -55,7 +55,7 @@
 - Q18: No exchange rates; each country's money shown alone.
 - Q19: Receiver-pays shipments priced in the pickup country's money.
 - Q20: Branch manager sees today's branch income on home page.
-- Q21: Not sure about tax; start with simple receipt, add TIN/VAT later.
+- Q21: Not sure about tax; start with simple receipt, add TIN/VAT later. (26 Dec 2026: added, see "TIN and VAT" below)
 - Q22: WhatsApp first; if it fails, send SMS (Twilio).
 - Q23: Only 2 messages: when saved, and when ready to pick up.
 - Q24: Owner can edit message texts in settings.
@@ -546,3 +546,16 @@ The person asked to fix every bug found, also when something then works a little
 - **The compiler says when something is not used** (`noUnusedLocals`).
 - **Saving an item:** the last city and bags of a worker are saved only when they change. A message without a template does not read the item again.
 - **Every page is checked for screen readers**, on a computer and on a small phone: 0 problems on 26 Dec 2026.
+
+## TIN and VAT (26 Dec 2026)
+
+- **The owner decided:** both TIN and VAT on the receipt, VAT **on top** of the price, and the super admin sets the percent in Settings. It is also a right that can be given to a role.
+- **Settings > TIN and VAT**, one box for each country: TIN number, VAT number, VAT percent and on/off. Why for each country: the tax numbers and the percent are not the same in every country. All of it is empty and off at first.
+- **Which country:** the sending country of the item, also when the receiver pays in another country.
+- **The right** is `tax.manage`. Only the super admin has it at first (not the owner role). It is a company-wide right, so only roles that see all branches can have it. A role with only this right sees only this tab.
+- **Math:** price, minus loyalty discount, minus discount, plus VAT (2 decimals) = total. `addVat` in `src/lib/tax.ts` is used by the screen and by the server. `total` has the VAT in it, so payments, pick up, refunds and the money check work as before.
+- **An item keeps its own numbers** (`tin`, `vatNo`, `vatPercent`, `vat` on `Shipment`). A change in Settings never changes an old item or receipt. A price fix uses the percent the item was saved with.
+- **Form open while VAT changes:** the save stops and shows the new price, like when a price changes.
+- **Report "VAT for each month":** by the day the item was saved, always whole months, in the calendar from Settings (Ethiopian months too). Money given back is taken away from the month of the item, so an old month can get lower later. A cancelled or returned item counts only when its money was kept.
+- **Profit report:** VAT is not income.
+- **Not checked by us:** the right percent, and if a printed receipt is enough by law. The owner asks the accountant.

@@ -463,6 +463,12 @@ export function ShipmentPanel({
                 <span>− {formatMoney(s.discount, s.currency)}</span>
               </div>
             )}
+            {s.vat > 0 && (
+              <div className="flex justify-between">
+                <span className="text-slate-500">VAT ({s.vatPercent}%)</span>
+                <span>+ {formatMoney(s.vat, s.currency)}</span>
+              </div>
+            )}
             <div className="mt-1 flex justify-between font-semibold">
               <span>Total</span>
               <span>{formatMoney(s.total, s.currency)}</span>

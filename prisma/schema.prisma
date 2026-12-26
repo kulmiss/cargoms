@@ -317,6 +317,11 @@ model Shipment {
   loyaltyUsed      Boolean        @default(false) // true = this shipment used a reward
   loyaltyRemoved   String? // reason, when a worker set the reward to 0 (it moves to the next shipment)
   loyaltyRemovedBy String?
+  // TIN and VAT of the sending country on the day the item was saved. VAT is on top, and inside "total".
+  vatPercent       Decimal        @default(0) @db.Decimal(5, 2)
+  vat              Decimal        @default(0) @db.Decimal(14, 2)
+  tin              String?
+  vatNo            String?
   total            Decimal        @db.Decimal(14, 2)
   paid             Boolean        @default(false)
   note             String         @default("")

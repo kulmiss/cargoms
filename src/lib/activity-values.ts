@@ -40,6 +40,11 @@ const NAMES: Record<string, string> = {
   returnOf: "Trip back of",
   subtotal: "Price before discount",
   timeZone: "Time zone",
+  tin: "TIN number",
+  vat: "VAT",
+  vatNo: "VAT number",
+  vatOn: "VAT is on",
+  vatPercent: "VAT percent",
   weightKg: "Weight (kg)",
 };
 

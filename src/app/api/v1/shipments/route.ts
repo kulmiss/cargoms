@@ -131,6 +131,7 @@ export const POST = route({ perm: "shipments.create", once: true }, async ({ req
     summary: `Saved ${shipment.code}: ${origin.name} → ${dest.name}, ${many(input.boxes.length, "box", "boxes")}, ${toNum(shipment.total)} ${shipment.currency}${lp}${discount ? ` (discount ${discount}: ${input.discountReason})` : ""}`,
     after: {
       code: shipment.code,
+      ...(toNum(shipment.vat) ? { vat: toNum(shipment.vat), vatPercent: toNum(shipment.vatPercent) } : {}),
       total: toNum(shipment.total),
       currency: shipment.currency,
       payer: shipment.payer,

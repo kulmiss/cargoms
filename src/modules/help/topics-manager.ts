@@ -322,6 +322,9 @@ export const MANAGER_TOPICS: HelpTopic[] = [
       {
         p: '"Profit per route" can show a yellow warning: some flight batches have no airline cost. Then the profit is too high. Open these batches and type the airline cost.',
       },
+      {
+        p: '"VAT for each month" shows the VAT (tax) of new items. It always counts whole months, also when you pick only some days of a month.',
+      },
     ],
   },
   {

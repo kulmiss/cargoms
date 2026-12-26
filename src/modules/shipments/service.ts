@@ -14,6 +14,7 @@ import type { ShipmentInput } from "./schema";
 import { forbiddenHits } from "@/lib/rules";
 import { MAX_MONEY } from "@/lib/limits";
 import { takeForShipment } from "../supplies/service";
+import { addVat, taxOf, vatPercentOf } from "@/lib/tax";
 import { countNewShipment, getLoyalty, type LoyaltyResult } from "../loyalty/service";
 
 export const shipmentInclude = {
@@ -176,13 +177,18 @@ export async function createShipment(user: CurrentUser, input: ShipmentInput) {
   // Everything the save needs from outside is read here, before the transaction. Inside it, only "tx" is used
   // (one database connection), so busy moments cannot use up all connections and wait for ever.
   const loyaltySettings = await getLoyalty();
+  // TIN and VAT of the sending country, as they are now. The item keeps them.
+  const taxes = (await getSettings()).tax;
+  const { tin, vatNo } = taxOf(taxes, o.city.countryId);
+  const vatPercent = vatPercentOf(taxes, o.city.countryId);
+  let vat = 0;
   const shipment = await db.$transaction(async (tx) => {
     // Loyalty: count this shipment for the sender, and take the reward off when it is ready.
     loyalty = await countNewShipment(tx, user, sender.id, subtotal, input.loyalty, loyaltySettings);
     const loyaltyOff = loyalty?.loyaltyDiscount ?? 0;
     if (discount > round2(subtotal - loyaltyOff))
       fail(400, "The discount and the loyalty discount together cannot be more than the price.");
-    total = round2(subtotal - loyaltyOff - discount);
+    ({ vat, total } = addVat(round2(subtotal - loyaltyOff - discount), vatPercent));
     if (input.expectTotal !== undefined && round2(input.expectTotal) !== total)
       fail(409, `The price is now ${total} ${input.currency}. Please check the new price and save again.`);
     const code = await newCode(o.city.code, tx);
@@ -214,6 +220,10 @@ export async function createShipment(user: CurrentUser, input: ShipmentInput) {
               loyaltyRemovedBy: loyalty.loyaltyRemovedBy,
             }
           : {}),
+        vatPercent,
+        vat,
+        tin: tin || null,
+        vatNo: vatPercent ? vatNo || null : null,
         total,
         paid: input.payer === "SENDER" || total === 0, // nothing to pay (100% discount): not in the unpaid list
         note: input.note,
@@ -290,6 +300,8 @@ export function publicShipment(s: FullShipment) {
     subtotal: toNum(s.subtotal),
     discount: toNum(s.discount),
     loyaltyDiscount: toNum(s.loyaltyDiscount),
+    vatPercent: toNum(s.vatPercent),
+    vat: toNum(s.vat),
     total: toNum(s.total),
     paidAmount: round2(s.payments.reduce((t, p) => t + toNum(p.amount), 0)),
     boxes: s.boxes.map((b) => ({

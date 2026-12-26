@@ -143,6 +143,9 @@ export function Summary({ f }: { f: ReadyForm }) {
     loyNow,
     loyOff,
     disc,
+    net,
+    vat,
+    vatPercent,
     total,
     warnings,
     save,
@@ -175,6 +178,18 @@ export function Summary({ f }: { f: ReadyForm }) {
               <span>− {formatMoney(disc, currency)}</span>
             </div>
           )}
+          {vat > 0 && (
+            <>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Price before VAT</span>
+                <span>{formatMoney(net, currency)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">VAT ({vatPercent}%)</span>
+                <span>+ {formatMoney(vat, currency)}</span>
+              </div>
+            </>
+          )}
         </div>
         {warnings.length > 0 && (
           <Alert kind="warn" className="mt-3">
@@ -196,6 +211,7 @@ export function Summary({ f }: { f: ReadyForm }) {
             </div>
             <div className="mt-1 text-right text-xs text-slate-500 max-lg:mt-0 max-lg:text-left">
               {payer === "SENDER" ? "Sender pays now" : "Receiver pays at pickup"}
+              {vat > 0 && " · with VAT"}
             </div>
           </div>
           {error && (

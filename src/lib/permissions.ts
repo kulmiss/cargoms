@@ -96,6 +96,7 @@ export const PERMISSION_GROUPS: PermGroup[] = [
       { key: "users.online", label: "See who is logged in now" },
       { key: "roles.manage", label: "Make roles and change permissions" },
       { key: "settings.manage", label: "Change settings and branding" },
+      { key: "tax.manage", label: "Change TIN and VAT (tax numbers and percent)" },
       { key: "features.manage", label: "Turn features on and off" },
     ],
   },
@@ -138,7 +139,9 @@ const MANAGER = [
   "supplies.alerts",
 ];
 
-const OWNER = ALL_PERMISSIONS.filter((p) => p !== "features.manage" && p !== "countries.manage" && p !== "trips.drive");
+// TIN and VAT start with the super admin only. The super admin can give the right to any role that sees all branches.
+const NOT_OWNER = ["features.manage", "countries.manage", "trips.drive", "tax.manage"];
+const OWNER = ALL_PERMISSIONS.filter((p) => !NOT_OWNER.includes(p));
 
 // The driver only carries batches and scans them at the airport. No money, no prices, no customers.
 const DRIVER = ["trips.drive"];
@@ -236,6 +239,7 @@ export const COMPANY_PERMS = [
   "countries.manage",
   "prices.manage",
   "settings.manage",
+  "tax.manage",
   "roles.manage",
   "features.manage",
   "requests.decide",
