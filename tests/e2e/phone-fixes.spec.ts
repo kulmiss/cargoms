@@ -69,7 +69,7 @@ test("long lists have short rows, and the tools stay on one line", async ({ brow
     ["/requests", 125],
     ["/places", 105],
     ["/messages", 100],
-    ["/alerts", 125],
+    ["/alerts", 150], // the whole text of an alert is shown, it can be 3 lines
   ] as const) {
     await p.goto(url);
     const row = p.getByTestId("short-row").first();

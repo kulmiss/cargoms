@@ -177,7 +177,7 @@ export default function MoneyCheckPage() {
         {user.allBranches && (
           <Select
             aria-label="Branch"
-            className="w-64"
+            className="w-64 max-w-full"
             value={branchId}
             onChange={(e) => {
               const id = e.target.value;

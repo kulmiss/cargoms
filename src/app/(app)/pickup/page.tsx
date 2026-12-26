@@ -210,8 +210,8 @@ export default function PickupPage() {
               <button
                 key={s.id}
                 onClick={() => setPick(s.id)}
-                // Phone: two short lines (a grid), so more items fit. Bigger screens: all on one line.
-                className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-left hover:bg-slate-50 max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)_auto] max-sm:gap-x-2 max-sm:gap-y-0.5 max-sm:py-2.5 dark:hover:bg-slate-800/50"
+                // Phone: two short lines (a grid), so more items fit. Not with very big letters: they need more lines. Bigger screens: all on one line.
+                className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-left hover:bg-slate-50 max-sm:min-[20rem]:grid max-sm:min-[20rem]:grid-cols-[auto_minmax(0,1fr)_auto] max-sm:gap-x-2 max-sm:gap-y-0.5 max-sm:py-2.5 dark:hover:bg-slate-800/50"
               >
                 <span className="font-mono text-base font-semibold">{s.code}</span>
                 <span className="max-sm:truncate">{s.receiver.name}</span>
