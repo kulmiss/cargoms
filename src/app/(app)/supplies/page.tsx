@@ -1,7 +1,7 @@
 "use client";
 import { useFormKey } from "@/lib/use-form-key";
 import { useAddress } from "@/lib/address";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import { Boxes, ClipboardList, Plus, Trash2, Send, HandHelping } from "lucide-react";
 import { api, fetcher, errorText, newKey, type FormKey } from "@/lib/client";
@@ -200,6 +200,22 @@ function Counts({ branchId, onPick }: { branchId: string; onPick: (id: string) =
           rows={data?.branches}
           search={{ placeholder: "Branch or city" }}
           empty={empty}
+          short={(r) => {
+            const low = items.filter((i) => r.counts[i.id] < i.lowAt);
+            return {
+              right: low.length ? <Badge color="amber">{low.length} low</Badge> : <Badge color="green">OK</Badge>,
+              line: (
+                <span className="whitespace-normal">
+                  {items.map((i, n) => (
+                    <Fragment key={i.id}>
+                      {n > 0 && " · "}
+                      {i.name} <span className={tone(r.counts[i.id], i.lowAt)}>{r.counts[i.id]}</span>
+                    </Fragment>
+                  ))}
+                </span>
+              ),
+            };
+          }}
           columns={[
             {
               key: "branch",
@@ -209,7 +225,7 @@ function Counts({ branchId, onPick }: { branchId: string; onPick: (id: string) =
               sort: (r) => r.name,
               text: (r) => `${r.name} ${r.cityName}`,
               render: (r) => (
-                <button className="text-left font-semibold text-brand hover:underline" onClick={() => onPick(r.id)}>
+                <button className="tap text-left font-semibold text-brand hover:underline" onClick={() => onPick(r.id)}>
                   {r.name}
                   <span className="block text-xs font-normal text-slate-500">{r.cityName}</span>
                 </button>
@@ -224,7 +240,7 @@ function Counts({ branchId, onPick }: { branchId: string; onPick: (id: string) =
           ]}
         />
         <p className="mt-2 text-xs text-slate-500">
-          Orange = low (under the alert number). Red = below 0, please count again. Click a branch to see more.
+          Orange = low (under the alert number). Red = below 0, please count again. Press a branch to see more.
         </p>
       </>
     );
@@ -232,6 +248,27 @@ function Counts({ branchId, onPick }: { branchId: string; onPick: (id: string) =
 
   const b = data?.branches?.[0];
   const rows = b ? items.map((i) => ({ ...i, count: b.counts[i.id] })) : undefined;
+  type Row = CountItem & { count: number };
+  const stateBadge = (r: Row) =>
+    r.count < 0 ? (
+      <Badge color="red">Wrong count</Badge>
+    ) : r.count < r.lowAt ? (
+      <Badge color="amber">Low</Badge>
+    ) : (
+      <Badge color="green">OK</Badge>
+    );
+  const rowButtons = (r: Row) => (
+    <div className="flex justify-end gap-2 *:whitespace-nowrap">
+      {r.kind === "HAND" && (
+        <Button size="sm" loading={busy === r.id} onClick={() => useOne(r)}>
+          Use 1
+        </Button>
+      )}
+      <Button size="sm" variant="secondary" onClick={() => setChange({ item: r, count: r.count })}>
+        Count again
+      </Button>
+    </div>
+  );
   return (
     <>
       {waiting}
@@ -248,6 +285,11 @@ function Counts({ branchId, onPick }: { branchId: string; onPick: (id: string) =
           )
         }
         empty={empty}
+        short={(r) => ({
+          right: stateBadge(r),
+          line: `Alert under ${r.lowAt}`,
+          note: can("supplies.change") && rowButtons(r),
+        })}
         columns={[
           {
             key: "name",
@@ -278,32 +320,14 @@ function Counts({ branchId, onPick }: { branchId: string; onPick: (id: string) =
           {
             key: "state",
             label: "State",
-            render: (r) =>
-              r.count < 0 ? (
-                <Badge color="red">Wrong count</Badge>
-              ) : r.count < r.lowAt ? (
-                <Badge color="amber">Low</Badge>
-              ) : (
-                <Badge color="green">OK</Badge>
-              ),
+            render: stateBadge,
           },
           ...(can("supplies.change")
             ? [
                 {
                   key: "do",
                   label: "",
-                  render: (r: CountItem & { count: number }) => (
-                    <div className="flex justify-end gap-2">
-                      {r.kind === "HAND" && (
-                        <Button size="sm" loading={busy === r.id} onClick={() => useOne(r)}>
-                          Use 1
-                        </Button>
-                      )}
-                      <Button size="sm" variant="secondary" onClick={() => setChange({ item: r, count: r.count })}>
-                        Count again
-                      </Button>
-                    </div>
-                  ),
+                  render: rowButtons,
                 },
               ]
             : []),
@@ -499,6 +523,17 @@ function Asks({ branchId, onGive }: { branchId: string; onGive: (a: Ask) => void
     fetcher,
   );
   const [no, setNo] = useState<Ask | null>(null);
+  const answerButtons = (r: Ask) =>
+    r.status === "WAITING" && data?.canAnswer ? (
+      <div className="flex justify-end gap-2">
+        <Button size="sm" onClick={() => onGive(r)}>
+          Send these
+        </Button>
+        <Button size="sm" variant="secondary" onClick={() => setNo(r)}>
+          Say no
+        </Button>
+      </div>
+    ) : null;
   return (
     <>
       <DataTable
@@ -529,6 +564,21 @@ function Asks({ branchId, onGive }: { branchId: string; onGive: (a: Ask) => void
             <Empty icon={<HandHelping className="h-8 w-8" />} title="No asks" />
           )
         }
+        short={(r) => ({
+          right: <Badge color={ASK[r.status]?.color}>{ASK[r.status]?.label ?? r.status}</Badge>,
+          line: <span className="whitespace-normal">{linesText(r.lines)}</span>,
+          below: (
+            <>
+              {(r.note || r.answerNote) && (
+                <div className="text-xs text-slate-500">
+                  {r.note}
+                  {r.answerNote && <div>Answer: {r.answerNote}</div>}
+                </div>
+              )}
+              <div className="mt-1.5 empty:hidden">{answerButtons(r)}</div>
+            </>
+          ),
+        })}
         columns={[
           {
             key: "when",
@@ -579,17 +629,7 @@ function Asks({ branchId, onGive }: { branchId: string; onGive: (a: Ask) => void
           {
             key: "do",
             label: "",
-            render: (r) =>
-              r.status === "WAITING" && data?.canAnswer ? (
-                <div className="flex justify-end gap-2">
-                  <Button size="sm" onClick={() => onGive(r)}>
-                    Send these
-                  </Button>
-                  <Button size="sm" variant="secondary" onClick={() => setNo(r)}>
-                    Say no
-                  </Button>
-                </div>
-              ) : null,
+            render: answerButtons,
           },
         ]}
       />
@@ -888,6 +928,18 @@ function History({ branchId }: { branchId: string }) {
       rows={data?.moves}
       search={{ placeholder: "Supply, branch, person or code" }}
       empty={<Empty icon={<Boxes className="h-8 w-8" />} title="No changes yet" />}
+      short={(r) => ({
+        right: (
+          <span className={r.qty < 0 ? "text-red-600" : "text-emerald-600"}>{r.qty > 0 ? `+${r.qty}` : r.qty}</span>
+        ),
+        line: [MOVE[r.kind]?.label ?? r.kind, r.shipmentCode ?? r.reason].filter(Boolean).join(" · "),
+        note: `Count after: ${r.countAfter}`,
+        below: (
+          <div className="text-xs text-slate-500">
+            {r.branchName} · {r.userName}
+          </div>
+        ),
+      })}
       columns={[
         {
           key: "when",
@@ -966,6 +1018,15 @@ function SupplyList() {
             action={<Button onClick={() => setEdit({})}>Add supply</Button>}
           />
         }
+        short={(r) => ({
+          right: (
+            <Button size="sm" variant="secondary" onClick={() => setEdit(r)}>
+              Change
+            </Button>
+          ),
+          line: `${KIND[r.kind]?.label} · alert under ${r.lowAt} (${r.unit})`,
+          note: !r.active && <Badge>Not in use</Badge>,
+        })}
         columns={[
           {
             key: "name",

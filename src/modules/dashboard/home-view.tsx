@@ -79,6 +79,7 @@ export default function HomeView() {
     <div>
       <PageHeader
         title={`Hello, ${user.name.split(" ")[0]}`}
+        subOnPhone
         sub={user.branchName ? `${user.roleName} · ${user.branchName}` : `${user.roleName} · ${branding.name}`}
       />
       <div

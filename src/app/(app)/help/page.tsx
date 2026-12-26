@@ -80,7 +80,10 @@ function Topic({ t, open }: { t: HelpTopic; open: boolean }) {
           <Block key={i} b={b} />
         ))}
         {t.page && (
-          <Link href={t.page.href} className="inline-flex items-center gap-1 font-medium text-brand hover:underline">
+          <Link
+            href={t.page.href}
+            className="tap inline-flex items-center gap-1 font-medium text-brand hover:underline"
+          >
             {t.page.label} <ArrowRight className="h-4 w-4" />
           </Link>
         )}

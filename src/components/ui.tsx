@@ -30,6 +30,8 @@ import {
   ArrowDown,
   ChevronsUpDown,
   RefreshCw,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { keepTabInside, useEsc, useFocusInside, useTyped, useStillPage } from "./layers";
 import { useLoadProblem } from "./load-problem";
@@ -324,12 +326,26 @@ export function LoadProblem({ text, retry }: { text: string; retry: () => void }
   );
 }
 
-export function PageHeader({ title, sub, actions }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode }) {
+/**
+ * The top of a page. "sub" explains the page, and phones do not show it: there the room is for the list, and Help says
+ * the same. subOnPhone = the text says something about THIS thing (a route, a branch), so phones show it too.
+ */
+export function PageHeader({
+  title,
+  sub,
+  subOnPhone,
+  actions,
+}: {
+  title: ReactNode;
+  sub?: ReactNode;
+  subOnPhone?: boolean;
+  actions?: ReactNode;
+}) {
   return (
-    <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-4 flex flex-wrap items-end justify-between gap-3 max-sm:items-center">
       <div>
         <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-        {sub && <p className="mt-0.5 text-sm text-slate-500">{sub}</p>}
+        {sub && <p className={clsx("mt-0.5 text-sm text-slate-500", !subOnPhone && "max-sm:hidden")}>{sub}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -349,6 +365,21 @@ export function Tabs<T extends string>({
 }) {
   // On a phone not all tabs fit. Slide the bar so the open tab is always fully on the screen.
   const bar = useRef<HTMLDivElement>(null);
+  // Some tabs are outside the screen: an arrow at that side says so. A tap on it slides the bar.
+  const [hid, setHid] = useState({ left: false, right: false });
+  const look = () => {
+    const el = bar.current;
+    if (!el) return;
+    const left = el.scrollLeft > 8;
+    const right = el.scrollWidth - el.clientWidth - el.scrollLeft > 8;
+    setHid((h) => (h.left === left && h.right === right ? h : { left, right }));
+  };
+  useEffect(() => {
+    look();
+    const seen = new ResizeObserver(look);
+    if (bar.current) seen.observe(bar.current);
+    return () => seen.disconnect();
+  }, [tabs.length]);
   useEffect(() => {
     const el = bar.current;
     const on = el?.querySelector<HTMLElement>("[data-open]");
@@ -357,43 +388,64 @@ export function Tabs<T extends string>({
     if (left < el.scrollLeft) el.scrollLeft = left - 24;
     else if (right > el.scrollLeft + el.clientWidth) el.scrollLeft = right - el.clientWidth + 24;
   }, [value, tabs.length]);
-  return (
-    <div
-      ref={bar}
-      role="tablist"
-      // One Tab key press goes to the open tab. The arrow keys go to the tab next to it.
-      onKeyDown={(e) => {
-        const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-        if (!step) return;
-        e.preventDefault();
-        const i = tabs.findIndex((t) => t.key === value);
-        const next = (i + step + tabs.length) % tabs.length;
-        onChange(tabs[next].key);
-        bar.current?.querySelectorAll<HTMLElement>("[role=tab]")[next]?.focus();
-      }}
+  const arrow = (right: boolean) => (
+    // Not for the keyboard and screen readers: the arrow keys already go to every tab.
+    <button
+      type="button"
+      tabIndex={-1}
+      aria-hidden
+      data-testid={right ? "tabs-right" : "tabs-left"}
+      onClick={() => bar.current?.scrollBy({ left: right ? 160 : -160, behavior: "smooth" })}
       className={clsx(
-        "mb-4 flex gap-1 border-b border-slate-200 dark:border-slate-800",
-        wrap ? "flex-wrap" : "overflow-x-auto",
+        "absolute inset-y-0 flex w-12 items-center from-slate-100 from-50% to-transparent text-slate-600 dark:from-slate-950 dark:text-slate-300",
+        right ? "right-0 justify-end bg-linear-to-l" : "left-0 justify-start bg-linear-to-r",
       )}
     >
-      {tabs.map((t) => (
-        <button
-          key={t.key}
-          role="tab"
-          aria-selected={value === t.key}
-          tabIndex={value === t.key ? 0 : -1}
-          data-open={value === t.key || undefined}
-          onClick={() => onChange(t.key)}
-          className={clsx(
-            "-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition",
-            value === t.key
-              ? "border-brand text-brand"
-              : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200",
-          )}
-        >
-          {t.label}
-        </button>
-      ))}
+      {right ? <ChevronRight className="h-5 w-5" /> : <ChevronLeft className="h-5 w-5" />}
+    </button>
+  );
+  return (
+    <div className="relative mb-4">
+      <div
+        ref={bar}
+        onScroll={look}
+        role="tablist"
+        // One Tab key press goes to the open tab. The arrow keys go to the tab next to it.
+        onKeyDown={(e) => {
+          const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+          if (!step) return;
+          e.preventDefault();
+          const i = tabs.findIndex((t) => t.key === value);
+          const next = (i + step + tabs.length) % tabs.length;
+          onChange(tabs[next].key);
+          bar.current?.querySelectorAll<HTMLElement>("[role=tab]")[next]?.focus();
+        }}
+        className={clsx(
+          "flex gap-1 border-b border-slate-200 dark:border-slate-800",
+          wrap ? "flex-wrap" : "overflow-x-auto",
+        )}
+      >
+        {tabs.map((t) => (
+          <button
+            key={t.key}
+            role="tab"
+            aria-selected={value === t.key}
+            tabIndex={value === t.key ? 0 : -1}
+            data-open={value === t.key || undefined}
+            onClick={() => onChange(t.key)}
+            className={clsx(
+              "-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition",
+              value === t.key
+                ? "border-brand text-brand"
+                : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200",
+            )}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {hid.left && arrow(false)}
+      {hid.right && arrow(true)}
     </div>
   );
 }
@@ -500,8 +552,14 @@ export type ShortRow<T> = (row: T) => {
   note?: ReactNode;
   /** Buttons under the two lines, for lists where a tap does not open anything. */
   below?: ReactNode;
+  /** false = do not show the "sub" columns (they are in the lines already). */
+  badges?: boolean;
 };
 export type Selection = { ids: Set<string>; onChange: (ids: Set<string>) => void };
+
+/** A small word that does something ("change"). On a phone it looks like a small button, so a finger can hit it. */
+export const SMALL_LINK =
+  "tap ml-1 text-xs text-brand hover:underline max-sm:rounded-md max-sm:border max-sm:border-slate-300 max-sm:px-2.5 max-sm:py-1 max-sm:text-sm max-sm:font-medium dark:max-sm:border-slate-600";
 
 /** The small lists under and above a table. */
 export const SMALL_SELECT =
@@ -749,7 +807,7 @@ function ShortLines({
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 font-medium">
           {title}
-          {badges.map((b, i) => (
+          {(row.badges === false ? [] : badges).map((b, i) => (
             <span key={i} className="flex flex-wrap gap-1">
               {b}
             </span>

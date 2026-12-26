@@ -45,6 +45,37 @@ export default function RequestsPage() {
   const [answer, setAnswer] = useState<OwnerRequest | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   useAnswerLink<ApiData<typeof RequestsGet>, OwnerRequest>("/requests", (d) => d.requests, setAnswer);
+  /** The button, or the answer. short = only yes or no (phones say who answered under it). */
+  const answerCell = (r: OwnerRequest, short?: boolean) =>
+    r.status === "WAITING" ? (
+      data?.canDecide ? (
+        <Button size="sm" onClick={() => setAnswer(r)}>
+          Answer
+        </Button>
+      ) : (
+        <Badge dot>Waiting</Badge>
+      )
+    ) : (
+      <span className="text-xs">
+        <Badge color={r.status === "YES" ? "green" : "red"}>
+          {r.type === "NOT_PICKED_UP"
+            ? r.decision === "RETURN"
+              ? "Return it"
+              : r.decision === "KEEP"
+                ? "Keep it"
+                : "Closed"
+            : r.status === "YES"
+              ? "Yes"
+              : "No"}
+        </Badge>{" "}
+        {!short && (
+          <span className="text-slate-500">
+            by {r.answeredBy}
+            {r.answerNote && ` — ${r.answerNote}`}
+          </span>
+        )}
+      </span>
+    );
   return (
     <div>
       <PageHeader
@@ -83,6 +114,22 @@ export default function RequestsPage() {
             title={tab === "WAITING" ? "Nothing waiting" : "No refunds or returns"}
           />
         }
+        short={(r) => ({
+          right: answerCell(r, true),
+          line: <span className="whitespace-normal">{r.reason}</span>,
+          note: r.amount != null && <b>{formatMoney(r.amount, r.shipment.currency)}</b>,
+          below: (
+            <div className="mt-0.5 text-xs text-slate-500">
+              {r.branchName} · {r.askedByName} · {when(r.createdAt)}
+              {r.status !== "WAITING" && (
+                <div>
+                  Answer by {r.answeredBy}
+                  {r.answerNote && ` — ${r.answerNote}`}
+                </div>
+              )}
+            </div>
+          ),
+        })}
         columns={[
           {
             key: "code",
@@ -95,7 +142,7 @@ export default function RequestsPage() {
             render: (r) => (
               <button
                 onClick={() => setOpenId(r.shipment.id)}
-                className="whitespace-nowrap font-mono font-semibold text-brand hover:underline"
+                className="tap whitespace-nowrap font-mono font-semibold text-brand hover:underline"
               >
                 {r.shipment.code}
               </button>
@@ -164,34 +211,7 @@ export default function RequestsPage() {
             key: "answer",
             label: "Answer",
             sort: true,
-            render: (r) =>
-              r.status === "WAITING" ? (
-                data?.canDecide ? (
-                  <Button size="sm" onClick={() => setAnswer(r)}>
-                    Answer
-                  </Button>
-                ) : (
-                  <Badge dot>Waiting</Badge>
-                )
-              ) : (
-                <span className="text-xs">
-                  <Badge color={r.status === "YES" ? "green" : "red"}>
-                    {r.type === "NOT_PICKED_UP"
-                      ? r.decision === "RETURN"
-                        ? "Return it"
-                        : r.decision === "KEEP"
-                          ? "Keep it"
-                          : "Closed"
-                      : r.status === "YES"
-                        ? "Yes"
-                        : "No"}
-                  </Badge>{" "}
-                  <span className="text-slate-500">
-                    by {r.answeredBy}
-                    {r.answerNote && ` — ${r.answerNote}`}
-                  </span>
-                </span>
-              ),
+            render: (r) => answerCell(r),
           },
         ]}
       />

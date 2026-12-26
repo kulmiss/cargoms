@@ -11,6 +11,7 @@ import type { ApiData } from "@/lib/api-types";
 import type { GET } from "@/app/api/v1/alerts/route";
 
 type AlertList = Extract<ApiData<typeof GET>, { alerts: unknown }>;
+type AlertRow = AlertList["alerts"][number];
 
 export default function AlertsPage() {
   const { date, when } = useApp();
@@ -20,6 +21,18 @@ export default function AlertsPage() {
   const list = useServerTable<AlertList>("alerts", "/alerts", { level, unread });
   const { data, mutate } = list;
   const toast = useToast();
+  const openLink = (a: AlertRow) =>
+    a.link &&
+    canOpen(a.link) && (
+      <Link
+        href={a.link}
+        prefetch={false}
+        onClick={() => void api(`/alerts/${a.id}`, { method: "POST" }).catch(() => {})}
+        className="tap -my-1.5 inline-block py-1.5 pr-4 text-sm font-medium text-brand hover:underline"
+      >
+        Open
+      </Link>
+    );
   return (
     <div>
       <PageHeader
@@ -72,6 +85,8 @@ export default function AlertsPage() {
           setUnread("");
         }}
         empty={<Empty title="No alerts" text="All is good." />}
+        // The dot and the bold title already say what is new, so the short row has no "New" badge.
+        short={(a) => ({ line: when(a.createdAt), note: openLink(a), badges: false })}
         columns={[
           {
             key: "title",
@@ -121,18 +136,7 @@ export default function AlertsPage() {
           {
             key: "open",
             label: "",
-            render: (a) =>
-              a.link &&
-              canOpen(a.link) && (
-                <Link
-                  href={a.link}
-                  prefetch={false}
-                  onClick={() => void api(`/alerts/${a.id}`, { method: "POST" }).catch(() => {})}
-                  className="-my-1.5 inline-block py-1.5 pr-4 text-sm font-medium text-brand hover:underline"
-                >
-                  Open
-                </Link>
-              ),
+            render: openLink,
           },
         ]}
       />

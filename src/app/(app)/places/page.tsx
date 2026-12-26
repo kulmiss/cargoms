@@ -21,6 +21,7 @@ import {
   Alert,
 } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
+import { many } from "@/lib/plural";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as BranchesGet } from "@/app/api/v1/branches/route";
 import type { GET as CitiesGet } from "@/app/api/v1/cities/route";
@@ -87,6 +88,29 @@ function Branches() {
     }
   };
 
+  const rowButtons = (b: Branch) => (
+    <div className="-ml-3 flex gap-1 @min-[920px]:ml-0 @min-[920px]:justify-end" onClick={(e) => e.stopPropagation()}>
+      <Button size="sm" variant="ghost" icon={<Pencil className="h-3.5 w-3.5" />} onClick={() => setEdit(b)}>
+        Change
+      </Button>
+      {b.active ? (
+        <Button
+          size="sm"
+          variant="ghost"
+          className="whitespace-nowrap"
+          icon={<Power className="h-3.5 w-3.5" />}
+          onClick={() => setOff(b)}
+        >
+          Turn off
+        </Button>
+      ) : (
+        <Button size="sm" variant="ghost" onClick={() => turnOn(b)}>
+          Turn on
+        </Button>
+      )}
+    </div>
+  );
+
   return (
     <>
       <DataTable
@@ -104,8 +128,15 @@ function Branches() {
         onClearFilters={() => setStatus("")}
         actions={
           can("branches.manage") && (
-            <Button icon={<Plus className="h-4 w-4" />} onClick={() => setEdit({})} disabled={!cities?.cities?.length}>
-              Add branch
+            <Button
+              icon={<Plus className="h-4 w-4" />}
+              aria-label="Add branch"
+              onClick={() => setEdit({})}
+              disabled={!cities?.cities?.length}
+            >
+              <span>
+                Add<span className="max-sm:hidden"> branch</span>
+              </span>
             </Button>
           )
         }
@@ -124,6 +155,16 @@ function Branches() {
             }
           />
         }
+        short={(b) => ({
+          line: [b.city.name, b.address].filter(Boolean).join(" · "),
+          note: b.phone,
+          below: (
+            <div className="-mb-1 mt-0.5 flex items-center justify-between gap-2">
+              {can("branches.manage") ? rowButtons(b) : <span />}
+              <span className="text-xs text-slate-500">{many(b._count.users, "worker")}</span>
+            </div>
+          ),
+        })}
         columns={[
           {
             key: "name",
@@ -166,36 +207,7 @@ function Branches() {
                   label: "",
                   wide: true,
                   className: "text-right",
-                  render: (b: Branch) => (
-                    <div
-                      className="-ml-3 flex gap-1 @min-[920px]:ml-0 @min-[920px]:justify-end"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        icon={<Pencil className="h-3.5 w-3.5" />}
-                        onClick={() => setEdit(b)}
-                      >
-                        Change
-                      </Button>
-                      {b.active ? (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="whitespace-nowrap"
-                          icon={<Power className="h-3.5 w-3.5" />}
-                          onClick={() => setOff(b)}
-                        >
-                          Turn off
-                        </Button>
-                      ) : (
-                        <Button size="sm" variant="ghost" onClick={() => turnOn(b)}>
-                          Turn on
-                        </Button>
-                      )}
-                    </div>
-                  ),
+                  render: rowButtons,
                 },
               ]
             : []),
@@ -567,7 +579,7 @@ function Countries() {
         search={{ placeholder: "Search countries" }}
         actions={
           <>
-            <span className="text-sm text-slate-500">Only the super admin can add countries.</span>
+            <span className="text-sm text-slate-500 max-sm:order-last">Only the super admin can add countries.</span>
             <Button icon={<Plus className="h-4 w-4" />} onClick={() => setOpen(true)}>
               Add country
             </Button>

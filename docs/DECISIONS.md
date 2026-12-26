@@ -500,7 +500,7 @@ The person asked to fix every bug found, also when something then works a little
 
 ## Phone edition (26 Dec 2026)
 
-- **Short rows** (`short` of `DataTable`): on a phone a row has two lines. Shipments, Customers, Workers, Flight batches, Coming to my branch and Activity Log use it. The route and the other details come after a tap. Lists where a tap opens nothing (Refunds and returns, Damage, Alerts...) still show every column, so nothing gets lost.
+- **Short rows** (`short` of `DataTable`): on a phone a row has two lines. Most lists use it. When a tap opens something, the other details come after the tap. Lists where a tap opens nothing (Refunds and returns, Damage, Supplies, Money out...) keep the buttons and everything a person needs to decide in the row, and long reasons are never cut.
 - **"Pick all"** on a phone shows after the first tick. The Columns button is not there for short rows, because they have no columns.
 - **Call and WhatsApp** (`contact-buttons.tsx`, feature `contact_buttons`): only links (`tel:` and `wa.me`). They open on the worker's own phone and number. The system sends nothing and saves nothing.
 - **App on the phone:** `/staff.webmanifest` and `/app-icon/<size>`, made from Settings > Branding. Only the staff pages and the login page name that file, so customers are not asked to install anything. Phones allow it only on a real https address. There is no offline mode on purpose: old numbers on the screen would be dangerous for money and boxes.
@@ -508,3 +508,14 @@ The person asked to fix every bug found, also when something then works a little
 - **Menu on phones** (`phone-menu.tsx`) comes from the bottom. The menu button at the top shows only when the bar at the bottom is not there (a page with its own bar, or a phone on its side).
 - **New shipment on phones:** bags, discount and note are closed until needed (`Later`). A part with something in it opens by itself.
 - **Pick up, Reports, My trips:** "Done" stays at the bottom. Report lines are cards, with the totals first. The first open trip is open, the others are short.
+
+### More phone fixes (26 Dec 2026)
+
+- **Long text at the top of a page** is hidden on phones. Help says the same. Only text about this thing (the route of a batch, the branch of a new shipment, Home) stays: `subOnPhone` of `PageHeader`.
+- **Scan on phones:** the camera button is big and first. The box for the code still has the cursor, because handheld scanners with Android type into it.
+- **Pick up on phones:** two lines for each item. "Ready" is not shown there, because the list has only ready items. A late item still says "Not picked up".
+- **"Someone else" picks up:** the call buttons say "Call the receiver", because they always call the receiver, not the person at the counter.
+- **Item window on phones:** "More" opens one list with one button on each line. Call and WhatsApp are side by side.
+- **Small words that can be tapped:** `SMALL_LINK` looks like a small button on phones. `tap` (globals.css) makes the place around a word work for a finger, and looks the same.
+- **Tabs that do not fit** show an arrow at the side where more tabs are.
+- **Add buttons in lists** say only "Add" on phones, so the tools stay on one line. Screen readers still hear the full name.

@@ -58,6 +58,26 @@ export default function MoneyOutPage() {
     ...(branchId ? { branchId } : {}),
   });
   const { data, loading, mutate } = useList<ApiData<typeof MoneyOutGet>>(`/money-out?${qs}`);
+  type Line = NonNullable<typeof data>["rows"][number];
+  const amount = (r: Line) => (
+    <span className={clsx("whitespace-nowrap font-medium", r.removedAt && "text-slate-500 line-through")}>
+      {formatMoney(r.amount, r.currency)}
+    </span>
+  );
+  const rowButtons = (r: Line) => (
+    <div className="flex justify-end gap-1">
+      {r.photoUrl && (
+        <Button size="sm" variant="ghost" icon={<ImageIcon className="h-4 w-4" />} onClick={() => setPhoto(r.photoUrl)}>
+          Photo
+        </Button>
+      )}
+      {r.canRemove && (
+        <Button size="sm" variant="ghost" onClick={() => setRemove(r)}>
+          Remove
+        </Button>
+      )}
+    </div>
+  );
   return (
     <div>
       <PageHeader
@@ -131,6 +151,17 @@ export default function MoneyOutPage() {
             text="Costs and money to the bank will show here."
           />
         }
+        short={(r) => ({
+          right: amount(r),
+          line: `${r.typeName} · ${r.branchName}`,
+          note: when(r.at),
+          below: (
+            <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
+              {r.userName}
+              {(r.photoUrl || r.canRemove) && rowButtons(r)}
+            </div>
+          ),
+        })}
         columns={[
           {
             key: "what",
@@ -166,11 +197,7 @@ export default function MoneyOutPage() {
             key: "amount",
             label: "Amount",
             sort: (r) => r.amount,
-            render: (r) => (
-              <span className={clsx("whitespace-nowrap font-medium", r.removedAt && "text-slate-500 line-through")}>
-                {formatMoney(r.amount, r.currency)}
-              </span>
-            ),
+            render: amount,
           },
           { key: "type", label: "From", sort: (r) => r.typeName, render: (r) => r.typeName },
           { key: "branch", label: "Branch", sort: (r) => r.branchName, render: (r) => r.branchName },
@@ -189,25 +216,7 @@ export default function MoneyOutPage() {
             key: "do",
             label: "",
             canHide: false,
-            render: (r) => (
-              <div className="flex justify-end gap-1">
-                {r.photoUrl && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    icon={<ImageIcon className="h-4 w-4" />}
-                    onClick={() => setPhoto(r.photoUrl)}
-                  >
-                    Photo
-                  </Button>
-                )}
-                {r.canRemove && (
-                  <Button size="sm" variant="ghost" onClick={() => setRemove(r)}>
-                    Remove
-                  </Button>
-                )}
-              </div>
-            ),
+            render: rowButtons,
           },
         ]}
       />

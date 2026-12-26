@@ -18,6 +18,7 @@ import {
   Input,
   Modal,
   PageHeader,
+  SMALL_LINK,
   Select,
   Skeleton,
   clsx,
@@ -93,9 +94,45 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
     }
   };
 
+  type Item = (typeof shipments)[number];
+  /** Three dots for each box: given to the airline, collected at the airport, at the branch. */
+  const scans = (s: Item) => (
+    <div className="flex flex-wrap gap-1">
+      {s.boxes.map((x) => (
+        <span
+          key={x.number}
+          title={`Box ${s.code}-${x.number}: given to airline, collected at airport, at branch (green = done)`}
+          className="flex gap-0.5 rounded border border-slate-200 px-1 py-0.5 dark:border-slate-700"
+        >
+          {[x.airportOutAt, x.airportInAt, x.branchInAt].map((t, i) => (
+            <span
+              key={i}
+              className={clsx("h-2 w-2 rounded-full", t ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-600")}
+            />
+          ))}
+        </span>
+      ))}
+    </div>
+  );
+  const takeOut = (s: Item) =>
+    canManage &&
+    b.status === "AT_BRANCH" && (
+      <Button
+        size="sm"
+        variant="ghost"
+        onClick={(e) => {
+          e.stopPropagation();
+          remove(s.id);
+        }}
+        icon={<X className="h-3.5 w-3.5" />}
+      >
+        Take out
+      </Button>
+    );
+
   return (
     <div>
-      <Link href="/batches" className="mb-2 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-brand">
+      <Link href="/batches" className="tap mb-2 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-brand">
         <ArrowLeft className="h-4 w-4" /> Flight batches
       </Link>
       <PageHeader
@@ -105,6 +142,7 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
             <Badge color={BATCH_STATUS[b.status].color}>{BATCH_STATUS[b.status].label}</Badge>
           </span>
         }
+        subOnPhone
         sub={`${b.branch.name} → ${b.toCity.name} · made by ${b.createdByName} · ${date(b.createdAt, true)}`}
         actions={
           <>
@@ -161,17 +199,13 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
             </div>
           ))}
         </div>
-        <div className="mt-4 grid gap-3 text-sm sm:grid-cols-4">
+        <div className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
           <div>
             <div className="text-xs text-slate-500">Flight</div>
             <div className="font-medium">
               {b.flightNumber || "—"}{" "}
               {canManage && (
-                <button
-                  onClick={() => setEditCost(true)}
-                  aria-label="Change the flight details"
-                  className="-my-1.5 ml-1 py-1.5 text-xs text-brand hover:underline"
-                >
+                <button onClick={() => setEditCost(true)} aria-label="Change the flight details" className={SMALL_LINK}>
                   change
                 </button>
               )}
@@ -187,11 +221,7 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
               <div className="font-medium">
                 {b.airlineCost != null ? formatMoney(b.airlineCost, b.costCurrency ?? "") : "—"}{" "}
                 {canManage && (
-                  <button
-                    onClick={() => setEditCost(true)}
-                    aria-label="Change the airline cost"
-                    className="ml-1 text-xs text-brand hover:underline"
-                  >
+                  <button onClick={() => setEditCost(true)} aria-label="Change the airline cost" className={SMALL_LINK}>
                     change
                   </button>
                 )}
@@ -206,13 +236,13 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
           </div>
         </div>
         {on("drivers") && (
-          <div className="mt-3 grid gap-3 border-t border-slate-100 pt-3 text-sm sm:grid-cols-4 dark:border-slate-800">
+          <div className="mt-3 grid grid-cols-2 gap-3 border-t border-slate-100 pt-3 text-sm sm:grid-cols-4 dark:border-slate-800">
             <div>
               <div className="text-xs text-slate-500">Driver to the airport</div>
               <div className="font-medium">
                 {b.driverOutName ?? "—"}{" "}
                 {canManage && b.status === "AT_BRANCH" && (
-                  <button onClick={() => setPick("OUT")} className="ml-1 text-xs text-brand hover:underline">
+                  <button onClick={() => setPick("OUT")} className={SMALL_LINK}>
                     change
                   </button>
                 )}
@@ -223,7 +253,7 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
               <div className="font-medium">
                 {b.driverInName ?? "—"}{" "}
                 {data.canPickInDriver && b.status !== "DONE" && (
-                  <button onClick={() => setPick("IN")} className="ml-1 text-xs text-brand hover:underline">
+                  <button onClick={() => setPick("IN")} className={SMALL_LINK}>
                     change
                   </button>
                 )}
@@ -236,7 +266,7 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
                   href={b.awbPhotoUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="font-medium text-brand hover:underline"
+                  className="tap font-medium text-brand hover:underline"
                 >
                   Open photo
                 </a>
@@ -276,13 +306,26 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
         actions={
           canManage &&
           b.status === "AT_BRANCH" && (
-            <Button icon={<Plus className="h-4 w-4" />} onClick={() => setAdding(true)}>
-              Add items ({data.available.length} waiting)
+            <Button
+              icon={<Plus className="h-4 w-4" />}
+              aria-label={`Add items (${data.available.length} waiting)`}
+              onClick={() => setAdding(true)}
+            >
+              <span>
+                Add<span className="max-sm:hidden"> items</span> ({data.available.length}
+                <span className="max-sm:hidden"> waiting</span>)
+              </span>
             </Button>
           )
         }
         onRowClick={(s) => setOpenId(s.id)}
         empty={<div className="p-8 text-center text-sm text-slate-500">No items yet. Press &quot;Add items&quot;.</div>}
+        short={(s) => ({
+          right: many(s.boxes.length, "box", "boxes"),
+          line: s.destBranch.name,
+          note: takeOut(s),
+          below: <div className="mt-1.5">{scans(s)}</div>,
+        })}
         columns={[
           {
             key: "code",
@@ -299,27 +342,7 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
             key: "scans",
             label: "Scans (out / airport / branch)",
             wide: true,
-            render: (s) => (
-              <div className="flex flex-wrap gap-1">
-                {s.boxes.map((x) => (
-                  <span
-                    key={x.number}
-                    title={`Box ${s.code}-${x.number}: given to airline, collected at airport, at branch (green = done)`}
-                    className="flex gap-0.5 rounded border border-slate-200 px-1 py-0.5 dark:border-slate-700"
-                  >
-                    {[x.airportOutAt, x.airportInAt, x.branchInAt].map((t, i) => (
-                      <span
-                        key={i}
-                        className={clsx(
-                          "h-2 w-2 rounded-full",
-                          t ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-600",
-                        )}
-                      />
-                    ))}
-                  </span>
-                ))}
-              </div>
-            ),
+            render: scans,
           },
           {
             key: "status",
@@ -332,21 +355,7 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
             key: "act",
             label: "",
             className: "text-right",
-            render: (s) =>
-              canManage &&
-              b.status === "AT_BRANCH" && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    remove(s.id);
-                  }}
-                  icon={<X className="h-3.5 w-3.5" />}
-                >
-                  Take out
-                </Button>
-              ),
+            render: takeOut,
           },
         ]}
       />

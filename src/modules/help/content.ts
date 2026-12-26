@@ -553,7 +553,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         ],
       },
       {
-        p: "Someone else picks up? Only if the receiver agrees. Type the person's name from their ID. Pick how the receiver agreed: by SMS, or you called them.",
+        p: 'Someone else picks up? Only if the receiver agrees. Type the person\'s name from their ID. Pick how the receiver agreed: by SMS, or you called them. On a phone, the buttons under "Call the receiver" call the receiver.',
       },
       {
         warn: "If you see a red message, do not give the boxes. For example: not all boxes are scanned in yet, or the item must be sent back.",
@@ -574,7 +574,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         steps: [
           'Open "Scan" in the menu.',
           'Pick "In at branch".',
-          'Scan the sticker on each box. Use the phone camera (press "Camera") or a USB scanner. You can also type the box code, like ADD-48213-1, and press "OK".',
+          'Scan the sticker on each box. On a phone, press the big button "Scan with the camera". On a computer, press "Camera" or use a USB scanner. You can also type the box code, like ADD-48213-1, and press "OK".',
           'When you scanned all the boxes, press "I scanned all I have. Show me the missing boxes".',
         ],
       },
@@ -1009,7 +1009,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     blocks: [
       {
         list: [
-          'Press "Camera" and hold the sticker inside the white square. On a phone the camera fills the screen. Press "Close" to go back.',
+          'Press "Scan with the camera" (on a computer: "Camera") and hold the sticker inside the white square. On a phone the camera fills the screen. Press "Close" to go back.',
           "After each scan you hear a sound and the phone shakes a little. An iPhone does not shake.",
           'Green: saved. You also see how many boxes of the batch are done, like "12 of 24".',
           "Yellow: you scanned this box before. Nothing changed.",

@@ -308,7 +308,13 @@ export default function ScanPage() {
             onClick={() => openCamera(!camera)}
             icon={camera ? <CameraOff className="h-5 w-5" /> : <Camera className="h-5 w-5" />}
             aria-label={camera ? "Stop the camera" : "Scan with the camera"}
+            // Phone: the camera is what people use, so it is big and first. Typing a code is the second way.
+            className={clsx(
+              "max-sm:order-first max-sm:h-16 max-sm:w-full max-sm:text-lg",
+              !camera && "max-sm:border-transparent! max-sm:bg-brand! max-sm:text-white!",
+            )}
           >
+            <span className="sm:hidden">{camera ? "Stop the camera" : "Scan with the camera"}</span>
             <span className="hidden sm:inline">{camera ? "Stop" : "Camera"}</span>
           </Button>
         </form>

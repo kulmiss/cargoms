@@ -72,7 +72,7 @@ export function ShipmentBoard({
             {activeFilters > 0 && (
               <button
                 onClick={onClearFilters}
-                className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"
+                className="tap mt-2 inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"
               >
                 <X className="h-3.5 w-3.5" /> Clear all filters
               </button>

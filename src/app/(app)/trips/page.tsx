@@ -17,7 +17,19 @@ import { usePhotoGoing } from "@/lib/use-photo-going";
 import { PhotoPick } from "@/modules/shipments/new-form";
 import { useApp } from "@/components/app-context";
 import { ReportDamageByCode } from "@/modules/damage/ui";
-import { Badge, Button, LinkButton, Empty, Field, Input, PageHeader, Skeleton, clsx, useToast } from "@/components/ui";
+import {
+  Badge,
+  Button,
+  LinkButton,
+  Empty,
+  Field,
+  Input,
+  PageHeader,
+  SMALL_LINK,
+  Skeleton,
+  clsx,
+  useToast,
+} from "@/components/ui";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as TripsGet } from "@/app/api/v1/trips/route";
 import { many } from "@/lib/plural";
@@ -101,12 +113,12 @@ function Trip({ t, first, onChange }: { t: TripRow; first?: boolean; onChange: (
         )}
         <ChevronDown className={clsx("h-4 w-4 transition sm:hidden", !t.done && "ml-auto", open && "rotate-180")} />
       </div>
-      <div className={clsx("space-y-3 p-4", !open && "max-sm:space-y-2 max-sm:py-3")}>
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <div className={clsx("space-y-3 p-4", !open && "max-sm:space-y-0.5 max-sm:py-2")}>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-2">
           <span className="font-mono text-lg font-bold">{t.code}</span>
           <span className="text-sm text-slate-500">
             {t.from.city} → {t.toCity}
-            {t.flightNumber ? ` · Flight ${t.flightNumber}` : ""}
+            {t.flightNumber && <span className={more}> · Flight {t.flightNumber}</span>}
           </span>
         </div>
 
@@ -120,7 +132,7 @@ function Trip({ t, first, onChange }: { t: TripRow; first?: boolean; onChange: (
               </span>
             </div>
             {t.from.phone && (
-              <a href={`tel:${t.from.phone}`} className="mt-1 flex items-center gap-2 text-brand">
+              <a href={`tel:${t.from.phone}`} className="mt-1 flex items-center gap-2 text-brand max-sm:py-2">
                 <Phone className="h-4 w-4" />
                 {t.from.phone}
               </a>
@@ -150,13 +162,13 @@ function Trip({ t, first, onChange }: { t: TripRow; first?: boolean; onChange: (
         )}
 
         <div>
-          <div className="mb-1 flex justify-between text-sm">
+          <div className={clsx("flex justify-between text-sm", open ? "mb-1" : "sm:mb-1")}>
             <span>{out ? "Given to the airline" : "Collected at the airport"}</span>
             <span className="font-semibold">
-              {t.scanned} of {t.boxes} boxes
+              {t.scanned} of {many(t.boxes, "box", "boxes")}
             </span>
           </div>
-          <div className="h-2.5 rounded-full bg-slate-100 dark:bg-slate-800">
+          <div className={clsx("h-2.5 rounded-full bg-slate-100 dark:bg-slate-800", more)}>
             <div
               className={clsx("h-2.5 rounded-full", t.scanned >= t.boxes ? "bg-emerald-500" : "bg-brand")}
               style={{ width: `${pct}%` }}
@@ -222,12 +234,12 @@ function Waybill({ t, onChange }: { t: TripRow; onChange: () => void }) {
           <CheckCircle2 className="h-4 w-4 text-emerald-500" />
           Waybill <b className="font-mono">{t.awbNumber}</b>
           {t.awbPhotoUrl && (
-            <a href={t.awbPhotoUrl} target="_blank" rel="noreferrer" className="text-brand hover:underline">
+            <a href={t.awbPhotoUrl} target="_blank" rel="noreferrer" className="tap text-brand hover:underline">
               photo
             </a>
           )}
         </span>
-        <button onClick={open} className="text-xs text-brand hover:underline">
+        <button onClick={open} className={SMALL_LINK}>
           change
         </button>
       </div>

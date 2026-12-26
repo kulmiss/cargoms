@@ -210,23 +210,39 @@ export default function PickupPage() {
               <button
                 key={s.id}
                 onClick={() => setPick(s.id)}
-                className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                // Phone: two short lines (a grid), so more items fit. Bigger screens: all on one line.
+                className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-left hover:bg-slate-50 max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)_auto] max-sm:gap-x-2 max-sm:gap-y-0.5 max-sm:py-2.5 dark:hover:bg-slate-800/50"
               >
                 <span className="font-mono text-base font-semibold">{s.code}</span>
-                <span>{s.receiver.name}</span>
-                <span className="text-sm text-slate-500">{s.receiver.phone}</span>
-                <span className="text-xs text-slate-500">
-                  from {s.originBranch.city.name} · {many(s._count.boxes, "box", "boxes")}
+                <span className="max-sm:truncate">{s.receiver.name}</span>
+                <span className="text-slate-500 max-sm:col-span-2 max-sm:row-start-2 max-sm:truncate max-sm:text-sm sm:contents">
+                  <span className="text-sm">{s.receiver.phone}</span>
+                  <span className="sm:hidden"> · </span>
+                  <span className="sm:text-xs">
+                    <span className="max-sm:hidden">from {s.originBranch.city.name} · </span>
+                    {many(s._count.boxes, "box", "boxes")}
+                  </span>
                 </span>
-                <span className="ml-auto flex gap-1">
+                <span className="ml-auto flex flex-wrap justify-end gap-1">
                   {s.due > 0 && <Badge color="amber">To pay {formatMoney(s.due, s.currency)}</Badge>}
-                  <StatusBadge status={s.status} notPickedUp={!!s.notPickedUpAt} />
+                  {/* Phone: "Ready" on every row says nothing new, this list has only ready items. */}
+                  <span className={clsx("contents", s.status === "READY" && !s.notPickedUpAt && "max-sm:hidden")}>
+                    <StatusBadge status={s.status} notPickedUp={!!s.notPickedUpAt} />
+                  </span>
                 </span>
                 {s.readyAt && (
-                  <span className="w-full text-xs text-slate-500 dark:text-slate-400" title={date(s.readyAt, true)}>
-                    {waited(s.readyAt) > 0
-                      ? `Waiting ${many(waited(s.readyAt), "day")}, since ${date(s.readyAt)}`
-                      : "Ready since today"}
+                  <span
+                    className="w-full text-xs text-slate-500 max-sm:col-start-3 max-sm:row-start-2 max-sm:w-auto max-sm:text-right dark:text-slate-400"
+                    title={date(s.readyAt, true)}
+                  >
+                    {waited(s.readyAt) > 0 ? (
+                      <>
+                        Waiting {many(waited(s.readyAt), "day")}
+                        <span className="max-sm:hidden">, since {date(s.readyAt)}</span>
+                      </>
+                    ) : (
+                      "Ready since today"
+                    )}
                   </span>
                 )}
               </button>
@@ -377,7 +393,7 @@ function PickupFlow({
         <button onClick={onBack} className="-my-2 py-2 text-sm text-slate-500 hover:text-brand">
           ← Back
         </button>
-        <button onClick={() => setDetails(true)} className="text-sm text-brand hover:underline">
+        <button onClick={() => setDetails(true)} className="tap text-sm text-brand hover:underline">
           See all details
         </button>
       </div>
@@ -408,8 +424,19 @@ function PickupFlow({
                 <div className="text-xs text-slate-500">
                   {who === "receiver" ? "Receiver name" : "Name of the person"} (must match the ID)
                 </div>
-                <div className="text-xl font-semibold">{who === "receiver" ? s.receiver.name : otherName || "—"}</div>
+                {who === "receiver" || otherName ? (
+                  <div className="text-xl font-semibold">{who === "receiver" ? s.receiver.name : otherName}</div>
+                ) : (
+                  <div className="text-sm font-medium">Type the name in step 2 below.</div>
+                )}
                 {who === "receiver" && <div className="text-sm text-slate-500">{s.receiver.phone}</div>}
+                {/* The buttons always call the receiver. When someone else is here, say so. */}
+                {who === "other" && on("contact_buttons") && (
+                  <div className="mt-3 border-t border-slate-200 pt-2 text-sm lg:hidden dark:border-slate-700">
+                    <b>Call the receiver</b>
+                    <div className="text-slate-500">Ask {s.receiver.name} if this person may take the item.</div>
+                  </div>
+                )}
                 <ContactButtons name={s.receiver.name} phone={s.receiver.phone} className="mt-2" />
               </div>
               <Checkbox

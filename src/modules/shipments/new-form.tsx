@@ -606,6 +606,7 @@ export default function NewShipmentForm() {
       {guard.dialog}
       <PageHeader
         title="New shipment"
+        subOnPhone
         sub={origin ? `From ${origin.name}, ${origin.city.name}` : undefined}
         actions={
           on("shortcuts") && (

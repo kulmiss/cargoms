@@ -40,6 +40,7 @@ const KIND: Record<string, string> = {
   REMINDER: "Reminder → receiver",
   TEST: "Test",
 };
+const via = (channel: string | null) => (channel === "WHATSAPP" ? "WhatsApp" : channel === "SMS" ? "SMS" : "—");
 const STATUS: Record<string, { label: string; color: BadgeColor }> = {
   SENT: { label: "Sent", color: "green" },
   FAILED: { label: "Failed", color: "red" },
@@ -64,6 +65,19 @@ export default function MessagesPage() {
   const toast = useToast();
   const now = stats?.months?.[0];
   const [resend, sending] = useResend(() => void mutate());
+  const codeButton = (s: { id: string; code: string }) => (
+    <button
+      className="tap -my-1.5 whitespace-nowrap py-1.5 font-mono text-brand hover:underline"
+      onClick={() => setOpenId(s.id)}
+    >
+      {s.code}
+    </button>
+  );
+  const resendButton = (m: { id: string }) => (
+    <Button size="sm" variant="ghost" loading={sending === m.id} onClick={() => resend(m.id)}>
+      Resend
+    </Button>
+  );
   return (
     <div>
       <PageHeader
@@ -195,6 +209,22 @@ export default function MessagesPage() {
             setPage(1);
           }}
           empty={<Empty icon={<MessageSquare className="h-8 w-8" />} title="No messages" />}
+          short={(m) => ({
+            right: can("messages.resend") && m.kind !== "TEST" && resendButton(m),
+            line: (
+              <>
+                {m.shipment && <>{codeButton(m.shipment)} · </>}
+                {m.to}
+              </>
+            ),
+            note: when(m.createdAt),
+            below: messageNote(m.error) && (
+              <div className="mt-0.5 text-xs text-slate-500">
+                {m.channel && `Sent with ${via(m.channel)}. `}
+                {messageNote(m.error)}
+              </div>
+            ),
+          })}
           columns={[
             {
               key: "when",
@@ -209,23 +239,13 @@ export default function MessagesPage() {
             {
               key: "code",
               label: "Code",
-              render: ({ shipment: s }) =>
-                s ? (
-                  <button
-                    className="-my-1.5 whitespace-nowrap py-1.5 font-mono text-brand hover:underline"
-                    onClick={() => setOpenId(s.id)}
-                  >
-                    {s.code}
-                  </button>
-                ) : (
-                  "—"
-                ),
+              render: ({ shipment: s }) => (s ? codeButton(s) : "—"),
             },
             { key: "to", label: "To", render: (m) => m.to },
             {
               key: "via",
               label: "Via",
-              render: (m) => (m.channel === "WHATSAPP" ? "WhatsApp" : m.channel === "SMS" ? "SMS" : "—"),
+              render: (m) => via(m.channel),
             },
             {
               key: "st",
@@ -248,13 +268,7 @@ export default function MessagesPage() {
             {
               key: "act",
               label: "",
-              render: (m) =>
-                can("messages.resend") &&
-                m.kind !== "TEST" && (
-                  <Button size="sm" variant="ghost" loading={sending === m.id} onClick={() => resend(m.id)}>
-                    Resend
-                  </Button>
-                ),
+              render: (m) => can("messages.resend") && m.kind !== "TEST" && resendButton(m),
             },
           ]}
         />

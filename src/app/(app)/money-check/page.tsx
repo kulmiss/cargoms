@@ -252,7 +252,7 @@ export default function MoneyCheckPage() {
                             {l.proofs.length > 0 && (
                               <button
                                 onClick={() => setProofs({ list: l.proofs, currency: l.currency })}
-                                className="-mb-1 inline-flex items-center gap-1 py-1.5 text-xs text-brand hover:underline"
+                                className="tap -mb-1 inline-flex items-center gap-1 py-1.5 text-xs text-brand hover:underline"
                               >
                                 <ImageIcon className="h-3 w-3" /> {many(l.proofs.length, "payment photo")}
                               </button>

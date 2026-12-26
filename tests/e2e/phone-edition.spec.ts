@@ -145,7 +145,7 @@ test("My trips: short cards, a tap opens one", async ({ browser }) => {
   await p.goto("/trips");
   const card = p.locator("div.card").filter({ hasText: b.code });
   const scan = card.getByRole("link", { name: "Scan boxes at the airport" });
-  await expect(card).toContainText("0 of 1 boxes");
+  await expect(card).toContainText("0 of 1 box");
   await expect(scan).toBeHidden();
   await card.getByRole("button", { name: `Open trip ${b.code}` }).click();
   await expect(scan).toBeVisible();

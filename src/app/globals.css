@@ -82,6 +82,18 @@ html:has(#staff-look) body {
 /* A very low screen: a phone on its side. Windows use less room for their top and bottom. */
 @custom-variant short (@media (max-height: 480px));
 
+/* Small words that can be tapped (codes, "change"). For a finger, the place around the word works too. It looks the same. */
+@utility tap {
+  @media (pointer: coarse) {
+    position: relative;
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -0.5rem -0.375rem;
+    }
+  }
+}
+
 /* The bar at the bottom of phones and tablets (bottom-bar.tsx). A page with its own bar there (New shipment: price and
    Save) shows only that one. The browser keeps the box you type in above the bar. */
 html:has([data-own-bar]) .bottom-bar {

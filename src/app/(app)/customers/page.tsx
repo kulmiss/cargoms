@@ -19,10 +19,17 @@ export default function CustomersPage() {
   // One page at a time from the server, so every customer can be reached with Next and Previous.
   const list = useServerTable<ApiData<typeof CustomersGet>>("customers", "/customers");
   const { data, mutate } = list;
+  const tight = "whitespace-nowrap max-sm:px-2"; // phones: the three buttons fit on one line
   const buttons = (c: Customer) => (
-    <div className="-mx-3 flex flex-wrap gap-1 @min-[920px]:mx-0 @min-[920px]:flex-nowrap @min-[920px]:justify-end">
+    <div className="-mx-2 flex gap-1 max-[340px]:flex-wrap sm:-mx-3 sm:flex-wrap @min-[920px]:mx-0 @min-[920px]:flex-nowrap @min-[920px]:justify-end">
       {/* Speed: no prefetch. Else each row asks the server for a page that mostly nobody opens. */}
-      <LinkButton href={`/shipments?q=${encodeURIComponent(c.phone)}`} prefetch={false} size="sm" variant="ghost">
+      <LinkButton
+        href={`/shipments?q=${encodeURIComponent(c.phone)}`}
+        prefetch={false}
+        size="sm"
+        variant="ghost"
+        className={tight}
+      >
         Shipments
       </LinkButton>
       {can("shipments.create") && (
@@ -31,14 +38,21 @@ export default function CustomersPage() {
           prefetch={false}
           size="sm"
           variant="ghost"
-          icon={<PackagePlus className="h-3.5 w-3.5" />}
+          icon={<PackagePlus className="h-3.5 w-3.5 max-sm:hidden" />}
+          className={tight}
           aria-label={`New shipment from ${c.name}`}
         >
           New shipment
         </LinkButton>
       )}
       {can("customers.edit") && (
-        <Button size="sm" variant="ghost" icon={<Pencil className="h-3.5 w-3.5" />} onClick={() => setEdit(c)}>
+        <Button
+          size="sm"
+          variant="ghost"
+          className={tight}
+          icon={<Pencil className="h-3.5 w-3.5 max-sm:hidden" />}
+          onClick={() => setEdit(c)}
+        >
           Change name
         </Button>
       )}

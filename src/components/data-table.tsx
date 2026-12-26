@@ -266,7 +266,7 @@ export function DataTable<T extends { id: string }>(props: {
             onChange={(v) => (serverSearch ? search!.onChange!(v) : setLocalQ(v))}
             placeholder={search.placeholder ?? "Search..."}
             // Phone: the buttons next to it show only their picture, so all of them fit on one line.
-            className="min-w-32 flex-1 sm:max-w-xs"
+            className="min-w-28 flex-1 sm:max-w-xs"
           />
         )}
         {filters && (
@@ -290,7 +290,7 @@ export function DataTable<T extends { id: string }>(props: {
           // Short rows on a phone have no columns, so there is nothing to choose.
           <ColumnsButton columns={hideable} hidden={hiddenKeys} onChange={st.setHidden} notOnPhone={!!short} />
         )}
-        {actions && <div className="flex flex-wrap items-center gap-2 max-sm:basis-full sm:ml-auto">{actions}</div>}
+        {actions && <div className="flex flex-wrap items-center gap-2 sm:ml-auto">{actions}</div>}
       </div>
       {filters && showFilters && (
         <div className="border-b border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-950/40">

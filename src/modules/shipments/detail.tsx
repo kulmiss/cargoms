@@ -134,6 +134,9 @@ const MSG_LABEL: Record<string, string> = {
   REMINDER: "Reminder → receiver",
 };
 
+/** Phone: name and phone number on the left, Call and WhatsApp on the right. */
+const PERSON = "max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-2";
+
 export function ShipmentPanel({
   id,
   onClose,
@@ -266,7 +269,16 @@ export function ShipmentPanel({
             >
               {more ? "Less" : "More"}
             </Button>
-            <div className={clsx("contents", !more && "max-sm:hidden short:hidden")}>
+            {/* Opened on a phone: one tidy list, one button on each line (three on a line when the phone is on its side). */}
+            <div
+              data-testid="more-actions"
+              className={clsx(
+                "contents",
+                more
+                  ? "max-sm:grid max-sm:w-full max-sm:gap-1.5 max-sm:*:min-h-10 max-sm:*:justify-start short:grid short:w-full short:grid-cols-3 short:gap-1.5"
+                  : "max-sm:hidden short:hidden",
+              )}
+            >
               {editable && can("shipments.edit") && (
                 <Button
                   variant="secondary"
@@ -374,24 +386,33 @@ export function ShipmentPanel({
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3 *:min-w-0">
-            <Field label="Sender">
-              <div className="flex flex-wrap items-center gap-1.5 font-medium">
-                <span className="[overflow-wrap:anywhere]">{s.sender.name}</span>
-                {s.senderLoyalty && (
-                  <LoyaltyBadge
-                    count={s.senderLoyalty.count}
-                    color={s.senderLoyalty.color}
-                    level={s.senderLoyalty.level}
-                  />
-                )}
+            {/* Phone: each person has a whole line, so Call and WhatsApp fit side by side. */}
+            <Field label="Sender" className={clsx(on("contact_buttons") && "max-sm:col-span-2")}>
+              <div className={PERSON}>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5 font-medium">
+                    <span className="[overflow-wrap:anywhere]">{s.sender.name}</span>
+                    {s.senderLoyalty && (
+                      <LoyaltyBadge
+                        count={s.senderLoyalty.count}
+                        color={s.senderLoyalty.color}
+                        level={s.senderLoyalty.level}
+                      />
+                    )}
+                  </div>
+                  <div className="text-slate-500">{s.sender.phone}</div>
+                </div>
+                <ContactButtons name={s.sender.name} phone={s.sender.phone} className="shrink-0 sm:mt-1.5" />
               </div>
-              <div className="text-slate-500">{s.sender.phone}</div>
-              <ContactButtons name={s.sender.name} phone={s.sender.phone} className="mt-1.5" />
             </Field>
-            <Field label="Receiver">
-              <div className="font-medium [overflow-wrap:anywhere]">{s.receiver.name}</div>
-              <div className="text-slate-500">{s.receiver.phone}</div>
-              <ContactButtons name={s.receiver.name} phone={s.receiver.phone} className="mt-1.5" />
+            <Field label="Receiver" className={clsx(on("contact_buttons") && "max-sm:col-span-2")}>
+              <div className={PERSON}>
+                <div className="min-w-0">
+                  <div className="font-medium [overflow-wrap:anywhere]">{s.receiver.name}</div>
+                  <div className="text-slate-500">{s.receiver.phone}</div>
+                </div>
+                <ContactButtons name={s.receiver.name} phone={s.receiver.phone} className="shrink-0 sm:mt-1.5" />
+              </div>
             </Field>
             <Field label="Saved">
               <div>{date(s.createdAt, true)}</div>
@@ -506,7 +527,7 @@ export function ShipmentPanel({
                   {date(p.at, true)} · {p.paymentType.name} · {p.userName}
                 </span>
                 {p.proofUrl && (
-                  <button onClick={() => setPhoto(p.proofUrl)} className="text-brand hover:underline">
+                  <button onClick={() => setPhoto(p.proofUrl)} className="tap text-brand hover:underline">
                     proof
                   </button>
                 )}

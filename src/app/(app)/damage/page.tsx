@@ -53,6 +53,15 @@ export default function DamagePage() {
   const [openId, setOpenId] = useState<string | null>(null);
   useAnswerLink<ApiData<typeof DamageGet>, Report>("/damage", (d) => d.reports, setAnswer);
   const [photo, setPhoto] = useState<string | null>(null);
+  const photos = (r: Report) => (
+    <div className="flex shrink-0 gap-1">
+      {r.photos.map((u: string, i: number) => (
+        <button key={u} onClick={() => setPhoto(u)} aria-label={`See photo ${i + 1} of ${r.shipment.code}`}>
+          <img src={u} alt="" loading="lazy" decoding="async" className="h-10 w-10 rounded object-cover" />
+        </button>
+      ))}
+    </div>
+  );
   return (
     <div>
       <PageHeader
@@ -119,6 +128,31 @@ export default function DamagePage() {
             title={tab === "WAITING" ? "Nothing waiting" : "No damage reports"}
           />
         }
+        short={(r) => ({
+          right:
+            r.status === "WAITING" && data?.canDecide ? (
+              <Button size="sm" onClick={() => setAnswer(r)}>
+                Decide
+              </Button>
+            ) : (
+              <DecisionBadge r={r} />
+            ),
+          line: <span className="whitespace-normal">{r.note}</span>,
+          below: (
+            <div className="mt-1 flex items-center gap-3">
+              {photos(r)}
+              <div className="min-w-0 text-xs text-slate-500">
+                {r.branchName} · {r.reportedByName} · {when(r.createdAt)}
+                {r.status === "DONE" && (
+                  <div>
+                    Answer by {r.answeredBy}
+                    {r.answerNote && ` — ${r.answerNote}`}
+                  </div>
+                )}
+              </div>
+            </div>
+          ),
+        })}
         columns={[
           {
             key: "code",
@@ -130,7 +164,7 @@ export default function DamagePage() {
             render: (r) => (
               <button
                 onClick={() => setOpenId(r.shipment.id)}
-                className="whitespace-nowrap font-mono font-semibold text-brand hover:underline"
+                className="tap whitespace-nowrap font-mono font-semibold text-brand hover:underline"
               >
                 {r.shipment.code}
               </button>
@@ -154,15 +188,7 @@ export default function DamagePage() {
           {
             key: "photos",
             label: "Photos",
-            render: (r) => (
-              <div className="flex gap-1">
-                {r.photos.map((u: string, i: number) => (
-                  <button key={u} onClick={() => setPhoto(u)} aria-label={`See photo ${i + 1} of ${r.shipment.code}`}>
-                    <img src={u} alt="" loading="lazy" decoding="async" className="h-10 w-10 rounded object-cover" />
-                  </button>
-                ))}
-              </div>
-            ),
+            render: photos,
           },
           {
             key: "step",
