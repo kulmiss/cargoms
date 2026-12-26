@@ -420,6 +420,7 @@ Checked on a test copy with about 100,000 items, 370,000 messages and 20,000 bat
 - **Photos:** 200 for each worker in one hour at most.
 - **Docker:** the app runs as the user `node`, not as root. `docker/start.sh` gives this user the photos and the settings key at each start.
 - **Login page on a slow phone:** the button waits until the page is ready (`usePageReady`), and the phone and password boxes keep their own text (no `value`). Else the typed text is lost.
+- **All other pages on a slow phone:** what people type or scan before the page is ready is typed again when it is ready (`src/lib/typed-early.ts`). Before, the first code was lost.
 - **Search:** numbers inside a name or an item code are not a phone (`searchDigits`).
 
 ## Speed hunt 2 (25 Dec 2026)

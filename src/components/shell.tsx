@@ -22,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { AppProvider, useApp, type AppData } from "./app-context";
+import { typeAgain } from "@/lib/typed-early";
 import { NAV } from "./nav";
 import { BottomBar } from "./bottom-bar";
 import { PhoneMenu } from "./phone-menu";
@@ -86,6 +87,7 @@ function Frame({ children }: { children: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
 
+  useEffect(typeAgain, []);
   useEffect(() => setMobileOpen(false), [path]);
   useEsc(mobileOpen, () => setMobileOpen(false), true);
   useStillPage(mobileOpen);
