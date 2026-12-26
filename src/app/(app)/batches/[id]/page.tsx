@@ -27,6 +27,7 @@ import {
 import { DataTable } from "@/components/data-table";
 import { ShipmentPanel, StatusBadge } from "@/modules/shipments/detail";
 import { PickDriver } from "@/modules/drivers/pick";
+import { isLost } from "@/lib/lost";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as BatchesOneGet } from "@/app/api/v1/batches/[id]/route";
 import type { POST as BatchesOneItemsPost } from "@/app/api/v1/batches/[id]/items/route";
@@ -58,7 +59,7 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
     b.status === "ARRIVED" || b.status === "DONE"
       ? shipments.flatMap((s) =>
           s.boxes
-            .filter((x) => !x.branchInAt)
+            .filter((x) => !x.branchInAt && !isLost(x))
             .map((x) => ({ code: s.code, n: x.number, d: x.description, branch: s.destBranch.name })),
         )
       : [];
@@ -101,7 +102,11 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
       {s.boxes.map((x) => (
         <span
           key={x.number}
-          title={`Box ${s.code}-${x.number}: given to airline, collected at airport, at branch (green = done)`}
+          title={
+            isLost(x)
+              ? `Box ${s.code}-${x.number}: lost`
+              : `Box ${s.code}-${x.number}: given to airline, collected at airport, at branch (green = done)`
+          }
           className="flex gap-0.5 rounded border border-slate-200 px-1 py-0.5 dark:border-slate-700"
         >
           {[x.airportOutAt, x.airportInAt, x.branchInAt].map((t, i) => (
@@ -110,6 +115,9 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
               className={clsx("h-2 w-2 rounded-full", t ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-600")}
             />
           ))}
+          {isLost(x) && (
+            <span className="text-[11px] font-medium leading-none text-red-600 dark:text-red-400">lost</span>
+          )}
         </span>
       ))}
     </div>

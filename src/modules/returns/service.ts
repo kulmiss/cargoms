@@ -9,6 +9,7 @@ import type { CurrentUser } from "@/lib/auth";
 import { addAlert } from "@/lib/alerts";
 import { logActivity } from "@/lib/activity";
 import { round2, toNum } from "@/lib/money";
+import { isLost } from "@/lib/lost";
 import { newCode, type FullShipment } from "@/modules/shipments/service";
 import { notifyReturn } from "@/modules/messages/notify";
 
@@ -61,6 +62,7 @@ export async function makeReturnTrip(
           weightKg: b.weightKg,
           price: 0,
           photoUrl: b.photoUrl,
+          lostAt: isLost(b) ? b.lostAt : null, // it did not come, so it can not go back
         })),
       },
     },

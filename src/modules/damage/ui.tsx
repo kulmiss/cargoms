@@ -43,6 +43,12 @@ export function DecisionBadge({
   );
 }
 
+export const LostBadge = () => (
+  <span className="mx-1">
+    <Badge color="red">Lost</Badge>
+  </span>
+);
+
 /** 1 to 4 photos. Each one is uploaded at once. */
 export function PhotoList({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
   const [busy, setBusy] = useState(false);
@@ -205,7 +211,12 @@ export function DamageOnShipment({
     <div>
       <h3 className="mb-2 flex items-center gap-1.5 font-semibold text-red-600 dark:text-red-400">
         <AlertTriangle className="h-4 w-4" />
-        Damage ({s.damages.length})
+        {s.damages.every((r) => r.lost)
+          ? "Lost boxes"
+          : s.damages.some((r) => r.lost)
+            ? "Damage and lost boxes"
+            : "Damage"}{" "}
+        ({s.damages.length})
       </h3>
       <div className="space-y-2">
         {s.damages.map((r) => (
@@ -217,6 +228,7 @@ export function DamageOnShipment({
               <span className="font-mono text-xs font-semibold">
                 Box {r.boxNumbers.map((n: number) => `${s.code}-${n}`).join(", ")}
               </span>
+              {r.lost && <LostBadge />}
               <DecisionBadge r={r} />
             </div>
             <p className="mt-1 whitespace-pre-wrap">{r.note}</p>

@@ -18,6 +18,8 @@ import { rowsWithItem } from "@/modules/shipments/find";
 export const GET = route({ perm: ["damage.report", "damage.decide"], feature: "damage" }, async ({ req, user }) => {
   const q = query(req);
   const and: Prisma.DamageReportWhereInput[] = [damageScope(user)];
+  const kind = q.get("kind");
+  if (kind === "lost" || kind === "damage") and.push({ lost: kind === "lost" });
   const id = q.get("id"); // one report, from an alert
   if (id) and.push({ id });
   const st = q.get("status");

@@ -373,6 +373,7 @@ model Box {
   airportOutAt  DateTime?
   airportInAt   DateTime?
   branchInAt    DateTime?
+  lostAt        DateTime? // a manager said it never came. Lost = lostAt and no branchInAt (see lib/lost.ts)
 
   @@unique([shipmentId, number])
 }
@@ -519,7 +520,8 @@ model DamageReport {
   branchId       String // the branch of the worker who reported it
   boxNumbers     Int[] // which boxes are damaged (1, 2, 3...)
   note           String // what is wrong
-  photos         String[] // 1 to 4 photos
+  photos         String[] // 1 to 4 photos (none for a lost box)
+  lost           Boolean   @default(false) // true = the box is lost, not damaged
   step           String // the item step when it was seen (SAVED, ARRIVED, READY...)
   status         String    @default("WAITING") // WAITING, DONE
   decision       String? // PAY, FIX, NOTHING
@@ -569,7 +571,7 @@ model MessageLog {
   shipmentId   String?
   shipment     Shipment? @relation(fields: [shipmentId], references: [id])
   branchId     String?
-  kind         String // SAVED_SENDER, SAVED_RECEIVER, READY, PICKED_UP, RESET_CODE, TEST
+  kind         String // SAVED_SENDER, SAVED_RECEIVER, READY, PICKED_UP, RETURN, REMINDER, RESET_CODE, TEST
   to           String
   body         String
   channel      String? // WHATSAPP or SMS (what worked)

@@ -36,6 +36,8 @@ export const POST = route({ perm: "damage.decide", feature: "damage" }, async ({
   const rep = r!;
   if (d.decision === "PAY" && !(d.amount && d.amount > 0))
     fail(400, "Please type how much money to give the customer.");
+  if (rep.lost && d.decision === "FIX") fail(400, "A lost box cannot be fixed. Please choose another answer.");
+  const subject = rep.lost ? "Lost box" : "Damage";
   const amount = d.decision === "PAY" ? d.amount! : null;
   const won = await db.damageReport.updateMany({
     where: { id: rep.id, status: "WAITING" },
@@ -56,14 +58,14 @@ export const POST = route({ perm: "damage.decide", feature: "damage" }, async ({
     action: "damage.answer",
     entity: "shipment",
     entityId: rep.shipmentId,
-    summary: `Answered damage on ${rep.shipment.code}: ${what}${d.note ? ` (${d.note})` : ""}`,
+    summary: `Answered ${rep.lost ? "lost box" : "damage"} on ${rep.shipment.code}: ${what}${d.note ? ` (${d.note})` : ""}`,
     after: { ...d, amount },
     branchId: rep.branchId,
   });
   await addAlert({
     type: "damage_answer",
     level: "info",
-    title: `Damage on ${rep.shipment.code}: ${what}`,
+    title: `${subject} on ${rep.shipment.code}: ${what}`,
     body: d.note,
     link: "/damage",
     branchId: rep.branchId,

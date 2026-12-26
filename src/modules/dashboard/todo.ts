@@ -1,10 +1,10 @@
 // "To do now" on Home: what waits for this person, the most important first.
 // Only jobs this person may do, and only when there is something to do.
 import { can, type CurrentUser } from "@/lib/auth";
-import { dayKey, tzOffsetMinutes } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { getFeatures } from "@/lib/features";
 import { damageScope } from "@/modules/damage/service";
+import { localHour, openMoneyDays } from "@/modules/money-check/open-days";
 
 export type Todo = {
   key: "not_picked" | "money_past" | "requests" | "damage" | "batch" | "arrived" | "money_today" | "late";
@@ -16,25 +16,13 @@ export type Todo = {
 
 /** From this hour on, Home asks to count the money of today. Before, more money still comes in. */
 export const MONEY_HOUR = 16;
-const MONEY_DAYS = 7; // older days are in "Past checks"
 
 /** Days with payments that nobody confirmed yet (the oldest first), and the payments of today, late in the day. */
 async function moneyDays(branchId: string, timeZone: string, now: Date) {
-  const today = dayKey(now, timeZone);
-  const first = dayKey(new Date(now.getTime() - MONEY_DAYS * 864e5), timeZone);
-  const [paid, done] = await Promise.all([
-    db.payment.groupBy({ by: ["dayKey"], where: { branchId, dayKey: { gte: first, lte: today } }, _count: true }),
-    db.moneyCheck.findMany({
-      where: { branchId, dayKey: { gte: first }, status: "CONFIRMED" },
-      select: { dayKey: true },
-    }),
-  ]);
-  const closed = new Set(done.map((d) => d.dayKey));
-  const open = paid.filter((p) => !closed.has(p.dayKey)).sort((a, b) => a.dayKey.localeCompare(b.dayKey));
-  const hour = new Date(now.getTime() + tzOffsetMinutes(timeZone, now) * 60000).getUTCHours();
+  const { today, open } = await openMoneyDays(branchId, timeZone, now);
   return {
-    past: open.filter((p) => p.dayKey < today).map((p) => p.dayKey),
-    today: hour >= MONEY_HOUR ? (open.find((p) => p.dayKey === today)?._count ?? 0) : 0,
+    past: open.filter((o) => o.day < today).map((o) => o.day),
+    today: localHour(timeZone, now) >= MONEY_HOUR ? (open.find((o) => o.day === today)?.payments ?? 0) : 0,
   };
 }
 

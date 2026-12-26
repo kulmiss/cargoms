@@ -42,6 +42,7 @@ import { PhotoPick } from "@/modules/shipments/new-form";
 import { CameraScanner } from "@/modules/scan/camera";
 import { parseScan } from "@/modules/scan/parse";
 import { ReportDamage } from "@/modules/damage/ui";
+import { isLost } from "@/lib/lost";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as PaymentTypesGet } from "@/app/api/v1/payment-types/route";
 import type { GET as PickupGet } from "@/app/api/v1/pickup/route";
@@ -306,6 +307,8 @@ function PickupFlow({
           : due > 0 && !can("payments.take")
             ? "This item is not paid yet. You are not allowed to take money. Ask a coworker who can take money."
             : null;
+  const lost = s.boxes.filter(isLost);
+  const damages = s.damages.filter((r) => !r.lost);
   const canFinish =
     !blocked &&
     idOk &&
@@ -400,13 +403,23 @@ function PickupFlow({
       <div className="card p-4 text-center">
         <div className="font-mono text-3xl font-bold tracking-wider">{s.code}</div>
         <div className="mt-1 text-sm text-slate-500">
-          {many(s.boxes.length, "box", "boxes")} · from {s.originBranch.name}, {s.originBranch.city.name}
+          {many(s.boxes.length, "box", "boxes")}
+          {lost.length > 0 && ` (${lost.length} lost)`} · from {s.originBranch.name}, {s.originBranch.city.name}
         </div>
       </div>
       {blocked && <Alert kind="danger">{blocked}</Alert>}
-      {on("damage") && s.damages?.length > 0 && (
+      {!blocked && lost.length > 0 && (
         <Alert kind="warn">
-          This item has a damage report ({s.damages.length}). Show the damage to the receiver before you give it.{" "}
+          <span className="font-semibold">
+            {lost.length === 1 ? "Box" : "Boxes"} {lost.map((b) => `${s.code}-${b.number}`).join(", ")}{" "}
+            {lost.length === 1 ? "is" : "are"} lost.
+          </span>{" "}
+          Give the other {many(s.boxes.length - lost.length, "box", "boxes")}. Tell the receiver first.
+        </Alert>
+      )}
+      {on("damage") && damages.length > 0 && (
+        <Alert kind="warn">
+          This item has a damage report ({damages.length}). Show the damage to the receiver before you give it.{" "}
           <button onClick={() => setDetails(true)} className="font-semibold underline">
             See the photos
           </button>

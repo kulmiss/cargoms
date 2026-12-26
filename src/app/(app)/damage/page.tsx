@@ -25,7 +25,7 @@ import { DataTable } from "@/components/data-table";
 import { useServerTable } from "@/lib/use-server-table";
 import { useAnswerLink } from "@/lib/use-answer-link";
 import { ShipmentPanel, StatusBadge } from "@/modules/shipments/detail";
-import { DECISION, DecisionBadge } from "@/modules/damage/ui";
+import { DECISION, DecisionBadge, LostBadge } from "@/modules/damage/ui";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as BranchesGet } from "@/app/api/v1/branches/route";
 import type { GET as DamageGet } from "@/app/api/v1/damage/route";
@@ -66,7 +66,7 @@ export default function DamagePage() {
     <div>
       <PageHeader
         title="Damage"
-        sub={`Boxes that workers saw damaged, with photos. Each report gets an answer: pay the customer, fix it, or no action.${user.allBranches ? "" : " You see your branch only."}`}
+        sub={`Boxes that are damaged or lost. Each report gets an answer: pay the customer, fix it, or no action.${user.allBranches ? "" : " You see your branch only."}`}
       />
       <Tabs
         tabs={[
@@ -177,12 +177,13 @@ export default function DamagePage() {
             render: (r) => (
               <span className="whitespace-nowrap text-sm">
                 {r.boxNumbers.length === 1 ? "Box" : "Boxes"} {r.boxNumbers.join(", ")}
+                {r.lost && <LostBadge />}
               </span>
             ),
           },
           {
             key: "note",
-            label: "What is damaged",
+            label: "What is wrong",
             render: (r) => <span className="whitespace-normal @min-[920px]:block @min-[920px]:min-w-48">{r.note}</span>,
           },
           {
@@ -269,6 +270,8 @@ function DecideModal({
   onDone: () => void;
   onPhoto: (u: string) => void;
 }) {
+  // A lost box cannot be fixed.
+  const answers = Object.entries(DECISION).filter(([k]) => !(r.lost && k === "FIX"));
   const [decision, setDecision] = useState("");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
@@ -297,7 +300,7 @@ function DecideModal({
     <Modal
       open
       onClose={onClose}
-      title={`Damage: ${r.shipment.code}`}
+      title={`${r.lost ? "Lost box" : "Damage"}: ${r.shipment.code}`}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
@@ -329,7 +332,7 @@ function DecideModal({
         <div role="radiogroup" aria-label="What do we do?">
           <span className="label">What do we do?</span>
           <div className="grid gap-2 sm:grid-cols-3">
-            {Object.entries(DECISION).map(([k, v]) => (
+            {answers.map(([k, v]) => (
               <button
                 key={k}
                 type="button"

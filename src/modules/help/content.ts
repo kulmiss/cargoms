@@ -556,6 +556,9 @@ export const HELP_TOPICS: HelpTopic[] = [
         p: 'Someone else picks up? Only if the receiver agrees. Type the person\'s name from their ID. Pick how the receiver agreed: by SMS, or you called them. On a phone, the buttons under "Call the receiver" call the receiver.',
       },
       {
+        p: "Is one box lost? Then the page says which one. Give the other boxes, and tell the receiver before you give them.",
+      },
+      {
         warn: "If you see a red message, do not give the boxes. For example: not all boxes are scanned in yet, or the item must be sent back.",
       },
       { p: "Nothing about the ID card is saved. When you finish, the sender gets a message." },
@@ -738,7 +741,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       { warn: "A confirmed day is locked. Nobody can change it. If there is a difference, it will be reported." },
       { p: "Money given back (refunds) shows as minus on the day you gave it." },
-      { p: '"Past checks" shows the days before.' },
+      { p: '"Past checks" shows the days before. Days that nobody confirmed are at the top.' },
     ],
   },
   {
@@ -833,6 +836,34 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: "lost-box",
+    part: "role",
+    perm: ["shipments.cancel"],
+    title: "A box is lost",
+    sub: "When a box never comes from the airline.",
+    blocks: [
+      { p: "Ask the airline first. Do this only when they say that the box is lost." },
+      {
+        steps: [
+          "Open the shipment at the pickup branch.",
+          'Press "Lost" next to the box.',
+          "Write what the airline said.",
+          'Press "Yes, it is lost".',
+          "Call the receiver and tell them.",
+        ],
+      },
+      {
+        list: [
+          "The other boxes can be picked up when they are all scanned in.",
+          "The money for the lost box waits for an answer on the Damage page.",
+          "If all boxes are lost, the item is closed as cancelled. If it was paid, a refund (money back) waits for a yes or no.",
+        ],
+      },
+      { p: 'Pressed by mistake? Press "Not lost" next to the box. This works until the other boxes are ready.' },
+      { p: "The box comes later? Scan it in like every box. The page tells you what to do." },
+    ],
+  },
+  {
     id: "damage-decide",
     part: "role",
     perm: ["damage.decide"],
@@ -890,7 +921,9 @@ export const HELP_TOPICS: HelpTopic[] = [
       {
         p: 'Open "Money check". Pick a branch and a day. You see what each worker took, what was counted, and the difference.',
       },
-      { p: '"Past checks" shows all days. A red difference needs your attention. Read the note of the manager.' },
+      {
+        p: '"Past checks" shows all days. Days that nobody confirmed are at the top. You also get an alert about them the next day. A red difference needs your attention. Read the note of the manager.',
+      },
     ],
   },
   {

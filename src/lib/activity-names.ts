@@ -17,6 +17,8 @@ const ACTION: Record<string, string> = {
   "country.create": "Country added",
   "country.update": "Country changed",
   "customer.update": "Customer changed",
+  "box.lost": "Box marked as lost",
+  "box.not_lost": "Box is not lost",
   "damage.answer": "Damage answered",
   "damage.report": "Damage reported",
   "feature.off": "Part turned off",

@@ -26,7 +26,7 @@ export async function channelsReady() {
 /**
  * WhatsApp rule: messages that start a conversation must use a template approved by WhatsApp.
  * Make the templates in Twilio (Content Template Builder), then put their IDs in Settings > Messages (Twilio)
- * (or in .env: TWILIO_CONTENT_SAVED_SENDER, TWILIO_CONTENT_SAVED_RECEIVER, TWILIO_CONTENT_READY, TWILIO_CONTENT_PICKED_UP).
+ * (or in .env: TWILIO_CONTENT_ and the kind, like TWILIO_CONTENT_READY; the kinds are in TEMPLATE_KINDS).
  * Template words: {{1}} = code, {{2}} = branch, {{3}} = tracking link, {{4}} = company name.
  * If no template is set, we send plain text (works in the Twilio sandbox and inside a 24-hour chat).
  */
