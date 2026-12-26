@@ -272,7 +272,7 @@ export function DataTable<T extends { id: string }>(props: {
         {filters && (
           <Button
             variant="secondary"
-            className="px-3 max-sm:relative"
+            className="px-3 max-sm:relative max-sm:w-10 max-sm:gap-0 max-sm:px-0"
             icon={<Filter className="h-4 w-4" />}
             onClick={() => setShowFilters(!showFilters)}
             aria-expanded={showFilters}
@@ -520,7 +520,7 @@ function ColumnsButton<T>({
     <div ref={ref} className={clsx("sm:relative", notOnPhone && "max-sm:hidden")}>
       <Button
         variant="secondary"
-        className="px-3"
+        className="px-3 max-sm:w-10 max-sm:px-0"
         icon={<Columns3 className="h-4 w-4" />}
         onClick={() => setOpen(!open)}
         aria-expanded={open}

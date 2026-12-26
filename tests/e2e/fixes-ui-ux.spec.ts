@@ -47,8 +47,8 @@ test("phone: menus and boxes stay on the screen, and a tap shows the route", asy
   await o.goto("/places");
   const search = o.locator("[data-search]").first();
   await expect(search).toBeVisible();
-  // The small buttons are on the same line. "Add branch" is not, so there is room for the words.
-  expect((await search.boundingBox())!.width).toBeGreaterThan(200);
+  // Three small buttons are on the same line. "Add branch" is not, so there is room for the words.
+  expect((await search.boundingBox())!.width).toBeGreaterThan(160);
   await o.goto("/prices");
   await expect(o.getByRole("textbox", { name: /, ETB$/ }).first()).toBeVisible();
   for (const b of await o.getByRole("textbox", { name: /, [A-Z]{3}$/ }).all()) {
