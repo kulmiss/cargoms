@@ -166,6 +166,7 @@ export function monthOf(key: string, calendar?: Calendar) {
 export function wholeMonths(from: string, to: string, calendar?: Calendar) {
   const start = moveDay(from, 1 - monthOf(from, calendar).day);
   let end = to;
-  while (monthOf(moveDay(end, 1), calendar).day !== 1) end = moveDay(end, 1);
+  // No month has more than 31 days. The limit also stops a day we cannot read from going on for ever.
+  for (let i = 0; i < 31 && monthOf(moveDay(end, 1), calendar).day !== 1; i++) end = moveDay(end, 1);
   return { from: start, to: end };
 }

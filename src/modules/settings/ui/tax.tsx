@@ -1,17 +1,19 @@
 "use client";
 // Settings, tab TIN and VAT: the tax numbers and the VAT percent, for each country.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import useSWR from "swr";
 import { api, errorText, fetcher } from "@/lib/client";
 import { Alert, Button, Empty, Field, Input, Skeleton, Toggle, useToast } from "@/components/ui";
-import { addVat, TAX_LIMITS as TL } from "@/lib/tax";
+import { addVat, TAX_LIMITS as TL, type CountryTax } from "@/lib/tax";
 import { formatMoney, typedNumber } from "@/lib/money";
 import type { ApiData } from "@/lib/api-types";
-import type { GET as TaxGet } from "@/app/api/v1/settings/tax/route";
+import type { GET as TaxGet, PUT as TaxPut } from "@/app/api/v1/settings/tax/route";
 
 type Country = ApiData<typeof TaxGet>["countries"][number];
 
 export function Tax({ onSaved }: { onSaved: () => void }) {
+  // Countries with something typed that is not saved yet. Saving one country must not forget the others.
+  const open = useRef(new Set<string>());
   const { data, mutate } = useSWR<ApiData<typeof TaxGet>>("/settings/tax", fetcher, { revalidateOnFocus: false });
   if (!data) return <Skeleton />;
   return (
@@ -24,8 +26,13 @@ export function Tax({ onSaved }: { onSaved: () => void }) {
         <CountryCard
           key={c.id}
           c={c}
+          onTyped={(typed) => {
+            if (typed) open.current.add(c.id);
+            else open.current.delete(c.id);
+          }}
           onSaved={() => {
-            onSaved();
+            open.current.delete(c.id);
+            if (!open.current.size) onSaved();
             void mutate();
           }}
         />
@@ -39,7 +46,8 @@ export function Tax({ onSaved }: { onSaved: () => void }) {
   );
 }
 
-function CountryCard({ c, onSaved }: { c: Country; onSaved: () => void }) {
+function CountryCard({ c, onTyped, onSaved }: { c: Country; onTyped: (typed: boolean) => void; onSaved: () => void }) {
+  const [was, setWas] = useState<CountryTax>(c.tax); // what is saved, as this window knows it
   const [tin, setTin] = useState(c.tax.tin);
   const [vatNo, setVatNo] = useState(c.tax.vatNo);
   const [vatOn, setVatOn] = useState(c.tax.vatOn);
@@ -57,13 +65,29 @@ function CountryCard({ c, onSaved }: { c: Country; onSaved: () => void }) {
   const money = c.currencies[0] ?? "";
   const example = good ? addVat(1000, p) : null;
 
+  // Only what this person changed is sent (see the server).
+  const now: CountryTax = { tin: tin.trim(), vatNo: vatNo.trim(), vatOn, vatPercent: p ?? 0 };
+  const changes = Object.fromEntries(
+    Object.entries(now).filter(([k, v]) => v !== was[k as keyof CountryTax]),
+  ) as Partial<CountryTax>;
+  const typed = Object.keys(changes).length > 0;
+  useEffect(() => {
+    onTyped(typed);
+  });
+
   const save = async () => {
     setBusy(true);
     try {
-      await api("/settings/tax", {
+      const { tax } = await api<ApiData<typeof TaxPut>>("/settings/tax", {
         method: "PUT",
-        body: { countryId: c.id, tin, vatNo, vatOn, vatPercent: p ?? 0 },
+        body: { countryId: c.id, ...changes },
       });
+      // Show what is saved now, also what somebody else changed.
+      setWas(tax);
+      setTin(tax.tin);
+      setVatNo(tax.vatNo);
+      setVatOn(tax.vatOn);
+      setPercent(tax.vatPercent ? String(tax.vatPercent) : "");
       toast.ok("Saved.");
       onSaved();
     } catch (e) {

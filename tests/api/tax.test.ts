@@ -1,6 +1,18 @@
 // TIN and VAT: who may change it, VAT on top of the price, receipts, price fixes, refunds and the month report.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { BASE, branch, call, category, login, mustSave, payType, PHONES, saveItem, shipment } from "./helpers";
+import {
+  BASE,
+  branch,
+  call,
+  category,
+  login,
+  mustSave,
+  payType,
+  PHONES,
+  readyItem,
+  saveItem,
+  shipment,
+} from "./helpers";
 import { testDb } from "./db";
 import type { ReportRow } from "./types";
 
@@ -88,14 +100,16 @@ describe("who may change TIN and VAT", () => {
   });
 
   it("two countries saved at the same moment both stay, and the log has the change", async () => {
-    const somalia = (await branch("Mogadishu Center").catch(() => null))?.city.country.id;
-    const other = somalia ?? (await testDb.country.findFirstOrThrow({ where: { id: { not: ethiopia } } })).id;
+    const other = (await branch("Mogadishu KM4")).city.country.id;
     await Promise.all([setTax(ON), setTax({ ...OFF, tin: "SO-1" }, admin, other)]);
     const { countries } = (await call(admin, "GET", "/settings/tax")).data;
     const tin = (id: string) => countries.find((c: { id: string }) => c.id === id).tax.tin;
     expect([tin(ethiopia), tin(other)]).toEqual([ON.tin, "SO-1"]);
     const log = await testDb.activityLog.findFirst({ where: { entityId: "tax" }, orderBy: { id: "desc" } });
     expect(log?.summary).toContain("Changed TIN and VAT of");
+    // An old window that changes only the VAT number does not wipe the new TIN.
+    const part = await call(admin, "PUT", "/settings/tax", { countryId: ethiopia, vatNo: "NEW" });
+    expect(part.data.tax).toEqual({ ...ON, vatNo: "NEW" });
     await setTax(OFF, admin, other);
     await setTax(OFF);
   });
@@ -162,6 +176,70 @@ describe("VAT on an item", () => {
   });
 });
 
+describe("VAT in the rest of the system", () => {
+  beforeAll(async () => {
+    await setTax(ON);
+  });
+
+  it("a receiver in another country pays the VAT of the sending country, in the money of the pickup country", async () => {
+    const usd = await saveItem(counter, { to: "Mogadishu KM4", payer: "RECEIVER", extra: { currency: "USD" } });
+    expect(usd.status, JSON.stringify(usd.data)).toBe(200);
+    const s = await shipment(usd.data.shipment.id);
+    expect(s).toMatchObject({ currency: "USD", vatPercent: 15, tin: ON.tin });
+    expect(s.total).toBeCloseTo(s.subtotal * 1.15, 1);
+    // Sent from a country without VAT: no VAT, also when it goes to Ethiopia.
+    const m = await login(PHONES.mogadishuCounter);
+    const back = await saveItem(m, {
+      to: "Bole",
+      payer: "RECEIVER",
+      extra: {
+        sender: { phone: "+252612345678", name: "Test Sender" },
+        receiver: { phone: "0911777888", name: "Test Receiver" },
+      },
+    });
+    expect(back.status, JSON.stringify(back.data)).toBe(200);
+    expect(await shipment(back.data.shipment.id)).toMatchObject({ vat: 0, vatPercent: 0, tin: null, vatNo: null });
+  });
+
+  it("pick up: the receiver pays the price with VAT, and then the item is paid", async () => {
+    const s = await readyItem({ payer: "RECEIVER" });
+    const w = await login(PHONES.direCounter);
+    const { total, vat } = await shipment(s.id);
+    expect(vat).toBeGreaterThan(0);
+    const cash = (await payType("Cash")).id;
+    const give = (expectDue: number) =>
+      call(w, "POST", `/shipments/${s.id}/pickup`, {
+        idChecked: true,
+        who: "receiver",
+        expectDue,
+        payment: { paymentTypeId: cash },
+      });
+    expect((await give(total - vat)).status).toBe(409); // the price without VAT is not enough
+    const r = await give(total);
+    expect(r.status, JSON.stringify(r.data)).toBe(200);
+    expect(await shipment(s.id)).toMatchObject({ status: "PICKED_UP", paid: true, paidAmount: total });
+  });
+
+  it("a free item has no VAT", async () => {
+    const price = (await shipment((await mustSave(manager)).id)).subtotal;
+    const r = await saveItem(manager, { extra: { discount: price, discountReason: "Free this time" } });
+    expect(await shipment(r.data.shipment.id)).toMatchObject({ total: 0, vat: 0, paid: true });
+  });
+
+  it("VAT switched on and off while 20 items are saved: every item is right", async () => {
+    const saves = Array.from({ length: 20 }, () => mustSave(counter));
+    for (const p of [7.5, 15, 0.01, 33.33]) await setTax({ ...ON, vatPercent: p });
+    await setTax({ ...ON, vatOn: false });
+    for (const { id } of await Promise.all(saves)) {
+      const s = await shipment(id);
+      expect(s.vat).toBeCloseTo(Math.round(s.subtotal * s.vatPercent) / 100, 1);
+      expect(s.total).toBeCloseTo(s.subtotal + s.vat, 2);
+      expect(s.paidAmount).toBe(s.total);
+    }
+    await setTax(ON);
+  });
+});
+
 describe("report: VAT for each month", () => {
   it("adds new items, takes away money given back, and leaves out unpaid cancelled items", async () => {
     await setTax(ON);
@@ -186,6 +264,12 @@ describe("report: VAT for each month", () => {
     await testDb.payment.create({ data: { ...copy, paymentTypeId: cash.id, amount: -Number(pay.amount) } });
     expect((await vatRow(bole)).vat).toBeCloseTo(start.vat, 2);
   });
+
+  it("strange dates give an answer at once (a day far away stopped the whole server before)", async () => {
+    for (const q of ["from=2026-01-01&to=9999-12-31", "from=9999-12-01&to=9999-12-31", "from=2000-01-01&to=2000-01-02"])
+      expect((await call(admin, "GET", `/reports/vat?${q}`)).status, q).toBe(200);
+    expect((await call(admin, "GET", "/reports/vat?from=2026-02-30")).status).toBe(400);
+  }, 10_000);
 
   it("a branch manager sees only the own branch, and Excel and PDF work", async () => {
     const bole = (await branch("Bole")).id;

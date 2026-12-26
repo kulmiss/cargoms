@@ -541,7 +541,9 @@ export async function buildReport(user: CurrentUser, input: ReportInput): Promis
   if (meta.key === "vat") {
     const { calendar } = await getSettings();
     // Whole months: with "Last 30 days" half of a month would be missing, and the accountant would not see it.
-    const { from, to } = wholeMonths(r.from, r.to, calendar);
+    // Not later than this month: no item is saved in the future.
+    const last = r.to < base.today ? r.to : base.today;
+    const { from, to } = wholeMonths(r.from < last ? r.from : last, last, calendar);
     const start = localDayStart(from, r.tz);
     const end = new Date(localDayStart(to, r.tz).getTime() + 864e5);
     // The part of the price that counts. Normal item: all of it. Money was given back, or the item ended without

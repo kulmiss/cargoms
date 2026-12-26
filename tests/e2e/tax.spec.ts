@@ -83,3 +83,15 @@ test("the tab fits on a phone @phone", async ({ browser }) => {
   expect(await admin.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   if (SHOTS) await admin.screenshot({ path: `${SHOTS}/5-phone.png` });
 });
+
+test("saving one country keeps the question for another country that is not saved", async ({ browser }) => {
+  const admin = await loginAs(browser, PHONES.superAdmin);
+  await admin.goto("/settings?tab=tax");
+  await admin.getByRole("region", { name: "Kenya" }).getByLabel("TIN number").fill("KE-1");
+  const box = admin.getByRole("region", { name: "Ethiopia" });
+  await box.getByLabel("TIN number").fill("ET-1");
+  await box.getByRole("button", { name: "Save Ethiopia" }).click();
+  await expect(admin.getByText("Saved.")).toBeVisible();
+  await admin.getByRole("tab", { name: "Rules" }).click();
+  await expect(admin.getByText("Leave without saving?")).toBeVisible();
+});

@@ -85,12 +85,21 @@ export async function saveSetting<K extends SettingKey>(key: K, value: Settings[
 }
 
 /**
- * Changes only a part of a setting. The database puts the parts together, so two people who change two different
- * parts at the same moment (two countries) both keep their change.
+ * Changes a setting that has many parts (one for each country). change = gets the newest value and gives the new one.
+ * Two people who save at the same moment wait for each other, so both changes stay.
  */
-export async function mergeSetting<K extends SettingKey>(key: K, patch: Partial<Settings[K]>) {
-  await db.$executeRaw`
-    INSERT INTO "Setting" (key, value, "updatedAt") VALUES (${key}, ${JSON.stringify(patch)}::jsonb, now())
-    ON CONFLICT (key) DO UPDATE SET value = "Setting".value || excluded.value, "updatedAt" = now()`;
+export async function changeSetting<K extends SettingKey>(key: K, change: (now: Settings[K]) => Settings[K]) {
+  const value = await db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`setting:${key}`}))`;
+    const row = await tx.setting.findUnique({ where: { key } });
+    const next = change((row?.value ?? DEFAULT_SETTINGS[key]) as Settings[K]);
+    await tx.setting.upsert({
+      where: { key },
+      create: { key, value: next as never },
+      update: { value: next as never },
+    });
+    return next;
+  });
   store.__cargomsSettings = null;
+  return value;
 }

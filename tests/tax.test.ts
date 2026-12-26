@@ -27,6 +27,7 @@ describe("months of the VAT report", () => {
   it("normal calendar: whole months, also in February of a leap year", () => {
     expect(wholeMonths("2026-11-27", "2026-12-26")).toEqual({ from: "2026-11-01", to: "2026-12-31" });
     expect(wholeMonths("2028-02-10", "2028-02-10")).toEqual({ from: "2028-02-01", to: "2028-02-29" });
+    expect(wholeMonths("9999-12-31", "9999-12-31").from).toBe("9999-12-01"); // it stopped the whole server before
     expect(monthOf("2026-12-26").name).toBe("Dec 2026");
   });
   it("Ethiopian calendar: Ethiopian months, also the short month Pagume", () => {

@@ -556,6 +556,7 @@ The person asked to fix every bug found, also when something then works a little
 - **Math:** price, minus loyalty discount, minus discount, plus VAT (2 decimals) = total. `addVat` in `src/lib/tax.ts` is used by the screen and by the server. `total` has the VAT in it, so payments, pick up, refunds and the money check work as before.
 - **An item keeps its own numbers** (`tin`, `vatNo`, `vatPercent`, `vat` on `Shipment`). A change in Settings never changes an old item or receipt. A price fix uses the percent the item was saved with.
 - **Form open while VAT changes:** the save stops and shows the new price, like when a price changes.
+- **Two people in Settings:** only what was changed is sent, and the server puts it together (`changeSetting`).
 - **Report "VAT for each month":** by the day the item was saved, always whole months, in the calendar from Settings (Ethiopian months too). Money given back is taken away from the month of the item, so an old month can get lower later. A cancelled or returned item counts only when its money was kept.
 - **Profit report:** VAT is not income.
 - **Not checked by us:** the right percent, and if a printed receipt is enough by law. The owner asks the accountant.
