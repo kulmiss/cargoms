@@ -33,3 +33,14 @@ export async function loginAs(
 export function uniquePhone(prefix = "0912") {
   return prefix + String(Date.now()).slice(-6);
 }
+
+/** Slow internet: the page shows, but its code waits until the returned function is called. */
+export async function slowCode(page: Page) {
+  let letCodeIn = () => {};
+  const wait = new Promise<void>((done) => (letCodeIn = done));
+  await page.route(/\/_next\/static\/.*\.js/, async (r) => {
+    await wait;
+    await r.continue();
+  });
+  return letCodeIn;
+}
