@@ -18,7 +18,7 @@ export const GET = route({ perm: "batches.view", feature: "incoming" }, async ({
       receiverName: true,
       receiver: { select: { name: true } },
       batch: { select: { id: true, code: true, flightNumber: true, status: true, flyingAt: true, atAirportAt: true } },
-      boxes: { select: { number: true, airportInAt: true, branchInAt: true } },
+      boxes: { select: { number: true, airportInAt: true, branchInAt: true, lostAt: true } },
     },
   });
   return { shipments: shipments.map(itemNames), branchId };

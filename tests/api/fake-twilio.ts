@@ -10,7 +10,15 @@ export const fake = {
   waitMs: 0,
   now: 0,
   most: 0,
-  calls: [] as { to: string; body: string; from?: string; account?: string; auth?: string }[],
+  calls: [] as {
+    to: string;
+    body: string;
+    from?: string;
+    account?: string;
+    auth?: string;
+    template?: string;
+    vars?: string;
+  }[],
   telegram: [] as { chat: string; text: string }[],
   /** The answer to "who wrote to the bot?" (getUpdates), and the bot tokens this fake does not know. */
   updates: [] as object[],
@@ -68,6 +76,8 @@ export function startFakeTwilio(port = 4010) {
           from: p.get("From") ?? p.get("MessagingServiceSid") ?? "",
           account,
           auth,
+          template: p.get("ContentSid") ?? undefined, // a WhatsApp template and the words for it
+          vars: p.get("ContentVariables") ?? undefined,
         });
         if (fake.waitMs) {
           fake.most = Math.max(fake.most, ++fake.now);

@@ -5,6 +5,11 @@ name: Full test (staging copy)
 on:
   pull_request:
   workflow_dispatch:
+concurrency:
+  group: staging-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
 jobs:
   staging:
     runs-on: ubuntu-latest

@@ -20,9 +20,9 @@ export const GET = route({ perm: "watchdog.view", feature: "watchdog" }, async (
       where: {
         AND: [
           alertWhere(user),
-          { type: { in: ["watchdog", "money_diff", "health", "late", "refund"] } },
+          { type: { in: ["watchdog", "money_diff", "money_open", "health", "late", "refund"] } },
           { createdAt: { gte: since } },
-          ...(user.allBranches ? [{ NOT: { type: "late", branchId: { not: null } } }] : []),
+          ...(user.allBranches ? [{ NOT: { type: { in: ["late", "money_open"] }, branchId: { not: null } } }] : []),
         ],
       },
       orderBy: { createdAt: "desc" },

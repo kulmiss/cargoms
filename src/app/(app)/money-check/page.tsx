@@ -470,6 +470,9 @@ export default function MoneyCheckPage() {
   );
 }
 
+/** Many days can be open. The first ones are enough, so the checks below stay easy to find. */
+const SHORT_LIST = 10;
+
 function PastChecks({
   branchId,
   onClose,
@@ -484,26 +487,61 @@ function PastChecks({
     `/money-check/history${branchId ? `?branchId=${branchId}` : ""}`,
     fetcher,
   );
+  const row = "flex w-full items-center gap-3 py-2 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800/50";
+  const [all, setAll] = useState(false);
+  // A day that was started but not confirmed is in the first list already.
+  const past =
+    data?.checks.filter((c) => !data.open.some((o) => o.branchId === c.branchId && o.day === c.dayKey)) ?? [];
   return (
     <Modal open onClose={onClose} title="Past money checks" wide>
       {!data ? (
         <Skeleton />
-      ) : data.checks.length === 0 ? (
+      ) : past.length + data.open.length === 0 ? (
         <p className="text-sm text-slate-500">No checks yet.</p>
       ) : (
-        <div className="divide-y divide-slate-100 dark:divide-slate-800">
-          {data.checks.map((c) => (
-            <button
-              key={c.id}
-              onClick={() => onPick(c.branchId, c.dayKey)}
-              className="flex w-full items-center gap-3 py-2 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800/50"
-            >
-              <span className="w-28 font-medium">{dayText(c.dayKey)}</span>
-              <span className="flex-1">{c.branchName}</span>
-              {c.status === "CONFIRMED" ? <Badge color="green">Confirmed</Badge> : <Badge color="amber">Open</Badge>}
-              {c.hasDiff && <Badge color="red">Difference</Badge>}
-            </button>
-          ))}
+        <div className="space-y-4">
+          {data.open.length > 0 && (
+            <section aria-label="Not confirmed">
+              <h3 className="font-semibold">Not confirmed ({data.open.length})</h3>
+              <p className="text-sm text-slate-500">
+                These days have money, but nobody confirmed it. The last 60 days.
+              </p>
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {(all ? data.open : data.open.slice(0, SHORT_LIST)).map((o) => (
+                  <button key={o.branchId + o.day} onClick={() => onPick(o.branchId, o.day)} className={row}>
+                    <span className="w-28 font-medium">{dayText(o.day)}</span>
+                    <span className="flex-1">{o.branchName}</span>
+                    <span className="text-slate-500">{many(o.payments, "payment")}</span>
+                    <Badge color="amber">Not confirmed</Badge>
+                  </button>
+                ))}
+              </div>
+              {!all && data.open.length > SHORT_LIST && (
+                <Button variant="secondary" size="sm" className="mt-2" onClick={() => setAll(true)}>
+                  Show all {data.open.length}
+                </Button>
+              )}
+            </section>
+          )}
+          {past.length > 0 && (
+            <section aria-label="Checks">
+              {data.open.length > 0 && <h3 className="font-semibold">Checks</h3>}
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {past.map((c) => (
+                  <button key={c.id} onClick={() => onPick(c.branchId, c.dayKey)} className={row}>
+                    <span className="w-28 font-medium">{dayText(c.dayKey)}</span>
+                    <span className="flex-1">{c.branchName}</span>
+                    {c.status === "CONFIRMED" ? (
+                      <Badge color="green">Confirmed</Badge>
+                    ) : (
+                      <Badge color="amber">Open</Badge>
+                    )}
+                    {c.hasDiff && <Badge color="red">Difference</Badge>}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       )}
     </Modal>

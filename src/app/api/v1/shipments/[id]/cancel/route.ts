@@ -3,13 +3,11 @@ import { route, body, fail } from "@/lib/api";
 import { db } from "@/lib/db";
 import { canSeeBranch } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
-import { isOn } from "@/lib/features";
-import { addAlert } from "@/lib/alerts";
-import { toNum, round2 } from "@/lib/money";
 import { loadShipment, isEditable } from "@/modules/shipments/service";
 import { uncountShipment } from "@/modules/loyalty/service";
 import { atAirportIfAllOut } from "@/modules/batches/service";
 import { closeReturnAsk } from "@/modules/returns/not-picked-up";
+import { askFullRefund, tellRefundAsked } from "@/modules/returns/refund-ask";
 
 const Schema = z.object({
   reason: z
@@ -47,36 +45,7 @@ export const POST = route({ perm: "shipments.cancel" }, async ({ req, user, para
     await uncountShipment(tx, sh);
     // A "Return it?" question that still waits has no meaning now: close it.
     await closeReturnAsk(tx, sh.id, "The item was cancelled. It does not need to be returned.");
-    // Count the money AFTER the cancel won: a payment may have been taken at this same moment.
-    const pays = await tx.payment.findMany({ where: { shipmentId: sh.id }, select: { amount: true } });
-    paid = round2(pays.reduce((t, p) => t + toNum(p.amount), 0));
-    // If a refund question is already waiting, do not ask a second time (the money must go back only once).
-    const waiting = await tx.ownerRequest.findFirst({
-      where: { shipmentId: sh.id, type: "REFUND", status: "WAITING" },
-      select: { id: true },
-    });
-    // A smaller refund may be waiting (the price was made lower). Now all the money should go back.
-    if (paid > 0 && waiting)
-      await tx.ownerRequest.updateMany({
-        where: { id: waiting.id, status: "WAITING" },
-        data: { amount: paid, reason: `Cancelled: ${reason}` },
-      });
-    // Also when "Refunds and returns" is turned off: the question waits there, so the money is never forgotten.
-    refundId = waiting?.id ?? "";
-    if (paid > 0 && !waiting) {
-      const ask = await tx.ownerRequest.create({
-        data: {
-          type: "REFUND",
-          shipmentId: sh.id,
-          branchId: sh.originBranchId,
-          reason: `Cancelled: ${reason}`,
-          amount: paid,
-          askedById: user.id,
-          askedByName: user.name,
-        },
-      });
-      refundId = ask.id;
-    }
+    ({ paid, refundId } = await askFullRefund(tx, sh, `Cancelled: ${reason}`, user));
   });
   await logActivity({
     user,
@@ -90,18 +59,11 @@ export const POST = route({ perm: "shipments.cancel" }, async ({ req, user, para
   });
   // The item left its batch. If every box left in the batch is already with the airline, the batch is "At airport".
   if (sh.batchId) await atAirportIfAllOut(sh.batchId, user);
-  if (paid > 0) {
-    const requestsOn = await isOn("requests");
-    await addAlert({
-      type: "refund",
-      level: "warn",
-      title: `Refund asked: ${sh.code}`,
-      body: `${sh.originBranch.name} cancelled a paid shipment (${paid} ${sh.currency}). ${
-        requestsOn ? "Please say yes or no." : 'Turn on "Refunds and returns" in Feature Switches to answer.'
-      }`,
-      link: requestsOn ? `/requests?answer=${refundId}` : "/features",
-      permission: "requests.decide",
-    });
-  }
+  if (paid > 0)
+    await tellRefundAsked(
+      sh.code,
+      `${sh.originBranch.name} cancelled a paid shipment (${paid} ${sh.currency}).`,
+      refundId,
+    );
   return { ok: true, refundAsked: paid > 0 };
 });

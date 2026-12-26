@@ -997,6 +997,8 @@ const TEMPLATE_LABELS: Record<string, string> = {
   SAVED_RECEIVER: "Item saved (to the receiver)",
   READY: "Item is ready",
   PICKED_UP: "Item picked up",
+  RETURN: "Item goes back (to the sender)",
+  REMINDER: "Please pick up (reminder)",
 };
 
 function TwilioKeys({ onSaved }: { onSaved: () => void }) {

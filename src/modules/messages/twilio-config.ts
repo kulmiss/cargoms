@@ -7,8 +7,11 @@ import { lockSecret, openSecret } from "@/lib/secret-box";
 // The super admin can also turn all messages off here, without deleting the keys.
 // These keys are NOT part of the normal settings list, so the owner never sees them.
 
-export const TEMPLATE_KINDS = ["SAVED_SENDER", "SAVED_RECEIVER", "READY", "PICKED_UP"] as const;
+// Every message about an item needs its own template. WhatsApp refuses plain text when the customer did not write first.
+export const TEMPLATE_KINDS = ["SAVED_SENDER", "SAVED_RECEIVER", "READY", "PICKED_UP", "RETURN", "REMINDER"] as const;
 export type TemplateKind = (typeof TEMPLATE_KINDS)[number];
+
+export const isTemplateKind = (kind: string): kind is TemplateKind => TEMPLATE_KINDS.some((k) => k === kind);
 
 export type TwilioConfig = {
   on: boolean;

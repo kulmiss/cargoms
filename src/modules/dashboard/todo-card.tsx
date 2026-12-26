@@ -46,7 +46,7 @@ export function TodoCard({ list }: { list: Todo[] }) {
         };
       case "damage":
         return {
-          title: "Answer damage reports",
+          title: "Answer damaged and lost boxes",
           text: `${many(t.count, "report")} waiting for an answer.`,
           href: "/damage",
           button: "Answer",

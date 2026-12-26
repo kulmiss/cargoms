@@ -406,6 +406,10 @@ export default function ScanPage() {
                   </li>
                 ))}
               </ul>
+              <p className="mt-1">
+                Does the airline say that a box is lost? The manager opens the item and presses &quot;Lost&quot; next to
+                the box. Then the other boxes can be picked up.
+              </p>
             </div>
           )}
         </Alert>

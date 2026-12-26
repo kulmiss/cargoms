@@ -11,11 +11,18 @@ import { Badge, Button, LinkButton, Empty, PageHeader, Select, Skeleton } from "
 import { DataTable } from "@/components/data-table";
 import { ShipmentPanel, StatusBadge } from "@/modules/shipments/detail";
 import { useIncomingSound, useNewItems } from "@/modules/incoming/new-items";
+import { isLost } from "@/lib/lost";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as BranchesGet } from "@/app/api/v1/branches/route";
 import type { GET as IncomingGet } from "@/app/api/v1/incoming/route";
 
 type Item = ApiData<typeof IncomingGet>["shipments"][number];
+
+/** ", 1 lost" */
+const lostText = (boxes: Parameters<typeof isLost>[0][]) => {
+  const n = boxes.filter(isLost).length;
+  return n ? `, ${n} lost` : "";
+};
 
 export default function IncomingPage() {
   const { user, date } = useApp();
@@ -119,7 +126,7 @@ export default function IncomingPage() {
             />
           }
           short={(s) => ({
-            right: `${s.boxes.filter((b) => b.branchInAt).length} of ${s.boxes.length} in`,
+            right: `${s.boxes.filter((b) => b.branchInAt).length} of ${s.boxes.length} in${lostText(s.boxes)}`,
             line: `${s.originBranch.name} → ${s.receiver.name}`,
             note: s.batch?.code ?? "No batch",
           })}
@@ -162,7 +169,7 @@ export default function IncomingPage() {
               key: "in",
               label: "Boxes in",
               sort: (s) => s.boxes.filter((b) => b.branchInAt).length / (s.boxes.length || 1),
-              render: (s) => `${s.boxes.filter((b) => b.branchInAt).length}/${s.boxes.length}`,
+              render: (s) => `${s.boxes.filter((b) => b.branchInAt).length}/${s.boxes.length}${lostText(s.boxes)}`,
             },
             {
               key: "saved",

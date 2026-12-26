@@ -1,5 +1,5 @@
 import { expect, type Browser, type BrowserContextOptions, type Page } from "@playwright/test";
-import { freshCode } from "../api/helpers";
+import { quickCode } from "../api/helpers";
 
 export const PASSWORD = "demo1234";
 
@@ -23,7 +23,7 @@ export async function loginAs(
   if (await codeStep.isVisible()) {
     await page
       .getByPlaceholder("123456")
-      .fill(await freshCode(phone.startsWith("+") ? phone : "+251" + phone.slice(1)));
+      .fill(await quickCode(phone.startsWith("+") ? phone : "+251" + phone.slice(1)));
     await page.getByRole("button", { name: "Log in" }).click();
   }
   await expect(page).not.toHaveURL(/\/login/);
@@ -32,4 +32,15 @@ export async function loginAs(
 
 export function uniquePhone(prefix = "0912") {
   return prefix + String(Date.now()).slice(-6);
+}
+
+/** Slow internet: the page shows, but its code waits until the returned function is called. */
+export async function slowCode(page: Page) {
+  let letCodeIn = () => {};
+  const wait = new Promise<void>((done) => (letCodeIn = done));
+  await page.route(/\/_next\/static\/.*\.js/, async (r) => {
+    await wait;
+    await r.continue();
+  });
+  return letCodeIn;
 }

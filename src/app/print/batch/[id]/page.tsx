@@ -1,6 +1,7 @@
 import { redirect, notFound } from "next/navigation";
 import { getCurrentUser, can } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { isLost } from "@/lib/lost";
 import { getSettings } from "@/lib/settings";
 import { formatDate } from "@/lib/dates";
 import { toNum } from "@/lib/money";
@@ -20,7 +21,7 @@ export default async function ManifestPage({ params }: { params: Promise<{ id: s
   const { id } = await params;
   const { batch, toCity, isOrigin } = await loadBatch(id, user).catch(() => notFound());
   const st = await getSettings();
-  const items = await db.shipment.findMany({
+  const found = await db.shipment.findMany({
     where: {
       batchId: batch.id,
       status: { not: "CANCELLED" },
@@ -29,6 +30,8 @@ export default async function ManifestPage({ params }: { params: Promise<{ id: s
     orderBy: { code: "asc" },
     include: { boxes: { orderBy: { number: "asc" } }, destBranch: true },
   });
+  // A lost box is not in the plane (a trip back of an item with a lost box).
+  const items = found.map((s) => ({ ...s, of: s.boxes.length, boxes: s.boxes.filter((b) => !isLost(b)) }));
   const tz = batch.branch.city.country.timeZone;
   const drivers = await driverNames([batch.driverOutId, batch.driverInId]);
   const totalBoxes = items.reduce((t, s) => t + s.boxes.length, 0);
@@ -81,19 +84,19 @@ export default async function ManifestPage({ params }: { params: Promise<{ id: s
           </thead>
           <tbody>
             {items.flatMap((s, i) =>
-              s.boxes.map((b) => (
+              s.boxes.map((b, j) => (
                 <tr key={b.id} className="border-b border-gray-300">
-                  <td className="py-1">{b.number === 1 ? i + 1 : ""}</td>
-                  <td className="whitespace-nowrap font-mono">{b.number === 1 ? s.code : ""}</td>
+                  <td className="py-1">{j === 0 ? i + 1 : ""}</td>
+                  <td className="whitespace-nowrap font-mono">{j === 0 ? s.code : ""}</td>
                   <td>
-                    {b.number}/{s.boxes.length}
+                    {b.number}/{s.of}
                   </td>
                   <td className="whitespace-nowrap font-mono max-sm:hidden print:table-cell">
                     {s.code}-{b.number}
                   </td>
                   <td className="[overflow-wrap:anywhere]">{b.description}</td>
                   <td>{b.weightKg ? toNum(b.weightKg) : ""}</td>
-                  <td>{b.number === 1 ? s.destBranch.name : ""}</td>
+                  <td>{j === 0 ? s.destBranch.name : ""}</td>
                   <td>☐</td>
                 </tr>
               )),

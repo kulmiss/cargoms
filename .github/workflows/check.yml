@@ -1,9 +1,17 @@
 # Checks every change: types, tests and a full build.
 # Then the API tests and the browser tests run against a real test copy of the app.
 name: Check
+# A pull request is tested one time. Before, every change of a pull request ran all of this twice (push and pull_request).
 on:
   push:
+    branches: [main]
   pull_request:
+# A newer change stops the tests of the older one.
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+permissions:
+  contents: read # the tests can read the code, and nothing else
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -22,12 +30,41 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  safety:
+    # Known holes in the libraries, keys in the code (also in old changes), and API addresses without a rule.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Libraries with a known serious hole
+        run: npm audit --omit=dev --audit-level=high
+      - name: API addresses say who may use them
+        run: npm run check:routes
+      - name: No passwords or keys in the code
+        env:
+          VERSION: 8.24.2
+          SHA256: fa0500f6b7e41d28791ebc680f5dd9899cd42b58629218a5f041efa899151a8e
+        run: |
+          curl -sSfL -o /tmp/gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v$VERSION/gitleaks_${VERSION}_linux_x64.tar.gz"
+          echo "$SHA256  /tmp/gitleaks.tgz" | sha256sum -c
+          tar xzf /tmp/gitleaks.tgz -C /tmp gitleaks
+          /tmp/gitleaks git --no-banner --redact .
+
   app-tests:
     # The real app with a test database. Twilio is fake (no real messages).
     runs-on: ubuntu-latest
     needs: check
+    # Three computers share the browser tests, each with its own app and database. The API tests run on the first one.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     # A clear stop (with the app log and browser report saved) instead of hanging for hours.
-    timeout-minutes: 90 # all browsers and sizes, one after the other: about 60 minutes
+    timeout-minutes: 45
     services:
       postgres:
         image: postgres:16
@@ -56,16 +93,17 @@ jobs:
           for i in $(seq 1 120); do curl -sf http://localhost:3100/api/health && exit 0; sleep 1; done
           cat test-app.log; exit 1
       - name: API tests
+        if: matrix.part == 1
         run: npm run test:api
       - name: Browser tests (Chrome, Firefox, Safari engine, phones and tablet)
-        run: npm run test:e2e
+        run: npm run test:e2e -- --shard=${{ matrix.part }}/3
         env:
           PW_ALL_BROWSERS: "1"
       - name: Save the app log and browser report
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: test-output
+          name: test-output-${{ matrix.part }}
           path: |
             test-app.log
             playwright-report/

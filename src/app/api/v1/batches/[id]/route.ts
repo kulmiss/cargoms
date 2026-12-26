@@ -33,6 +33,7 @@ export const GET = route({ perm: ["batches.view", "batches.manage"], feature: "b
           airportOutAt: true,
           airportInAt: true,
           branchInAt: true,
+          lostAt: true,
         },
         orderBy: { number: "asc" },
       },

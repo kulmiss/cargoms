@@ -8,6 +8,7 @@ import { loadShipment } from "../shipments/service";
 import { makeReturnTrip, tellReturnTrip } from "../returns/service";
 import { addAlert } from "@/lib/alerts";
 import { many } from "@/lib/plural";
+import { isLost } from "@/lib/lost";
 
 export const STEP_ORDER = ["AT_BRANCH", "AT_AIRPORT", "ARRIVED", "DONE"] as const;
 
@@ -39,7 +40,15 @@ export async function refreshBatch(batchId: string) {
     where: { id: batchId },
     include: { shipments: { where: { status: { notIn: ["CANCELLED"] } }, select: { status: true } } },
   });
-  if (!b || !b.shipments.length) return;
+  if (!b) return;
+  // Every item in it ended (all boxes lost): nothing more can come from this flight.
+  if (!b.shipments.length) {
+    await db.batch.updateMany({
+      where: { id: b.id, status: { in: ["AT_AIRPORT", "FLYING", "ARRIVED"] } },
+      data: { status: "DONE", doneAt: new Date() },
+    });
+    return;
+  }
   const all = (s: string[]) => b.shipments.every((x) => s.includes(x.status));
   if (b.status !== "DONE" && all(["READY", "PICKED_UP", "RETURNED"])) {
     await db.batch.updateMany({
@@ -58,11 +67,11 @@ export async function refreshBatch(batchId: string) {
   }
 }
 
-/** A shipment is READY when all its boxes are scanned in at the pickup branch. */
+/** A shipment is READY when all its boxes are scanned in at the pickup branch. A lost box does not stop the others. */
 export async function checkReady(shipmentId: string, user: CurrentUser): Promise<boolean> {
   const s = await loadShipment(shipmentId);
   if (!s || ["READY", "PICKED_UP", "CANCELLED", "RETURNED"].includes(s.status)) return false;
-  if (s.boxes.every((b) => b.branchInAt)) {
+  if (s.boxes.some((b) => b.branchInAt) && s.boxes.every((b) => b.branchInAt || isLost(b))) {
     // The owner said "send it back" while it was on the way. It is here now: it does not become READY
     // (the receiver gets no message), the trip back starts.
     if (s.decision === "RETURN") {
@@ -106,7 +115,7 @@ export async function checkReady(shipmentId: string, user: CurrentUser): Promise
   return false;
 }
 
-/** Boxes of this batch that were not scanned at a step (missing list). */
+/** The boxes of this batch and their scans (missing list). A lost box is not in it: nobody looks for it any more. */
 export async function missingBoxes(batchId: string, destBranchId?: string | null) {
   const ships = await db.shipment.findMany({
     where: { batchId, status: { notIn: ["CANCELLED"] }, ...(destBranchId ? { destBranchId } : {}) },
@@ -114,7 +123,16 @@ export async function missingBoxes(batchId: string, destBranchId?: string | null
       id: true,
       code: true,
       destBranch: { select: { name: true } },
-      boxes: { select: { number: true, description: true, airportOutAt: true, airportInAt: true, branchInAt: true } },
+      boxes: {
+        select: {
+          number: true,
+          description: true,
+          airportOutAt: true,
+          airportInAt: true,
+          branchInAt: true,
+          lostAt: true,
+        },
+      },
     },
   });
   const out: {
@@ -128,7 +146,7 @@ export async function missingBoxes(batchId: string, destBranchId?: string | null
     branchIn: boolean;
   }[] = [];
   for (const s of ships)
-    for (const b of s.boxes)
+    for (const b of s.boxes.filter((x) => !isLost(x)))
       out.push({
         shipmentId: s.id,
         code: s.code,
@@ -202,7 +220,10 @@ export async function markAtAirport(batchId: string, at = new Date(), newFlight?
     });
     if (!won.count) return false;
     await tx.shipment.updateMany({ where: { batchId, status: "IN_BATCH" }, data: { status: "AT_AIRPORT" } });
-    await tx.box.updateMany({ where: { shipment: { batchId }, airportOutAt: null }, data: { airportOutAt: at } });
+    await tx.box.updateMany({
+      where: { shipment: { batchId }, airportOutAt: null, lostAt: null },
+      data: { airportOutAt: at },
+    });
     return true;
   });
 }

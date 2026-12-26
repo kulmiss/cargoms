@@ -100,7 +100,7 @@
 - Q62: Phone numbers checked by country format.
 - Q63: One destination city per batch.
 - Q64: Item photo optional when saving.
-- Q65: Items left behind by airline handled by hand; no special step.
+- Q65: Items left behind by airline handled by hand; no special step. (changed 26 Dec 2026: a box that never comes can be marked as lost, see "Lost boxes" below)
 - Q66: After arrival scan, system lists items missing from the batch.
 - Q67: No item size field; only weight and category.
 - Q68: Use the name CargoMS for now; changeable on branding page.
@@ -420,6 +420,7 @@ Checked on a test copy with about 100,000 items, 370,000 messages and 20,000 bat
 - **Photos:** 200 for each worker in one hour at most.
 - **Docker:** the app runs as the user `node`, not as root. `docker/start.sh` gives this user the photos and the settings key at each start.
 - **Login page on a slow phone:** the button waits until the page is ready (`usePageReady`), and the phone and password boxes keep their own text (no `value`). Else the typed text is lost.
+- **All other pages on a slow phone:** what people type or scan before the page is ready is typed again when it is ready (`src/lib/typed-early.ts`). Before, the first code was lost.
 - **Search:** numbers inside a name or an item code are not a phone (`searchDigits`).
 
 ## Speed hunt 2 (25 Dec 2026)
@@ -519,3 +520,22 @@ The person asked to fix every bug found, also when something then works a little
 - **Small words that can be tapped:** `SMALL_LINK` looks like a small button on phones. `tap` (globals.css) makes the place around a word work for a finger, and looks the same.
 - **Tabs that do not fit** show an arrow at the side where more tabs are.
 - **Add buttons in lists** say only "Add" on phones, so the tools stay on one line. Screen readers still hear the full name.
+
+## Lost boxes (26 Dec 2026)
+
+- **The customer gets the boxes that came.** A manager of the pickup branch marks a box as lost (the "Cancel shipments" right). When the other boxes are here, the item is ready. Before, an item with a lost box could not be picked up, cancelled or sent back.
+- **The owner decides the money each time.** The question waits on the Damage page as "Lost": pay the customer or no action. Like damage, the amount is only written down. Why not a normal refund: a part refund makes the item "not paid", and then pick up asks for that money again.
+- **All boxes lost:** the item is closed as cancelled, and a refund of all the money waits for a yes or no.
+- **A lost box that comes later** is scanned in like every box, also when the item is closed. The question closes by itself if nobody answered yet. In the code: lost = `lostAt` and no `branchInAt` (`lib/lost.ts`).
+
+## Money check that nobody confirmed (26 Dec 2026)
+
+- **Alert:** from 10:00 the next day (branch time), the branch gets an alert, and who sees all branches gets one alert with all these branches in it. It also goes to Telegram when "Watchdog alerts on Telegram" is on. At most one time a day, for the last 7 days (`money-check/open-days.ts`).
+- **"Past checks"** shows the days with money that nobody confirmed at the top (the last 60 days). Before, a day that no one opened was in no list.
+- **WhatsApp templates:** the "goes back" and "please pick up" messages have their own template too, so there are 6.
+
+## Tests on GitHub (26 Dec 2026)
+
+- **A pull request is tested one time.** Before, every change ran all tests twice, and a newer change did not stop the older tests. This matters when the repository is private, because GitHub then counts the minutes.
+- **Three computers share the browser tests**, so the answer comes sooner.
+- **Safety check in every pull request** (`safety` in `check.yml`): libraries with a known serious hole, passwords or keys in the code, and API addresses that do not say who may use them (`npm run check:routes`).

@@ -16,6 +16,8 @@ import {
 } from "@/modules/batches/service";
 import { returnTripOf } from "@/modules/returns/service";
 import { many } from "@/lib/plural";
+import { isLost } from "@/lib/lost";
+import { lostBoxFound } from "@/modules/lost/service";
 
 const Schema = z.object({ text: z.string().min(1), step: z.enum(["AIRPORT_OUT", "AIRPORT_IN", "BRANCH_IN", "CHECK"]) });
 
@@ -70,11 +72,16 @@ export const POST = route({ perm: ["scan.do", "trips.drive"], feature: "scan" },
       message: `Now: ${statusText(sh.status)}. ${SHIPMENT_STATUS[sh.status]?.help ?? ""}`.trim(),
     };
   }
-  if (sh.status === "CANCELLED") fail(400, `STOP: ${sh.code} is cancelled. Do not send it. Put it to the side.`);
+  // A lost box may still come after the item ended (the other boxes were picked up, or all were lost).
+  const coming = step === "AIRPORT_IN" || step === "BRANCH_IN";
+  const ended = sh.status === "PICKED_UP" || sh.status === "CANCELLED";
+  const lostCame = ended && coming && sh.boxes.some((b) => isLost(b) && (!p!.box || b.number === p!.box));
+  if (sh.status === "CANCELLED" && !lostCame)
+    fail(400, `STOP: ${sh.code} is cancelled. Do not send it. Put it to the side.`);
   // Returned before it left the sending branch: there is no trip back, the sender takes it there.
   if (sh.status === "RETURNED")
     fail(400, `STOP: ${sh.code} is returned. Do not send it. Give it back to the sender at ${sh.originBranch.name}.`);
-  if (sh.status === "PICKED_UP") fail(400, `${sh.code} was already picked up by the receiver.`);
+  if (sh.status === "PICKED_UP" && !lostCame) fail(400, `${sh.code} was already picked up by the receiver.`);
   const boxNo = p!.box ?? (sh.boxes.length === 1 ? 1 : null);
   if (boxNo == null)
     fail(
@@ -87,6 +94,9 @@ export const POST = route({ perm: ["scan.do", "trips.drive"], feature: "scan" },
       400,
       `${sh.code} has only ${sh.boxes.length} box${sh.boxes.length === 1 ? "" : "es"}. There is no box ${boxNo}.`,
     );
+
+  if (ended && !isLost(box!)) fail(400, `${sh.code}-${boxNo} is not a lost box, and this item is closed already.`);
+  const wasLost = isLost(box!);
 
   const now = new Date();
   let message = "";
@@ -116,7 +126,10 @@ export const POST = route({ perm: ["scan.do", "trips.drive"], feature: "scan" },
       });
       if (!["IN_BATCH", "AT_AIRPORT"].includes(fresh.status) || fresh.batchId !== sh.batchId)
         fail(409, `${sh.code} was just changed by someone else. Please scan it again.`);
-      const won = await tx.box.updateMany({ where: { id: boxId, airportOutAt: null }, data: { airportOutAt: now } });
+      const won = await tx.box.updateMany({
+        where: { id: boxId, airportOutAt: null },
+        data: { airportOutAt: now, lostAt: null },
+      });
       return !won.count;
     });
     message = `Given to the airline.`;
@@ -163,6 +176,7 @@ export const POST = route({ perm: ["scan.do", "trips.drive"], feature: "scan" },
       branchId,
     });
     if (step === "BRANCH_IN") {
+      if (wasLost) await lostBoxFound(sh, boxNo!, user);
       ready = await checkReady(sh.id, user);
       if (!ready) back = await returnTripOf(sh.id);
     }
@@ -188,13 +202,19 @@ export const POST = route({ perm: ["scan.do", "trips.drive"], feature: "scan" },
   const boxText = `Box ${boxCode} (box ${boxNo} of ${sh.boxes.length} in this item).`;
   const reply = already
     ? `You scanned this box before. Nothing changed. ${boxText}`
-    : ready
-      ? `${message} ${boxText} All boxes of ${sh.code} are here. It is READY. The receiver gets a message.`
-      : back
-        ? `STOP: ${sh.code} must go back to ${sh.originBranch.name}. Do not give it out. Put it in a flight batch. Its new code is ${back.code}. The old sticker still works.`
-        : batchAtAirport
-          ? `${message} ${boxText} All boxes of batch ${sh.batch?.code} are now with the airline.`
-          : `${message} ${boxText}`;
+    : wasLost && coming && !ready && !back
+      ? `${message} ${boxText} This box was marked as lost. ${
+          ended
+            ? "The item is closed already. Put the box to the side, call the receiver and tell your manager."
+            : "Put it with the other boxes of this item."
+        }`
+      : ready
+        ? `${message} ${boxText} ${sh.boxes.some((b) => b.number !== boxNo && isLost(b)) ? `The other boxes of ${sh.code} are here or lost.` : `All boxes of ${sh.code} are here.`} It is READY. The receiver gets a message.`
+        : back
+          ? `STOP: ${sh.code} must go back to ${sh.originBranch.name}. Do not give it out. Put it in a flight batch. Its new code is ${back.code}. The old sticker still works.`
+          : batchAtAirport
+            ? `${message} ${boxText} All boxes of batch ${sh.batch?.code} are now with the airline.`
+            : `${message} ${boxText}`;
   return {
     ok: true,
     already,

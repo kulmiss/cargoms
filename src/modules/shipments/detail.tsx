@@ -44,6 +44,7 @@ import {
 import { LoyaltyBadge } from "@/components/loyalty-badge";
 import { PhotoPick } from "./new-form";
 import { ReportDamage, DamageOnShipment, DAMAGE_CLOSED } from "@/modules/damage/ui";
+import { LostBox } from "@/modules/lost/ui";
 import { messageNote } from "@/lib/message-note";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as BranchesGet } from "@/app/api/v1/branches/route";
@@ -363,12 +364,12 @@ export function ShipmentPanel({
           )}
           {s.decision === "RETURN" && !["RETURNED", "PICKED_UP", "CANCELLED"].includes(s.status) && (
             <Alert kind="warn">
-              This item must go back to the sender. When all its boxes are scanned in at {s.destBranch.name}, the trip
-              back starts by itself.
+              This item must go back to the sender. When all its boxes are scanned in at {s.destBranch.name} (or marked
+              as lost), the trip back starts by itself.
             </Alert>
           )}
           {s.status === "CANCELLED" && <Alert kind="danger">Cancelled: {s.cancelReason}</Alert>}
-          {on("damage") && s.damages?.length > 0 && (
+          {on("damage") && s.damages.some((r) => !r.lost) && (
             <Alert kind="danger">This item has a damage report. See &quot;Damage&quot; below.</Alert>
           )}
           <StepLine status={s.status} />
@@ -471,6 +472,7 @@ export function ShipmentPanel({
                       <ImageIcon className="h-4 w-4" />
                     </button>
                   )}
+                  <LostBox s={s} box={b} onDone={reload} />
                   <span className="font-medium">{formatMoney(b.price, s.currency)}</span>
                 </div>
               ))}

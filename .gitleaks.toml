@@ -1,0 +1,7 @@
+# Looks for passwords and keys in the code and in its whole history (see "safety" in .github/workflows/check.yml).
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Made-up keys in the tests. They open nothing."
+paths = ['''^tests/''']

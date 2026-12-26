@@ -74,6 +74,9 @@ const Schema = z
       SAVED_RECEIVER: templateId,
       READY: templateId,
       PICKED_UP: templateId,
+      // Newer than the others: a settings page that was open during the update does not send them.
+      RETURN: templateId.default(""),
+      REMINDER: templateId.default(""),
     }),
   })
   .superRefine((v, ctx) => {

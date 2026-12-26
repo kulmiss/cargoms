@@ -37,6 +37,7 @@ You can also get (turn them on or off in **Settings > Rules**):
 | ✅ The daily backup worked | One short message after each good backup: the time, the size, if it has a password, and if the second copy worked. |
 | 🔒 The backup file | The database file itself, locked with your backup password. See "The backup file on Telegram" below. |
 | 🔔 Money given back, big discount, account locked | Someone gave money back, gave more than 20% off, or an account was locked after wrong passwords. At most 15 minutes after it happens. |
+| 🔔 A branch did not confirm its money | The money check of a past day is still open. It comes after 10:00 the next day, at most one time a day for each branch. |
 | 📊 The day in one message | The numbers of the day. This one is off at first. |
 
 ---

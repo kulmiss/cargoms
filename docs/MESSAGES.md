@@ -48,7 +48,7 @@ Plain text works only in the Twilio test sandbox, or within 24 hours after the c
 
 So, for real use:
 
-1. In Twilio, open **Content Template Builder** and make 4 templates (one per message).
+1. In Twilio, open **Content Template Builder** and make 6 templates (one per message): saved (to the sender), saved (to the receiver), ready, picked up, item goes back, and pick up reminder. You need the reminder one only if reminders are on.
 2. Use these places in the text: `{{1}}` = code, `{{2}}` = pickup branch, `{{3}}` = tracking link, `{{4}}` = company name.
    Example: `{{4}}: Your item {{1}} is ready. Come to {{2}} with this code and your ID.`
 3. Send them for WhatsApp approval (usually a few hours to a few days).
@@ -59,6 +59,8 @@ TWILIO_CONTENT_SAVED_SENDER="HX..."
 TWILIO_CONTENT_SAVED_RECEIVER="HX..."
 TWILIO_CONTENT_READY="HX..."
 TWILIO_CONTENT_PICKED_UP="HX..."
+TWILIO_CONTENT_RETURN="HX..."
+TWILIO_CONTENT_REMINDER="HX..."
 ```
 
 Note: when a template is used for WhatsApp, the WhatsApp text comes from the template in Twilio. The texts in Settings are still used for SMS.

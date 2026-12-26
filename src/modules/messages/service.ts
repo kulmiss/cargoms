@@ -4,6 +4,7 @@ import { getSettings } from "@/lib/settings";
 import { addAlert } from "@/lib/alerts";
 import { inLines } from "@/lib/lines";
 import { twilioSend, twilioReady, channelsReady } from "./twilio";
+import { isTemplateKind } from "./twilio-config";
 
 // How messages work:
 // 1. A message is saved in the list with status WAITING.
@@ -125,7 +126,7 @@ async function tellNotSent(m: { to: string; kind: string; shipmentId: string | n
 }
 
 async function templateFor(m: { kind: string; shipmentId: string | null }) {
-  if (!m.shipmentId || !["SAVED_SENDER", "SAVED_RECEIVER", "READY", "PICKED_UP"].includes(m.kind)) return undefined;
+  if (!m.shipmentId || !isTemplateKind(m.kind)) return undefined;
   const s = await db.shipment.findUnique({
     where: { id: m.shipmentId },
     select: { code: true, destBranch: { select: { name: true } } },

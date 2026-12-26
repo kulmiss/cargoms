@@ -36,6 +36,7 @@ import { many } from "@/lib/plural";
 const TYPES: Record<string, { label: string; color: BadgeColor }> = {
   watchdog: { label: "Strange activity", color: "amber" },
   money_diff: { label: "Money difference", color: "red" },
+  money_open: { label: "Money not confirmed", color: "amber" },
   health: { label: "System", color: "red" },
   late: { label: "Late items", color: "amber" },
   refund: { label: "Refund", color: "blue" },
@@ -46,6 +47,7 @@ const JOB_NAMES: Record<string, string> = {
   "pickup.not_picked_up": "Find items not picked up",
   "pickup.reminder": "Remind receivers to pick up",
   "summary.daily": "Send the daily summary to Telegram",
+  "money.check": "Find money that is not confirmed",
   "late.check": "Find late items",
   "watchdog.check": "Look for strange activity",
   "health.check": "Check system health",
