@@ -230,7 +230,8 @@ function Sidebar({
   }, [path, collapsed]);
   const cta = groups.flatMap((g) => g.items).find((i) => i.href === "/shipments/new");
   return (
-    <div
+    <aside
+      aria-label="Side menu"
       className={clsx(
         "fixed bottom-0 left-0 top-0 z-30 flex-col border-r border-slate-200 bg-white text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300",
         collapsed ? "w-[68px]" : "w-60",
@@ -328,7 +329,7 @@ function Sidebar({
           )}
         </button>
       )}
-    </div>
+    </aside>
   );
 }
 
