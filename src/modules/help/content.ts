@@ -119,18 +119,43 @@ export const HELP_TOPICS: HelpTopic[] = [
     blocks: [
       {
         list: [
-          "Menu: on the left side. On a phone, press the menu button at the top left. You only see the pages your role may use.",
+          'Menu: on the left side. On a phone, the pages you use most are at the bottom. "Menu" there opens a big button for every page. You only see the pages your role may use.',
           'Small menu: press the "Make the menu small or big" button to show icons only. Press it again to show the full menu.',
           "Search: press the search box at the top, or press Ctrl and K together. Type a page name, a code (ADD-48213), a phone or a name.",
           'Bell: shows your alerts. An alert is a short warning or news, like "an item is late". Red means danger, yellow means warning, blue means news.',
           "Sun or moon button: change the screen to light or dark.",
-          "Home: the first page. It shows the most important numbers for your work today.",
+          'Home: the first page. "To do now" shows what waits for you, with a button for each job. Under it are the most important numbers of today.',
           "Lists: your search and filters stay when you press Back. Press the page name in the menu to start with a clean list.",
         ],
       },
       {
         tip: "On a computer you can use keys. Hold Alt and press: N new shipment, S shipments, P pick up, C scan, B flight batches, I coming to my branch, H home. (Only if shortcuts are turned on.)",
       },
+    ],
+  },
+  {
+    id: "phone-app",
+    part: "general",
+    title: "Put {{company}} on your phone",
+    sub: "Open it like an app, with its own picture and the full screen.",
+    blocks: [
+      { p: "You do not need an app store. It is the same system, with the same login." },
+      { p: "Android phone (Chrome):" },
+      {
+        steps: [
+          "Open {{company}} and log in.",
+          'Press "Menu". Go to the end.',
+          'Press "Put {{company}} on this phone".',
+        ],
+      },
+      { p: "iPhone (Safari):" },
+      {
+        steps: ["Open {{company}}.", "Press the Share button (a square with an arrow).", 'Press "Add to Home Screen".'],
+      },
+      {
+        tip: 'You do not see the button on Android? Open the menu of Chrome (3 dots) and press "Add to Home screen" or "Install app".',
+      },
+      { warn: "It still needs the internet." },
     ],
   },
   {
@@ -151,7 +176,9 @@ export const HELP_TOPICS: HelpTopic[] = [
           "Click a row to open it and see all the details.",
         ],
       },
-      { p: "On a phone, the rows show as cards, one under the other." },
+      {
+        p: "On a phone, each row is short, so you see more of them. Tap a row to see everything. The small buttons next to the search box are Filter and Sort.",
+      },
     ],
   },
   {
@@ -261,19 +288,20 @@ export const HELP_TOPICS: HelpTopic[] = [
       {
         steps: [
           'Press the blue "New shipment" button at the top of the menu.',
-          "Where to: pick the pickup city, then the pickup branch.",
+          "Where to: press the pickup city, then pick the pickup branch.",
           "Sender: type the phone number. If we know this customer, the name fills in by itself. Check the name.",
           "Receiver: type the phone number and the full name. The name must match the receiver's ID card. Did this sender send before? Then you see the last receivers. Press one to fill it in.",
           'Boxes: for each box, pick the type (category) and write what is inside, like "clothes, shoes". Type the weight if the price is per kg. Type the value (what it is worth).',
           'More boxes? Press "Add box". To remove a box, press the bin button.',
           'Payment: pick "Sender pays now" or "Receiver pays at pickup".',
-          "Check the price on the right side.",
+          "Check the price: on the right side, or at the bottom of a phone.",
           'Press "Save shipment".',
         ],
       },
       { p: "After saving, you see the code in big letters. Then:" },
       {
         steps: [
+          'Quicker on a computer: press "Save and print" and not "Save shipment". Then the print window opens by itself.',
           'Press "Print receipt and stickers". The receipt comes first, then one sticker for each box.',
           "Give the receipt to the sender. Put one sticker on each box. Each box has its own sticker.",
           'Press "New shipment" for the next customer.',
@@ -525,7 +553,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         ],
       },
       {
-        p: "Someone else picks up? Only if the receiver agrees. Type the person's name from their ID. Pick how the receiver agreed: by SMS, or you called them.",
+        p: 'Someone else picks up? Only if the receiver agrees. Type the person\'s name from their ID. Pick how the receiver agreed: by SMS, or you called them. On a phone, the buttons under "Call the receiver" call the receiver.',
       },
       {
         warn: "If you see a red message, do not give the boxes. For example: not all boxes are scanned in yet, or the item must be sent back.",
@@ -546,7 +574,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         steps: [
           'Open "Scan" in the menu.',
           'Pick "In at branch".',
-          'Scan the sticker on each box. Use the phone camera (press "Camera") or a USB scanner. You can also type the box code, like ADD-48213-1, and press "OK".',
+          'Scan the sticker on each box. On a phone, press the big button "Scan with the camera". On a computer, press "Camera" or use a USB scanner. You can also type the box code, like ADD-48213-1, and press "OK".',
           'When you scanned all the boxes, press "I scanned all I have. Show me the missing boxes".',
         ],
       },
@@ -597,7 +625,12 @@ export const HELP_TOPICS: HelpTopic[] = [
         p: "Every sender and receiver is saved here. When you type a phone at the counter, the name fills in from this list.",
       },
       { p: '"Sent" and "Received" count the shipments of your own branch only.' },
-      { p: "Search by phone or name. Click a customer to see their shipments." },
+      {
+        p: 'Search by phone or name. Press "Shipments" to see their shipments. On a phone, the two small buttons call the customer or open WhatsApp.',
+      },
+      {
+        p: 'Workers who save shipments: press "New shipment" next to a customer. The phone and name of the sender are filled in.',
+      },
     ],
   },
   {
@@ -653,7 +686,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { p: "The batch moves through 4 steps: At branch, At airport, Arrived, At pickup branch." },
       {
         list: [
-          'At airport: when the driver scans all boxes at the airport, or when you press "Given to airline".',
+          'At airport: when the driver scans all boxes at the airport, or when you press "Given to airline". No flight number yet? Type it in the same window.',
           "Arrived: when the driver collects the boxes at the other airport.",
           "At pickup branch: when all boxes are scanned in at the branches.",
         ],
@@ -696,6 +729,7 @@ export const HELP_TOPICS: HelpTopic[] = [
           'Open "Money check" in the menu.',
           'For each worker and each payment type, you see "Should be" (what the system says).',
           "Count the cash. Type the counted amount. For mobile money and bank, check the payment photos and type the checked amount.",
+          'Bank transfer: look at the bank account or the payment photos first. Is the amount right? Press "Same as should be". If not, type the real amount.',
           'The difference shows. "OK" in green means it matches.',
           "If there is a difference, write a note to explain it.",
           'Press "Save (not confirmed)" if you want to finish later.',
@@ -756,7 +790,8 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         list: [
-          '"Count again": count them and type the real number (for example, once a week).',
+          '"Count all": count everything (for example, once a week) and type all real numbers in one window. An empty box does not change.',
+          '"Count again": count one supply and type the real number.',
           'Need more? Press "Ask for supplies". Branches do not ask each other.',
           '"History" shows every change: who, when and why.',
         ],
@@ -940,13 +975,13 @@ export const HELP_TOPICS: HelpTopic[] = [
     page: { href: "/trips", label: "Open My trips" },
     blocks: [
       {
-        p: 'When a branch manager gives you a batch, it shows on "My trips". You see where to pick up the boxes, the branch phone, and where to bring them.',
+        p: 'When a branch manager gives you a batch, it shows on "My trips". You see where to pick up the boxes, the branch phone, and where to bring them. On a phone, tap a trip to open it.',
       },
       { p: "Take to the airport:" },
       {
         steps: [
           "Pick up the boxes at the branch. Check them with the item list.",
-          'At the airport, press "Scan boxes at the airport".',
+          'At the airport, press "Scan boxes at the airport". The camera opens by itself.',
           "Scan the sticker of every box when you give it to the airline.",
           'Type the air waybill number from the airline paper. Take a photo of the paper. Press "Save".',
         ],
@@ -955,7 +990,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       {
         steps: [
           "At the airport, show the air waybill at the cargo office.",
-          'Press "Scan boxes I collect".',
+          'Press "Scan boxes I collect". The camera opens by itself.',
           "Scan the sticker of every box when you take it from the airline.",
           'Bring the boxes to the branches shown under "Bring the boxes to".',
         ],
@@ -974,7 +1009,8 @@ export const HELP_TOPICS: HelpTopic[] = [
     blocks: [
       {
         list: [
-          'Press "Camera" and hold the sticker inside the white square.',
+          'Press "Scan with the camera" (on a computer: "Camera") and hold the sticker inside the white square. On a phone the camera fills the screen. Press "Close" to go back.',
+          "After each scan you hear a sound and the phone shakes a little. An iPhone does not shake.",
           'Green: saved. You also see how many boxes of the batch are done, like "12 of 24".',
           "Yellow: you scanned this box before. Nothing changed.",
           "Red: a problem. Read the message.",
@@ -1004,7 +1040,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         steps: [
-          'Open "Refunds and returns". The tab "Waiting for an answer" shows open cases.',
+          'Open "Refunds and returns". The tab "Waiting for an answer" shows open cases. Quicker: press the alert on the bell. The question opens at once.',
           'Press "Answer" on a case.',
           'Read the reason. Say yes or no. For items not picked up: "Keep it at the branch" or "Return it".',
           "Write a note to the branch if you want. Save.",
@@ -1210,6 +1246,7 @@ export const HELP_TOPICS: HelpTopic[] = [
             'Max weight per box, forbidden items, days before "not picked up", late item alert, auto logout time, the calendar for dates (normal or Ethiopian), the pick up reminder, and the daily message.',
           ],
           ["Message texts", "The words of the SMS and WhatsApp messages."],
+          ["Telegram", "The Telegram bot that sends alerts and backups to a phone. Only the super admin sees it."],
           [
             "Payment types",
             'Ways customers can pay, like Cash or Mobile money. Tick "Needs photo" if workers must take a photo of the proof.',

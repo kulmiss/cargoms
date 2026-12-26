@@ -96,11 +96,19 @@ export const PATCH = route({ perm: "batches.manage", feature: "batches" }, async
     d.flightNumber.toUpperCase() !== batch.flightNumber
   )
     fail(400, "The flight number cannot change after the plane left.");
+  // The cost and its money type belong together: money without a type came in the profit report as an empty line.
+  const cost = d.airlineCost === undefined ? batch.airlineCost : d.airlineCost;
+  const allowed = batch.branch.city.country.currencies;
+  const costCurrency = cost == null ? null : (d.costCurrency ?? batch.costCurrency ?? allowed[0]);
+  if (d.airlineCost != null || d.costCurrency)
+    if (costCurrency && !allowed.includes(costCurrency))
+      fail(400, `Please pick the money type of the sending country (${allowed.join(" or ")}).`, "costCurrency");
+  const { branch: _branch, ...was } = batch;
   const b = await db.batch.update({
     where: { id: batch.id },
-    data: { ...d, flightNumber: d.flightNumber?.toUpperCase() },
+    data: { ...d, flightNumber: d.flightNumber?.toUpperCase(), costCurrency },
   });
-  const df = diff(batch as never, b as never);
+  const df = diff(was as never, b as never);
   if (df.changed)
     await logActivity({
       user,

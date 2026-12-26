@@ -1,9 +1,10 @@
 "use client";
+import { PASSWORD_HINT } from "@/lib/password-hint";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, errorText } from "@/lib/client";
 import { usePageReady } from "@/lib/use-page-ready";
-import { Alert, Button, Field, Input } from "@/components/ui";
+import { Alert, Button, LinkButton, Field, Input } from "@/components/ui";
 import type { ApiData } from "@/lib/api-types";
 import type { POST as AuthForgotPost } from "@/app/api/v1/auth/forgot/route";
 
@@ -17,6 +18,21 @@ export default function ForgotPage() {
   const [demoCode, setDemoCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // "Send the code again" waits a little: an SMS can take some time, and each one costs money.
+  const [wait, setWait] = useState(0);
+  const [again, setAgain] = useState(false);
+  useEffect(() => {
+    if (!wait) return;
+    const t = setTimeout(() => setWait(wait - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
+  const ask = async (to: string) => {
+    const r = await api<ApiData<typeof AuthForgotPost>>("/auth/forgot", { body: { phone: to } });
+    setDemoCode(r.demoCode ?? null);
+    setWait(30);
+    setStep(2);
+  };
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -40,11 +56,8 @@ export default function ForgotPage() {
             e.preventDefault();
             const phone = phoneBox.current?.value ?? "";
             setPhone(phone);
-            run(async () => {
-              const r = await api<ApiData<typeof AuthForgotPost>>("/auth/forgot", { body: { phone } });
-              setDemoCode(r.demoCode ?? null);
-              setStep(2);
-            });
+            setAgain(false);
+            run(() => ask(phone));
           }}
         >
           <p className="text-sm text-slate-500">Type your phone number. We will send you a code by SMS.</p>
@@ -69,7 +82,19 @@ export default function ForgotPage() {
           }}
         >
           <p className="text-sm text-slate-500">
-            If this phone has an account, a code was sent by SMS. It works for 15 minutes.
+            If <b>{phone}</b> has an account, {again ? "a new code" : "a code"} was sent by SMS. It works for 15
+            minutes.{" "}
+            <button
+              type="button"
+              className="font-medium text-brand hover:underline"
+              onClick={() => {
+                setError(null);
+                setCode("");
+                setStep(1);
+              }}
+            >
+              Change the number
+            </button>
           </p>
           {demoCode && (
             <Alert kind="warn">
@@ -79,7 +104,7 @@ export default function ForgotPage() {
           <Field label="Code from SMS">
             <Input inputMode="numeric" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} autoFocus />
           </Field>
-          <Field label="New password" hint="At least 6 letters or numbers.">
+          <Field label="New password" hint={PASSWORD_HINT}>
             <Input
               type="password"
               value={password}
@@ -91,16 +116,28 @@ export default function ForgotPage() {
           <Button type="submit" className="w-full" size="lg" loading={busy}>
             Save new password
           </Button>
+          <button
+            type="button"
+            disabled={busy || wait > 0}
+            onClick={() =>
+              run(async () => {
+                await ask(phone);
+                setCode("");
+                setAgain(true);
+              })
+            }
+            className="w-full py-1 text-center text-sm text-brand hover:underline disabled:text-slate-500 disabled:no-underline"
+          >
+            {wait > 0 ? `No SMS? Send the code again in ${wait} seconds` : "No SMS? Send the code again"}
+          </button>
         </form>
       )}
       {step === 3 && (
         <div className="mt-6 space-y-4">
           <Alert kind="ok">Your new password is saved. Your account is also unlocked.</Alert>
-          <Link href="/login">
-            <Button className="w-full" size="lg">
-              Go to log in
-            </Button>
-          </Link>
+          <LinkButton href="/login" className="w-full" size="lg">
+            Go to log in
+          </LinkButton>
         </div>
       )}
       <div className="mt-6 text-center">

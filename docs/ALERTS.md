@@ -10,7 +10,7 @@ There are two parts. Please set up both:
    (we call it a *heartbeat*). If the calls stop, it tells you on Telegram.
    This works even when the whole server is off, so the app can not send anything itself.
 
-It takes about 15 minutes. You need: a phone with Telegram, and access to the server's `.env` file.
+It takes about 15 minutes. You need: a phone with Telegram, and the super admin login. For part 2 also the server's `.env` file.
 
 ---
 
@@ -52,18 +52,23 @@ A *bot* is a small Telegram account that a program uses to send messages.
 4. Type a user name that ends with `bot`, for example `mycargo_alerts_bot`.
 5. BotFather sends you a **token** (a long key, like `7123456789:AAH...`). Keep it secret.
 
-**Step 2. Find your chat ID** (the number of the person who gets the alerts)
-1. In Telegram, search for your new bot and press **Start**. Send it any message, like `hi`.
-2. On a computer, open this address (put your token in place of `TOKEN`):
-   `https://api.telegram.org/botTOKEN/getUpdates`
-3. Look for `"chat":{"id":` and copy the number after it, for example `123456789`.
+**Step 2. Write to your bot**
+In Telegram, search for your new bot, press **Start** and send `hi`. Each person who wants the messages does this.
+Or make a Telegram **group**, add the bot to it, and send `/start` in the group.
 
-More than one person? Each person presses **Start** on the bot and sends `hi`. Then open the address again
-and copy each number. Or make a Telegram **group**, add the bot to it, send `hi` in the group, and use the
-group number (it starts with a minus, like `-1001234567890`).
+**Step 3. Put it in CargoMS**
+1. Log in as the **super admin**. Open **Settings > Telegram**.
+2. Paste the token in **Bot token**.
+3. Press **Find who wrote to the bot**. Press **Add** next to your name. Add only people you know.
+4. Press **Save Telegram**.
 
-**Step 3. Put it on the server**
-Open the `.env` file in the cargoms folder on the server and fill in:
+No file to change, and no restart. The token is locked (encrypted) in the database. It is never shown again.
+
+**Step 4. Test it**
+On the same page press **Send a test alert**. You should get a Telegram message in a few seconds.
+(The owner can do this too: **Watchdog > System health**.)
+
+**Another way: the `.env` file.** It is used only when nothing is saved in Settings > Telegram.
 
 ```
 TELEGRAM_BOT_TOKEN="7123456789:AAH..."
@@ -76,10 +81,6 @@ Several people: `TELEGRAM_CHAT_ID="123456789,987654321"`. Then start the app aga
 docker compose -f docker-compose.yml -f docker-compose.server.yml up -d
 ```
 
-**Step 4. Test it**
-Log in as the owner. Open **Watchdog > System health**. Press **Send a test alert**.
-You should get a Telegram message in a few seconds.
-
 ---
 
 ## The backup file on Telegram
@@ -87,7 +88,7 @@ You should get a Telegram message in a few seconds.
 After each good daily backup, CargoMS can send the database file to your Telegram. Then you have a copy on your phone.
 
 - **It is sent only when it is locked.** Set `BACKUP_PASSWORD` in `.env` first (see "Password for the backup files" in [GOING-LIVE.md](GOING-LIVE.md)). Without a password, no file is sent, and the message tells you why.
-- **Only one person gets the file:** the first one in `TELEGRAM_CHAT_ID`. To choose another person, set `TELEGRAM_BACKUP_CHAT_ID="123456789"`. Do not use a group for the file.
+- **Only one person gets the file:** the first person in the list. To choose another person: **Settings > Telegram > Who gets the backup file?** (or `TELEGRAM_BACKUP_CHAT_ID` in `.env`). A group never gets the file by itself.
 - **Size:** a Telegram bot can send a file of 50 MB at most. A bigger file is not sent, and the message tells you. Photos are never sent (too big). So also set up the **second copy** in GOING-LIVE.md. Telegram is an extra copy, not the main one.
 - If Telegram cannot be reached, CargoMS tries again for about 2 hours.
 - To put the file back: download it on the server into the `backups` folder, then follow "Put a backup back" in GOING-LIVE.md.
@@ -128,6 +129,7 @@ database work. Please check their free plan rules, because they may change.
 
 - Code: `src/modules/outside-alerts/` (checks every 2 minutes, job `outside.alerts`).
 - The backup message and file: `src/modules/outside-alerts/backup-report.ts` (job `backup.report`, every 10 minutes).
+- The bot token and chat numbers: `telegram-config.ts`. Settings > Telegram wins, then `.env`. When the database is down, the last known values are used.
 - Settings in `.env`: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` (comma list), `TELEGRAM_BACKUP_CHAT_ID`, `HEARTBEAT_URL`.
   All are optional. Without them, alerts only show in the bell and on the Watchdog page.
 - The heartbeat is a plain GET request, sent only when the app AND the database work.

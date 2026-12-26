@@ -3,6 +3,7 @@ import { route, query } from "@/lib/api";
 import { db } from "@/lib/db";
 import { toNum } from "@/lib/money";
 import { searchDigits } from "@/lib/phone";
+import { codeSearch } from "@/modules/scan/parse";
 
 export const GET = route({ perm: "messages.view", feature: "messages" }, async ({ req, user }) => {
   const q = query(req);
@@ -16,7 +17,7 @@ export const GET = route({ perm: "messages.view", feature: "messages" }, async (
   if (s) {
     // Speed: find the items by code first (small, indexed), instead of joining every message to its item.
     const codes = await db.shipment.findMany({
-      where: { code: { contains: s.toUpperCase() } },
+      where: { code: { contains: codeSearch(s) } },
       select: { id: true },
       take: 500,
     });

@@ -19,7 +19,7 @@ const Schema = z.object({
 });
 
 // At the branch: "Count again" (the real number, any supply) or "Use" (supplies used by hand).
-export const POST = route({ perm: "supplies.change", feature: "supplies" }, async ({ req, user }) => {
+export const POST = route({ perm: "supplies.change", feature: "supplies", once: true }, async ({ req, user }) => {
   const d = await body(req, Schema);
   const branchId = user.allBranches ? d.branchId : user.branchId;
   if (!branchId || !canSeeBranch(user, branchId)) fail(404, "Branch not found.");

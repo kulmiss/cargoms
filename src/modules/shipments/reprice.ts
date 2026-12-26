@@ -25,6 +25,8 @@ export type PriceChange = {
   total: number;
   took: number;
   refund: number;
+  /** The refund question that was made. */
+  refundId: string | null;
   before: Record<string, unknown>;
   after: Record<string, unknown>;
   warnings: string[];
@@ -135,6 +137,7 @@ export async function changeBoxPrices(
 
   let took = 0;
   let refund = 0;
+  let refundId: string | null = null;
   const changed = total !== oldTotal;
   if (changed && total > paid && now.payer === "SENDER") {
     // The sender pays the rest now, at the sending branch.
@@ -156,7 +159,7 @@ export async function changeBoxPrices(
     if (!p.requestsOn)
       fail(400, "The price is lower now, but refunds are turned off. Please cancel this item and save it again.");
     refund = round2(paid - total);
-    await tx.ownerRequest.create({
+    const ask = await tx.ownerRequest.create({
       data: {
         type: "REFUND",
         shipmentId: sh.id,
@@ -167,6 +170,7 @@ export async function changeBoxPrices(
         askedByName: user.name,
       },
     });
+    refundId = ask.id;
   }
   await tx.shipment.update({
     where: { id: sh.id },
@@ -174,13 +178,13 @@ export async function changeBoxPrices(
       subtotal,
       loyaltyDiscount: loyaltyOff,
       total,
-      // "Sender pays" is always paid now. "Receiver pays" only when enough money came in before.
-      ...(changed ? { paid: now.payer === "SENDER" || (paid > 0 && paid >= total) } : {}),
+      // "Sender pays" is always paid now. "Receiver pays" only when enough money came in before (or it is free now).
+      ...(changed ? { paid: now.payer === "SENDER" || paid >= total } : {}),
     },
   });
   before.total = oldTotal;
   after.total = total;
   if (took) after.took = took;
   if (refund) after.refundAsked = refund;
-  return { oldTotal, total, took, refund, before, after, warnings, dropWarnings };
+  return { oldTotal, total, took, refund, refundId, before, after, warnings, dropWarnings };
 }

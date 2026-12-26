@@ -1,6 +1,5 @@
 "use client";
 import { useAddress } from "@/lib/address";
-import Link from "next/link";
 import { useMemo, useState } from "react";
 import useSWR from "swr";
 import { PlaneLanding, Volume2, VolumeX, ScanLine } from "lucide-react";
@@ -8,7 +7,7 @@ import { backgroundFetcher, fetcher } from "@/lib/client";
 import { beep } from "@/lib/sound";
 import { useApp } from "@/components/app-context";
 import { BATCH_STATUS } from "@/lib/status";
-import { Badge, Button, Empty, PageHeader, Select, Skeleton } from "@/components/ui";
+import { Badge, Button, LinkButton, Empty, PageHeader, Select, Skeleton } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
 import { ShipmentPanel, StatusBadge } from "@/modules/shipments/detail";
 import { useIncomingSound, useNewItems } from "@/modules/incoming/new-items";
@@ -63,9 +62,9 @@ export default function IncomingPage() {
             >
               {sound ? "Sound ON" : "Sound OFF"}
             </Button>
-            <Link href="/scan">
-              <Button icon={<ScanLine className="h-4 w-4" />}>Scan in</Button>
-            </Link>
+            <LinkButton href="/scan" icon={<ScanLine className="h-4 w-4" />}>
+              Scan in
+            </LinkButton>
           </>
         }
       />
@@ -119,6 +118,11 @@ export default function IncomingPage() {
               text="New items will show here, with a sound."
             />
           }
+          short={(s) => ({
+            right: `${s.boxes.filter((b) => b.branchInAt).length} of ${s.boxes.length} in`,
+            line: `${s.originBranch.name} → ${s.receiver.name}`,
+            note: s.batch?.code ?? "No batch",
+          })}
           columns={[
             {
               key: "code",

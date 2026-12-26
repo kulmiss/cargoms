@@ -40,6 +40,7 @@ const KIND: Record<string, string> = {
   REMINDER: "Reminder → receiver",
   TEST: "Test",
 };
+const via = (channel: string | null) => (channel === "WHATSAPP" ? "WhatsApp" : channel === "SMS" ? "SMS" : "—");
 const STATUS: Record<string, { label: string; color: BadgeColor }> = {
   SENT: { label: "Sent", color: "green" },
   FAILED: { label: "Failed", color: "red" },
@@ -49,7 +50,7 @@ const STATUS: Record<string, { label: string; color: BadgeColor }> = {
 };
 
 export default function MessagesPage() {
-  const { can, date, dayText } = useApp();
+  const { can, date, when, dayText } = useApp();
   const [status, setStatus] = useAddress("status", "");
   const [kind, setKind] = useAddress("kind", "");
   const [page, setPage] = useAddressPage();
@@ -64,6 +65,19 @@ export default function MessagesPage() {
   const toast = useToast();
   const now = stats?.months?.[0];
   const [resend, sending] = useResend(() => void mutate());
+  const codeButton = (s: { id: string; code: string }) => (
+    <button
+      className="tap -my-1.5 whitespace-nowrap py-1.5 font-mono text-brand hover:underline"
+      onClick={() => setOpenId(s.id)}
+    >
+      {s.code}
+    </button>
+  );
+  const resendButton = (m: { id: string }) => (
+    <Button size="sm" variant="ghost" loading={sending === m.id} onClick={() => resend(m.id)}>
+      Resend
+    </Button>
+  );
   return (
     <div>
       <PageHeader
@@ -84,7 +98,7 @@ export default function MessagesPage() {
         </Alert>
       )}
       {stats && (
-        <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <div className="mb-4 grid grid-cols-2 gap-3 max-[13rem]:grid-cols-1 lg:grid-cols-5">
           <Stat label="This month: WhatsApp" value={now?.whatsapp ?? 0} />
           <Stat label="This month: SMS" value={now?.sms ?? 0} />
           <Stat label="This month: failed" value={now?.failed ?? 0} />
@@ -195,33 +209,43 @@ export default function MessagesPage() {
             setPage(1);
           }}
           empty={<Empty icon={<MessageSquare className="h-8 w-8" />} title="No messages" />}
+          short={(m) => ({
+            right: can("messages.resend") && m.kind !== "TEST" && resendButton(m),
+            line: (
+              <>
+                {m.shipment && <>{codeButton(m.shipment)} · </>}
+                {m.to}
+              </>
+            ),
+            note: when(m.createdAt),
+            below: messageNote(m.error) && (
+              <div className="mt-0.5 text-xs text-slate-500">
+                {m.channel && `Sent with ${via(m.channel)}. `}
+                {messageNote(m.error)}
+              </div>
+            ),
+          })}
           columns={[
             {
               key: "when",
               label: "When",
-              render: (m) => <span className="whitespace-nowrap">{date(m.createdAt, true)}</span>,
+              render: (m) => (
+                <span className="whitespace-nowrap" title={date(m.createdAt, true)}>
+                  {when(m.createdAt)}
+                </span>
+              ),
             },
             { key: "kind", label: "Message", mobile: "title", canHide: false, render: (m) => KIND[m.kind] ?? m.kind },
             {
               key: "code",
               label: "Code",
-              render: ({ shipment: s }) =>
-                s ? (
-                  <button
-                    className="-my-1.5 whitespace-nowrap py-1.5 font-mono text-brand hover:underline"
-                    onClick={() => setOpenId(s.id)}
-                  >
-                    {s.code}
-                  </button>
-                ) : (
-                  "—"
-                ),
+              render: ({ shipment: s }) => (s ? codeButton(s) : "—"),
             },
             { key: "to", label: "To", render: (m) => m.to },
             {
               key: "via",
               label: "Via",
-              render: (m) => (m.channel === "WHATSAPP" ? "WhatsApp" : m.channel === "SMS" ? "SMS" : "—"),
+              render: (m) => via(m.channel),
             },
             {
               key: "st",
@@ -244,13 +268,7 @@ export default function MessagesPage() {
             {
               key: "act",
               label: "",
-              render: (m) =>
-                can("messages.resend") &&
-                m.kind !== "TEST" && (
-                  <Button size="sm" variant="ghost" loading={sending === m.id} onClick={() => resend(m.id)}>
-                    Resend
-                  </Button>
-                ),
+              render: (m) => can("messages.resend") && m.kind !== "TEST" && resendButton(m),
             },
           ]}
         />
@@ -291,7 +309,14 @@ function TestModal({ onClose }: { onClose: () => void }) {
       }
     >
       <Field label="Phone with country code">
-        <Input data-field="to" value={to} onChange={(e) => setTo(e.target.value)} placeholder="+251911223344" />
+        <Input
+          data-field="to"
+          type="tel"
+          inputMode="tel"
+          value={to}
+          onChange={(e) => setTo(e.target.value)}
+          placeholder="+251911223344"
+        />
       </Field>
       {res && (
         <Alert className="mt-3" kind={res.ok ? "ok" : "danger"}>

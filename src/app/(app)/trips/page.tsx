@@ -1,13 +1,35 @@
 "use client";
 import { useState } from "react";
-import Link from "next/link";
 import useSWR from "swr";
-import { AlertTriangle, CheckCircle2, MapPin, Phone, PlaneLanding, PlaneTakeoff, ScanLine, Truck } from "lucide-react";
-import { api, fetcher, errorText } from "@/lib/client";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ChevronDown,
+  MapPin,
+  Phone,
+  PlaneLanding,
+  PlaneTakeoff,
+  ScanLine,
+  Truck,
+} from "lucide-react";
+import { api, fetcher, errorText, photoGoing, PHOTO_WAIT } from "@/lib/client";
+import { usePhotoGoing } from "@/lib/use-photo-going";
 import { PhotoPick } from "@/modules/shipments/new-form";
 import { useApp } from "@/components/app-context";
 import { ReportDamageByCode } from "@/modules/damage/ui";
-import { Badge, Button, Empty, Field, Input, PageHeader, Skeleton, clsx, useToast } from "@/components/ui";
+import {
+  Badge,
+  Button,
+  LinkButton,
+  Empty,
+  Field,
+  Input,
+  PageHeader,
+  SMALL_LINK,
+  Skeleton,
+  clsx,
+  useToast,
+} from "@/components/ui";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as TripsGet } from "@/app/api/v1/trips/route";
 import { many } from "@/lib/plural";
@@ -40,8 +62,8 @@ export default function TripsPage() {
         </div>
       )}
       <div className="space-y-3">
-        {open.map((t) => (
-          <Trip key={t.kind + t.batchId} t={t} onChange={mutate} />
+        {open.map((t, i) => (
+          <Trip key={t.kind + t.batchId} t={t} first={i === 0} onChange={mutate} />
         ))}
       </div>
       {done.length > 0 && (
@@ -58,13 +80,24 @@ export default function TripsPage() {
   );
 }
 
-function Trip({ t, onChange }: { t: TripRow; onChange: () => void }) {
+/** Phones: a short card. A tap opens it. The first trip is open at the start (first). Bigger screens show everything. */
+function Trip({ t, first, onChange }: { t: TripRow; first?: boolean; onChange: () => void }) {
+  const [open, setOpen] = useState(!!first);
   const { on } = useApp();
   const [damage, setDamage] = useState(false);
   const out = t.kind === "OUT";
+  const needsWaybill = out && t.scanned > 0 && !t.awbNumber;
+  const more = clsx(!open && "max-sm:hidden");
   const pct = t.boxes ? Math.round((t.scanned / t.boxes) * 100) : 0;
   return (
-    <div className="card overflow-hidden">
+    <div className="card relative overflow-hidden">
+      {/* The whole top part is the button. */}
+      <button
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-label={`${open ? "Close" : "Open"} trip ${t.code}`}
+        className={clsx("absolute inset-x-0 top-0 z-10 sm:hidden", open ? "h-20" : "h-full")}
+      />
       <div
         className={clsx(
           "flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white",
@@ -78,18 +111,19 @@ function Trip({ t, onChange }: { t: TripRow; onChange: () => void }) {
             Done
           </Badge>
         )}
+        <ChevronDown className={clsx("h-4 w-4 transition sm:hidden", !t.done && "ml-auto", open && "rotate-180")} />
       </div>
-      <div className="space-y-3 p-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <div className={clsx("space-y-3 p-4", !open && "max-sm:space-y-0.5 max-sm:py-2")}>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-2">
           <span className="font-mono text-lg font-bold">{t.code}</span>
           <span className="text-sm text-slate-500">
             {t.from.city} → {t.toCity}
-            {t.flightNumber ? ` · Flight ${t.flightNumber}` : ""}
+            {t.flightNumber && <span className={more}> · Flight {t.flightNumber}</span>}
           </span>
         </div>
 
         {out ? (
-          <div className="text-sm">
+          <div className={clsx("text-sm", more)}>
             <div className="flex items-start gap-2">
               <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
               <span>
@@ -98,14 +132,14 @@ function Trip({ t, onChange }: { t: TripRow; onChange: () => void }) {
               </span>
             </div>
             {t.from.phone && (
-              <a href={`tel:${t.from.phone}`} className="mt-1 flex items-center gap-2 text-brand">
+              <a href={`tel:${t.from.phone}`} className="mt-1 flex items-center gap-2 text-brand max-sm:py-2">
                 <Phone className="h-4 w-4" />
                 {t.from.phone}
               </a>
             )}
           </div>
         ) : (
-          <div className="text-sm">
+          <div className={clsx("text-sm", more)}>
             {t.awbNumber && (
               <div className="mb-2 rounded-lg bg-slate-100 p-3 text-center dark:bg-slate-800">
                 <div className="text-xs text-slate-500">Air waybill (show at the cargo office)</div>
@@ -128,13 +162,13 @@ function Trip({ t, onChange }: { t: TripRow; onChange: () => void }) {
         )}
 
         <div>
-          <div className="mb-1 flex justify-between text-sm">
+          <div className={clsx("flex justify-between text-sm", open ? "mb-1" : "sm:mb-1")}>
             <span>{out ? "Given to the airline" : "Collected at the airport"}</span>
             <span className="font-semibold">
-              {t.scanned} of {t.boxes} boxes
+              {t.scanned} of {many(t.boxes, "box", "boxes")}
             </span>
           </div>
-          <div className="h-2.5 rounded-full bg-slate-100 dark:bg-slate-800">
+          <div className={clsx("h-2.5 rounded-full bg-slate-100 dark:bg-slate-800", more)}>
             <div
               className={clsx("h-2.5 rounded-full", t.scanned >= t.boxes ? "bg-emerald-500" : "bg-brand")}
               style={{ width: `${pct}%` }}
@@ -143,17 +177,29 @@ function Trip({ t, onChange }: { t: TripRow; onChange: () => void }) {
         </div>
 
         {!t.done && (
-          <Link href={`/scan?step=${out ? "AIRPORT_OUT" : "AIRPORT_IN"}`} className="block">
-            <Button size="lg" className="w-full" icon={<ScanLine className="h-5 w-5" />}>
-              {out ? "Scan boxes at the airport" : "Scan boxes I collect"}
-            </Button>
-          </Link>
+          <LinkButton
+            href={`/scan?step=${out ? "AIRPORT_OUT" : "AIRPORT_IN"}&camera=1&trip=${t.batchId}`}
+            size="lg"
+            className={clsx("w-full", more)}
+            icon={<ScanLine className="h-5 w-5" />}
+          >
+            {out ? "Scan boxes at the airport" : "Scan boxes I collect"}
+          </LinkButton>
         )}
-        {out && <Waybill t={t} onChange={onChange} />}
+        {needsWaybill && !open && (
+          <p className="text-sm font-medium text-amber-700 sm:hidden dark:text-amber-500">
+            The air waybill number is still needed.
+          </p>
+        )}
+        {out && (
+          <div className={more}>
+            <Waybill t={t} onChange={onChange} />
+          </div>
+        )}
         {on("damage") && t.codes?.length > 0 && (
           <Button
             variant="secondary"
-            className="w-full"
+            className={clsx("w-full", more)}
             icon={<AlertTriangle className="h-4 w-4" />}
             onClick={() => setDamage(true)}
           >
@@ -167,12 +213,20 @@ function Trip({ t, onChange }: { t: TripRow; onChange: () => void }) {
 }
 
 function Waybill({ t, onChange }: { t: TripRow; onChange: () => void }) {
+  const photoGoes = usePhotoGoing();
   const [edit, setEdit] = useState(false);
   const [num, setNum] = useState(t.awbNumber ?? "");
   const [photo, setPhoto] = useState<string | null>(t.awbPhotoUrl ?? null);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const needed = t.scanned > 0 && !t.awbNumber;
+  // Opens with the number that is saved NOW. The branch may have changed it after this page was opened. What was typed
+  // before and cancelled does not come back.
+  const open = () => {
+    setNum(t.awbNumber ?? "");
+    setPhoto(t.awbPhotoUrl ?? null);
+    setEdit(true);
+  };
   if (!edit && t.awbNumber) {
     return (
       <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-700">
@@ -180,12 +234,12 @@ function Waybill({ t, onChange }: { t: TripRow; onChange: () => void }) {
           <CheckCircle2 className="h-4 w-4 text-emerald-500" />
           Waybill <b className="font-mono">{t.awbNumber}</b>
           {t.awbPhotoUrl && (
-            <a href={t.awbPhotoUrl} target="_blank" rel="noreferrer" className="text-brand hover:underline">
+            <a href={t.awbPhotoUrl} target="_blank" rel="noreferrer" className="tap text-brand hover:underline">
               photo
             </a>
           )}
         </span>
-        <button onClick={() => setEdit(true)} className="text-xs text-brand hover:underline">
+        <button onClick={open} className={SMALL_LINK}>
           change
         </button>
       </div>
@@ -193,11 +247,12 @@ function Waybill({ t, onChange }: { t: TripRow; onChange: () => void }) {
   }
   if (!edit)
     return (
-      <Button variant={needed ? "primary" : "secondary"} className="w-full" onClick={() => setEdit(true)}>
+      <Button variant={needed ? "primary" : "secondary"} className="w-full" onClick={open}>
         Type the air waybill number
       </Button>
     );
   const save = async () => {
+    if (photoGoing()) return toast.error(PHOTO_WAIT);
     setBusy(true);
     try {
       await api(`/trips/${t.batchId}/waybill`, { body: { awbNumber: num, awbPhotoUrl: photo } });
@@ -223,7 +278,7 @@ function Waybill({ t, onChange }: { t: TripRow; onChange: () => void }) {
       </Field>
       <PhotoPick label="Photo of the waybill paper" value={photo} onChange={setPhoto} folder="proof" />
       <div className="flex gap-2">
-        <Button loading={busy} onClick={save} className="flex-1">
+        <Button loading={busy || photoGoes} onClick={save} className="flex-1">
           Save
         </Button>
         <Button variant="secondary" onClick={() => setEdit(false)}>

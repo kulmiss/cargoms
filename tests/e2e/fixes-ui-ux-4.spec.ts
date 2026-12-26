@@ -60,8 +60,13 @@ test("phone: sort a list and pick all rows", async ({ browser }) => {
   await expect(m.getByRole("button", { name: "Now down. Change to up" })).toBeVisible();
   await sort.selectOption({ label: "No sorting" });
   await expect(m.getByRole("button", { name: /Change to (up|down)/ })).toHaveCount(0);
-  await m.getByLabel("Pick all rows on this page").filter({ visible: true }).check();
-  await expect(m.getByText(/\d+ picked/).first()).toBeVisible();
+  // On a phone "pick all" comes after the first tick, so it takes no line in the list before that.
+  const all = m.getByLabel("Pick all rows on this page").filter({ visible: true });
+  await expect(all).toHaveCount(0);
+  await m.getByLabel("Pick this row").filter({ visible: true }).first().check();
+  await expect(m.getByText("1 picked")).toBeVisible();
+  await all.check();
+  await expect(m.getByText(/([2-9]|\d\d) picked/)).toBeVisible();
 });
 
 test("phone on its side: menus, alerts and windows fit the screen", async ({ browser }) => {
@@ -91,7 +96,7 @@ test("small laptop: the boxes in New shipment are wide enough", async ({ browser
   const c = await loginAs(browser, COUNTER);
   await c.setViewportSize(smallLaptop);
   await c.goto("/shipments/new");
-  for (const box of [c.getByPlaceholder(/What is inside/).first(), c.getByPlaceholder(/Weight kg/).first()]) {
+  for (const box of [c.getByPlaceholder(/What is inside/).first(), c.getByLabel("Weight in kg").first()]) {
     await expect(box).toBeVisible();
     expect((await box.boundingBox())!.width).toBeGreaterThan(140);
   }

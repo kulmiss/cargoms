@@ -23,3 +23,10 @@ export function beep(kind: "ok" | "error" | "alert" = "ok") {
     });
   } catch {}
 }
+
+/** A short shake of the phone, for loud places. iPhones cannot do it: there is only the sound and the color. */
+export function shake(kind: "ok" | "error" | "alert" = "ok") {
+  try {
+    navigator.vibrate?.(kind === "ok" ? 60 : kind === "error" ? [200, 80, 200] : [80, 60, 80]);
+  } catch {}
+}

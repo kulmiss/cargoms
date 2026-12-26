@@ -1,5 +1,5 @@
 // The new look: data tables, the shipments board, quick search, the side menu.
-import { test, expect } from "./fixtures";
+import { test, expect, type Page } from "./fixtures";
 import { loginAs } from "./helpers";
 test.setTimeout(90_000);
 
@@ -67,10 +67,12 @@ test("shipments board shows the 5 steps; a counter worker sees no 'Add to a batc
   for (const name of ["Saved", "In batch", "At airport", "Arrived", "Ready"])
     await expect(page.getByRole("region", { name })).toBeVisible();
   await expect(page.getByRole("link", { name: "Add to a batch" })).toHaveCount(0); // counter cannot make batches
-  // Counter can hand over items that are ready.
+  // Counter can hand over items that are ready at the own branch.
+  await page.goto("/shipments?view=board&dir=in");
+  await expect(page.getByRole("region", { name: "Ready" })).toBeVisible();
   const ready = page.getByRole("region", { name: "Ready" });
   if (await ready.locator("article").count())
-    await expect(ready.getByRole("link", { name: "Hand over" }).first()).toHaveAttribute("href", /\/pickup\?code=/);
+    await expect(ready.getByRole("link", { name: "Give out" }).first()).toHaveAttribute("href", /\/pickup\?code=/);
 });
 
 test("manager can tick items in the list and add them to a batch (only allowed items are added)", async ({
@@ -93,9 +95,16 @@ test("a counter worker has no tick boxes in the shipments list", async ({ browse
   await expect(page.getByRole("checkbox", { name: "Pick this row" })).toHaveCount(0);
 });
 
+/** The page hears the keys only when it is ready, so press again until the search opens. */
+const openSearch = (page: Page) =>
+  expect(async () => {
+    await page.keyboard.press("Control+k");
+    await expect(page.getByPlaceholder(/Page, code/)).toBeVisible({ timeout: 1000 });
+  }).toPass();
+
 test("quick search (Ctrl K) finds a page and opens it", async ({ browser }) => {
   const page = await loginAs(browser, MANAGER);
-  await page.keyboard.press("Control+k");
+  await openSearch(page);
   await page.getByPlaceholder(/Page, code/).fill("flight");
   await page.getByRole("button", { name: /Flight batches/ }).click();
   await expect(page).toHaveURL(/\/batches$/);
@@ -103,7 +112,7 @@ test("quick search (Ctrl K) finds a page and opens it", async ({ browser }) => {
 
 test("quick search does not show pages the role cannot open", async ({ browser }) => {
   const page = await loginAs(browser, COUNTER);
-  await page.keyboard.press("Control+k");
+  await openSearch(page);
   await page.getByPlaceholder(/Page, code/).fill("prices");
   await expect(page.getByText("Nothing found.")).toBeVisible();
 });

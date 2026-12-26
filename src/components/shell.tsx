@@ -1,4 +1,5 @@
 "use client";
+import { PASSWORD_HINT } from "@/lib/password-hint";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -15,27 +16,28 @@ import {
   Search,
   Sun,
   KeyRound,
-  X,
   Package,
   User as UserIcon,
   UserCog,
+  X,
 } from "lucide-react";
 import { AppProvider, useApp, type AppData } from "./app-context";
 import { NAV } from "./nav";
+import { BottomBar } from "./bottom-bar";
+import { PhoneMenu } from "./phone-menu";
 import { IncomingWatcher } from "@/modules/incoming/new-items";
-import { api, fetcher, errorText, onLoggedOut } from "@/lib/client";
+import { api, fetcher, errorText } from "@/lib/client";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as AlertsGet } from "@/app/api/v1/alerts/route";
 import type { GET as SearchGet } from "@/app/api/v1/search/route";
 
 type Alerts = ApiData<typeof AlertsGet>;
 import { Badge, Button, Field, Input, Modal, ToastProvider, clsx, useToast } from "./ui";
+import { useCanOpen, usePageRule } from "./can-open";
 import { useEsc, useStillPage } from "./layers";
 import { leaveNow, leaveTo } from "./leave-guard";
 import { LoadProblemProvider } from "./load-problem";
-
-// The login has ended: go to the login page at once, also with a half-filled form.
-onLoggedOut(leaveNow);
+import { IdleLogout, LoginAgain, logOut } from "./login-again";
 
 export function AppShell({ value, early, children }: { value: AppData; early: boolean; children: ReactNode }) {
   return (
@@ -56,21 +58,6 @@ function useNav() {
     ...g,
     items: g.items.filter((i) => (!i.feature || on(i.feature)) && (!i.perm || [i.perm].flat().some(can))),
   })).filter((g) => g.items.length);
-}
-
-/**
- * Can this person open this page? We use the same rules as the menu.
- * (The data is always protected by the server too. This stops people from seeing empty pages of other roles.)
- */
-function usePageBlock(path: string): "perm" | "feature" | null {
-  const { can, on } = useApp();
-  const item = NAV.flatMap((g) => g.items)
-    .filter((i) => (i.href === "/" ? path === "/" : path === i.href || path.startsWith(i.href + "/")))
-    .sort((a, b) => b.href.length - a.href.length)[0];
-  if (!item) return null;
-  if (item.feature && !on(item.feature)) return "feature";
-  if (item.perm && ![item.perm].flat().some(can)) return "perm";
-  return null;
 }
 
 function NotAllowed({ reason }: { reason: "perm" | "feature" }) {
@@ -102,8 +89,8 @@ function Frame({ children }: { children: ReactNode }) {
   useEffect(() => setMobileOpen(false), [path]);
   useEsc(mobileOpen, () => setMobileOpen(false), true);
   useStillPage(mobileOpen);
-  const blocked = usePageBlock(path);
-  useIdleLogout(app.idleLogoutMinutes);
+  const groups = useNav();
+  const blocked = usePageRule()(path);
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -142,6 +129,13 @@ function Frame({ children }: { children: ReactNode }) {
     // --head = the height of the top part that stays on screen (demo banner + top bar).
     // The side menu and other sticky boxes start below it, so nothing is covered.
     <div id="staff-look" className="min-h-screen" style={{ "--head": app.demo ? "5rem" : "3.5rem" } as CSSProperties}>
+      {/* Only the keyboard shows this button: it jumps over the whole menu. */}
+      <button
+        onClick={() => document.getElementById("page")?.focus()}
+        className="no-print sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-brand focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white"
+      >
+        Go to the page
+      </button>
       <div className="no-print sticky top-0 z-40">
         {app.demo && (
           <div
@@ -160,25 +154,28 @@ function Frame({ children }: { children: ReactNode }) {
         className="no-print hidden lg:flex lg:top-[var(--head)]"
       />
       {mobileOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-slate-950/50" onClick={() => setMobileOpen(false)} />
-          <Sidebar
-            collapsed={false}
-            className="relative flex h-full"
-            onSearch={() => {
-              setMobileOpen(false);
-              setSearchOpen(true);
-            }}
-            onClose={() => setMobileOpen(false)}
-          />
-        </div>
+        <PhoneMenu
+          groups={groups}
+          onSearch={() => {
+            setMobileOpen(false);
+            setSearchOpen(true);
+          }}
+          onClose={() => setMobileOpen(false)}
+        />
       )}
       <div className={clsx("transition-[padding] print:pl-0!", collapsed ? "lg:pl-[68px]" : "lg:pl-60")}>
-        <main className="mx-auto max-w-[1600px] p-3 sm:p-5">
+        <main
+          id="page"
+          tabIndex={-1}
+          className="mx-auto max-w-[1600px] p-3 outline-none sm:p-5 max-lg:not-print:not-short:pb-24!"
+        >
           {blocked ? <NotAllowed reason={blocked} /> : children}
         </main>
       </div>
+      <BottomBar onMenu={() => setMobileOpen(true)} menuOpen={mobileOpen} />
       <QuickSearch open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <LoginAgain />
+      <IdleLogout minutes={app.idleLogoutMinutes} />
     </div>
   );
 }
@@ -205,13 +202,11 @@ function Sidebar({
   onToggle,
   onSearch,
   className,
-  onClose,
 }: {
   collapsed: boolean;
   onToggle?: () => void;
   onSearch: () => void;
   className?: string;
-  onClose?: () => void;
 }) {
   const groups = useNav();
   const path = usePathname();
@@ -240,19 +235,6 @@ function Sidebar({
         className,
       )}
     >
-      {onClose && (
-        <div className="flex h-14 shrink-0 items-center gap-2 border-b border-slate-200 px-3 dark:border-slate-800">
-          <Logo />
-          <span className="truncate font-semibold">{branding.name}</span>
-          <button
-            onClick={onClose}
-            className="ml-auto rounded p-1 hover:bg-slate-100 dark:hover:bg-slate-800"
-            aria-label="Close menu"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-      )}
       <nav ref={nav} className="flex-1 overflow-y-auto px-2.5 py-3">
         {cta && (
           <Link
@@ -364,11 +346,12 @@ function Topbar({ onMenu, onToggle, onSearch }: { onMenu: () => void; onToggle: 
   const { user, branding } = useApp();
   const icon = "relative rounded-lg p-1.5 min-[400px]:p-2 text-slate-300 transition hover:bg-white/10 hover:text-white";
   return (
-    <header className="flex h-14 items-center gap-1.5 border-b border-white/10 bg-[var(--topbar,#111827)] px-3 text-slate-200 sm:px-4">
-      <button onClick={onMenu} className={clsx(icon, "lg:hidden")} aria-label="Open menu">
+    <header className="flex h-14 items-center gap-1.5 max-[13rem]:gap-0 max-[13rem]:px-1.5 border-b border-white/10 bg-[var(--topbar,#111827)] px-3 text-slate-200 sm:px-4">
+      {/* Only when the bar at the bottom is not there: a phone on its side, or a page with its own bar. */}
+      <button onClick={onMenu} className={clsx(icon, "top-menu lg:hidden")} aria-label="Open menu">
         <Menu className="h-5 w-5" />
       </button>
-      <Link href="/" className="flex min-w-0 items-center gap-2.5 overflow-hidden pr-1">
+      <Link href="/" className="flex min-w-0 items-center gap-2.5 overflow-hidden pr-1 max-[13rem]:hidden">
         <Logo />
         <span className="hidden truncate font-semibold text-white sm:block">{branding.name}</span>
       </Link>
@@ -454,9 +437,11 @@ function BellButton({ className }: { className: string }) {
 }
 
 function AlertsPopover({ onClose }: { onClose: () => void }) {
-  const { data, mutate } = useSWR<Extract<Alerts, { alerts: unknown }>>("/alerts", fetcher);
-  const { date } = useApp();
+  const { data, error, mutate } = useSWR<Extract<Alerts, { alerts: unknown }>>("/alerts", fetcher);
+  const toast = useToast();
+  const { when } = useApp();
   const router = useRouter();
+  const canOpen = useCanOpen();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const h = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && onClose();
@@ -468,7 +453,8 @@ function AlertsPopover({ onClose }: { onClose: () => void }) {
     await api(`/alerts/${a.id}`, { method: "POST" }).catch(() => {});
     onClose();
     const link = a.link;
-    if (link) leaveTo(() => router.push(link));
+    // The page can be turned off, or not for this role: then the alert is only marked as read.
+    if (link && canOpen(link)) leaveTo(() => router.push(link));
   };
   return (
     <div
@@ -482,15 +468,26 @@ function AlertsPopover({ onClose }: { onClose: () => void }) {
         <button
           className="-my-1 py-1.5 text-xs text-brand hover:underline"
           onClick={async () => {
-            await api("/alerts", { method: "POST" });
-            mutate();
+            try {
+              await api("/alerts", { method: "POST" });
+              mutate();
+            } catch (e) {
+              toast.error(errorText(e));
+            }
           }}
         >
           Mark all as read
         </button>
       </div>
       <div className="max-h-[min(24rem,calc(100dvh-var(--head)-7rem))] overflow-y-auto overscroll-contain">
-        {!data ? (
+        {!data && error ? (
+          <div className="p-4 text-sm text-slate-500">
+            {errorText(error)}{" "}
+            <button onClick={() => void mutate()} className="font-medium text-brand hover:underline">
+              Try again
+            </button>
+          </div>
+        ) : !data ? (
           <div className="p-4 text-sm text-slate-500">Loading...</div>
         ) : data.alerts.length === 0 ? (
           <div className="p-6 text-center text-sm text-slate-500">No alerts. All is good.</div>
@@ -514,9 +511,7 @@ function AlertsPopover({ onClose }: { onClose: () => void }) {
                 <span className="truncate">{a.title}</span>
               </div>
               {a.body && <div className="mt-0.5 line-clamp-2 pl-4 text-xs text-slate-500">{a.body}</div>}
-              <div className="mt-0.5 pl-4 text-[11px] text-slate-500 dark:text-slate-400">
-                {date(a.createdAt, true)}
-              </div>
+              <div className="mt-0.5 pl-4 text-[11px] text-slate-500 dark:text-slate-400">{when(a.createdAt)}</div>
             </button>
           ))
         )}
@@ -533,17 +528,15 @@ function UserMenu() {
   const [open, setOpen] = useState(false);
   const [pw, setPw] = useState(false);
   useEsc(open, () => setOpen(false));
-  const logout = async () => {
-    await api("/auth/logout", { method: "POST" }).catch(() => {});
-    leaveNow();
-    location.href = "/login";
-  };
+  const logout = () => logOut("/login");
   return (
     <div className="relative">
       <button
         onClick={() => setOpen(!open)}
         className="ml-1 flex items-center gap-2 rounded-lg p-1 text-slate-200 hover:bg-white/10"
-        aria-label="My account"
+        // The words on the button come first: people who talk to the computer say what they see.
+        aria-label={`${user.name}, ${user.roleName}. My account`}
+        aria-expanded={open}
       >
         <span className="grid h-8 w-8 place-items-center rounded-full bg-slate-700 text-sm font-semibold text-white ring-2 ring-white/10">
           {user.name.slice(0, 1).toUpperCase()}
@@ -591,14 +584,18 @@ function ChangePassword({ open, onClose }: { open: boolean; onClose: () => void 
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const toast = useToast();
+  // A closed window forgets the passwords. Before, they were still in the boxes the next time.
+  useEffect(() => {
+    if (open) return;
+    setCurrent("");
+    setPassword("");
+  }, [open]);
   const save = async () => {
     setBusy(true);
     try {
       await api("/auth/password", { body: { current, password } });
       toast.ok("Your password is changed.");
       onClose();
-      setCurrent("");
-      setPassword("");
     } catch (e) {
       toast.error(errorText(e));
     } finally {
@@ -627,7 +624,7 @@ function ChangePassword({ open, onClose }: { open: boolean; onClose: () => void 
             autoComplete="current-password"
           />
         </Field>
-        <Field label="New password" hint="At least 6 letters or numbers.">
+        <Field label="New password" hint={PASSWORD_HINT}>
           <Input
             data-field="password"
             type="password"
@@ -653,7 +650,7 @@ function QuickSearch({ open, onClose }: { open: boolean; onClose: () => void }) 
   useEffect(() => {
     if (!open) setQ("");
   }, [open]);
-  const { data, isLoading } = useSWR<ApiData<typeof SearchGet>>(
+  const { data, error, isLoading, mutate } = useSWR<ApiData<typeof SearchGet>>(
     open && deb.length >= 2 ? `/search?q=${encodeURIComponent(deb)}` : null,
     fetcher<ApiData<typeof SearchGet>>,
     { keepPreviousData: true },
@@ -702,12 +699,26 @@ function QuickSearch({ open, onClose }: { open: boolean; onClose: () => void }) 
       });
     return out;
   }, [data, deb, q, nav]);
+  // The list is for the text in the box now, not for an older text that is still shown while the new search runs.
+  const fresh = q.trim() === deb && !isLoading;
+  const failed = fresh && !!error && deb.length >= 2;
+  // Enter was pressed before the answer came (a scanner is fast): open the first result when it is here.
+  const [enterWaiting, setEnterWaiting] = useState(false);
+  const list = useRef<HTMLDivElement>(null);
   const [sel, setSel] = useState(0);
   useEffect(() => setSel(0), [results.length]);
   const go = (href: string) => {
     onClose();
     leaveTo(() => router.push(href));
   };
+  useEffect(() => {
+    if (!enterWaiting || !fresh) return;
+    setEnterWaiting(false);
+    if (open && results[0]) go(results[0].href);
+  }, [enterWaiting, fresh]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    list.current?.querySelector("[data-picked]")?.scrollIntoView({ block: "nearest" });
+  }, [sel]);
   useEsc(open, onClose, true);
   useStillPage(open);
   if (!open) return null;
@@ -728,9 +739,13 @@ function QuickSearch({ open, onClose }: { open: boolean; onClose: () => void }) 
           <input
             autoFocus
             className="h-12 flex-1 bg-transparent text-sm outline-none"
+            aria-label="Search"
             placeholder="Page, code (ADD-48213), phone or name"
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setEnterWaiting(false);
+            }}
             onKeyDown={(e) => {
               if (e.key === "ArrowDown") {
                 e.preventDefault();
@@ -740,7 +755,11 @@ function QuickSearch({ open, onClose }: { open: boolean; onClose: () => void }) 
                 e.preventDefault();
                 setSel((s) => Math.max(s - 1, 0));
               }
-              if (e.key === "Enter" && results[sel]) go(results[sel].href);
+              if (e.key !== "Enter") return;
+              if (!fresh) setEnterWaiting(true);
+              else if (failed && !results.length)
+                void mutate().then(() => setEnterWaiting(true)); // try again
+              else if (results[sel]) go(results[sel].href);
             }}
           />
           <span className="kbd hidden sm:inline">Esc</span>
@@ -748,12 +767,19 @@ function QuickSearch({ open, onClose }: { open: boolean; onClose: () => void }) 
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="max-h-[60vh] overflow-y-auto p-1">
+        <div ref={list} className="max-h-[60vh] overflow-y-auto p-1">
           {!q.trim() ? (
             <p className="p-4 text-center text-sm text-slate-500">Find a page, an item code, a customer or a worker.</p>
-          ) : results.length === 0 && deb.length < 2 ? (
+          ) : results.length === 0 && q.trim().length < 2 ? (
             <p className="p-4 text-center text-sm text-slate-500">Type at least 2 letters or numbers.</p>
-          ) : results.length === 0 && isLoading ? (
+          ) : failed && results.length === 0 ? (
+            <p className="p-4 text-center text-sm text-slate-500">
+              {errorText(error)}{" "}
+              <button onClick={() => void mutate()} className="font-medium text-brand hover:underline">
+                Try again
+              </button>
+            </p>
+          ) : results.length === 0 && !fresh ? (
             <p className="p-4 text-center text-sm text-slate-500">Searching...</p>
           ) : results.length === 0 ? (
             <p className="p-4 text-center text-sm text-slate-500">Nothing found.</p>
@@ -761,6 +787,7 @@ function QuickSearch({ open, onClose }: { open: boolean; onClose: () => void }) 
             results.map((r, i) => (
               <button
                 key={r.key}
+                data-picked={i === sel || undefined}
                 onMouseEnter={() => setSel(i)}
                 onClick={() => go(r.href)}
                 className={clsx(
@@ -781,27 +808,4 @@ function QuickSearch({ open, onClose }: { open: boolean; onClose: () => void }) 
       </div>
     </div>
   );
-}
-
-// ---------- Auto logout after no use ----------
-function useIdleLogout(minutes: number) {
-  useEffect(() => {
-    if (!minutes) return;
-    let last = Date.now();
-    const bump = () => (last = Date.now());
-    const evs = ["mousemove", "keydown", "touchstart", "scroll", "click"];
-    evs.forEach((e) => window.addEventListener(e, bump, { passive: true }));
-    const t = setInterval(async () => {
-      if (Date.now() - last > minutes * 60_000) {
-        clearInterval(t);
-        await api("/auth/logout", { method: "POST" }).catch(() => {});
-        leaveNow();
-        location.href = "/login?idle=1";
-      }
-    }, 15_000);
-    return () => {
-      clearInterval(t);
-      evs.forEach((e) => window.removeEventListener(e, bump));
-    };
-  }, [minutes]);
 }

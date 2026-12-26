@@ -1,6 +1,9 @@
 import { db } from "@/lib/db";
 import { fail } from "@/lib/api";
 import { isOn } from "@/lib/features";
+import { addAlert } from "@/lib/alerts";
+import { logActivity } from "@/lib/activity";
+import type { CurrentUser } from "@/lib/auth";
 
 /** Drivers who work in a city (their home branch is in that city). */
 export async function listDrivers(cityId: string) {
@@ -24,6 +27,70 @@ export async function onlyDriver(cityId: string) {
   if (!(await isOn("drivers"))) return null;
   const list = await listDrivers(cityId);
   return list.length === 1 ? list[0].id : null;
+}
+
+/**
+ * After a worker or a role changed: a driver who was turned off, moved to another city, or is no driver any more
+ * comes off the trips that are not finished. Before, the trip stayed with somebody who could not open it, and nobody
+ * was told. The branch gets an alert to pick a new driver.
+ */
+export async function freeLostTrips(user: CurrentUser) {
+  const open = await db.batch.findMany({
+    where: {
+      OR: [
+        { status: "AT_BRANCH", driverOutId: { not: null } },
+        { status: { not: "DONE" }, driverInId: { not: null } },
+      ],
+    },
+    select: {
+      id: true,
+      code: true,
+      status: true,
+      branchId: true,
+      toCityId: true,
+      driverOutId: true,
+      driverInId: true,
+      branch: { select: { cityId: true } },
+      shipments: { select: { destBranchId: true }, distinct: ["destBranchId"] },
+    },
+  });
+  if (!open.length) return;
+  const names = await driverNames(open.flatMap((b) => [b.driverOutId, b.driverInId]));
+  const inCity = new Map<string, Set<string>>();
+  const worksIn = async (cityId: string, id: string) => {
+    if (!inCity.has(cityId)) inCity.set(cityId, new Set((await listDrivers(cityId)).map((d) => d.id)));
+    return inCity.get(cityId)!.has(id);
+  };
+  for (const b of open)
+    for (const side of ["OUT", "IN"] as const) {
+      const field = side === "OUT" ? "driverOutId" : "driverInId";
+      const id = b[field];
+      if (!id || (side === "OUT" && b.status !== "AT_BRANCH")) continue;
+      if (await worksIn(side === "OUT" ? b.branch.cityId : b.toCityId, id)) continue;
+      const won = await db.batch.updateMany({ where: { id: b.id, [field]: id }, data: { [field]: null } });
+      if (!won.count) continue;
+      const where = side === "OUT" ? "takes it to the airport" : "collects it at the airport";
+      await logActivity({
+        user,
+        action: "batch.driver",
+        entity: "batch",
+        entityId: b.id,
+        summary: `${b.code}: no driver ${where} (${names[id] ?? "the driver"} does not drive here any more)`,
+        before: { [field]: id },
+        after: { [field]: null },
+        branchId: b.branchId,
+      });
+      for (const branchId of side === "OUT" ? [b.branchId] : b.shipments.map((s) => s.destBranchId))
+        await addAlert({
+          type: "batch",
+          level: "warn",
+          title: `Batch ${b.code} needs a new driver`,
+          body: `${names[id] ?? "The driver"} does not drive here any more. Please pick who ${where}.`,
+          link: `/batches/${b.id}`,
+          branchId,
+          permission: "batches.manage",
+        });
+    }
 }
 
 export async function driverNames(ids: (string | null | undefined)[]) {

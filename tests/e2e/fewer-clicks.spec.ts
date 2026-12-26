@@ -76,7 +76,7 @@ test("copy an item to a new shipment", async ({ browser }) => {
   const s = await mustSave(c, { box: { description: "Blue bag with books" } });
   const page = await loginAs(browser, "0911000011");
   await page.goto(`/shipments?open=${s.id}`);
-  await page.getByRole("button", { name: "Copy to a new shipment" }).click();
+  await page.getByRole("link", { name: "Copy to a new shipment" }).click();
   await expect(page.getByPlaceholder(/What is inside/)).toHaveValue("Blue bag with books");
   await expect(page.getByRole("textbox", { name: "Full name" }).nth(1)).toHaveValue("Test Receiver");
   await page.getByRole("button", { name: "Save shipment" }).click();

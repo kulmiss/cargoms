@@ -16,7 +16,13 @@ import type { GET as ShipmentsGet } from "@/app/api/v1/shipments/route";
 import { many } from "@/lib/plural";
 
 const COLUMNS = ["SAVED", "IN_BATCH", "AT_AIRPORT", "ARRIVED", "READY"] as const;
-const DOT: Record<string, string> = { gray: "bg-slate-400", blue: "bg-blue-500", green: "bg-emerald-500" };
+const DOT: Record<string, string> = {
+  gray: "bg-slate-400",
+  amber: "bg-amber-500",
+  blue: "bg-blue-500",
+  cyan: "bg-cyan-500",
+  green: "bg-emerald-500",
+};
 const STEP = 20;
 
 export function ShipmentBoard({
@@ -66,7 +72,7 @@ export function ShipmentBoard({
             {activeFilters > 0 && (
               <button
                 onClick={onClearFilters}
-                className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"
+                className="tap mt-2 inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"
               >
                 <X className="h-3.5 w-3.5" /> Clear all filters
               </button>
@@ -141,22 +147,25 @@ function BoardCard({
   s: ApiData<typeof ShipmentsGet>["shipments"][number];
   onOpen: (id: string) => void;
 }) {
-  const { can, on, date } = useApp();
+  const { can, on, date, user } = useApp();
+  // Each step is done at one branch. Before, a worker saw "Scan at branch" for an item in another city.
+  const atOrigin = user.allBranches || user.branchId === s.originBranch.id;
+  const atDest = user.allBranches || user.branchId === s.destBranch.id;
   const late = !!s.lateAlertAt && s.status !== "READY";
   const notPicked = !!s.notPickedUpAt && s.status === "READY";
   // The next step, and the screen where it is done. Only if this role may do it.
   const next =
-    s.status === "SAVED" && can("batches.manage") && on("batches")
+    s.status === "SAVED" && atOrigin && can("batches.manage") && on("batches")
       ? { href: "/batches", label: "Add to a batch", icon: Plane }
       : (s.status === "IN_BATCH" || s.status === "AT_AIRPORT") &&
           s.batch &&
           (can("batches.view") || can("batches.manage")) &&
           on("batches")
         ? { href: `/batches/${s.batch.id}`, label: "Open the batch", icon: PackageCheck }
-        : s.status === "ARRIVED" && can("scan.do") && on("scan")
+        : s.status === "ARRIVED" && atDest && can("scan.do") && on("scan")
           ? { href: "/scan", label: "Scan at branch", icon: ScanLine }
-          : s.status === "READY" && can("pickup.do") && on("pickup")
-            ? { href: `/pickup?code=${encodeURIComponent(s.code)}`, label: "Hand over", icon: HandHelping }
+          : s.status === "READY" && atDest && can("pickup.do") && on("pickup")
+            ? { href: `/pickup?code=${encodeURIComponent(s.code)}`, label: "Give out", icon: HandHelping }
             : null;
   return (
     <article className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xs dark:border-slate-700/70 dark:bg-slate-900">

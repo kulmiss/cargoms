@@ -1,6 +1,8 @@
 // Watchdog: late items, strange activity, system health, old items archive.
+import { cleanOldForms } from "@/lib/once";
 import { cleanOldGuesses } from "@/modules/tracking/guard";
 import { db } from "@/lib/db";
+import { SESSION_DAYS } from "@/lib/auth";
 import { isOn } from "@/lib/features";
 import { getSettings } from "@/lib/settings";
 import { addAlert } from "@/lib/alerts";
@@ -54,6 +56,11 @@ export async function lateCheck() {
   for (const x of late)
     for (const b of new Set([x.originBranchId, x.destBranchId])) byBranch.set(b, [...(byBranch.get(b) ?? []), x.code]);
   const day = dayKey(new Date(), "UTC");
+  const names = new Map(
+    (await db.branch.findMany({ where: { id: { in: [...byBranch.keys()] } }, select: { id: true, name: true } })).map(
+      (b) => [b.id, b.name],
+    ),
+  );
   for (const [branchId, codes] of byBranch) {
     await addAlert({
       type: "late",
@@ -61,18 +68,27 @@ export async function lateCheck() {
       branchId,
       permission: "shipments.view",
       key: `late:${branchId}:${day}:${codes[0]}`,
-      title: `${codes.length} item${codes.length > 1 ? "s are" : " is"} late`,
+      title: `${names.get(branchId) ?? "Branch"}: ${codes.length} item${codes.length > 1 ? "s are" : " is"} late`,
       body: `Slower than normal: ${codes.slice(0, 8).join(", ")}${codes.length > 8 ? " ..." : ""}`,
       link: "/shipments?status=LATE",
     });
   }
+  // The office gets one alert with all branches in it (alertWhere hides the branch ones there).
+  // An item is late for two branches: the one that sends and the one that waits for it.
+  const list = [...byBranch]
+    .map(([id, codes]) => ({ name: names.get(id) ?? "Branch", n: codes.length }))
+    .sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+  const more = list.length - 8;
   await addAlert({
     type: "late",
     level: "warn",
     permission: "watchdog.view",
     key: `late:all:${day}:${late[0].code}`,
     title: `${late.length} item${late.length > 1 ? "s are" : " is"} late`,
-    body: `${many(late.length, "item")} ${late.length === 1 ? "is" : "are"} slower than normal on their route.`,
+    body: `Slower than normal. Sent from or going to: ${list
+      .slice(0, 8)
+      .map((x) => `${x.name} (${x.n})`)
+      .join(", ")}${more > 0 ? ` and ${many(more, "more branch", "more branches")}` : ""}.`,
     link: "/shipments?status=LATE",
   });
   return `${late.length} late`;
@@ -89,7 +105,7 @@ export async function watchdogCheck() {
   // one time each, when the alert is new. On or off: Settings > Rules.
   const settings = await getSettings();
   const phone = async (isNew: boolean, title: string, body: string) => {
-    if (isNew && settings.watchOnTelegram && telegramReady())
+    if (isNew && settings.watchOnTelegram && (await telegramReady()))
       await sendTelegram(`🔔 ${settings.branding.name}: ${title}\n${body}`);
   };
 
@@ -318,6 +334,7 @@ export async function healthCheck() {
     await db.healthCheck.deleteMany({ where: { at: { lt: old } } });
     await db.requestStat.deleteMany({ where: { at: { lt: old } } });
     await cleanOldGuesses();
+    await cleanOldForms();
     // Logins that ended by themselves (not used for longer than the auto logout time). Before, a row was removed only
     // when the same browser came back, so the list of logins grew for ever. 7 more days, to be on the safe side.
     const { idleLogoutMinutes } = await getSettings();
@@ -325,6 +342,8 @@ export async function healthCheck() {
       await db.session.deleteMany({
         where: { lastSeenAt: { lt: new Date(Date.now() - idleLogoutMinutes * 60_000 - 7 * 864e5) } },
       });
+    // Every login ends after 30 days (see lib/auth.ts), also when the auto logout is off.
+    await db.session.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - SESSION_DAYS * 864e5) } } });
   }
   return `db ${dbMs} ms, ${note}`;
 }

@@ -199,6 +199,10 @@ If you host on a service that cannot run all the time, call `GET /api/v1/cron` e
 | GET | `/api/v1/settings` | settings.manage |
 | PATCH | `/api/v1/settings` | settings.manage |
 | GET | `/api/v1/settings/public` | none (public) |
+| GET | `/api/v1/settings/telegram` | super admin only |
+| PUT | `/api/v1/settings/telegram` | super admin only |
+| DELETE | `/api/v1/settings/telegram` | super admin only |
+| POST | `/api/v1/settings/telegram/chats` | super admin only |
 | GET | `/api/v1/shipments` | shipments.view |
 | POST | `/api/v1/shipments` | shipments.create |
 | GET | `/api/v1/shipments/form-data` | shipments.create |

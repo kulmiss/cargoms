@@ -1,4 +1,6 @@
 "use client";
+import { AddFirst } from "@/components/add-first";
+import { PASSWORD_HINT } from "@/lib/password-hint";
 import { useList } from "@/lib/use-list";
 import { useAddress, useAddressSearch } from "@/lib/address";
 import { useState } from "react";
@@ -6,7 +8,7 @@ import { useSearchParams } from "next/navigation";
 import useSWR from "swr";
 import Link from "next/link";
 import { Plus, Lock, Unlock, LogOut, KeyRound, UserX, UserCheck, ShieldOff } from "lucide-react";
-import { api, fetcher, errorText } from "@/lib/client";
+import { api, fetcher, errorText, onlyChanged } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import {
   Badge,
@@ -33,7 +35,7 @@ import { many } from "@/lib/plural";
 import { deviceName } from "@/lib/device";
 
 export default function WorkersPage() {
-  const { can, date } = useApp();
+  const { can, date, when } = useApp();
   const sp = useSearchParams();
   const search = useAddressSearch("q", 200);
   const { data, loading, mutate } = useList<ApiData<typeof UsersGet>>(`/users?q=${encodeURIComponent(search.ready)}`);
@@ -99,6 +101,10 @@ export default function WorkersPage() {
         onRowClick={(u) => setOpenId(u.id)}
         selectedId={openId}
         empty={<Empty title="No workers found" />}
+        short={(u) => ({
+          line: `${u.role.name} · ${u.branch?.name ?? "All branches"}`,
+          note: u.lastLoginAt ? when(u.lastLoginAt) : "Never logged in",
+        })}
         columns={[
           {
             key: "name",
@@ -132,7 +138,7 @@ export default function WorkersPage() {
             key: "last",
             label: "Last login",
             sort: (u) => (u.lastLoginAt ? new Date(u.lastLoginAt).getTime() : null),
-            render: (u) => (u.lastLoginAt ? date(u.lastLoginAt, true) : "Never"),
+            render: (u) => (u.lastLoginAt ? when(u.lastLoginAt) : "Never"),
           },
           {
             key: "st",
@@ -177,7 +183,7 @@ function workerStatus(u: { active: boolean; lockedAt: string | null }) {
 function useRolesBranches() {
   const { data: r } = useSWR<ApiData<typeof RolesGet>>("/roles", fetcher);
   const { data: b } = useSWR<ApiData<typeof BranchesGet>>("/branches", fetcher);
-  return { roles: r?.roles ?? [], branches: b?.branches ?? [] };
+  return { roles: r?.roles ?? [], branches: b?.branches ?? [], noBranch: !!b && !b.branches.length };
 }
 
 function WorkerForm({
@@ -189,7 +195,7 @@ function WorkerForm({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const { roles, branches } = useRolesBranches();
+  const { roles, branches, noBranch } = useRolesBranches();
   const [f, setF] = useState({
     name: worker?.name ?? "",
     phone: worker?.phone ?? "",
@@ -197,19 +203,16 @@ function WorkerForm({
     roleId: worker?.roleId ?? "",
     branchId: worker?.branchId ?? "",
   });
+  const [start] = useState(f);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const role = roles.find((r) => r.id === f.roleId);
   const save = async () => {
     setBusy(true);
     try {
-      const body = { ...f, branchId: f.branchId || null };
-      if (worker)
-        await api(`/users/${worker.id}`, {
-          method: "PATCH",
-          body: { name: body.name, phone: body.phone, roleId: body.roleId, branchId: body.branchId },
-        });
-      else await api("/users", { body });
+      const toBody = (x: typeof f) => ({ ...x, branchId: x.branchId || null });
+      if (worker) await api(`/users/${worker.id}`, { method: "PATCH", body: onlyChanged(toBody(f), toBody(start)) });
+      else await api("/users", { body: toBody(f) });
       toast.ok("Worker saved.");
       onSaved();
     } catch (e) {
@@ -235,6 +238,9 @@ function WorkerForm({
       }
     >
       <div className="space-y-3">
+        {noBranch && (
+          <AddFirst text="There is no branch yet. Most roles need a branch." link="Open Branches" href="/places" />
+        )}
         <Field label="Full name">
           <Input data-field="name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoFocus />
         </Field>
@@ -248,7 +254,7 @@ function WorkerForm({
           />
         </Field>
         {!worker && (
-          <Field label="First password" hint="At least 6 letters or numbers. The worker can change it later.">
+          <Field label="First password" hint={`${PASSWORD_HINT} The worker can change it later.`}>
             <Input
               data-field="password"
               value={f.password}
@@ -290,7 +296,7 @@ function WorkerForm({
 
 function WorkerPanel({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged: () => void }) {
   const { data, mutate } = useSWR<ApiData<typeof UsersOneGet>>(`/users/${id}`, fetcher);
-  const { can, date, user: me } = useApp();
+  const { can, date, when, user: me } = useApp();
   const toast = useToast();
   const [edit, setEdit] = useState(false);
   const [pw, setPw] = useState(false);
@@ -505,7 +511,7 @@ function SetPassword({ id, onClose }: { id: string; onClose: () => void }) {
         </Button>
       }
     >
-      <Field label="New password" hint="At least 6 letters or numbers. Tell it to the worker.">
+      <Field label="New password" hint={`${PASSWORD_HINT} Tell it to the worker.`}>
         <Input data-field="password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />
       </Field>
     </Modal>

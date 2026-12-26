@@ -69,7 +69,7 @@ export default function OnlineNowPage() {
         title="Online now"
         sub={`Workers who are logged in. "Online now" means they used the system in the last ${data?.onlineMinutes ?? 5} minutes. This list updates by itself.`}
         actions={
-          <Link href="/workers" className="text-sm font-medium text-brand">
+          <Link href="/workers" className="tap text-sm font-medium text-brand">
             All workers
           </Link>
         }

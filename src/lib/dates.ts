@@ -64,7 +64,7 @@ function parts(d: Date, timeZone: string) {
     day: "numeric",
     hour: "2-digit",
     minute: "2-digit",
-    hour12: false,
+    hourCycle: "h23",
   });
   const o = Object.fromEntries(f.formatToParts(d).map((p) => [p.type, p.value]));
   return { y: +o.year, m: +o.month, d: +o.day, time: `${o.hour}:${o.minute}` };
@@ -90,14 +90,41 @@ export function formatDate(
   return opts.time ? `${s}, ${p.time}` : s;
 }
 
+/** How many days ago this was, by the calendar of the time zone. 0 = today, 1 = yesterday. */
+export function daysAgo(input: Date | string, timeZone: string, now = new Date()) {
+  const day = (d: Date) => Date.parse(dayKey(d, timeZone) + "T00:00:00Z");
+  return Math.round((day(now) - day(new Date(input))) / 864e5);
+}
+
+/** Like formatDate, but easier to read: "Today, 09:56", "Yesterday, 18:33". Older (or later) days show the date. */
+export function formatWhen(
+  input: Date | string | null | undefined,
+  opts: { timeZone?: string; calendar?: Calendar; time?: boolean } = {},
+  now = new Date(),
+) {
+  if (!input) return "";
+  const tz = opts.timeZone || "Africa/Addis_Ababa";
+  const ago = daysAgo(input, tz, now);
+  if (ago !== 0 && ago !== 1) return formatDate(input, opts);
+  const word = ago ? "Yesterday" : "Today";
+  return opts.time ? `${word}, ${parts(new Date(input), tz).time}` : word;
+}
+
 /**
- * A day as text: "2026-12-24" -> "24 Dec 2026". A month: "2026-12" -> "Dec 2026".
- * A month stays Gregorian: an Ethiopian month starts on another day. Any other text comes back as it is.
+ * A day as text: "2026-12-24" -> "24 Dec 2026". A month: "2026-12" -> "Dec 2026". Any other text comes back as it is.
+ * An Ethiopian month starts on another day, so there a month shows its first and last day:
+ * "22 Hidar to 22 Tahsas 2019".
  */
 export function formatDayKey(key: string, calendar?: Calendar) {
   const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(key);
   if (!m || +m[2] < 1 || +m[2] > 12) return key;
-  if (!m[3]) return `${G_MONTHS[+m[2] - 1]} ${m[1]}`;
+  if (!m[3]) {
+    if (calendar !== "ethiopian") return `${G_MONTHS[+m[2] - 1]} ${m[1]}`;
+    const a = toEthiopian(+m[1], +m[2], 1);
+    const b = toEthiopian(+m[1], +m[2], new Date(Date.UTC(+m[1], +m[2], 0)).getUTCDate());
+    const day = (x: typeof a) => `${x.day} ${ETH_MONTHS[x.month - 1]}`;
+    return `${day(a)}${a.year === b.year ? "" : ` ${a.year}`} to ${day(b)} ${b.year}`;
+  }
   return formatDate(`${key}T12:00:00Z`, { timeZone: "UTC", calendar });
 }
 

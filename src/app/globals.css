@@ -82,6 +82,38 @@ html:has(#staff-look) body {
 /* A very low screen: a phone on its side. Windows use less room for their top and bottom. */
 @custom-variant short (@media (max-height: 480px));
 
+/* Small words that can be tapped (codes, "change"). For a finger, the place around the word works too. It looks the same. */
+@utility tap {
+  @media (pointer: coarse) {
+    position: relative;
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -0.5rem -0.375rem;
+    }
+  }
+}
+
+/* The bar at the bottom of phones and tablets (bottom-bar.tsx). A page with its own bar there (New shipment: price and
+   Save) shows only that one. The browser keeps the box you type in above the bar. */
+html:has([data-own-bar]) .bottom-bar {
+  display: none;
+}
+/* "Menu" is in that bar. So the menu button at the top is only for pages and screens without the bar. */
+@media (max-width: 1023px) and (min-height: 480.1px) {
+  html:not(:has([data-own-bar])) .top-menu {
+    display: none;
+  }
+}
+@media (max-width: 1023px) {
+  html:has(#staff-look) {
+    scroll-padding-bottom: 6rem;
+  }
+  html:has([data-own-bar]) {
+    scroll-padding-bottom: 10rem;
+  }
+}
+
 /* Small helpers used across the app */
 @layer components {
   .card {
@@ -175,6 +207,17 @@ html:has(#staff-look) body {
     opacity: 1;
     transform: none;
   }
+}
+@keyframes slide-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+.animate-slide-up {
+  animation: slide-up 0.2s ease-out;
 }
 .animate-slide-in {
   animation: slide-in 0.18s ease-out;

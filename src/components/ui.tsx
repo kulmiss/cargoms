@@ -9,11 +9,13 @@ import {
   useId,
   useRef,
   type ReactNode,
+  type AnchorHTMLAttributes,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from "react";
+import Link from "next/link";
 import { createPortal } from "react-dom";
 import clsx from "clsx";
 import {
@@ -28,6 +30,8 @@ import {
   ArrowDown,
   ChevronsUpDown,
   RefreshCw,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { keepTabInside, useEsc, useFocusInside, useTyped, useStillPage } from "./layers";
 import { useLoadProblem } from "./load-problem";
@@ -41,6 +45,46 @@ type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   loading?: boolean;
   icon?: ReactNode;
 };
+const buttonLook = (variant: BtnProps["variant"] = "primary", size: BtnProps["size"] = "md", className?: string) =>
+  clsx(
+    "inline-flex select-none items-center justify-center gap-2 rounded-lg font-medium transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60",
+    size === "sm" && "min-h-8 px-3 py-1 text-xs",
+    size === "md" && "min-h-10 px-4 py-1.5 text-sm",
+    size === "lg" && "min-h-12 px-5 py-1.5 text-base",
+    variant === "primary" && "bg-brand text-white shadow-sm hover:bg-brand-600",
+    variant === "secondary" &&
+      "border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800",
+    variant === "ghost" && "text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800",
+    variant === "danger" && "bg-red-600 text-white hover:bg-red-700",
+    variant === "success" && "bg-emerald-700 text-white hover:bg-emerald-800",
+    className,
+  );
+
+/**
+ * A link that looks like a button. A button inside a link needs the Tab key two times, and a screen reader reads it
+ * two times. file = a print page or a download (not a page of the app).
+ */
+export function LinkButton({
+  href,
+  file,
+  variant,
+  size,
+  icon,
+  className,
+  children,
+  ...rest
+}: Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> &
+  Pick<BtnProps, "variant" | "size" | "icon"> & { href: string; file?: boolean; prefetch?: boolean }) {
+  const all = { ...rest, href, className: buttonLook(variant, size, className) };
+  const inside = (
+    <>
+      {icon}
+      {children}
+    </>
+  );
+  return file ? <a {...all}>{inside}</a> : <Link {...all}>{inside}</Link>;
+}
+
 export const Button = forwardRef<HTMLButtonElement, BtnProps>(function Button(
   { variant = "primary", size = "md", loading, icon, className, children, disabled, onClick, ...rest },
   ref,
@@ -54,19 +98,7 @@ export const Button = forwardRef<HTMLButtonElement, BtnProps>(function Button(
       aria-disabled={loading || undefined}
       data-variant={variant}
       onClick={(e) => (loading ? e.preventDefault() : onClick?.(e))}
-      className={clsx(
-        "inline-flex select-none items-center justify-center gap-2 rounded-lg font-medium transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60",
-        size === "sm" && "min-h-8 px-3 py-1 text-xs",
-        size === "md" && "min-h-10 px-4 py-1.5 text-sm",
-        size === "lg" && "min-h-12 px-5 py-1.5 text-base",
-        variant === "primary" && "bg-brand text-white shadow-sm hover:bg-brand-600",
-        variant === "secondary" &&
-          "border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800",
-        variant === "ghost" && "text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800",
-        variant === "danger" && "bg-red-600 text-white hover:bg-red-700",
-        variant === "success" && "bg-emerald-700 text-white hover:bg-emerald-800",
-        className,
-      )}
+      className={buttonLook(variant, size, className)}
       {...rest}
     >
       {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : icon}
@@ -194,6 +226,8 @@ const BADGE = {
   amber: "bg-amber-50 text-amber-800 ring-amber-200 dark:bg-amber-900/40 dark:text-amber-200 dark:ring-amber-800/60",
   purple:
     "bg-violet-50 text-violet-700 ring-violet-200 dark:bg-violet-900/40 dark:text-violet-200 dark:ring-violet-800/60",
+  cyan: "bg-cyan-50 text-cyan-800 ring-cyan-200 dark:bg-cyan-900/40 dark:text-cyan-200 dark:ring-cyan-800/60",
+  pink: "bg-pink-50 text-pink-800 ring-pink-200 dark:bg-pink-900/40 dark:text-pink-200 dark:ring-pink-800/60",
 };
 export type BadgeColor = keyof typeof BADGE;
 /** A small label. dot = a small colored dot in front (used for status). */
@@ -233,7 +267,7 @@ export function Empty({
   action,
 }: {
   title: string;
-  text?: string;
+  text?: ReactNode;
   icon?: ReactNode;
   action?: ReactNode;
 }) {
@@ -292,12 +326,26 @@ export function LoadProblem({ text, retry }: { text: string; retry: () => void }
   );
 }
 
-export function PageHeader({ title, sub, actions }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode }) {
+/**
+ * The top of a page. "sub" explains the page, and phones do not show it: there the room is for the list, and Help says
+ * the same. subOnPhone = the text says something about THIS thing (a route, a branch), so phones show it too.
+ */
+export function PageHeader({
+  title,
+  sub,
+  subOnPhone,
+  actions,
+}: {
+  title: ReactNode;
+  sub?: ReactNode;
+  subOnPhone?: boolean;
+  actions?: ReactNode;
+}) {
   return (
-    <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-4 flex flex-wrap items-end justify-between gap-3 max-sm:items-center">
       <div>
         <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-        {sub && <p className="mt-0.5 text-sm text-slate-500">{sub}</p>}
+        {sub && <p className={clsx("mt-0.5 text-sm text-slate-500", !subOnPhone && "max-sm:hidden")}>{sub}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -308,13 +356,30 @@ export function Tabs<T extends string>({
   tabs,
   value,
   onChange,
+  wrap,
 }: {
   tabs: { key: T; label: ReactNode }[];
   value: T;
   onChange: (v: T) => void;
+  wrap?: boolean; // many tabs: use more lines, so no tab is hidden at the side
 }) {
   // On a phone not all tabs fit. Slide the bar so the open tab is always fully on the screen.
   const bar = useRef<HTMLDivElement>(null);
+  // Some tabs are outside the screen: an arrow at that side says so. A tap on it slides the bar.
+  const [hid, setHid] = useState({ left: false, right: false });
+  const look = () => {
+    const el = bar.current;
+    if (!el) return;
+    const left = el.scrollLeft > 8;
+    const right = el.scrollWidth - el.clientWidth - el.scrollLeft > 8;
+    setHid((h) => (h.left === left && h.right === right ? h : { left, right }));
+  };
+  useEffect(() => {
+    look();
+    const seen = new ResizeObserver(look);
+    if (bar.current) seen.observe(bar.current);
+    return () => seen.disconnect();
+  }, [tabs.length]);
   useEffect(() => {
     const el = bar.current;
     const on = el?.querySelector<HTMLElement>("[data-open]");
@@ -323,23 +388,64 @@ export function Tabs<T extends string>({
     if (left < el.scrollLeft) el.scrollLeft = left - 24;
     else if (right > el.scrollLeft + el.clientWidth) el.scrollLeft = right - el.clientWidth + 24;
   }, [value, tabs.length]);
+  const arrow = (right: boolean) => (
+    // Not for the keyboard and screen readers: the arrow keys already go to every tab.
+    <button
+      type="button"
+      tabIndex={-1}
+      aria-hidden
+      data-testid={right ? "tabs-right" : "tabs-left"}
+      onClick={() => bar.current?.scrollBy({ left: right ? 160 : -160, behavior: "smooth" })}
+      className={clsx(
+        "absolute inset-y-0 flex w-12 items-center from-slate-100 from-50% to-transparent text-slate-600 dark:from-slate-950 dark:text-slate-300",
+        right ? "right-0 justify-end bg-linear-to-l" : "left-0 justify-start bg-linear-to-r",
+      )}
+    >
+      {right ? <ChevronRight className="h-5 w-5" /> : <ChevronLeft className="h-5 w-5" />}
+    </button>
+  );
   return (
-    <div ref={bar} className="mb-4 flex gap-1 overflow-x-auto border-b border-slate-200 dark:border-slate-800">
-      {tabs.map((t) => (
-        <button
-          key={t.key}
-          data-open={value === t.key || undefined}
-          onClick={() => onChange(t.key)}
-          className={clsx(
-            "-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition",
-            value === t.key
-              ? "border-brand text-brand"
-              : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200",
-          )}
-        >
-          {t.label}
-        </button>
-      ))}
+    <div className="relative mb-4">
+      <div
+        ref={bar}
+        onScroll={look}
+        role="tablist"
+        // One Tab key press goes to the open tab. The arrow keys go to the tab next to it.
+        onKeyDown={(e) => {
+          const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+          if (!step) return;
+          e.preventDefault();
+          const i = tabs.findIndex((t) => t.key === value);
+          const next = (i + step + tabs.length) % tabs.length;
+          onChange(tabs[next].key);
+          bar.current?.querySelectorAll<HTMLElement>("[role=tab]")[next]?.focus();
+        }}
+        className={clsx(
+          "flex gap-1 border-b border-slate-200 dark:border-slate-800",
+          wrap ? "flex-wrap" : "overflow-x-auto",
+        )}
+      >
+        {tabs.map((t) => (
+          <button
+            key={t.key}
+            role="tab"
+            aria-selected={value === t.key}
+            tabIndex={value === t.key ? 0 : -1}
+            data-open={value === t.key || undefined}
+            onClick={() => onChange(t.key)}
+            className={clsx(
+              "-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition",
+              value === t.key
+                ? "border-brand text-brand"
+                : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200",
+            )}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {hid.left && arrow(false)}
+      {hid.right && arrow(true)}
     </div>
   );
 }
@@ -436,7 +542,24 @@ export type Column<T> = {
   /** false = this column is always shown (it cannot be hidden). */
   canHide?: boolean;
 };
+/** One row on a phone: two short lines. The other things are shown when the person taps the row. */
+export type ShortRow<T> = (row: T) => {
+  /** Bold, on the right of the first line (money, a date). */
+  right?: ReactNode;
+  /** The second line. */
+  line: ReactNode;
+  /** Small and gray, on the right of the second line. */
+  note?: ReactNode;
+  /** Buttons under the two lines, for lists where a tap does not open anything. */
+  below?: ReactNode;
+  /** false = do not show the "sub" columns (they are in the lines already). */
+  badges?: boolean;
+};
 export type Selection = { ids: Set<string>; onChange: (ids: Set<string>) => void };
+
+/** A small word that does something ("change"). On a phone it looks like a small button, so a finger can hit it. */
+export const SMALL_LINK =
+  "tap ml-1 text-xs text-brand hover:underline max-sm:rounded-md max-sm:border max-sm:border-slate-300 max-sm:px-2.5 max-sm:py-1 max-sm:text-sm max-sm:font-medium dark:max-sm:border-slate-600";
 
 /** The small lists under and above a table. */
 export const SMALL_SELECT =
@@ -451,6 +574,8 @@ export function DataList<T extends { id: string }>({
   sort,
   onSort,
   selection,
+  short,
+  sortAbove,
 }: {
   rows: T[];
   columns: Column<T>[];
@@ -461,6 +586,9 @@ export function DataList<T extends { id: string }>({
   /** dir = this direction (null = no sort). Without dir: the next one (up, down, no sort). */
   onSort?: (key: string, dir?: SortDir | null) => void;
   selection?: Selection;
+  short?: ShortRow<T>;
+  /** On a phone, the sort and "pick all" are in the bar above the list (DataTable), so they take no line here. */
+  sortAbove?: boolean;
 }) {
   if (!rows.length) return <>{empty ?? <Empty title="Nothing here yet" />}</>;
   const title = columns.find((c) => c.mobile === "title") ?? columns[0];
@@ -586,6 +714,7 @@ export function DataList<T extends { id: string }>({
           className={clsx(
             "flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-100 px-3 py-2 text-xs text-slate-500 dark:border-slate-800",
             cards,
+            sortAbove && "max-sm:hidden",
           )}
         >
           {selection && (
@@ -628,7 +757,8 @@ export function DataList<T extends { id: string }>({
             key={r.id}
             {...opens(r)}
             className={clsx(
-              "flex gap-3 p-3",
+              "flex gap-3",
+              short ? "px-3 py-2.5 @min-[640px]:p-3" : "p-3",
               ring,
               onRowClick && "active:bg-slate-50 dark:active:bg-slate-800",
               selection?.ids.has(r.id) && "bg-brand-50 dark:bg-slate-800",
@@ -637,7 +767,8 @@ export function DataList<T extends { id: string }>({
             {selection && (
               <div className="pt-0.5">{box(selection.ids.has(r.id), () => flip(r.id), "Pick this row")}</div>
             )}
-            <div className="min-w-0 flex-1">
+            {short && <ShortLines row={short(r)} title={title.render(r)} badges={sub.map((c) => c.render(r))} />}
+            <div className={clsx("min-w-0 flex-1", short && "hidden @min-[640px]:block")}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 font-medium">{title.render(r)}</div>
                 <div className="flex shrink-0 gap-1">
@@ -658,6 +789,37 @@ export function DataList<T extends { id: string }>({
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+function ShortLines({
+  row,
+  title,
+  badges,
+}: {
+  row: ReturnType<ShortRow<unknown>>;
+  title: ReactNode;
+  badges: ReactNode[];
+}) {
+  return (
+    <div className="min-w-0 flex-1 @min-[640px]:hidden" data-testid="short-row">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 font-medium">
+          {title}
+          {(row.badges === false ? [] : badges).map((b, i) => (
+            <span key={i} className="flex flex-wrap gap-1">
+              {b}
+            </span>
+          ))}
+        </div>
+        {row.right && <div className="shrink-0 text-right text-sm font-semibold">{row.right}</div>}
+      </div>
+      <div className="mt-0.5 flex items-baseline justify-between gap-3 text-sm">
+        <div className="min-w-0 truncate text-slate-700 dark:text-slate-300">{row.line}</div>
+        {row.note && <div className="shrink-0 text-xs text-slate-500">{row.note}</div>}
+      </div>
+      {row.below}
     </div>
   );
 }

@@ -2,7 +2,7 @@
 import { useState } from "react";
 import useSWR from "swr";
 import { Plus, Lock, Trash2 } from "lucide-react";
-import { api, fetcher, errorText } from "@/lib/client";
+import { api, fetcher, errorText, onlyChanged } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { NEEDS, withNeeds, ALWAYS_GIVABLE, COMPANY_PERMS } from "@/lib/permissions";
 import {
@@ -44,16 +44,16 @@ export default function RolesPage() {
       {!data ? (
         <Skeleton />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {data.roles.map((r) => (
             <button key={r.id} onClick={() => setOpen(r)} className="card p-4 text-left transition hover:border-brand">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="font-semibold">{r.name}</span>
                 {r.builtIn && <Badge color="blue">Ready-made</Badge>}
                 {r.isSuperAdmin && <Lock className="h-3.5 w-3.5 text-slate-400" />}
               </div>
               <p className="mt-1 line-clamp-2 text-sm text-slate-500">{r.description || "No description."}</p>
-              <div className="mt-3 flex gap-3 text-xs text-slate-500">
+              <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500">
                 <span>{r.isSuperAdmin ? "Everything" : many(r.permissions.length, "permission")}</span>
                 <span>{many(r._count.users, "worker")}</span>
                 <span>{r.allBranches ? "All branches" : "Own branch"}</span>
@@ -95,6 +95,7 @@ function RoleEditor({
     permissions: new Set<string>(role.permissions),
     allBranches: !!role.allBranches,
   });
+  const [start] = useState(f);
   const [busy, setBusy] = useState(false);
   const [del, setDel] = useState(false);
   const toast = useToast();
@@ -126,14 +127,9 @@ function RoleEditor({
   const save = async () => {
     setBusy(true);
     try {
-      const body = {
-        name: f.name,
-        description: f.description,
-        permissions: [...f.permissions],
-        allBranches: f.allBranches,
-      };
-      if (role.id) await api(`/roles/${role.id}`, { method: "PATCH", body });
-      else await api("/roles", { body });
+      const toBody = (x: typeof f) => ({ ...x, permissions: [...x.permissions].sort() });
+      if (role.id) await api(`/roles/${role.id}`, { method: "PATCH", body: onlyChanged(toBody(f), toBody(start)) });
+      else await api("/roles", { body: toBody(f) });
       toast.ok("Role saved.");
       onSaved();
     } catch (e) {

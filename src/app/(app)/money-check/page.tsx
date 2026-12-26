@@ -1,4 +1,6 @@
 "use client";
+import { DateBox } from "@/components/date-box";
+import { AddFirst } from "@/components/add-first";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import useSWR from "swr";
@@ -51,7 +53,7 @@ export default function MoneyCheckPage() {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
-  const [proofs, setProofs] = useState<Line["proofs"] | null>(null);
+  const [proofs, setProofs] = useState<{ list: Line["proofs"]; currency: string } | null>(null);
   const [hist, setHist] = useState(false);
   const toast = useToast();
   const locked = data?.status === "CONFIRMED";
@@ -135,13 +137,25 @@ export default function MoneyCheckPage() {
     setBusy(true);
     try {
       const r = await api<ApiData<typeof MoneyCheckConfirmPost>>("/money-check/confirm", {
-        body: { branchId: data.branch.id, day: data.day, note },
+        body: {
+          branchId: data.branch.id,
+          day: data.day,
+          note,
+          seen: data.lines.map(({ userId, paymentTypeId, currency, expected }) => ({
+            userId,
+            paymentTypeId,
+            currency,
+            expected,
+          })),
+        },
       });
       toast.ok(r.hasDiff ? "Confirmed. The difference was reported." : "Confirmed. The day is locked.");
       setConfirm(false);
       mutate();
     } catch (e) {
       toast.error(errorText(e));
+      setConfirm(false);
+      mutate(); // a new payment came in, or another manager confirmed: show the day how it is now
     } finally {
       setBusy(false);
     }
@@ -163,7 +177,7 @@ export default function MoneyCheckPage() {
         {user.allBranches && (
           <Select
             aria-label="Branch"
-            className="w-64"
+            className="w-64 max-w-full"
             value={branchId}
             onChange={(e) => {
               const id = e.target.value;
@@ -177,9 +191,8 @@ export default function MoneyCheckPage() {
             ))}
           </Select>
         )}
-        <Input
+        <DateBox
           aria-label="Day"
-          type="date"
           className="w-48"
           value={day || data?.day || ""}
           max={data?.today}
@@ -200,7 +213,9 @@ export default function MoneyCheckPage() {
           </div>
         )}
       </div>
-      {!data ? (
+      {user.allBranches && br && !br.branches.length ? (
+        <AddFirst text="There is no branch yet, so there is no money to check." link="Add a branch" href="/places" />
+      ) : !data ? (
         <Skeleton rows={6} />
       ) : data.lines.length === 0 ? (
         <div className="card">
@@ -210,7 +225,10 @@ export default function MoneyCheckPage() {
         <div {...guard.watch} className="grid gap-4 xl:grid-cols-[1fr_360px]">
           <div className="space-y-4">
             {workers.map((w, i) => {
-              const wTotal = w.lines.every((l) => num(`${l.userId}|${l.paymentTypeId}|${l.currency}`) != null);
+              const wTotal = w.lines.every((l) => {
+                const c = num(`${l.userId}|${l.paymentTypeId}|${l.currency}`);
+                return c != null && !Number.isNaN(c);
+              });
               return (
                 <div key={w.userId} className="card">
                   <div className="flex items-center gap-2 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
@@ -233,8 +251,8 @@ export default function MoneyCheckPage() {
                             </div>
                             {l.proofs.length > 0 && (
                               <button
-                                onClick={() => setProofs(l.proofs)}
-                                className="-mb-1 inline-flex items-center gap-1 py-1.5 text-xs text-brand hover:underline"
+                                onClick={() => setProofs({ list: l.proofs, currency: l.currency })}
+                                className="tap -mb-1 inline-flex items-center gap-1 py-1.5 text-xs text-brand hover:underline"
                               >
                                 <ImageIcon className="h-3 w-3" /> {many(l.proofs.length, "payment photo")}
                               </button>
@@ -249,15 +267,35 @@ export default function MoneyCheckPage() {
                               </div>
                             )}
                           </div>
-                          <Input
-                            // Money given back is typed with a minus. The number keys of a phone have no minus.
-                            inputMode={l.expected < 0 ? "text" : "decimal"}
-                            disabled={!canDo}
-                            aria-label={`${w.userName}, ${l.typeName}, ${l.currency}`}
-                            value={counted[k] ?? ""}
-                            onChange={(e) => setCounted({ ...counted, [k]: e.target.value })}
-                            placeholder={l.kind === "CASH" ? "Counted cash" : "Checked amount"}
-                          />
+                          <div>
+                            <Input
+                              // Money given back is typed with a minus. The number keys of a phone have no minus.
+                              inputMode={l.expected < 0 ? "text" : "decimal"}
+                              disabled={!canDo}
+                              aria-label={`${w.userName}, ${l.typeName}, ${l.currency}`}
+                              value={counted[k] ?? ""}
+                              onChange={(e) => setCounted({ ...counted, [k]: e.target.value })}
+                              placeholder={l.kind === "CASH" ? "Counted cash" : "Checked amount"}
+                            />
+                            {/* Bank money only: cash must be counted and typed. It never changes an amount that is typed. */}
+                            {l.kind === "BANK" && canDo && !counted[k]?.trim() && (
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                className="mt-1.5 w-full"
+                                data-change
+                                aria-label={`Same as should be, ${l.typeName}, ${w.userName}`}
+                                onClick={(e) => {
+                                  setCounted({ ...counted, [k]: String(l.expected) });
+                                  // The button goes away. With the keyboard (detail 0), go on from the box. Not after a
+                                  // tap: a phone would open its number keys.
+                                  if (e.detail === 0) e.currentTarget.parentElement?.querySelector("input")?.focus();
+                                }}
+                              >
+                                Same as should be
+                              </Button>
+                            )}
+                          </div>
                           <div
                             className={clsx(
                               "text-right text-sm font-semibold",
@@ -367,10 +405,10 @@ export default function MoneyCheckPage() {
               )}
               {canDo && (
                 <div className="mt-4 grid gap-2">
-                  <Button variant="secondary" loading={busy} onClick={() => save()}>
+                  <Button variant="secondary" loading={busy && !confirm} onClick={() => save()}>
                     Save (not confirmed)
                   </Button>
-                  <Button loading={busy} onClick={() => setConfirm(true)} disabled={liveTotals.some((t) => t.missing)}>
+                  <Button onClick={() => setConfirm(true)} disabled={busy || liveTotals.some((t) => t.missing)}>
                     Confirm branch total
                   </Button>
                   {liveTotals.some((t) => t.missing) && (
@@ -398,7 +436,7 @@ export default function MoneyCheckPage() {
       />
       <Modal open={!!proofs} onClose={() => setProofs(null)} title="Payment photos" wide>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {proofs?.map((p) => (
+          {proofs?.list.map((p) => (
             <a
               key={p.url}
               href={p.url}
@@ -409,7 +447,7 @@ export default function MoneyCheckPage() {
               <img src={p.url} alt="" loading="lazy" decoding="async" className="h-40 w-full rounded object-cover" />
               <div className="mt-1 flex justify-between px-1 text-xs">
                 <span className="font-mono">{p.code}</span>
-                <span>{p.amount}</span>
+                <span>{formatMoney(p.amount, proofs.currency)}</span>
               </div>
             </a>
           ))}

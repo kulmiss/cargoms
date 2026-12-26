@@ -5,6 +5,7 @@ import { isOn } from "@/lib/features";
 import { getSettings } from "@/lib/settings";
 import { formatDate } from "@/lib/dates";
 import { publicTrack } from "@/modules/tracking/service";
+import { parseScan } from "@/modules/scan/parse";
 import {
   needsCaptcha,
   addWrong,
@@ -58,7 +59,18 @@ export default async function TrackCode({
   try {
     code = decodeURIComponent(raw);
   } catch {}
-  code = code.toUpperCase().slice(0, 40);
+  // People type "add 48213", or the box code on the sticker (ADD-48213-2). Before, only ADD-48213 was found.
+  const typed = parseScan(code);
+  code = typed?.code ?? code.trim().toUpperCase().slice(0, 40);
+  if (!typed && /^\d{5,6}$/.test(code))
+    return (
+      <Note code={code}>
+        <h1>Please add the 3 letters</h1>
+        <p className="lead">
+          A code starts with 3 letters, like <b>ADD-{code}</b>. The letters are on your receipt.
+        </p>
+      </Note>
+    );
   const h = await headers();
   const ip = ipFrom((n) => h.get(n)) || "local";
 
@@ -122,7 +134,7 @@ export default async function TrackCode({
   const stopped = done && t.atSender;
   const br = stopped ? t.from : t.to;
   const L = look(t.status, t.to.city, br.branch);
-  const boxNo = Number(sp.b);
+  const boxNo = Number(sp.b ?? typed?.box);
   const showBox = Number.isInteger(boxNo) && boxNo >= 1 && boxNo <= t.boxes && t.boxes > 1;
   const phone = br.phone?.replace(/\s/g, "");
   const mapUrl = mapLink({ lat: br.lat, lng: br.lng, address: br.address, name: br.branch, city: br.city });

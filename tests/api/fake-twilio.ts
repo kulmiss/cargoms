@@ -12,6 +12,11 @@ export const fake = {
   most: 0,
   calls: [] as { to: string; body: string; from?: string; account?: string; auth?: string }[],
   telegram: [] as { chat: string; text: string }[],
+  /** The answer to "who wrote to the bot?" (getUpdates), and the bot tokens this fake does not know. */
+  updates: [] as object[],
+  wrongTokens: [] as string[],
+  /** The bot token of the last Telegram message. */
+  lastBot: "",
   /** Files sent to the fake Telegram (the backup file). */
   files: [] as { chat: string; name: string; caption: string; body: string }[],
 };
@@ -24,6 +29,16 @@ export function startFakeTwilio(port = 4010) {
       req.on("data", (c) => (raw += c));
       req.on("end", async () => {
         // The same fake also plays Telegram (phone alerts for the owner).
+        const [, bot, method] = req.url?.match(/^\/bot([^/]+)\/(\w+)$/) ?? [];
+        if (bot) fake.lastBot = bot;
+        if (method === "getMe" || method === "getUpdates") {
+          if (fake.mode === "down") return req.socket.destroy();
+          res.setHeader("content-type", "application/json");
+          if (fake.wrongTokens.includes(bot))
+            return res.writeHead(401).end(JSON.stringify({ ok: false, error_code: 401, description: "Unauthorized" }));
+          const result = method === "getMe" ? { id: 1, is_bot: true } : fake.updates;
+          return res.writeHead(200).end(JSON.stringify({ ok: true, result }));
+        }
         if (req.url?.endsWith("/sendMessage")) {
           if (fake.mode === "down") return req.socket.destroy();
           const j = JSON.parse(raw || "{}");

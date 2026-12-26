@@ -1,10 +1,12 @@
 "use client";
+import { AddFirst } from "@/components/add-first";
 import { useList } from "@/lib/use-list";
 import { useAddress } from "@/lib/address";
 import { useState } from "react";
 import useSWR from "swr";
 import { Banknote, Image as ImageIcon, Plus } from "lucide-react";
-import { api, fetcher, errorText } from "@/lib/client";
+import { api, fetcher, errorText, photoGoing, PHOTO_WAIT } from "@/lib/client";
+import { usePhotoGoing } from "@/lib/use-photo-going";
 import { useApp } from "@/components/app-context";
 import { dayKey } from "@/lib/dates";
 import { BAD_NUMBER, typedNumber, formatMoney } from "@/lib/money";
@@ -40,7 +42,7 @@ const DAYS = [
 ];
 
 export default function MoneyOutPage() {
-  const { user, can, date } = useApp();
+  const { user, can, date, when } = useApp();
   const [branchId, setBranchId] = useAddress("branchId", "");
   const [days, setDays] = useAddress(
     "days",
@@ -56,6 +58,26 @@ export default function MoneyOutPage() {
     ...(branchId ? { branchId } : {}),
   });
   const { data, loading, mutate } = useList<ApiData<typeof MoneyOutGet>>(`/money-out?${qs}`);
+  type Line = NonNullable<typeof data>["rows"][number];
+  const amount = (r: Line) => (
+    <span className={clsx("whitespace-nowrap font-medium", r.removedAt && "text-slate-500 line-through")}>
+      {formatMoney(r.amount, r.currency)}
+    </span>
+  );
+  const rowButtons = (r: Line) => (
+    <div className="flex justify-end gap-1">
+      {r.photoUrl && (
+        <Button size="sm" variant="ghost" icon={<ImageIcon className="h-4 w-4" />} onClick={() => setPhoto(r.photoUrl)}>
+          Photo
+        </Button>
+      )}
+      {r.canRemove && (
+        <Button size="sm" variant="ghost" onClick={() => setRemove(r)}>
+          Remove
+        </Button>
+      )}
+    </div>
+  );
   return (
     <div>
       <PageHeader
@@ -129,6 +151,17 @@ export default function MoneyOutPage() {
             text="Costs and money to the bank will show here."
           />
         }
+        short={(r) => ({
+          right: amount(r),
+          line: `${r.typeName} · ${r.branchName}`,
+          note: when(r.at),
+          below: (
+            <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
+              {r.userName}
+              {(r.photoUrl || r.canRemove) && rowButtons(r)}
+            </div>
+          ),
+        })}
         columns={[
           {
             key: "what",
@@ -152,7 +185,9 @@ export default function MoneyOutPage() {
             render: (r) =>
               r.removedAt ? (
                 <span title={`${r.removedBy}: ${r.removedReason}`}>
-                  <Badge color="gray">Removed: {r.removedReason}</Badge>
+                  <Badge color="gray" className="max-w-full !whitespace-normal break-words">
+                    Removed: {r.removedReason}
+                  </Badge>
                 </span>
               ) : (
                 <Badge color={r.kind === "BANK" ? "blue" : "amber"}>{r.kind === "BANK" ? "To the bank" : "Cost"}</Badge>
@@ -162,11 +197,7 @@ export default function MoneyOutPage() {
             key: "amount",
             label: "Amount",
             sort: (r) => r.amount,
-            render: (r) => (
-              <span className={clsx("whitespace-nowrap font-medium", r.removedAt && "text-slate-500 line-through")}>
-                {formatMoney(r.amount, r.currency)}
-              </span>
-            ),
+            render: amount,
           },
           { key: "type", label: "From", sort: (r) => r.typeName, render: (r) => r.typeName },
           { key: "branch", label: "Branch", sort: (r) => r.branchName, render: (r) => r.branchName },
@@ -174,38 +205,25 @@ export default function MoneyOutPage() {
             key: "at",
             label: "When",
             sort: (r) => new Date(r.at).getTime(),
-            render: (r) => <span className="whitespace-nowrap">{date(r.at, true)}</span>,
+            render: (r) => (
+              <span className="whitespace-nowrap" title={date(r.at, true)}>
+                {when(r.at)}
+              </span>
+            ),
           },
           { key: "by", label: "By", sort: (r) => r.userName, render: (r) => r.userName },
           {
             key: "do",
             label: "",
             canHide: false,
-            render: (r) => (
-              <div className="flex justify-end gap-1">
-                {r.photoUrl && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    icon={<ImageIcon className="h-4 w-4" />}
-                    onClick={() => setPhoto(r.photoUrl)}
-                  >
-                    Photo
-                  </Button>
-                )}
-                {r.canRemove && (
-                  <Button size="sm" variant="ghost" onClick={() => setRemove(r)}>
-                    Remove
-                  </Button>
-                )}
-              </div>
-            ),
+            render: rowButtons,
           },
         ]}
       />
       {add && (
         <AddMoneyOut
           branches={br?.branches ?? []}
+          noBranch={!!br && !br.branches.length}
           startBranch={branchId || user.branchId || ""}
           onClose={() => setAdd(false)}
           onSaved={() => {
@@ -233,11 +251,13 @@ export default function MoneyOutPage() {
 
 function AddMoneyOut({
   branches,
+  noBranch,
   startBranch,
   onClose,
   onSaved,
 }: {
   branches: ApiData<typeof BranchesGet>["branches"];
+  noBranch: boolean;
   startBranch: string;
   onClose: () => void;
   onSaved: () => void;
@@ -267,7 +287,9 @@ function AddMoneyOut({
   const typed = typedNumber(amount);
   const ok = !!branch && !!type && (typed ?? 0) > 0 && (kind === "BANK" || what.trim().length >= 2);
 
+  const photoGoes = usePhotoGoing();
   const save = async () => {
+    if (photoGoing()) return toast.error(PHOTO_WAIT);
     setBusy(true);
     try {
       await api("/money-out", {
@@ -301,13 +323,16 @@ function AddMoneyOut({
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button loading={busy} disabled={!ok} onClick={save}>
+          <Button loading={busy || photoGoes} disabled={!ok} onClick={save}>
             Save
           </Button>
         </>
       }
     >
       <div className="space-y-3">
+        {user.allBranches && noBranch && (
+          <AddFirst text="There is no branch yet. Add a branch first." link="Open Branches" href="/places" />
+        )}
         <div className="grid grid-cols-2 gap-2">
           {(
             [

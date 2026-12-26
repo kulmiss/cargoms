@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { searchDigits } from "@/lib/phone";
+import { codeSearch } from "@/modules/scan/parse";
 
 // Fast searches for lists that belong to items (refunds and returns, damage reports) and to customers.
 
@@ -17,7 +18,7 @@ export async function rowsWithItem(
   list: "requests" | "damages",
 ): Promise<{ shipmentId: { in: string[] } } | { shipment: Prisma.ShipmentWhereInput }> {
   const or: Prisma.ShipmentWhereInput[] = [
-    { code: { contains: text.toUpperCase() } },
+    { code: { contains: codeSearch(text) } },
     { senderName: { contains: text, mode: "insensitive" } },
     { receiverName: { contains: text, mode: "insensitive" } },
   ];

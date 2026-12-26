@@ -41,23 +41,23 @@ test("Settings: another tab asks first, for text and for on/off buttons, and a s
   const o = await loginAs(browser, OWNER);
   await o.goto("/settings");
   await o.getByLabel("Slogan").fill("Not saved words");
-  await o.getByRole("button", { name: "Rules", exact: true }).click();
+  await o.getByRole("tab", { name: "Rules", exact: true }).click();
   await expect(ask(o)).toBeVisible();
   await ask(o).getByRole("button", { name: "No, go back" }).click();
   await expect(o.getByLabel("Slogan")).toHaveValue("Not saved words");
-  await o.getByRole("button", { name: "Rules", exact: true }).click();
+  await o.getByRole("tab", { name: "Rules", exact: true }).click();
   await ask(o).getByRole("button", { name: "Leave and lose it" }).click();
   const flip = o.getByRole("switch", { name: "Tell me when the daily backup worked" });
   const was = await flip.getAttribute("aria-checked");
   await flip.click();
-  await o.getByRole("button", { name: "Branding", exact: true }).click();
+  await o.getByRole("tab", { name: "Branding", exact: true }).click();
   await expect(ask(o)).toBeVisible();
   await ask(o).getByRole("button", { name: "No, go back" }).click();
   await flip.click();
   await expect(flip).toHaveAttribute("aria-checked", was!);
   await o.getByRole("button", { name: "Save rules" }).click();
   await expect(o.getByText("Saved.", { exact: true })).toBeVisible();
-  await o.getByRole("button", { name: "Branding", exact: true }).click();
+  await o.getByRole("tab", { name: "Branding", exact: true }).click();
   await expect(o.getByLabel("Slogan")).not.toHaveValue("Not saved words");
 });
 
@@ -89,7 +89,7 @@ test("phone: Back closes a window or the menu, keeps typed text, and then one pr
   await o.setViewportSize(phoneSize);
   await o.goto("/customers");
   await o.goto("/workers");
-  await o.getByRole("button", { name: "Open menu" }).click();
+  await o.getByRole("button", { name: "Menu", exact: true }).click();
   await expect(o.getByRole("button", { name: "Close menu" })).toBeVisible();
   await o.goBack();
   await expect(o.getByRole("button", { name: "Close menu" })).toHaveCount(0);
@@ -161,7 +161,7 @@ test("phone: More button, open tab, route list and item list", async ({ browser 
   const o = await loginAs(browser, OWNER);
   await o.setViewportSize(phoneSize);
   await o.goto("/supplies?tab=list");
-  const tab = o.getByRole("button", { name: "Supply list" });
+  const tab = o.getByRole("tab", { name: "Supply list" });
   await expect
     .poll(async () => {
       const r = (await tab.boundingBox())!;

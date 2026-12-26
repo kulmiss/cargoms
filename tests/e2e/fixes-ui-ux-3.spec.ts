@@ -28,7 +28,7 @@ test("phone: buttons in Customers and the code box in Scan are not cut, also wit
   for (const letters of ["100%", "150%"]) {
     await m.goto("/customers");
     await m.evaluate((size) => (document.documentElement.style.fontSize = size), letters);
-    await expect(m.getByRole("button", { name: "Shipments" }).last()).toBeVisible();
+    await expect(m.getByRole("link", { name: "Shipments" }).last()).toBeVisible();
     expect(await cutButtons(m)).toEqual([]);
     // A long list: the page buttons under it must fit too.
     await m.goto("/shipments");
@@ -55,7 +55,7 @@ test("phone: New shipment goes to the empty box and says what to do", async ({ b
   const c = await loginAs(browser, COUNTER);
   await c.setViewportSize(phoneSize);
   await c.goto("/shipments/new");
-  await c.getByLabel("Pickup city").selectOption({ index: 1 });
+  await c.getByRole("group", { name: "Pickup city" }).getByRole("radio").first().check();
   const branch = c.getByLabel("Pickup branch");
   if (!(await branch.inputValue())) await branch.selectOption({ index: 1 });
   const save = c.getByRole("button", { name: "Save shipment" });
@@ -127,7 +127,7 @@ test("tabs: a refresh keeps the open tab", async ({ browser }) => {
   ]) {
     await o.goto(page);
     const open = o.locator("[data-open]");
-    await o.getByRole("button", { name: tab, exact: true }).click();
+    await o.getByRole("tab", { name: tab, exact: true }).click();
     await expect(open).toHaveText(tab);
     await o.reload();
     await expect(open).toHaveText(tab);
@@ -161,7 +161,7 @@ test("Settings: Back does not lose typed text after another tab was opened", asy
   const old = await slogan.inputValue();
   await slogan.fill("Not saved");
   await slogan.fill(old);
-  await o.getByRole("button", { name: "Rules", exact: true }).click();
+  await o.getByRole("tab", { name: "Rules", exact: true }).click();
   const box = o.locator("main input:not([type=checkbox]):enabled").first();
   await box.fill("77");
   await o.goBack();

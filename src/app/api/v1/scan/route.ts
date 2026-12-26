@@ -30,6 +30,9 @@ const scanInclude = {
   originBranch: { select: { name: true } },
   batch: { select: { id: true, code: true, status: true, driverOutId: true, driverInId: true } },
 } satisfies Prisma.ShipmentInclude;
+/** The first box is here. Only from the steps before: another scan at the same moment may have made it READY already. */
+const arrived = (id: string) =>
+  db.shipment.updateMany({ where: { id, status: { in: ["AT_AIRPORT", "FLYING"] } }, data: { status: "ARRIVED" } });
 const statusText = (st: string) => SHIPMENT_STATUS[st]?.label ?? st;
 
 // One scan of a QR sticker (phone camera or USB scanner).
@@ -132,10 +135,7 @@ export const POST = route({ perm: ["scan.do", "trips.drive"], feature: "scan" },
     if (step === "AIRPORT_IN") {
       already = !(await db.box.updateMany({ where: { id: box!.id, airportInAt: null }, data: { airportInAt: now } }))
         .count;
-      if (!already) {
-        if (["AT_AIRPORT", "FLYING"].includes(sh.status))
-          await db.shipment.update({ where: { id: sh.id }, data: { status: "ARRIVED" } });
-      }
+      if (!already) await arrived(sh.id);
       message = `Collected at the airport.`;
     } else {
       already = !(
@@ -144,10 +144,7 @@ export const POST = route({ perm: ["scan.do", "trips.drive"], feature: "scan" },
           data: { branchInAt: now, airportInAt: box!.airportInAt ?? now },
         })
       ).count;
-      if (!already) {
-        if (["AT_AIRPORT", "FLYING"].includes(sh.status))
-          await db.shipment.update({ where: { id: sh.id }, data: { status: "ARRIVED" } });
-      }
+      if (!already) await arrived(sh.id);
       message = `Arrived at your branch.`;
     }
   }

@@ -1,4 +1,6 @@
 import { z } from "zod";
+import type { Box } from "@prisma/client";
+import { toNum } from "@/lib/money";
 import { money, personName, photoUrl, MAX_TEXT } from "@/lib/limits";
 import { route, body, fail } from "@/lib/api";
 import { db } from "@/lib/db";
@@ -11,6 +13,7 @@ import { forbiddenHits } from "@/lib/rules";
 import { getLoyalty } from "@/modules/loyalty/service";
 import { levelFor } from "@/lib/loyalty";
 import { addAlert } from "@/lib/alerts";
+import { notifyReceiverSaved, notifySaved } from "@/modules/messages/notify";
 import { BoxSchema } from "@/modules/shipments/schema";
 import { changeBoxPrices, readPricing, type PriceChange } from "@/modules/shipments/reprice";
 
@@ -54,7 +57,61 @@ const Schema = z.object({
   expectTotal: z.number().optional(),
   // "Sender pays" and the new price is higher: how the sender pays the rest now.
   payment: z.object({ paymentTypeId: z.string().min(1), proofUrl: photoUrl() }).optional(),
+  // What the worker saw when the window opened. If a coworker changed the same thing since then, the save stops.
+  // Before, the second save quietly wiped the change of the first one.
+  seen: z
+    .object({
+      receiver: z.object({ phone: z.string(), name: z.string() }).optional(),
+      destBranchId: z.string().optional(),
+      note: z.string().optional(),
+      boxes: z
+        .array(
+          z.object({
+            id: z.string(),
+            description: z.string(),
+            declaredValue: z.number(),
+            photoUrl: z.string().nullable(),
+            categoryId: z.string(),
+            weightKg: z.number().nullable(),
+          }),
+        )
+        .optional(),
+    })
+    .optional(),
 });
+
+/** The things that are different now from what this worker saw. Only what the worker wants to change is sent. */
+function changedByOthers(
+  seen: z.infer<typeof Schema>["seen"],
+  now: {
+    note: string;
+    destBranchId: string;
+    receiverName: string;
+    receiver: { name: string; phone: string };
+    boxes: Box[];
+  },
+) {
+  const out: string[] = [];
+  if (!seen) return out;
+  const name = now.receiverName || now.receiver.name;
+  if (seen.receiver && (seen.receiver.phone !== now.receiver.phone || seen.receiver.name !== name))
+    out.push("the receiver");
+  if (seen.destBranchId !== undefined && seen.destBranchId !== now.destBranchId) out.push("the pickup branch");
+  if (seen.note !== undefined && seen.note !== now.note) out.push("the note");
+  for (const b of seen.boxes ?? []) {
+    const n = now.boxes.find((x) => x.id === b.id);
+    if (
+      n &&
+      (n.description !== b.description ||
+        toNum(n.declaredValue) !== b.declaredValue ||
+        n.photoUrl !== b.photoUrl ||
+        n.categoryId !== b.categoryId ||
+        (n.weightKg == null ? null : toNum(n.weightKg)) !== b.weightKg)
+    )
+      out.push(`box ${n.number}`);
+  }
+  return out;
+}
 
 // Workers can change a shipment until it leaves for the airport.
 // A branch manager can also fix the category and weight (the price changes). To change the city: cancel and save again.
@@ -63,8 +120,14 @@ export const PATCH = route({ perm: "shipments.edit" }, async ({ req, user, param
   const s = await loadShipment(params.id);
   if (!s || !canSeeBranch(user, s.originBranchId)) fail(404, "Shipment not found.");
   const sh = s!;
-  const LEFT = "This shipment has left the branch. It cannot be changed now.";
-  if (!isEditable(sh.status) || sh.boxes.some((b) => b.airportOutAt)) fail(400, LEFT);
+  const stop = (status: string, out: boolean) => {
+    if (status === "CANCELLED") fail(400, "This shipment was cancelled. It cannot be changed now.");
+    if (!isEditable(status) || out) fail(400, "This shipment has left the branch. It cannot be changed now.");
+  };
+  stop(
+    sh.status,
+    sh.boxes.some((b) => b.airportOutAt),
+  );
   const before: Record<string, unknown> = {},
     after: Record<string, unknown> = {};
   // A changed "what is inside" is checked for forbidden items, the same as a new item.
@@ -73,14 +136,32 @@ export const PATCH = route({ perm: "shipments.edit" }, async ({ req, user, param
   // Read before the transaction: inside it, only "tx" may use the database (see createShipment).
   const pricing = await readPricing(user, sh, data.boxes ?? [], data.payment);
   let priced: PriceChange | null = null;
+  let newPhone = false;
+  let newBranch = false;
   await db.$transaction(async (tx) => {
     // Lock the item and check again: the batch may be given to the airline at this same moment.
     await tx.$executeRaw`SELECT id FROM "Shipment" WHERE id = ${sh.id} FOR UPDATE`;
     const now = await tx.shipment.findUniqueOrThrow({
       where: { id: sh.id },
-      select: { status: true, boxes: { select: { airportOutAt: true } } },
+      select: {
+        status: true,
+        note: true,
+        destBranchId: true,
+        receiverName: true,
+        receiver: { select: { name: true, phone: true } },
+        boxes: true,
+      },
     });
-    if (!isEditable(now.status) || now.boxes.some((b) => b.airportOutAt)) fail(400, LEFT);
+    stop(
+      now.status,
+      now.boxes.some((b) => b.airportOutAt),
+    );
+    const other = changedByOthers(data.seen, now);
+    if (other.length)
+      fail(
+        409,
+        `A coworker just changed this: ${other.join(", ")}. Nothing was saved yet. Please look at the form, then press Save again.`,
+      );
     if (data.receiver) {
       const phone =
         normalizePhone(data.receiver.phone, sh.destBranch.city.country) ??
@@ -98,6 +179,7 @@ export const PATCH = route({ perm: "shipments.edit" }, async ({ req, user, param
           where: { id: sh.id },
           data: { receiverId: c.id, receiverName: data.receiver.name },
         });
+        newPhone = c.phone !== sh.receiver.phone && c.phone !== sh.sender.phone;
         before.receiver = { name: oldName, phone: sh.receiver.phone };
         after.receiver = { name: data.receiver.name, phone: c.phone };
       }
@@ -108,6 +190,7 @@ export const PATCH = route({ perm: "shipments.edit" }, async ({ req, user, param
       if (b!.cityId !== sh.toCityId)
         fail(400, "You can only pick another branch in the same city. To change the city, cancel and save again.");
       await tx.shipment.update({ where: { id: sh.id }, data: { destBranchId: b!.id } });
+      newBranch = true;
       before.destBranch = sh.destBranch.name;
       after.destBranch = b!.name;
     }
@@ -164,6 +247,9 @@ export const PATCH = route({ perm: "shipments.edit" }, async ({ req, user, param
       after,
       branchId: sh.originBranchId,
     });
+  // The first messages said another pickup branch: both people get the right one. Before, nobody was told.
+  if (newBranch) void notifySaved(sh.id).catch((e) => console.error("notify new branch", e));
+  else if (newPhone) void notifyReceiverSaved(sh.id).catch((e) => console.error("notify new receiver", e));
   const p = priced as PriceChange | null;
   if (p?.refund)
     await addAlert({
@@ -171,7 +257,7 @@ export const PATCH = route({ perm: "shipments.edit" }, async ({ req, user, param
       level: "warn",
       title: `Refund asked: ${sh.code}`,
       body: `The price is now lower. ${p.refund} ${sh.currency} should go back to the customer. Please say yes or no.`,
-      link: "/requests",
+      link: `/requests?answer=${p.refundId}`,
       permission: "requests.decide",
     });
   const fresh = await loadShipment(sh.id);

@@ -1,9 +1,10 @@
 "use client";
+import Link from "next/link";
 import { useAddress } from "@/lib/address";
 import { useState } from "react";
 import useSWR from "swr";
 import { Plus, Building2, Pencil, Power } from "lucide-react";
-import { api, fetcher, errorText } from "@/lib/client";
+import { api, fetcher, errorText, onlyChanged } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import {
   Badge,
@@ -20,6 +21,7 @@ import {
   Alert,
 } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
+import { many } from "@/lib/plural";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as BranchesGet } from "@/app/api/v1/branches/route";
 import type { GET as CitiesGet } from "@/app/api/v1/cities/route";
@@ -29,6 +31,15 @@ type Branch = ApiData<typeof BranchesGet>["branches"][number];
 type City = ApiData<typeof CitiesGet>["cities"][number];
 
 type Tab = "branches" | "cities" | "countries";
+
+const Go = ({ tab, children }: { tab: Tab; children: string }) => {
+  const { can } = useApp();
+  return can("countries.manage") ? (
+    <Link href={`/places?tab=${tab}`} className="font-medium text-brand underline">
+      {children}
+    </Link>
+  ) : null;
+};
 
 export default function PlacesPage() {
   const { can } = useApp();
@@ -77,6 +88,29 @@ function Branches() {
     }
   };
 
+  const rowButtons = (b: Branch) => (
+    <div className="-ml-3 flex gap-1 @min-[920px]:ml-0 @min-[920px]:justify-end" onClick={(e) => e.stopPropagation()}>
+      <Button size="sm" variant="ghost" icon={<Pencil className="h-3.5 w-3.5" />} onClick={() => setEdit(b)}>
+        Change
+      </Button>
+      {b.active ? (
+        <Button
+          size="sm"
+          variant="ghost"
+          className="whitespace-nowrap"
+          icon={<Power className="h-3.5 w-3.5" />}
+          onClick={() => setOff(b)}
+        >
+          Turn off
+        </Button>
+      ) : (
+        <Button size="sm" variant="ghost" onClick={() => turnOn(b)}>
+          Turn on
+        </Button>
+      )}
+    </div>
+  );
+
   return (
     <>
       <DataTable
@@ -94,8 +128,15 @@ function Branches() {
         onClearFilters={() => setStatus("")}
         actions={
           can("branches.manage") && (
-            <Button icon={<Plus className="h-4 w-4" />} onClick={() => setEdit({})} disabled={!cities?.cities?.length}>
-              Add branch
+            <Button
+              icon={<Plus className="h-4 w-4" />}
+              aria-label="Add branch"
+              onClick={() => setEdit({})}
+              disabled={!cities?.cities?.length}
+            >
+              <span>
+                Add<span className="max-sm:hidden"> branch</span>
+              </span>
             </Button>
           )
         }
@@ -103,9 +144,27 @@ function Branches() {
           <Empty
             icon={<Building2 className="h-8 w-8" />}
             title="No branches yet"
-            text={cities?.cities?.length ? "Add the first branch." : "First add a country and a city."}
+            text={
+              cities && !cities.cities.length ? (
+                <>
+                  First add a country and a city. <Go tab="countries">Open Countries</Go>
+                </>
+              ) : (
+                "Add the first branch."
+              )
+            }
           />
         }
+        short={(b) => ({
+          line: [b.city.name, b.address].filter(Boolean).join(" · "),
+          note: b.phone,
+          below: (
+            <div className="-mb-1 mt-0.5 flex items-center justify-between gap-2">
+              {can("branches.manage") ? rowButtons(b) : <span />}
+              <span className="text-xs text-slate-500">{many(b._count.users, "worker")}</span>
+            </div>
+          ),
+        })}
         columns={[
           {
             key: "name",
@@ -148,33 +207,7 @@ function Branches() {
                   label: "",
                   wide: true,
                   className: "text-right",
-                  render: (b: Branch) => (
-                    <div className="-ml-3 flex gap-1 md:ml-0 md:justify-end" onClick={(e) => e.stopPropagation()}>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        icon={<Pencil className="h-3.5 w-3.5" />}
-                        onClick={() => setEdit(b)}
-                      >
-                        Change
-                      </Button>
-                      {b.active ? (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="whitespace-nowrap"
-                          icon={<Power className="h-3.5 w-3.5" />}
-                          onClick={() => setOff(b)}
-                        >
-                          Turn off
-                        </Button>
-                      ) : (
-                        <Button size="sm" variant="ghost" onClick={() => turnOn(b)}>
-                          Turn on
-                        </Button>
-                      )}
-                    </div>
-                  ),
+                  render: rowButtons,
                 },
               ]
             : []),
@@ -225,12 +258,13 @@ function BranchForm({
     lng: number | string;
   }>({
     name: branch.name ?? "",
-    cityId: branch.cityId ?? cities[0]?.id ?? "",
+    cityId: branch.cityId ?? "",
     address: branch.address ?? "",
     phone: branch.phone ?? "",
     lat: branch.lat ?? "",
     lng: branch.lng ?? "",
   });
+  const [start] = useState(f);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const save = async () => {
@@ -238,10 +272,15 @@ function BranchForm({
     try {
       // "9,0108" is 9.0108. Anything else that is not a number must not be saved as empty.
       const spot = (v: number | string) => (String(v).trim() === "" ? null : Number(String(v).replace(",", ".")));
-      const body = { ...f, lat: spot(f.lat), lng: spot(f.lng) };
+      const toBody = (x: typeof f) => ({ ...x, lat: spot(x.lat), lng: spot(x.lng) });
+      const body = toBody(f);
       if (Number.isNaN(body.lat) || Number.isNaN(body.lng))
         throw new Error("Latitude and longitude must be numbers, like 9.0108.");
-      if (branch.id) await api(`/branches/${branch.id}`, { method: "PATCH", body: { ...body, cityId: undefined } });
+      if (branch.id)
+        await api(`/branches/${branch.id}`, {
+          method: "PATCH",
+          body: { ...onlyChanged(body, toBody(start)), cityId: undefined },
+        });
       else await api("/branches", { body });
       toast.ok("Branch saved.");
       onSaved();
@@ -261,7 +300,7 @@ function BranchForm({
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button loading={busy} onClick={save}>
+          <Button loading={busy} disabled={!f.cityId} onClick={save}>
             Save
           </Button>
         </>
@@ -284,6 +323,7 @@ function BranchForm({
             onChange={(e) => setF({ ...f, cityId: e.target.value })}
             disabled={!!branch.id}
           >
+            {!branch.id && <option value="">— Pick city —</option>}
             {cities.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name} ({c.code}) — {c.country.name}
@@ -302,6 +342,8 @@ function BranchForm({
         <Field label="Branch phone" className="sm:col-span-2" hint="Shown to customers on the tracking page.">
           <Input
             data-field="phone"
+            type="tel"
+            inputMode="tel"
             value={f.phone}
             onChange={(e) => setF({ ...f, phone: e.target.value })}
             placeholder="+251 11 123 4567"
@@ -409,7 +451,18 @@ function Cities() {
           </Button>
         }
         empty={
-          <Empty title="No cities yet" text={c?.countries?.length ? "Add the first city." : "First add a country."} />
+          <Empty
+            title="No cities yet"
+            text={
+              c && !c.countries.length ? (
+                <>
+                  First add a country. <Go tab="countries">Open Countries</Go>
+                </>
+              ) : (
+                "Add the first city."
+              )
+            }
+          />
         }
         columns={[
           {
@@ -526,7 +579,7 @@ function Countries() {
         search={{ placeholder: "Search countries" }}
         actions={
           <>
-            <span className="text-sm text-slate-500">Only the super admin can add countries.</span>
+            <span className="text-sm text-slate-500 max-sm:order-last">Only the super admin can add countries.</span>
             <Button icon={<Plus className="h-4 w-4" />} onClick={() => setOpen(true)}>
               Add country
             </Button>

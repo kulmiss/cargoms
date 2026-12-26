@@ -179,7 +179,7 @@ export const READY_ROLES = [
   {
     key: "driver",
     name: "Driver",
-    description: "Takes flight batches to the airport and brings them back. Works for all branches in his city.",
+    description: "Takes flight batches to the airport and brings them back. Works for all branches in one city.",
     permissions: DRIVER,
     isSuperAdmin: false,
     allBranches: false,

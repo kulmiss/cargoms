@@ -20,18 +20,25 @@ import {
   Map as MapIcon,
 } from "lucide-react";
 import { fetcher } from "@/lib/client";
+import { useCanOpen } from "@/components/can-open";
+import { useBottomBar } from "@/components/bottom-bar";
+import { NAV } from "@/components/nav";
+import { FirstSteps } from "./first-steps";
 import { useApp } from "@/components/app-context";
 import { formatMoney } from "@/lib/money";
 import { BarChart } from "@/components/charts";
-import { PageHeader, Skeleton, clsx } from "@/components/ui";
+import { Alert, PageHeader, Skeleton, clsx } from "@/components/ui";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as DashboardGet } from "@/app/api/v1/dashboard/route";
 import { many } from "@/lib/plural";
+import { TodoCard } from "./todo-card";
 
 const BranchMap = dynamic(() => import("@/components/branch-map"), {
   ssr: false,
   loading: () => <div className="h-80 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />,
 });
+
+type Quick = { href: string; label: string; icon: typeof PackagePlus; key?: string };
 
 // Home page. Different for each role.
 export default function HomeView() {
@@ -49,8 +56,17 @@ export default function HomeView() {
     user.allBranches && can("users.view") && { href: "/workers", label: "Workers", icon: UserCog },
     can("prices.manage") && { href: "/prices", label: "Prices", icon: Tags },
     can("settings.manage") && { href: "/settings", label: "Settings", icon: Settings },
-  ].filter(Boolean) as { href: string; label: string; icon: typeof PackagePlus; key?: string }[];
+  ].filter(Boolean) as Quick[];
 
+  // A role with few rights: before, Home was empty for it. Now it shows every page of the menu it can open.
+  const canOpen = useCanOpen();
+  const few = !can("shipments.view");
+  const pages = few
+    ? NAV.flatMap((g) => g.items).filter((i) => !["/", "/alerts", "/help"].includes(i.href) && canOpen(i.href))
+    : [];
+  const quick = few ? pages : links.slice(0, 5);
+  // On a phone these pages are in the bar at the bottom already (see bottom-bar.tsx).
+  const inBar = useBottomBar().map((i) => i.href);
   const c = data?.cards;
   const QUICK_TONE = [
     "text-blue-500 bg-blue-500/10",
@@ -63,14 +79,23 @@ export default function HomeView() {
     <div>
       <PageHeader
         title={`Hello, ${user.name.split(" ")[0]}`}
+        subOnPhone
         sub={user.branchName ? `${user.roleName} · ${user.branchName}` : `${user.roleName} · ${branding.name}`}
       />
-      <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.75rem),1fr))] gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        {links.slice(0, 5).map((l, i) => (
+      <div
+        className={clsx(
+          "mb-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.75rem),1fr))] gap-3 sm:grid-cols-3 lg:grid-cols-5",
+          !few && quick.every((l) => inBar.includes(l.href)) && "max-lg:not-short:hidden",
+        )}
+      >
+        {quick.map((l: Quick, i) => (
           <Link
             key={l.href}
             href={l.href}
-            className="card group flex items-center gap-2.5 p-2.5 transition sm:gap-3 sm:p-3 hover:border-brand hover:shadow-sm"
+            className={clsx(
+              "card group flex items-center gap-2.5 p-2.5 transition sm:gap-3 sm:p-3 hover:border-brand hover:shadow-sm",
+              !few && inBar.includes(l.href) && "max-lg:not-short:hidden",
+            )}
           >
             <span
               className={clsx(
@@ -82,18 +107,25 @@ export default function HomeView() {
             </span>
             <span className="min-w-0">
               <span className="block text-sm font-semibold leading-tight sm:text-base">{l.label}</span>
-              {l.key && on("shortcuts") && <span className="hidden text-[11px] text-slate-500 lg:inline">{l.key}</span>}
+              {!few && l.key && on("shortcuts") && (
+                <span className="hidden text-[11px] text-slate-500 lg:inline">{l.key}</span>
+              )}
             </span>
           </Link>
         ))}
       </div>
+      {few && !pages.length && (
+        <Alert>There is nothing to do here for your role right now. If you need something, ask your manager.</Alert>
+      )}
+      {data?.setup && <FirstSteps setup={data.setup} />}
       {can("shipments.view") &&
         (!data || !c ? (
           <Skeleton rows={6} />
         ) : (
           <div className="space-y-4">
+            {!data.setup && <TodoCard list={data.todo} />}
             {/* Number cards (soft colors, like Fleetbase) */}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,5.75rem),1fr))] gap-2 sm:grid-cols-3 sm:gap-3 xl:grid-cols-6">
               <Tile
                 tone="blue"
                 icon={Package}
@@ -112,9 +144,15 @@ export default function HomeView() {
                 icon={PlaneLanding}
                 value={c.onTheWay}
                 label={user.allBranches ? "On the way" : "Coming to my branch"}
-                href="/incoming"
+                href={canOpen("/incoming") ? "/incoming" : undefined}
               />
-              <Tile tone="green" icon={HandHelping} value={c.ready} label="Ready to pick up" href="/pickup" />
+              <Tile
+                tone="green"
+                icon={HandHelping}
+                value={c.ready}
+                label="Ready to pick up"
+                href={canOpen("/pickup") ? "/pickup" : "/shipments?status=READY"}
+              />
               <Tile
                 tone="red"
                 icon={AlertTriangle}
@@ -245,15 +283,15 @@ function Tile({
   const body = (
     <div
       className={clsx(
-        "flex h-full flex-col items-center justify-center rounded-xl border px-3 py-4 text-center transition",
+        "flex h-full flex-col items-center justify-center rounded-xl border px-1.5 py-2.5 text-center transition sm:px-3 sm:py-4",
         TILE[tone].box,
         href && "hover:-translate-y-0.5 hover:shadow-md",
       )}
     >
-      <Icon className={clsx("mb-2 h-7 w-7", TILE[tone].icon)} />
+      <Icon className={clsx("mb-1 h-5 w-5 sm:mb-2 sm:h-7 sm:w-7", TILE[tone].icon)} />
       <div
         className={clsx(
-          "text-3xl font-bold tracking-tight",
+          "text-2xl font-bold tracking-tight sm:text-3xl",
           tone === "red" && value > 0 && "text-red-600 dark:text-red-400",
         )}
       >

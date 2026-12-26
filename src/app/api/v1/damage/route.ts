@@ -18,6 +18,8 @@ import { rowsWithItem } from "@/modules/shipments/find";
 export const GET = route({ perm: ["damage.report", "damage.decide"], feature: "damage" }, async ({ req, user }) => {
   const q = query(req);
   const and: Prisma.DamageReportWhereInput[] = [damageScope(user)];
+  const id = q.get("id"); // one report, from an alert
+  if (id) and.push({ id });
   const st = q.get("status");
   if (st === "WAITING" || st === "DONE") and.push({ status: st });
   else if (st) fail(400, "Unknown status.");
@@ -106,45 +108,48 @@ const Schema = z.object({
 });
 
 // Workers with the "Report damaged items" right, and drivers (only items in their own batches).
-export const POST = route({ perm: ["damage.report", "trips.drive"], feature: "damage" }, async ({ req, user }) => {
-  const d = await body(req, Schema);
-  const s = await db.shipment.findUnique({ where: { id: d.shipmentId }, select: damageItemSelect });
-  if (!s || !mayReportDamage(user, s, await isOn("drivers"))) fail(404, "Shipment not found.");
-  const sh = s!;
-  if (DAMAGE_STEPS_CLOSED.includes(sh.status))
-    fail(400, "This item is picked up, cancelled or returned. You can report damage only before pick up.");
-  const numbers = [...new Set(d.boxNumbers)].sort((a, b) => a - b);
-  if (numbers.some((n) => !sh.boxes.some((b) => b.number === n))) fail(400, "This box is not in the shipment.");
-  // The worker's own branch. A worker who sees all branches (owner) counts for the branch that has the item now.
-  const branchId = user.branchId ?? (["ARRIVED", "READY"].includes(sh.status) ? sh.destBranchId : sh.originBranchId);
-  const r = await db.damageReport.create({
-    data: {
-      shipmentId: sh.id,
+export const POST = route(
+  { perm: ["damage.report", "trips.drive"], feature: "damage", once: true },
+  async ({ req, user }) => {
+    const d = await body(req, Schema);
+    const s = await db.shipment.findUnique({ where: { id: d.shipmentId }, select: damageItemSelect });
+    if (!s || !mayReportDamage(user, s, await isOn("drivers"))) fail(404, "Shipment not found.");
+    const sh = s!;
+    if (DAMAGE_STEPS_CLOSED.includes(sh.status))
+      fail(400, "This item is picked up, cancelled or returned. You can report damage only before pick up.");
+    const numbers = [...new Set(d.boxNumbers)].sort((a, b) => a - b);
+    if (numbers.some((n) => !sh.boxes.some((b) => b.number === n))) fail(400, "This box is not in the shipment.");
+    // The worker's own branch. A worker who sees all branches (owner) counts for the branch that has the item now.
+    const branchId = user.branchId ?? (["ARRIVED", "READY"].includes(sh.status) ? sh.destBranchId : sh.originBranchId);
+    const r = await db.damageReport.create({
+      data: {
+        shipmentId: sh.id,
+        branchId,
+        boxNumbers: numbers,
+        note: d.note,
+        photos: d.photos,
+        step: sh.status,
+        reportedById: user.id,
+        reportedByName: user.name,
+      },
+    });
+    const boxes = numbers.map((n) => `${sh.code}-${n}`).join(", ");
+    await logActivity({
+      user,
+      action: "damage.report",
+      entity: "shipment",
+      entityId: sh.id,
+      summary: `Reported damage on ${boxes}: ${d.note}`,
       branchId,
-      boxNumbers: numbers,
-      note: d.note,
-      photos: d.photos,
-      step: sh.status,
-      reportedById: user.id,
-      reportedByName: user.name,
-    },
-  });
-  const boxes = numbers.map((n) => `${sh.code}-${n}`).join(", ");
-  await logActivity({
-    user,
-    action: "damage.report",
-    entity: "shipment",
-    entityId: sh.id,
-    summary: `Reported damage on ${boxes}: ${d.note}`,
-    branchId,
-  });
-  await addAlert({
-    type: "damage",
-    level: "warn",
-    title: `Damage reported: ${sh.code}`,
-    body: `Box ${boxes}. ${d.note}`,
-    link: "/damage",
-    permission: "damage.decide",
-  });
-  return { report: r };
-});
+    });
+    await addAlert({
+      type: "damage",
+      level: "warn",
+      title: `Damage reported: ${sh.code}`,
+      body: `Box ${boxes}. ${d.note}`,
+      link: `/damage?answer=${r.id}`,
+      permission: "damage.decide",
+    });
+    return { report: r };
+  },
+);

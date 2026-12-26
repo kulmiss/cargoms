@@ -71,13 +71,18 @@ describe("S4-3 password codes by SMS: the limit of 3 in one hour holds", () => {
 });
 
 describe("S4-4 guessing tracking codes", () => {
-  it("many guesses at the same moment: a right code between them is not shown", async () => {
+  it("many guesses at the same moment: only 5 are looked up, then a right code is not shown", async () => {
     const s = await mustSave(await login(PHONES.boleCounter));
     const from = { "x-forwarded-for": `10.45.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}` };
     const codes = Array.from({ length: 60 }, (_, i) => `XXX-${10000 + i}`);
     codes.splice(20, 0, s.code);
     const pages = await Promise.all(codes.map((c) => fetch(`${BASE}/t/${c}`, { headers: from }).then((r) => r.text())));
-    expect(pages[20]).not.toContain("Saved at the branch");
+    // The internet can change the order, so the right code can be one of the first 5. What always counts:
+    // only 5 wrong codes are looked up, and after that the right code is not shown.
+    expect(pages.filter((p) => p.includes("We can not find this code")).length).toBeLessThanOrEqual(5);
+    expect(await fetch(`${BASE}/t/${s.code}`, { headers: from }).then((r) => r.text())).not.toContain(
+      "Saved at the branch",
+    );
     // Another visitor still sees it.
     expect(await fetch(`${BASE}/t/${s.code}`, { headers: ip() }).then((r) => r.text())).toContain(
       "Saved at the branch",

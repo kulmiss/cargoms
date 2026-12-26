@@ -94,6 +94,16 @@ export async function buildDay(branchId: string, day: string) {
   };
 }
 
+/** Are the "should be" amounts on the screen still the ones of now? */
+export function sameExpected(
+  seen: Pick<Line, "userId" | "paymentTypeId" | "currency" | "expected">[],
+  now: Pick<Line, "userId" | "paymentTypeId" | "currency" | "expected">[],
+) {
+  const list = (ls: typeof seen) =>
+    ls.map((l) => `${l.userId}|${l.paymentTypeId}|${l.currency}|${round2(l.expected)}`).sort();
+  return list(seen).join() === list(now).join();
+}
+
 export function totals(lines: Line[]) {
   const t = new Map<
     string,
@@ -115,6 +125,26 @@ export function totals(lines: Line[]) {
     t.set(k, x);
   }
   return [...t.values()];
+}
+
+/**
+ * What is not right, in words. A worker who has 100 too much and one who has 100 too little are a difference too:
+ * before, only the total was looked at, so the day looked fine.
+ */
+export function differences(lines: Line[]) {
+  const sign = (n: number) => `${n > 0 ? "+" : ""}${n}`;
+  return totals(lines).flatMap((t, i) => {
+    const key = [...new Set(lines.map((l) => `${l.paymentTypeId}|${l.currency}`))][i];
+    const wrong = lines
+      .filter((l) => `${l.paymentTypeId}|${l.currency}` === key)
+      .map((l) => ({ name: l.userName, diff: round2((l.counted ?? 0) - l.expected) }))
+      .filter((l) => l.diff !== 0);
+    if (!wrong.length) return [];
+    if (t.diff !== 0) return [`${t.typeName} ${t.currency}: ${sign(t.diff)}`];
+    return [
+      `${t.typeName} ${t.currency}: the total is right, but ${wrong.map((w) => `${w.name} ${sign(w.diff)}`).join(", ")}`,
+    ];
+  });
 }
 
 /** Loyalty discounts given in a branch on one day (shipments saved that day, not cancelled). Only to show: no money moves. */

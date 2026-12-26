@@ -44,7 +44,7 @@ const Schema = z.object({
 });
 
 // The owner sends supplies to a branch. The branch count goes up at once.
-export const POST = route({ perm: "supplies.send", feature: "supplies" }, async ({ req, user }) => {
+export const POST = route({ perm: "supplies.send", feature: "supplies", once: true }, async ({ req, user }) => {
   const d = await body(req, Schema);
   const branch = await db.branch.findUnique({ where: { id: d.branchId }, select: { id: true, name: true } });
   if (!branch) fail(404, "Branch not found.");

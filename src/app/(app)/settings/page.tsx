@@ -1,6 +1,6 @@
 "use client";
 import { useAddress } from "@/lib/address";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import useSWR from "swr";
 import { Eye, EyeOff, Plus, Trash2, Upload, X } from "lucide-react";
 import { api, fetcher, upload, errorText } from "@/lib/client";
@@ -36,17 +36,20 @@ import {
 } from "@/lib/loyalty";
 import { messageNote } from "@/lib/message-note";
 import { LoyaltyBadge } from "@/components/loyalty-badge";
+import { usePhotoGoing } from "@/lib/use-photo-going";
 import { useLeaveGuard } from "@/components/leave-guard";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as CountriesGet } from "@/app/api/v1/countries/route";
 import type { GET as PaymentTypesGet } from "@/app/api/v1/payment-types/route";
 import type { GET as SettingsGet } from "@/app/api/v1/settings/route";
 import type { GET as SettingsTwilioGet } from "@/app/api/v1/settings/twilio/route";
+import type { GET as SettingsTelegramGet } from "@/app/api/v1/settings/telegram/route";
+import type { POST as TelegramChatsPost } from "@/app/api/v1/settings/telegram/chats/route";
 import type { POST as MessagesTestPost } from "@/app/api/v1/messages/test/route";
 
 type Settings = ApiData<typeof SettingsGet>;
 
-type Tab = "branding" | "rules" | "loyalty" | "messages" | "payments" | "login" | "twilio";
+type Tab = "branding" | "rules" | "loyalty" | "messages" | "payments" | "login" | "twilio" | "telegram";
 
 export default function SettingsPage() {
   const { data, mutate } = useSWR<ApiData<typeof SettingsGet>>("/settings", fetcher);
@@ -58,7 +61,7 @@ export default function SettingsPage() {
     "messages",
     "payments",
     "login",
-    ...(user.isSuperAdmin ? (["twilio"] as const) : []),
+    ...(user.isSuperAdmin ? (["twilio", "telegram"] as const) : []),
   ]);
   const guard = useLeaveGuard("Your changes are not saved.");
   const onSaved = () => {
@@ -77,7 +80,12 @@ export default function SettingsPage() {
           { key: "messages", label: "Message texts" },
           { key: "payments", label: "Payment types" },
           { key: "login", label: "Login safety" },
-          ...(user.isSuperAdmin ? [{ key: "twilio" as Tab, label: "Messages (Twilio)" }] : []),
+          ...(user.isSuperAdmin
+            ? [
+                { key: "twilio" as Tab, label: "Messages (Twilio)" },
+                { key: "telegram" as Tab, label: "Telegram" },
+              ]
+            : []),
         ]}
         value={tab}
         onChange={(t) => guard.check(() => setTab(t))}
@@ -97,6 +105,7 @@ export default function SettingsPage() {
           )}
           {tab === "login" && <LoginSafety s={data.settings} onSaved={onSaved} />}
           {tab === "twilio" && user.isSuperAdmin && <TwilioKeys onSaved={guard.saved} />}
+          {tab === "telegram" && user.isSuperAdmin && <TelegramBot onSaved={onSaved} />}
         </div>
       )}
     </div>
@@ -145,14 +154,15 @@ function ImagePick({
             <span className="text-xs text-slate-500">None</span>
           )}
         </div>
-        <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 text-sm hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
+        <label className="relative inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 text-sm hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand">
           <Upload className="h-4 w-4" /> {busy ? "Uploading..." : "Upload"}
           <input
             type="file"
             accept="image/*"
-            className="hidden"
+            className="sr-only"
             onChange={async (e) => {
               const f = e.target.files?.[0];
+              e.target.value = ""; // so the same picture can be picked again after a problem
               if (!f) return;
               setBusy(true);
               try {
@@ -177,71 +187,119 @@ function ImagePick({
 
 function Branding({ s, onSaved }: { s: Settings["settings"]; onSaved: () => void }) {
   const [b, setB] = useState(s.branding);
+  const goodColor = /^#[0-9a-f]{6}$/i.test(b.brandColor);
+  const photoGoes = usePhotoGoing();
   const { busy, save } = useSave(onSaved);
   return (
-    <div className="card max-w-2xl space-y-4 p-5">
-      <Field label="Company name">
-        <Input
-          data-field="name"
-          value={b.name}
-          onChange={(e) => setB({ ...b, name: e.target.value })}
-          maxLength={40}
-          placeholder={FALLBACK_COMPANY_NAME}
-          required
-        />
-      </Field>
-      <Field label="Slogan">
-        <Input
-          data-field="slogan"
-          value={b.slogan}
-          onChange={(e) => setB({ ...b, slogan: e.target.value })}
-          maxLength={80}
-        />
-      </Field>
-      <Field label="Brand color" hint="Used for buttons and the menu.">
-        <div className="flex items-center gap-2">
-          <input
-            type="color"
-            value={b.brandColor}
-            onChange={(e) => setB({ ...b, brandColor: e.target.value })}
-            className="h-10 w-14 cursor-pointer rounded border border-slate-300 bg-transparent"
-          />
+    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,42rem)_minmax(0,24rem)]">
+      <div className="card max-w-2xl space-y-4 p-5">
+        <Field label="Company name">
           <Input
-            data-field="brandColor"
-            value={b.brandColor}
-            onChange={(e) => setB({ ...b, brandColor: e.target.value })}
-            className="w-32"
+            data-field="name"
+            value={b.name}
+            onChange={(e) => setB({ ...b, name: e.target.value })}
+            maxLength={40}
+            placeholder={FALLBACK_COMPANY_NAME}
+            required
           />
-          {["#2563eb", "#0f766e", "#7c3aed", "#dc2626", "#ea580c"].map((c) => (
-            <button
-              key={c}
-              data-change
-              onClick={() => setB({ ...b, brandColor: c })}
-              className="h-7 w-7 rounded-full border-2 border-white shadow"
-              style={{ background: c }}
-              aria-label={c}
+        </Field>
+        <Field label="Slogan">
+          <Input
+            data-field="slogan"
+            value={b.slogan}
+            onChange={(e) => setB({ ...b, slogan: e.target.value })}
+            maxLength={80}
+          />
+        </Field>
+        <Field
+          label="Brand color"
+          error={goodColor ? null : "Type a color like #2563eb, or pick one."}
+          hint="Used for buttons and the menu."
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="color"
+              aria-label="Pick a brand color"
+              value={goodColor ? b.brandColor : "#000000"}
+              onChange={(e) => setB({ ...b, brandColor: e.target.value })}
+              className="h-10 w-14 cursor-pointer rounded border border-slate-300 bg-transparent"
             />
-          ))}
+            <Input
+              data-field="brandColor"
+              value={b.brandColor}
+              onChange={(e) => setB({ ...b, brandColor: e.target.value })}
+              className="w-32"
+            />
+            {["#2563eb", "#0f766e", "#7c3aed", "#dc2626", "#ea580c"].map((c) => (
+              <button
+                key={c}
+                data-change
+                onClick={() => setB({ ...b, brandColor: c })}
+                className="h-7 w-7 rounded-full border-2 border-white shadow"
+                style={{ background: c }}
+                aria-label={c}
+              />
+            ))}
+          </div>
+        </Field>
+        <ImagePick
+          label="Logo"
+          value={b.logoUrl}
+          onChange={(v) => setB({ ...b, logoUrl: v })}
+          hint="A square picture works best."
+        />
+        <ImagePick
+          label="Login page picture"
+          value={b.loginImageUrl}
+          onChange={(v) => setB({ ...b, loginImageUrl: v })}
+          hint="A big picture shown next to the login form on computers."
+        />
+        <div className="flex justify-end">
+          <Button loading={busy || photoGoes} disabled={!goodColor} onClick={() => save({ branding: b }, true)}>
+            Save branding
+          </Button>
         </div>
-      </Field>
-      <ImagePick
-        label="Logo"
-        value={b.logoUrl}
-        onChange={(v) => setB({ ...b, logoUrl: v })}
-        hint="A square picture works best."
-      />
-      <ImagePick
-        label="Login page picture"
-        value={b.loginImageUrl}
-        onChange={(v) => setB({ ...b, loginImageUrl: v })}
-        hint="A big picture shown next to the login form on computers."
-      />
-      <div className="flex justify-end">
-        <Button loading={busy} onClick={() => save({ branding: b }, true)}>
-          Save branding
-        </Button>
       </div>
+      <BrandPreview b={{ ...b, brandColor: goodColor ? b.brandColor : s.branding.brandColor }} />
     </div>
+  );
+}
+
+/** A small picture of the system with the new name, logo and color. Nothing here can be pressed. */
+function BrandPreview({ b }: { b: Settings["settings"]["branding"] }) {
+  const name = b.name.trim() || FALLBACK_COMPANY_NAME;
+  return (
+    <section className="card max-w-2xl p-5" aria-label="Preview" data-testid="brand-preview">
+      <h2 className="font-semibold">Preview</h2>
+      <p className="mb-3 text-xs text-slate-500">This is how it will look. Press Save branding to use it.</p>
+      <div
+        className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700"
+        style={{ "--brand": b.brandColor } as CSSProperties}
+      >
+        <div className="flex items-center gap-2.5 bg-[var(--topbar)] p-3 text-white">
+          {b.logoUrl ? (
+            <img src={b.logoUrl} alt="" className="h-8 w-8 shrink-0 rounded-lg object-contain" />
+          ) : (
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[var(--brand)] font-bold">
+              {name.slice(0, 1)}
+            </span>
+          )}
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-semibold">{name}</span>
+            <span className="block truncate text-xs text-slate-300">{b.slogan}</span>
+          </span>
+        </div>
+        <div className="space-y-3 bg-slate-100 p-3 dark:bg-slate-950">
+          <div className="flex h-10 items-center justify-center rounded-lg bg-[var(--brand)] text-sm font-semibold text-white">
+            New shipment
+          </div>
+          <div className="rounded-lg bg-white p-3 text-sm dark:bg-slate-900">
+            <span className="border-b-2 border-[var(--brand)] pb-1 font-medium">Shipments</span>
+            <div className="mt-3 text-xs text-slate-500">A list or a form is here.</div>
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -371,7 +429,7 @@ function Rules({ s, info, onSaved }: { s: Settings["settings"]; info: Settings; 
         )}
         {f.summaryOn && !info.telegramReady && (
           <Alert kind="warn" className="mt-3">
-            Telegram is not set up yet, so nothing can be sent. Ask your IT person to set it up first.
+            Telegram is not set up yet, so nothing can be sent. The super admin can do it in Settings &gt; Telegram.
           </Alert>
         )}
       </div>
@@ -426,7 +484,7 @@ function Rules({ s, info, onSaved }: { s: Settings["settings"]; info: Settings; 
         </div>
         {(f.backupMessage || f.backupFile || f.watchOnTelegram) && !info.telegramReady && (
           <Alert kind="warn">
-            Telegram is not set up yet, so nothing can be sent. Ask your IT person to set it up first.
+            Telegram is not set up yet, so nothing can be sent. The super admin can do it in Settings &gt; Telegram.
           </Alert>
         )}
       </div>
@@ -702,7 +760,13 @@ function Texts({
           >
             <div className="flex gap-2">
               <Textarea rows={2} maxLength={500} value={t[k]} onChange={(e) => setT({ ...t, [k]: e.target.value })} />
-              <Button data-change variant="ghost" size="sm" onClick={() => setT({ ...t, [k]: defaultTexts[k] })}>
+              <Button
+                data-change
+                variant="ghost"
+                size="sm"
+                aria-label={`Reset: ${TEXT_LABELS[k]}`}
+                onClick={() => setT({ ...t, [k]: defaultTexts[k] })}
+              >
                 Reset
               </Button>
             </div>
@@ -911,7 +975,12 @@ function LoginSafety({ s, onSaved }: { s: Settings["settings"]; onSaved: () => v
           <Button
             loading={busy}
             onClick={() =>
-              save({ loginLimits: { wrongPasswords: Number(f.wrongPasswords), lockMinutes: Number(f.lockMinutes) } })
+              save({
+                loginLimits: {
+                  wrongPasswords: numberOrEmpty(f.wrongPasswords),
+                  lockMinutes: numberOrEmpty(f.lockMinutes),
+                },
+              })
             }
           >
             Save login safety
@@ -1106,7 +1175,7 @@ function TwilioForm({ d, onSaved }: { d: ApiData<typeof SettingsTwilioGet>; onSa
           Save first. Then type your phone and press Send. WhatsApp is tried first, then SMS.
         </p>
         <div className="flex flex-wrap items-end gap-2">
-          <Field label="Phone with country code" className="min-w-[14rem] flex-1">
+          <Field label="Phone with country code" className="min-w-[min(100%,14rem)] flex-1">
             <Input
               data-field="to"
               value={to}
@@ -1126,6 +1195,287 @@ function TwilioForm({ d, onSaved }: { d: ApiData<typeof SettingsTwilioGet>; onSa
             <Alert kind="danger">Not sent. {messageNote(res.error) || "We do not know why."}</Alert>
           ))}
       </div>
+    </div>
+  );
+}
+
+// Telegram: the bot that sends alerts and backups to the owner's phone. Only the super admin sees this part.
+function TelegramBot({ onSaved }: { onSaved: () => void }) {
+  const { data, mutate } = useSWR<ApiData<typeof SettingsTelegramGet>>("/settings/telegram", fetcher);
+  if (!data) return <Skeleton />;
+  return (
+    <TelegramForm
+      d={data}
+      onSaved={(now) => {
+        onSaved();
+        void mutate(now, { revalidate: false });
+      }}
+    />
+  );
+}
+
+function TelegramForm({
+  d,
+  onSaved,
+}: {
+  d: ApiData<typeof SettingsTelegramGet>;
+  onSaved: (now: ApiData<typeof SettingsTelegramGet>) => void;
+}) {
+  const toast = useToast();
+  const [token, setToken] = useState(""); // the saved token is never sent to the browser: empty = keep it
+  const [chats, setChats] = useState<string[]>(d.chats);
+  const [backupChat, setBackupChat] = useState(d.backupChat);
+  const [typed, setTyped] = useState("");
+  const [found, setFound] = useState<ApiData<typeof TelegramChatsPost>["chats"] | null>(null);
+  const [show, setShow] = useState(false);
+  const [busy, setBusy] = useState<"" | "save" | "find" | "test" | "remove">("");
+  const [asking, setAsking] = useState(false);
+  const nameOf = (id: string) => found?.find((c) => c.id === id)?.name;
+  const people = chats.filter((c) => !c.startsWith("-"));
+  const add = (id: string) => {
+    const v = id.trim();
+    if (v && !chats.includes(v)) setChats([...chats, v]);
+  };
+  const run = async (what: typeof busy, job: () => Promise<void>) => {
+    setBusy(what);
+    try {
+      await job();
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setBusy("");
+    }
+  };
+  const save = () =>
+    run("save", async () => {
+      // A number that was typed, but "Add" was not pressed, is saved too.
+      const all = typed.trim() && !chats.includes(typed.trim()) ? [...chats, typed.trim()] : chats;
+      const now = await api<ApiData<typeof SettingsTelegramGet>>("/settings/telegram", {
+        method: "PUT",
+        body: { token, chats: all, backupChat: all.includes(backupChat) ? backupChat : "" },
+      });
+      setToken(""); // the token is saved: do not keep it on the screen
+      setTyped("");
+      setChats(now.chats);
+      setBackupChat(now.backupChat);
+      toast.ok("Saved.");
+      onSaved(now);
+    });
+  const find = () =>
+    run("find", async () => {
+      setFound((await api<ApiData<typeof TelegramChatsPost>>("/settings/telegram/chats", { body: { token } })).chats);
+    });
+  const test = () =>
+    run("test", async () => {
+      await api("/watchdog/test-alert", { method: "POST" });
+      toast.ok("Test alert sent. Look at Telegram on your phone.");
+    });
+  const remove = () =>
+    run("remove", async () => {
+      const now = await api<ApiData<typeof SettingsTelegramGet>>("/settings/telegram", { method: "DELETE" });
+      setAsking(false);
+      setToken("");
+      setTyped("");
+      setFound(null);
+      setChats(now.chats);
+      setBackupChat(now.backupChat);
+      toast.ok("Removed.");
+      onSaved(now);
+    });
+  return (
+    <div className="max-w-2xl space-y-4">
+      <div className="card space-y-4 p-5">
+        <p className="text-sm text-slate-500">
+          Telegram is a free chat app. A bot (a small helper account) sends alerts and backups to your phone. Only the
+          super admin can see this page.
+        </p>
+        {!d.canSave && (
+          <Alert kind="warn">
+            You cannot save yet. The server needs a secret called SETTINGS_KEY (16 letters or more). It locks the token,
+            so nobody can read it from the database. With Docker, update and start the system again: it makes the key by
+            itself. Without Docker, add SETTINGS_KEY to the .env file and start again.
+          </Alert>
+        )}
+        {d.tokenUnreadable && (
+          <Alert kind="danger">
+            The saved token cannot be opened. SETTINGS_KEY in the .env file was changed or removed. Please type the bot
+            token again and save.
+          </Alert>
+        )}
+        {d.source === "env" && (
+          <Alert>Now the bot comes from the .env file. When you save here, this page is used instead.</Alert>
+        )}
+        {d.source === "none" && <Alert kind="warn">Telegram is not set up yet. No alerts go to your phone.</Alert>}
+        <div className="space-y-2">
+          <h2 className="font-medium">1. Make your bot</h2>
+          <p className="text-sm text-slate-500">
+            In Telegram, open @BotFather and send /newbot. Choose a name. You get a token (a long secret key). Copy it
+            here.
+          </p>
+          <Field
+            label="Bot token"
+            hint={
+              d.hasToken
+                ? "A token is saved. It is never shown again. Leave this empty to keep it, or type a new one."
+                : "Secret. It is locked (encrypted) when saved."
+            }
+          >
+            <div className="flex gap-2">
+              <Input
+                data-field="token"
+                type={show ? "text" : "password"}
+                value={token}
+                onChange={(e) => setToken(e.target.value)}
+                autoComplete="new-password"
+                spellCheck={false}
+                placeholder={d.hasToken ? "Saved (hidden)" : "7123456789:AAH..."}
+              />
+              <Button
+                variant="secondary"
+                type="button"
+                aria-label={show ? "Hide the token" : "Show the token"}
+                icon={show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                onClick={() => setShow(!show)}
+              />
+            </div>
+          </Field>
+        </div>
+        <div className="space-y-3">
+          <h2 className="font-medium">2. Who gets the messages?</h2>
+          <p className="text-sm text-slate-500">
+            Each person opens your new bot in Telegram, presses Start and sends hi. Then press the button here and pick
+            the names. Pick only people you know: anyone can write to a bot.
+          </p>
+          <Button variant="secondary" loading={busy === "find"} disabled={!token.trim() && !d.hasToken} onClick={find}>
+            Find who wrote to the bot
+          </Button>
+          {found && !found.length && (
+            <Alert kind="warn">
+              Nobody wrote to the bot in the last 24 hours. Open your bot in Telegram, press Start and send hi. Then try
+              again.
+            </Alert>
+          )}
+          {!!found?.length && (
+            <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
+              {found.map((c) => (
+                <li key={c.id} className="flex items-center justify-between gap-3 p-3">
+                  <div className="min-w-0">
+                    <div className="truncate font-medium">{c.name}</div>
+                    <div className="text-sm text-slate-500">
+                      {c.group ? "Group" : "Person"} · {c.id}
+                    </div>
+                  </div>
+                  {chats.includes(c.id) ? (
+                    <Badge color="green">Added</Badge>
+                  ) : (
+                    <Button data-change variant="secondary" aria-label={`Add ${c.name}`} onClick={() => add(c.id)}>
+                      Add
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          <Field label="Or type a chat number" hint="Only digits, like 123456789. A group starts with a minus.">
+            <div className="flex gap-2">
+              <Input
+                data-field="chats"
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                autoComplete="off"
+                placeholder="123456789"
+              />
+              <Button
+                data-change
+                variant="secondary"
+                disabled={!typed.trim()}
+                className="shrink-0 whitespace-nowrap"
+                onClick={() => {
+                  add(typed);
+                  setTyped("");
+                }}
+              >
+                Add number
+              </Button>
+            </div>
+          </Field>
+          <div>
+            <div className="text-sm font-medium">These get the messages</div>
+            {!chats.length && <p className="text-sm text-slate-500">Nobody yet.</p>}
+            <ul className="mt-2 flex flex-wrap gap-2">
+              {chats.map((c) => (
+                <li
+                  key={c}
+                  className="flex items-center gap-1 rounded-full border border-slate-200 py-1 pl-3 pr-1 text-sm dark:border-slate-700"
+                >
+                  {nameOf(c) ? `${nameOf(c)} (${c})` : c}
+                  <button
+                    type="button"
+                    data-change
+                    aria-label={`Remove ${nameOf(c) ?? c}`}
+                    className="rounded-full p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    onClick={() => setChats(chats.filter((x) => x !== c))}
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+          {!!people.length && (
+            <Field
+              label="Who gets the backup file?"
+              hint="Only one person. The file is locked with your backup password."
+            >
+              <Select
+                value={people.includes(backupChat) ? backupChat : ""}
+                onChange={(e) => setBackupChat(e.target.value)}
+              >
+                <option value="">The first person ({nameOf(people[0]) ?? people[0]})</option>
+                {people.map((c) => (
+                  <option key={c} value={c}>
+                    {nameOf(c) ? `${nameOf(c)} (${c})` : c}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
+        </div>
+        <div className="flex flex-wrap justify-end gap-2">
+          {d.source === "settings" && (
+            <Button variant="secondary" onClick={() => setAsking(true)}>
+              Remove Telegram
+            </Button>
+          )}
+          <Button loading={busy === "save"} onClick={save}>
+            Save Telegram
+          </Button>
+        </div>
+      </div>
+      <div data-now className="card space-y-3 p-5">
+        <h2 className="font-medium">3. Test it</h2>
+        <p className="text-sm text-slate-500">
+          Save first. Then press the button and look at Telegram on your phone. Choose which messages you want in the
+          Rules tab.
+        </p>
+        <Button variant="secondary" loading={busy === "test"} disabled={!d.ready} onClick={test}>
+          Send a test alert
+        </Button>
+      </div>
+      <Modal open={asking} onClose={() => setAsking(false)} title="Remove Telegram?">
+        <p className="text-sm">
+          The token and the numbers saved here are deleted. No more alerts go to your phone, unless the .env file has a
+          bot too.
+        </p>
+        <div className="mt-4 flex justify-end gap-2">
+          <Button variant="secondary" onClick={() => setAsking(false)}>
+            Keep it
+          </Button>
+          <Button variant="danger" loading={busy === "remove"} onClick={remove}>
+            Remove
+          </Button>
+        </div>
+      </Modal>
     </div>
   );
 }

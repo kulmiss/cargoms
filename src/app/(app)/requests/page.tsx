@@ -20,6 +20,7 @@ import {
 } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
 import { useServerTable } from "@/lib/use-server-table";
+import { useAnswerLink } from "@/lib/use-answer-link";
 import { ShipmentPanel, StatusBadge } from "@/modules/shipments/detail";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as RequestsGet } from "@/app/api/v1/requests/route";
@@ -40,9 +41,41 @@ export default function RequestsPage() {
     type,
   });
   const { data, mutate } = list;
-  const { date } = useApp();
+  const { date, when } = useApp();
   const [answer, setAnswer] = useState<OwnerRequest | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  useAnswerLink<ApiData<typeof RequestsGet>, OwnerRequest>("/requests", (d) => d.requests, setAnswer);
+  /** The button, or the answer. short = only yes or no (phones say who answered under it). */
+  const answerCell = (r: OwnerRequest, short?: boolean) =>
+    r.status === "WAITING" ? (
+      data?.canDecide ? (
+        <Button size="sm" onClick={() => setAnswer(r)}>
+          Answer
+        </Button>
+      ) : (
+        <Badge dot>Waiting</Badge>
+      )
+    ) : (
+      <span className="text-xs">
+        <Badge color={r.status === "YES" ? "green" : "red"}>
+          {r.type === "NOT_PICKED_UP"
+            ? r.decision === "RETURN"
+              ? "Return it"
+              : r.decision === "KEEP"
+                ? "Keep it"
+                : "Closed"
+            : r.status === "YES"
+              ? "Yes"
+              : "No"}
+        </Badge>{" "}
+        {!short && (
+          <span className="text-slate-500">
+            by {r.answeredBy}
+            {r.answerNote && ` — ${r.answerNote}`}
+          </span>
+        )}
+      </span>
+    );
   return (
     <div>
       <PageHeader
@@ -75,7 +108,28 @@ export default function RequestsPage() {
         }
         activeFilters={type ? 1 : 0}
         onClearFilters={() => setType("")}
-        empty={<Empty icon={<Inbox className="h-8 w-8" />} title="Nothing waiting" />}
+        empty={
+          <Empty
+            icon={<Inbox className="h-8 w-8" />}
+            title={tab === "WAITING" ? "Nothing waiting" : "No refunds or returns"}
+          />
+        }
+        short={(r) => ({
+          right: answerCell(r, true),
+          line: <span className="whitespace-normal">{r.reason}</span>,
+          note: r.amount != null && <b>{formatMoney(r.amount, r.shipment.currency)}</b>,
+          below: (
+            <div className="mt-0.5 text-xs text-slate-500">
+              {r.branchName} · {r.askedByName} · {when(r.createdAt)}
+              {r.status !== "WAITING" && (
+                <div>
+                  Answer by {r.answeredBy}
+                  {r.answerNote && ` — ${r.answerNote}`}
+                </div>
+              )}
+            </div>
+          ),
+        })}
         columns={[
           {
             key: "code",
@@ -88,7 +142,7 @@ export default function RequestsPage() {
             render: (r) => (
               <button
                 onClick={() => setOpenId(r.shipment.id)}
-                className="whitespace-nowrap font-mono font-semibold text-brand hover:underline"
+                className="tap whitespace-nowrap font-mono font-semibold text-brand hover:underline"
               >
                 {r.shipment.code}
               </button>
@@ -147,40 +201,17 @@ export default function RequestsPage() {
             key: "when",
             label: "Asked",
             sort: true,
-            render: (r) => <span className="whitespace-nowrap">{date(r.createdAt, true)}</span>,
+            render: (r) => (
+              <span className="whitespace-nowrap" title={date(r.createdAt, true)}>
+                {when(r.createdAt)}
+              </span>
+            ),
           },
           {
             key: "answer",
             label: "Answer",
             sort: true,
-            render: (r) =>
-              r.status === "WAITING" ? (
-                data?.canDecide ? (
-                  <Button size="sm" onClick={() => setAnswer(r)}>
-                    Answer
-                  </Button>
-                ) : (
-                  <Badge dot>Waiting</Badge>
-                )
-              ) : (
-                <span className="text-xs">
-                  <Badge color={r.status === "YES" ? "green" : "red"}>
-                    {r.type === "NOT_PICKED_UP"
-                      ? r.decision === "RETURN"
-                        ? "Return it"
-                        : r.decision === "KEEP"
-                          ? "Keep it"
-                          : "Closed"
-                      : r.status === "YES"
-                        ? "Yes"
-                        : "No"}
-                  </Badge>{" "}
-                  <span className="text-slate-500">
-                    by {r.answeredBy}
-                    {r.answerNote && ` — ${r.answerNote}`}
-                  </span>
-                </span>
-              ),
+            render: (r) => answerCell(r),
           },
         ]}
       />
@@ -194,17 +225,17 @@ export default function RequestsPage() {
           }}
         />
       )}
-      {openId && <ShipmentPanel id={openId} onClose={() => setOpenId(null)} />}
+      {openId && <ShipmentPanel id={openId} onClose={() => setOpenId(null)} onChanged={() => mutate()} />}
     </div>
   );
 }
 
 function AnswerModal({ r, onClose, onDone }: { r: OwnerRequest; onClose: () => void; onDone: () => void }) {
   const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(""); // the answer that is being saved
   const toast = useToast();
   const send = async (answer: "YES" | "NO", decision?: "RETURN" | "KEEP") => {
-    setBusy(true);
+    setBusy(decision ?? answer);
     try {
       await api(`/requests/${r.id}`, { body: { answer, decision, note } });
       toast.ok("Answer saved. The branch was told.");
@@ -212,7 +243,7 @@ function AnswerModal({ r, onClose, onDone }: { r: OwnerRequest; onClose: () => v
     } catch (e) {
       toast.error(errorText(e));
     } finally {
-      setBusy(false);
+      setBusy("");
     }
   };
   return (
@@ -223,21 +254,21 @@ function AnswerModal({ r, onClose, onDone }: { r: OwnerRequest; onClose: () => v
       footer={
         r.type === "NOT_PICKED_UP" ? (
           <>
-            <Button variant="secondary" loading={busy} onClick={() => send("YES", "KEEP")}>
+            <Button variant="secondary" loading={busy === "KEEP"} disabled={!!busy} onClick={() => send("YES", "KEEP")}>
               Keep it at the branch
             </Button>
             {!r.shipment.returnOfId && (
-              <Button loading={busy} onClick={() => send("YES", "RETURN")}>
+              <Button loading={busy === "RETURN"} disabled={!!busy} onClick={() => send("YES", "RETURN")}>
                 Return it
               </Button>
             )}
           </>
         ) : (
           <>
-            <Button variant="danger" loading={busy} onClick={() => send("NO")}>
+            <Button variant="danger" loading={busy === "NO"} disabled={!!busy} onClick={() => send("NO")}>
               No
             </Button>
-            <Button variant="success" loading={busy} onClick={() => send("YES")}>
+            <Button variant="success" loading={busy === "YES"} disabled={!!busy} onClick={() => send("YES")}>
               Yes
             </Button>
           </>

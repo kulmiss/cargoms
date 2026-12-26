@@ -1,5 +1,5 @@
 "use client";
-import { BAD_NUMBER, typedNumber } from "@/lib/money";
+import { BAD_NUMBER, typedNumber, formatMoney } from "@/lib/money";
 import { use, useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
@@ -11,12 +11,14 @@ import {
   Alert,
   Badge,
   Button,
+  LinkButton,
   Checkbox,
   Confirm,
   Field,
   Input,
   Modal,
   PageHeader,
+  SMALL_LINK,
   Select,
   Skeleton,
   clsx,
@@ -41,6 +43,7 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
   const toast = useToast();
   const [adding, setAdding] = useState(false);
   const [move, setMove] = useState<null | "AT_AIRPORT">(null);
+  const [flight, setFlight] = useState(""); // typed in the "Given to the airline?" window
   const [busy, setBusy] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [editCost, setEditCost] = useState(false);
@@ -61,17 +64,25 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
       : [];
 
   const doMove = async () => {
+    if (!b.flightNumber && !flight.trim()) return toast.error("Please type the flight number first.");
     setBusy(true);
     try {
-      await api(`/batches/${id}/status`, { body: { to: move } });
+      await api(`/batches/${id}/status`, { body: { to: move, ...(b.flightNumber ? {} : { flightNumber: flight }) } });
       toast.ok("Batch step changed.");
       setMove(null);
       mutate();
     } catch (e) {
       toast.error(errorText(e));
+      void mutate(); // a coworker may have changed the batch: show how it is now
     } finally {
       setBusy(false);
     }
+  };
+  // Say at once what is missing, not only after the question.
+  const given = () => {
+    if (!shipments.length) return toast.error("This batch has no items yet. Add items first.");
+    setFlight("");
+    setMove("AT_AIRPORT");
   };
   const remove = async (sid: string) => {
     try {
@@ -83,9 +94,45 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
     }
   };
 
+  type Item = (typeof shipments)[number];
+  /** Three dots for each box: given to the airline, collected at the airport, at the branch. */
+  const scans = (s: Item) => (
+    <div className="flex flex-wrap gap-1">
+      {s.boxes.map((x) => (
+        <span
+          key={x.number}
+          title={`Box ${s.code}-${x.number}: given to airline, collected at airport, at branch (green = done)`}
+          className="flex gap-0.5 rounded border border-slate-200 px-1 py-0.5 dark:border-slate-700"
+        >
+          {[x.airportOutAt, x.airportInAt, x.branchInAt].map((t, i) => (
+            <span
+              key={i}
+              className={clsx("h-2 w-2 rounded-full", t ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-600")}
+            />
+          ))}
+        </span>
+      ))}
+    </div>
+  );
+  const takeOut = (s: Item) =>
+    canManage &&
+    b.status === "AT_BRANCH" && (
+      <Button
+        size="sm"
+        variant="ghost"
+        onClick={(e) => {
+          e.stopPropagation();
+          remove(s.id);
+        }}
+        icon={<X className="h-3.5 w-3.5" />}
+      >
+        Take out
+      </Button>
+    );
+
   return (
     <div>
-      <Link href="/batches" className="mb-2 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-brand">
+      <Link href="/batches" className="tap mb-2 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-brand">
         <ArrowLeft className="h-4 w-4" /> Flight batches
       </Link>
       <PageHeader
@@ -95,16 +142,22 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
             <Badge color={BATCH_STATUS[b.status].color}>{BATCH_STATUS[b.status].label}</Badge>
           </span>
         }
+        subOnPhone
         sub={`${b.branch.name} → ${b.toCity.name} · made by ${b.createdByName} · ${date(b.createdAt, true)}`}
         actions={
           <>
-            <a href={`/print/batch/${b.id}`} target="_blank" rel="noreferrer">
-              <Button variant="secondary" icon={<Printer className="h-4 w-4" />}>
-                Print item list
-              </Button>
-            </a>
+            <LinkButton
+              file
+              href={`/print/batch/${b.id}`}
+              target="_blank"
+              rel="noreferrer"
+              variant="secondary"
+              icon={<Printer className="h-4 w-4" />}
+            >
+              Print item list
+            </LinkButton>
             {canManage && b.status === "AT_BRANCH" && (
-              <Button icon={<PackageCheck className="h-4 w-4" />} onClick={() => setMove("AT_AIRPORT")}>
+              <Button icon={<PackageCheck className="h-4 w-4" />} onClick={given}>
                 Given to airline
               </Button>
             )}
@@ -146,10 +199,17 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
             </div>
           ))}
         </div>
-        <div className="mt-4 grid gap-3 text-sm sm:grid-cols-4">
+        <div className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
           <div>
             <div className="text-xs text-slate-500">Flight</div>
-            <div className="font-medium">{b.flightNumber || "—"}</div>
+            <div className="font-medium">
+              {b.flightNumber || "—"}{" "}
+              {canManage && (
+                <button onClick={() => setEditCost(true)} aria-label="Change the flight details" className={SMALL_LINK}>
+                  change
+                </button>
+              )}
+            </div>
           </div>
           <div>
             <div className="text-xs text-slate-500">Air waybill</div>
@@ -159,9 +219,9 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
             <div>
               <div className="text-xs text-slate-500">Airline cost</div>
               <div className="font-medium">
-                {b.airlineCost != null ? `${b.airlineCost} ${b.costCurrency ?? ""}` : "—"}{" "}
+                {b.airlineCost != null ? formatMoney(b.airlineCost, b.costCurrency ?? "") : "—"}{" "}
                 {canManage && (
-                  <button onClick={() => setEditCost(true)} className="ml-1 text-xs text-brand hover:underline">
+                  <button onClick={() => setEditCost(true)} aria-label="Change the airline cost" className={SMALL_LINK}>
                     change
                   </button>
                 )}
@@ -176,13 +236,13 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
           </div>
         </div>
         {on("drivers") && (
-          <div className="mt-3 grid gap-3 border-t border-slate-100 pt-3 text-sm sm:grid-cols-4 dark:border-slate-800">
+          <div className="mt-3 grid grid-cols-2 gap-3 border-t border-slate-100 pt-3 text-sm sm:grid-cols-4 dark:border-slate-800">
             <div>
               <div className="text-xs text-slate-500">Driver to the airport</div>
               <div className="font-medium">
                 {b.driverOutName ?? "—"}{" "}
                 {canManage && b.status === "AT_BRANCH" && (
-                  <button onClick={() => setPick("OUT")} className="ml-1 text-xs text-brand hover:underline">
+                  <button onClick={() => setPick("OUT")} className={SMALL_LINK}>
                     change
                   </button>
                 )}
@@ -193,7 +253,7 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
               <div className="font-medium">
                 {b.driverInName ?? "—"}{" "}
                 {data.canPickInDriver && b.status !== "DONE" && (
-                  <button onClick={() => setPick("IN")} className="ml-1 text-xs text-brand hover:underline">
+                  <button onClick={() => setPick("IN")} className={SMALL_LINK}>
                     change
                   </button>
                 )}
@@ -206,7 +266,7 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
                   href={b.awbPhotoUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="font-medium text-brand hover:underline"
+                  className="tap font-medium text-brand hover:underline"
                 >
                   Open photo
                 </a>
@@ -229,6 +289,7 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
                 </span>
               </Badge>
             ))}
+            {missing.length > 30 && <span className="self-center">and {missing.length - 30} more</span>}
           </div>
         </Alert>
       )}
@@ -245,13 +306,26 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
         actions={
           canManage &&
           b.status === "AT_BRANCH" && (
-            <Button icon={<Plus className="h-4 w-4" />} onClick={() => setAdding(true)}>
-              Add items ({data.available.length} waiting)
+            <Button
+              icon={<Plus className="h-4 w-4" />}
+              aria-label={`Add items (${data.available.length} waiting)`}
+              onClick={() => setAdding(true)}
+            >
+              <span>
+                Add<span className="max-sm:hidden"> items</span> ({data.available.length}
+                <span className="max-sm:hidden"> waiting</span>)
+              </span>
             </Button>
           )
         }
         onRowClick={(s) => setOpenId(s.id)}
         empty={<div className="p-8 text-center text-sm text-slate-500">No items yet. Press &quot;Add items&quot;.</div>}
+        short={(s) => ({
+          right: many(s.boxes.length, "box", "boxes"),
+          line: s.destBranch.name,
+          note: takeOut(s),
+          below: <div className="mt-1.5">{scans(s)}</div>,
+        })}
         columns={[
           {
             key: "code",
@@ -268,27 +342,7 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
             key: "scans",
             label: "Scans (out / airport / branch)",
             wide: true,
-            render: (s) => (
-              <div className="flex flex-wrap gap-1">
-                {s.boxes.map((x) => (
-                  <span
-                    key={x.number}
-                    title={`Box ${s.code}-${x.number}: given to airline, collected at airport, at branch (green = done)`}
-                    className="flex gap-0.5 rounded border border-slate-200 px-1 py-0.5 dark:border-slate-700"
-                  >
-                    {[x.airportOutAt, x.airportInAt, x.branchInAt].map((t, i) => (
-                      <span
-                        key={i}
-                        className={clsx(
-                          "h-2 w-2 rounded-full",
-                          t ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-600",
-                        )}
-                      />
-                    ))}
-                  </span>
-                ))}
-              </div>
-            ),
+            render: scans,
           },
           {
             key: "status",
@@ -301,21 +355,7 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
             key: "act",
             label: "",
             className: "text-right",
-            render: (s) =>
-              canManage &&
-              b.status === "AT_BRANCH" && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    remove(s.id);
-                  }}
-                  icon={<X className="h-3.5 w-3.5" />}
-                >
-                  Take out
-                </Button>
-              ),
+            render: takeOut,
           },
         ]}
       />
@@ -351,7 +391,20 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
         loading={busy}
         onNo={() => setMove(null)}
         onYes={doMove}
-      />
+      >
+        {!b.flightNumber && (
+          <Field label="Flight number" className="mt-3">
+            <Input
+              data-field="flightNumber"
+              autoFocus
+              value={flight}
+              onChange={(e) => setFlight(e.target.value.toUpperCase())}
+              onKeyDown={(e) => e.key === "Enter" && !busy && void doMove()}
+              placeholder="ET 108"
+            />
+          </Field>
+        )}
+      </Confirm>
       {editCost && (
         <CostModal
           b={b}
@@ -408,7 +461,7 @@ function AddItems({
             }
           }}
         >
-          Add {sel.size} item(s)
+          Add {many(sel.size, "item")}
         </Button>
       }
     >
@@ -452,12 +505,14 @@ function AddItems({
 }
 
 function CostModal({ b, onClose, onSaved }: { b: Batch["batch"]; onClose: () => void; onSaved: () => void }) {
-  const [f, setF] = useState({
+  const [start] = useState({
     flightNumber: b.flightNumber,
     awbNumber: b.awbNumber,
-    airlineCost: b.airlineCost ?? "",
+    airlineCost: b.airlineCost,
     costCurrency: b.costCurrency ?? b.branch.city.country.currencies[0],
   });
+  const [f, setF] = useState({ ...start, airlineCost: String(start.airlineCost ?? "") });
+  const [busy, setBusy] = useState(false);
   const toast = useToast();
   return (
     <Modal
@@ -467,18 +522,28 @@ function CostModal({ b, onClose, onSaved }: { b: Batch["batch"]; onClose: () => 
       cancel
       footer={
         <Button
+          loading={busy}
           onClick={async () => {
             const airlineCost = typedNumber(f.airlineCost);
             if (Number.isNaN(airlineCost)) return toast.error(BAD_NUMBER);
+            // Only what was changed here. The driver may have typed the waybill number while this window was open.
+            const cost = airlineCost !== start.airlineCost || f.costCurrency !== start.costCurrency;
+            setBusy(true);
             try {
               await api(`/batches/${b.id}`, {
                 method: "PATCH",
-                body: { ...f, airlineCost },
+                body: {
+                  ...(f.flightNumber !== start.flightNumber ? { flightNumber: f.flightNumber } : {}),
+                  ...(f.awbNumber !== start.awbNumber ? { awbNumber: f.awbNumber } : {}),
+                  ...(cost ? { airlineCost, costCurrency: f.costCurrency } : {}),
+                },
               });
               toast.ok("Saved.");
               onSaved();
             } catch (e) {
               toast.error(errorText(e));
+            } finally {
+              setBusy(false);
             }
           }}
         >

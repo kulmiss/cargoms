@@ -30,7 +30,7 @@ test("@phone the menu opens, and a page can be picked from it", async ({ browser
   const page = await loginAs(browser, "0911000011");
   // Big screens show the side menu all the time (no menu button).
   test.skip((page.viewportSize()?.width ?? 0) >= 1024, "big screen: the menu is always open");
-  await page.getByRole("button", { name: "Open menu" }).click();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
   await page.getByRole("link", { name: "Customers", exact: true }).click();
   await expect(page).toHaveURL(/\/customers/);
   await expect(page.getByRole("button", { name: "Close menu" })).toHaveCount(0);
@@ -39,7 +39,7 @@ test("@phone the menu opens, and a page can be picked from it", async ({ browser
 test("@phone a counter saves a full item on a phone", async ({ browser }) => {
   const page = await loginAs(browser, "0911000011");
   await page.goto("/shipments/new");
-  await page.getByRole("combobox", { name: "Pickup city" }).selectOption({ label: "Dire Dawa (DIR)" });
+  await page.getByRole("radio", { name: "Dire Dawa (DIR)" }).check();
   await page
     .getByRole("combobox", { name: "Pickup branch" })
     .selectOption({ label: "Dire Dawa Center — Kezira, main street" });

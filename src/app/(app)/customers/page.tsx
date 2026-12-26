@@ -1,10 +1,10 @@
 "use client";
-import Link from "next/link";
 import { useState } from "react";
-import { Users, Pencil } from "lucide-react";
+import { Users, PackagePlus, Pencil } from "lucide-react";
 import { api, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
-import { Button, Empty, Field, Input, Modal, PageHeader, useToast } from "@/components/ui";
+import { ContactButtons } from "@/components/contact-buttons";
+import { Button, LinkButton, Empty, Field, Input, Modal, PageHeader, useToast } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
 import { useServerTable } from "@/lib/use-server-table";
 import { LoyaltyBadge } from "@/components/loyalty-badge";
@@ -19,6 +19,45 @@ export default function CustomersPage() {
   // One page at a time from the server, so every customer can be reached with Next and Previous.
   const list = useServerTable<ApiData<typeof CustomersGet>>("customers", "/customers");
   const { data, mutate } = list;
+  const tight = "whitespace-nowrap max-sm:px-2"; // phones: the three buttons fit on one line
+  const buttons = (c: Customer) => (
+    <div className="-mx-2 flex gap-1 max-[340px]:flex-wrap sm:-mx-3 sm:flex-wrap @min-[920px]:mx-0 @min-[920px]:flex-nowrap @min-[920px]:justify-end">
+      {/* Speed: no prefetch. Else each row asks the server for a page that mostly nobody opens. */}
+      <LinkButton
+        href={`/shipments?q=${encodeURIComponent(c.phone)}`}
+        prefetch={false}
+        size="sm"
+        variant="ghost"
+        className={tight}
+      >
+        Shipments
+      </LinkButton>
+      {can("shipments.create") && (
+        <LinkButton
+          href={`/shipments/new?phone=${encodeURIComponent(c.phone)}`}
+          prefetch={false}
+          size="sm"
+          variant="ghost"
+          icon={<PackagePlus className="h-3.5 w-3.5 max-sm:hidden" />}
+          className={tight}
+          aria-label={`New shipment from ${c.name}`}
+        >
+          New shipment
+        </LinkButton>
+      )}
+      {can("customers.edit") && (
+        <Button
+          size="sm"
+          variant="ghost"
+          className={tight}
+          icon={<Pencil className="h-3.5 w-3.5 max-sm:hidden" />}
+          onClick={() => setEdit(c)}
+        >
+          Change name
+        </Button>
+      )}
+    </div>
+  );
   return (
     <div>
       <PageHeader
@@ -32,6 +71,12 @@ export default function CustomersPage() {
         server={list.server}
         search={{ ...list.search, placeholder: "Search by phone or name" }}
         empty={<Empty icon={<Users className="h-8 w-8" />} title="No customers found" />}
+        short={(c) => ({
+          line: c.phone,
+          note: `${c._count.sent} sent · ${c._count.received} received`,
+          right: <ContactButtons small name={c.name} phone={c.phone} />,
+          below: <div className="-mb-1 mt-1">{buttons(c)}</div>,
+        })}
         columns={[
           {
             key: "name",
@@ -41,7 +86,7 @@ export default function CustomersPage() {
             sort: true,
             render: (c) => (
               <span className="inline-flex flex-wrap items-center gap-1.5 font-medium">
-                {c.name}
+                <span className="min-w-0 [overflow-wrap:anywhere]">{c.name}</span>
                 {data?.loyaltyOn && (
                   <LoyaltyBadge count={c.loyalty.count} color={c.loyalty.color} level={c.loyalty.level} />
                 )}
@@ -76,26 +121,7 @@ export default function CustomersPage() {
             label: "",
             className: "text-right",
             wide: true,
-            render: (c) => (
-              <div className="-mx-3 flex flex-wrap gap-1 @min-[920px]:mx-0 @min-[920px]:flex-nowrap @min-[920px]:justify-end">
-                {/* Speed: no prefetch. Else each row asks the server for a page that mostly nobody opens. */}
-                <Link href={`/shipments?q=${encodeURIComponent(c.phone)}`} prefetch={false}>
-                  <Button size="sm" variant="ghost">
-                    Shipments
-                  </Button>
-                </Link>
-                {can("customers.edit") && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    icon={<Pencil className="h-3.5 w-3.5" />}
-                    onClick={() => setEdit(c)}
-                  >
-                    Change name
-                  </Button>
-                )}
-              </div>
-            ),
+            render: buttons,
           },
         ]}
       />

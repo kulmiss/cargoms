@@ -11,7 +11,7 @@ const PNG = Buffer.from(
 
 async function fillNewShipment(page: Page, o: { senderPhone: string; receiverPhone: string; inside: string }) {
   await page.goto("/shipments/new");
-  await page.getByRole("combobox", { name: "Pickup city" }).selectOption({ label: "Dire Dawa (DIR)" });
+  await page.getByRole("radio", { name: "Dire Dawa (DIR)" }).check();
   await page
     .getByRole("combobox", { name: "Pickup branch" })
     .selectOption({ label: "Dire Dawa Center — Kezira, main street" });
@@ -58,7 +58,7 @@ test("double click on Save makes only ONE item", async ({ browser }) => {
 test("empty form: Save shows what is missing, nothing is saved", async ({ browser }) => {
   const page = await loginAs(browser, "0911000011");
   await page.goto("/shipments/new");
-  await page.getByRole("combobox", { name: "Pickup city" }).selectOption({ label: "Dire Dawa (DIR)" });
+  await page.getByRole("radio", { name: "Dire Dawa (DIR)" }).check();
   await page
     .getByRole("combobox", { name: "Pickup branch" })
     .selectOption({ label: "Dire Dawa Center — Kezira, main street" });
@@ -157,7 +157,7 @@ test("long lists have pages: batches, alerts and activity log", async ({ browser
     await page.goto(path);
     if (path === "/batches") {
       const all = page.waitForResponse((r) => r.url().includes("/api/v1/batches?status=&"));
-      await page.getByRole("button", { name: "All", exact: true }).click();
+      await page.getByRole("tab", { name: "All", exact: true }).click();
       const want = (await (await all).json()).total;
       await expect(page.getByText(new RegExp(`^Showing 1 to \\d+ of ${want}$`))).toBeVisible();
     }

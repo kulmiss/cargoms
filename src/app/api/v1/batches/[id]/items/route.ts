@@ -32,7 +32,8 @@ export const POST = route({ perm: "batches.manage", feature: "batches" }, async 
     });
     // Lock the items to take out: a box may be scanned out to the airline at this same moment.
     // The check below then sees that scan, and the item stays in the batch.
-    if (d.remove.length) await tx.$executeRaw`SELECT id FROM "Shipment" WHERE id = ANY(${d.remove}) FOR UPDATE`;
+    if (d.remove.length)
+      await tx.$executeRaw`SELECT id FROM "Shipment" WHERE id = ANY(${d.remove}) ORDER BY id FOR UPDATE`;
     const removed = await tx.shipment.updateMany({
       where: {
         id: { in: d.remove },

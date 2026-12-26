@@ -49,5 +49,11 @@ export function alertWhere(user: CurrentUser): Prisma.AlertWhereInput {
     ? {}
     : { OR: [{ permission: null }, { permission: { in: user.permissions } }] };
   const scope: Prisma.AlertWhereInput = user.allBranches ? {} : { branchId: user.branchId ?? "__none__" };
-  return { AND: [permOk, scope] };
+  // Late items: who sees all branches gets one alert for the whole company. The same items again, one alert for each
+  // branch, only filled the bell.
+  const once: Prisma.AlertWhereInput =
+    user.allBranches && (user.isSuperAdmin || user.permissions.includes("watchdog.view"))
+      ? { NOT: { type: "late", branchId: { not: null } } }
+      : {};
+  return { AND: [permOk, scope, once] };
 }

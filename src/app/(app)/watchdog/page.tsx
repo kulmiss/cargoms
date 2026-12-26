@@ -44,6 +44,8 @@ const TYPES: Record<string, { label: string; color: BadgeColor }> = {
 const JOB_NAMES: Record<string, string> = {
   "messages.retry": "Send messages again",
   "pickup.not_picked_up": "Find items not picked up",
+  "pickup.reminder": "Remind receivers to pick up",
+  "summary.daily": "Send the daily summary to Telegram",
   "late.check": "Find late items",
   "watchdog.check": "Look for strange activity",
   "health.check": "Check system health",
@@ -52,8 +54,16 @@ const JOB_NAMES: Record<string, string> = {
   "backup.report": "Send the backup to Telegram",
 };
 
+/** "6 minutes", "5 hours", "3 days". Before, a new start showed "0.1 hours". */
+const runningFor = (hours: number) =>
+  hours < 1
+    ? many(Math.max(1, Math.round(hours * 60)), "minute")
+    : hours < 48
+      ? many(Math.round(hours), "hour")
+      : many(Math.round(hours / 24), "day");
+
 export default function WatchdogPage() {
-  const { date, can } = useApp();
+  const { date, when, can } = useApp();
   const toast = useToast();
   const [testing, setTesting] = useState(false);
   const [tab, setTab] = useAddress<"activity" | "health">("tab", "activity", ["activity", "health"]);
@@ -92,6 +102,7 @@ export default function WatchdogPage() {
           <div className="mb-3 flex flex-wrap gap-2">
             <button
               onClick={() => setType("")}
+              aria-pressed={!type}
               className={clsx(
                 "rounded-full border px-3 py-1 text-sm",
                 !type ? "border-brand bg-brand text-white" : "border-slate-200 dark:border-slate-700",
@@ -103,6 +114,7 @@ export default function WatchdogPage() {
               <button
                 key={k}
                 onClick={() => setType(k)}
+                aria-pressed={type === k}
                 className={clsx(
                   "rounded-full border px-3 py-1 text-sm",
                   type === k ? "border-brand bg-brand text-white" : "border-slate-200 dark:border-slate-700",
@@ -136,7 +148,9 @@ export default function WatchdogPage() {
                     </div>
                     {a.body && <p className="mt-0.5 text-sm text-slate-500">{a.body}</p>}
                   </div>
-                  <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">{date(a.createdAt, true)}</span>
+                  <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400" title={date(a.createdAt, true)}>
+                    {when(a.createdAt)}
+                  </span>
                 </div>
               );
               return a.link ? (
@@ -176,7 +190,7 @@ export default function WatchdogPage() {
             />
             <Stat
               label="Running for"
-              value={h.uptimeHours < 48 ? many(h.uptimeHours, "hour") : many(Math.round(h.uptimeHours / 24), "day")}
+              value={runningFor(h.uptimeHours)}
               sub={`Memory: ${h.memoryMb} MB`}
               icon={<Clock className="h-4 w-4" />}
             />
@@ -239,7 +253,9 @@ export default function WatchdogPage() {
                 </div>
                 {!(h.phoneAlerts?.telegram && h.phoneAlerts?.heartbeat) && (
                   <p className="mt-2 text-xs text-slate-500">
-                    Your IT person can set this up in 10 minutes. The steps are in docs/ALERTS.md.
+                    {!h.phoneAlerts?.telegram && "The super admin can set up Telegram in Settings > Telegram. "}
+                    {!h.phoneAlerts?.heartbeat &&
+                      "Your IT person can set up the outside checker. The steps are in docs/ALERTS.md."}
                   </p>
                 )}
               </div>

@@ -1,22 +1,38 @@
 "use client";
 import { useAddress } from "@/lib/address";
 import Link from "next/link";
-import { api } from "@/lib/client";
+import { api, errorText } from "@/lib/client";
+import { useCanOpen } from "@/components/can-open";
 import { useApp } from "@/components/app-context";
-import { Badge, Button, Empty, PageHeader, Select, clsx } from "@/components/ui";
+import { Badge, Button, Empty, PageHeader, Select, clsx, useToast } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
 import { useServerTable } from "@/lib/use-server-table";
 import type { ApiData } from "@/lib/api-types";
 import type { GET } from "@/app/api/v1/alerts/route";
 
 type AlertList = Extract<ApiData<typeof GET>, { alerts: unknown }>;
+type AlertRow = AlertList["alerts"][number];
 
 export default function AlertsPage() {
-  const { date } = useApp();
+  const { date, when } = useApp();
+  const canOpen = useCanOpen();
   const [level, setLevel] = useAddress("kind", "");
   const [unread, setUnread] = useAddress("unread", "", ["", "1"]);
   const list = useServerTable<AlertList>("alerts", "/alerts", { level, unread });
   const { data, mutate } = list;
+  const toast = useToast();
+  const openLink = (a: AlertRow) =>
+    a.link &&
+    canOpen(a.link) && (
+      <Link
+        href={a.link}
+        prefetch={false}
+        onClick={() => void api(`/alerts/${a.id}`, { method: "POST" }).catch(() => {})}
+        className="tap -my-1.5 inline-block py-1.5 pr-4 text-sm font-medium text-brand hover:underline"
+      >
+        Open
+      </Link>
+    );
   return (
     <div>
       <PageHeader
@@ -26,8 +42,12 @@ export default function AlertsPage() {
           <Button
             variant="secondary"
             onClick={async () => {
-              await api("/alerts", { method: "POST" });
-              mutate();
+              try {
+                await api("/alerts", { method: "POST" });
+                mutate();
+              } catch (e) {
+                toast.error(errorText(e));
+              }
             }}
           >
             Mark all as read
@@ -65,6 +85,8 @@ export default function AlertsPage() {
           setUnread("");
         }}
         empty={<Empty title="No alerts" text="All is good." />}
+        // The dot and the bold title already say what is new, so the short row has no "New" badge.
+        short={(a) => ({ line: when(a.createdAt), note: openLink(a), badges: false })}
         columns={[
           {
             key: "title",
@@ -92,7 +114,11 @@ export default function AlertsPage() {
             key: "when",
             label: "When",
             sort: true,
-            render: (a) => <span className="whitespace-nowrap text-slate-500">{date(a.createdAt, true)}</span>,
+            render: (a) => (
+              <span className="whitespace-nowrap text-slate-500" title={date(a.createdAt, true)}>
+                {when(a.createdAt)}
+              </span>
+            ),
           },
           {
             key: "read",
@@ -110,17 +136,7 @@ export default function AlertsPage() {
           {
             key: "open",
             label: "",
-            render: (a) =>
-              a.link && (
-                <Link
-                  href={a.link}
-                  prefetch={false}
-                  onClick={() => api(`/alerts/${a.id}`, { method: "POST" })}
-                  className="-my-1.5 inline-block py-1.5 pr-4 text-sm font-medium text-brand hover:underline"
-                >
-                  Open
-                </Link>
-              ),
+            render: openLink,
           },
         ]}
       />

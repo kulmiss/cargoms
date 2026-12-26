@@ -370,6 +370,33 @@ The owner said: "Deep bug hunting and fix. No room for mistake."
 - **Printing a page without a print area** (Reports, a list) prints that page without the menu. Before, the paper was empty.
 - **Receipt and stickers on a phone:** the picture of the paper is made smaller to fit. The print is not changed.
 
+### Fifth round (25 Dec 2026): full jobs, from start to end
+
+- **Scan:** scans wait in a line and are sent one after the other. A fast scanner loses nothing. The "ignore for 3 seconds" rule is only for the camera. A scan that got no answer (no internet) keeps its code and has "Try again".
+- **A name that came from a phone number** goes away when the phone is changed. A name typed by the worker stays.
+- **Save waits for photos:** every form with a photo uses `usePhotoGoing` for its button and `photoGoing()` before it saves. Use both in new forms.
+- **A discount bigger than the price** is stopped. Before, the shipment became free.
+- **Pick up:** Back closes the item, not the page. The gray button says what is missing. An item that cannot be given shows no steps.
+- **Search (Ctrl K):** Enter waits for the answer. "Nothing found" is only for a search that worked.
+- **New branch:** the city is not picked by itself, because it cannot be changed later.
+- **A list from the server** that is on a page that does not exist goes to the last page.
+
+### Sixth round (25 Dec 2026): bad internet, two people, new company, few rights
+
+- **Save pressed again after the internet stopped** never saves two times. The form sends a key (`useFormKey` with `api(..., { once })`), and the route has `once: true` (`src/lib/once.ts`, table `SavedForm`, kept 2 days). Every new form that makes something new must use it. Money out has its own key.
+- **Two people change one shipment:** the screen sends only what was changed, and what it saw before (`seen`). If a coworker changed the same thing, the save stops, and the typed text stays.
+- **The login ended while something is typed:** the person logs in again in a small window, and the form stays. Nothing typed: the login page opens as before.
+- **Auto logout** asks one minute before. Work in one tab keeps the other tabs logged in.
+- **Tracking** takes the code as people type it ("add 53833", "ADD53833", the box code). `parseScan` reads all of them.
+- **Tracking turned off:** messages lose the sentence with the link, and the QR codes hold only the code. Our scanner reads both.
+- **Links to other pages:** ask `useCanOpen` first, so no link opens "You are not allowed" or "turned off".
+- **First steps** show on Home until the first shipment is saved. If something is missing in a form, use `AddFirst`.
+- **A link that looks like a button** is `LinkButton`. Never put a `Button` inside a link: it needs the Tab key two times.
+- **Date boxes** are `DateBox`. Browsers only know the normal calendar, so the Ethiopian day stands under the box.
+- **Reports:** a list that shows how things are now has `noDates`. Excel has real dates, and all columns fit on the paper. Excel does not know the Ethiopian calendar, so there the dates are text.
+- **PDF letters:** Amharic and Arabic have their own fonts (`assets/fonts`). Letters of other alphabets show as "?".
+- **Very big letters:** test with the font size of the browser, not with a style on the page. Only the real setting also changes the layout.
+
 ## Speed hunt (25 Dec 2026)
 
 Checked on a test copy with about 100,000 items, 370,000 messages and 20,000 batches (`scripts/perf`).
@@ -378,7 +405,7 @@ Checked on a test copy with about 100,000 items, 370,000 messages and 20,000 bat
 - **Customers of one branch:** the items are read one time (`src/modules/customers/in-branch.ts`). The rule must stay the same as `customerScope`.
 - **The bell** stops counting at 100 (it shows "99+"). It is asked every 30 seconds on every open screen.
 - **Message job:** sends 5 at a time and starts no new ones after 40 seconds. The next minute goes on. So a slow Twilio does not hold up the other background jobs.
-- **Old logins** are deleted 7 days after the auto logout time. If auto logout is off, nothing is deleted.
+- **Old logins** are deleted 7 days after the auto logout time. If auto logout is off, they are deleted after 30 days (a login never works longer than that).
 - **A box above a list that loads by itself** (Batches, Messages): the list waits for it, so the page does not jump.
 
 ## Security hunt 4 (25 Dec 2026)
@@ -408,3 +435,87 @@ Checked on a test copy with about 100,000 items, 370,000 messages and 20,000 bat
 - **QR codes on receipts and stickers** are drawn as SVG (`src/lib/qr.ts`), not as PNG pictures. A test reads them like a scanner does.
 - **A link in each row of a list** has `prefetch={false}`. Else each row asks the server for a page that mostly nobody opens. The menu links keep their prefetch: it makes the menu fast.
 - **Database settings:** `random_page_cost` 1.1 with `work_mem` 16 MB was tried with the big test copy. It was not faster, so the normal settings stay.
+
+## Telegram in Settings (25 Dec 2026)
+
+- **The owner wants to fill in the Telegram bot in the system**, not in the `.env` file. New tab: Settings > Telegram. Only the super admin sees it, like the Twilio keys.
+- **The token** is locked in the database, never sent to the browser and never in the activity log. The `.env` values are used only when nothing is saved in Settings.
+- **"Find who wrote to the bot"** asks Telegram who wrote to the bot in the last 24 hours, so nobody has to look for a chat number. Anyone can write to a bot, so the super admin picks the names.
+- **When the database is down**, the app uses the last bot it knows. The most important alert must still arrive.
+- **The backup file** never goes to a group by itself. It goes to the first person, or to the person who was picked.
+
+## Night bug hunt (25/26 Dec 2026)
+
+The person asked to fix every bug found, also when something then works a little differently. The bugs were found by reading the code and with a random test (10 workers do random work at once, then all items and money are checked).
+
+- **Money given back:** the branch that took the money gets the alert "Give money back", with the amount. The branch that asked is told which branch gives it. Paid in two ways: each part goes back the way it came, the newest first (`giveMoneyBack`).
+- **Money check:** one worker with too much and one with too little is a difference too, also when the branch total is right (`differences`).
+- **Before money is saved,** the item is locked and the amount is worked out again (`lockDue`). An answer to a refund counts only for the amount that was on the screen.
+- **Lock order:** first the batch, then the items (by id), then the questions about an item. In another order, two workers at the same moment wait for each other and one sees "Something went wrong".
+- **A free item** (total 0) is always "paid".
+- **New receiver phone** before the item leaves: the new phone gets the "saved" message (it costs one more message). "Send again" goes to the phone that is on the item now.
+- **Password codes** are sent one time only. The message job never sends them again.
+- **Driver turned off, moved, or no driver any more:** he comes off the trips that are not finished, and the branch gets an alert to pick a new driver (`freeLostTrips`).
+- **Airline cost** always has a money type of the sending country.
+- **"Not picked up" while "Refunds and returns" is off:** the question is made and waits, like a refund after a cancel.
+- **Phone alerts (Telegram)** remember the open problems in the database (`_openProblems`). So "fixed now" also comes after a restart, a problem that comes back is told again (at most one message in 30 minutes), and an alert that Telegram did not take is tried again at the next check.
+- **Pick up:** another person = the ID card must be checked again.
+- **Windows that change something send only what was changed there** (flight details, prices). Else an old open window wipes the work of a coworker.
+- **Small choices of a worker** are saved with `savePrefs`, which puts them together in the database. Never write all of `prefs`.
+- **Item codes in a search box** work without the dash and with the box number (`codeSearch`).
+
+## Quick button in the money check (26 Dec 2026)
+
+- **"Same as should be"** fills in the amount for one bank transfer line. The manager looks at the bank account or the payment photos first. It shows only when the box is empty, so it never changes an amount that is typed.
+- **Cash has no button** and there is no button that fills everything. Why: people could press it without counting, and then missing money is not found.
+
+## Fewer clicks, part 2 (26 Dec 2026)
+
+- **Pick up:** after "Done", the scan box is open again at once, with a green line for the item that was given out. No "Next pick up" button any more.
+- **"Save and print"** is only on computers. On phones and tablets the print page is a new tab, and the browser stops a tab that opens after a wait.
+- **"Given to airline"** asks the flight number in the same window when it is missing. The number and the step are saved together. If a coworker typed another number first, nothing is written over it.
+- **Alerts** for a refund, a return, damage or one item not picked up open the answer window (`?answer=<id>`, see `useAnswerLink`). The person still reads it and presses the answer. An old alert says "This question already has an answer".
+- **"Count all"** starts with empty boxes. Why: with the old numbers filled in, people could press Save without counting. An empty box does not change.
+- **Not made shorter on purpose:** the ID card check, typing the counted cash, and the "Yes" before a day is locked.
+
+## Bug hunt, round 2 (26 Dec 2026)
+
+- **Money is saved only when the amount on the screen is still right.** Money check: `seen`. Take payment and pick up: `expectDue`. Else the save stops and shows the new amount.
+- **Receipt:** when only a part is paid, it also says "Still to pay".
+- **Message tried again later:** not sent any more when the item is cancelled, returned or picked up, or when a newer message of the same kind was made (`outOfDate`). The "picked up" message is always still right.
+- **New pickup branch** before the item leaves: the sender and the receiver get the "saved" message again, with the new branch (it costs 2 more messages). "Send again" uses the words and the branch of now, not the old text.
+- **Trips back in reports:** not counted as new items in Items, Profit and Smart reports (like Home and Workers). "Items arrived" and "Picked up" still count them, because the branch does that work.
+- **Change windows** (worker, role, branch) send only what was changed (`onlyChanged`).
+- **Category names:** big and small letters make no difference.
+
+## Look and ease of use (26 Dec 2026)
+
+- **"To do now" on Home** (`modules/dashboard/todo.ts`) shows only jobs that this person may do and that wait now. The office sees no "make a batch" or "scan in", because the branches do that. Who answers "Refunds and returns" sees the items not picked up there, not a second time.
+- **Money check in "To do now":** days of the last 7 days that are not confirmed show at once. Today shows only from 16:00 (`MONEY_HOUR`), because before that more money still comes in.
+- **Bar at the bottom** on phones and tablets (`bottom-bar.tsx`): Home, the first 3 pages of the list that the person may open, and Menu. A page with its own bar at the bottom (`data-own-bar`, New shipment) hides it. On a phone on its side there is no bar, because the screen is too low.
+- **City buttons** in New shipment: up to 12 cities. With more, the list comes back (`MAX_CITY_BUTTONS`).
+- **Each step has its own color** (`lib/status.ts`): Saved gray, In batch yellow, At airport blue, Arrived light blue, Ready green, Picked up purple. Returned is pink. Late, not picked up and cancelled are red.
+- **"Today" and "Yesterday"** (`when()`) are only for lists on the screen. Prints, files and the history of an item always show the full date.
+- **Late items:** the alert of a branch has the branch name in it. Who sees all branches gets one alert with all branches, and not one more for each branch.
+
+## Phone edition (26 Dec 2026)
+
+- **Short rows** (`short` of `DataTable`): on a phone a row has two lines. Most lists use it. When a tap opens something, the other details come after the tap. Lists where a tap opens nothing (Refunds and returns, Damage, Supplies, Money out...) keep the buttons and everything a person needs to decide in the row, and long reasons are never cut.
+- **"Pick all"** on a phone shows after the first tick. The Columns button is not there for short rows, because they have no columns.
+- **Call and WhatsApp** (`contact-buttons.tsx`, feature `contact_buttons`): only links (`tel:` and `wa.me`). They open on the worker's own phone and number. The system sends nothing and saves nothing.
+- **App on the phone:** `/staff.webmanifest` and `/app-icon/<size>`, made from Settings > Branding. Only the staff pages and the login page name that file, so customers are not asked to install anything. Phones allow it only on a real https address. There is no offline mode on purpose: old numbers on the screen would be dangerous for money and boxes.
+- **Big camera:** it fills the screen only after the camera works. When it is blocked, the page stays, to type the code. iPhones cannot shake (`shake()` in `lib/sound.ts`).
+- **Menu on phones** (`phone-menu.tsx`) comes from the bottom. The menu button at the top shows only when the bar at the bottom is not there (a page with its own bar, or a phone on its side).
+- **New shipment on phones:** bags, discount and note are closed until needed (`Later`). A part with something in it opens by itself.
+- **Pick up, Reports, My trips:** "Done" stays at the bottom. Report lines are cards, with the totals first. The first open trip is open, the others are short.
+
+### More phone fixes (26 Dec 2026)
+
+- **Long text at the top of a page** is hidden on phones. Help says the same. Only text about this thing (the route of a batch, the branch of a new shipment, Home) stays: `subOnPhone` of `PageHeader`.
+- **Scan on phones:** the camera button is big and first. The box for the code still has the cursor, because handheld scanners with Android type into it.
+- **Pick up on phones:** two lines for each item. "Ready" is not shown there, because the list has only ready items. A late item still says "Not picked up".
+- **"Someone else" picks up:** the call buttons say "Call the receiver", because they always call the receiver, not the person at the counter.
+- **Item window on phones:** "More" opens one list with one button on each line. Call and WhatsApp are side by side.
+- **Small words that can be tapped:** `SMALL_LINK` looks like a small button on phones. `tap` (globals.css) makes the place around a word work for a finger, and looks the same.
+- **Tabs that do not fit** show an arrow at the side where more tabs are.
+- **Add buttons in lists** say only "Add" on phones, so the tools stay on one line. Screen readers still hear the full name.

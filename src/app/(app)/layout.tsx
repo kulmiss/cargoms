@@ -4,9 +4,11 @@ import { getCurrentUser } from "@/lib/auth";
 import { usesEarlyAnswers } from "@/lib/device";
 import { getFeatures } from "@/lib/features";
 import { getSettings } from "@/lib/settings";
+import { staffMetadata } from "@/lib/staff-metadata";
 import { AppShell } from "@/components/shell";
 
 export const dynamic = "force-dynamic";
+export const generateMetadata = staffMetadata;
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();

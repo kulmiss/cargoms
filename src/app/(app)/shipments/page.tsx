@@ -1,8 +1,8 @@
 "use client";
+import { DateBox } from "@/components/date-box";
 import { useList } from "@/lib/use-list";
 import { datesProblem } from "@/lib/dates";
 import { setAddress } from "@/lib/address";
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import useSWR from "swr";
@@ -14,9 +14,9 @@ import { SHIPMENT_STATUS } from "@/lib/status";
 import {
   Badge,
   Button,
+  LinkButton,
   Empty,
   Field,
-  Input,
   Modal,
   PageHeader,
   Select,
@@ -57,7 +57,7 @@ function readList(sp: URLSearchParams) {
 }
 
 export default function ShipmentsPage() {
-  const { user, can, on, date } = useApp();
+  const { user, can, on, date, when } = useApp();
   const sp = useSearchParams();
   const router = useRouter();
   // The search, filters, sort and page are in the address. So Back and a refresh bring the same list again.
@@ -196,10 +196,10 @@ export default function ShipmentsPage() {
         </Field>
       )}
       <Field label="From date">
-        <Input type="date" value={from} onChange={(e) => reset(() => setFrom(e.target.value))} />
+        <DateBox value={from} onChange={(e) => reset(() => setFrom(e.target.value))} />
       </Field>
       <Field label="To date" error={datesProblem(from, to)}>
-        <Input type="date" value={to} onChange={(e) => reset(() => setTo(e.target.value))} />
+        <DateBox value={to} onChange={(e) => reset(() => setTo(e.target.value))} />
       </Field>
       <label className="flex items-center gap-2 self-end pb-2.5 text-sm">
         <input
@@ -234,7 +234,11 @@ export default function ShipmentsPage() {
             )}
           </span>
         }
-        sub={view === "board" ? "Items that are not finished, by step." : "All items you can see, newest first."}
+        sub={
+          <span className="max-sm:hidden">
+            {view === "board" ? "Items that are not finished, by step." : "All items you can see, newest first."}
+          </span>
+        }
         actions={
           <>
             <div
@@ -265,9 +269,14 @@ export default function ShipmentsPage() {
               ))}
             </div>
             {can("shipments.create") && (
-              <Link href="/shipments/new">
-                <Button icon={<PackagePlus className="h-4 w-4" />}>New shipment</Button>
-              </Link>
+              <LinkButton
+                href="/shipments/new"
+                icon={<PackagePlus className="h-4 w-4" />}
+                // Phones have "New" in the bar at the bottom.
+                className="max-sm:not-short:hidden"
+              >
+                New shipment
+              </LinkButton>
             )}
           </>
         }
@@ -322,6 +331,17 @@ export default function ShipmentsPage() {
             )
           }
           empty={<Empty icon={<Package className="h-8 w-8" />} title="No shipments found" />}
+          short={(s) => ({
+            right: formatMoney(s.total, s.currency),
+            line: (
+              <>
+                {s.sender.name}
+                <ArrowRight className="mx-1 inline h-3 w-3 text-slate-400" aria-label="to" />
+                {s.receiver.name}
+              </>
+            ),
+            note: s.paid ? when(s.createdAt) : <span className="text-amber-700 dark:text-amber-500">not paid</span>,
+          })}
           columns={[
             {
               key: "code",
@@ -361,7 +381,11 @@ export default function ShipmentsPage() {
               key: "createdAt",
               label: "Saved",
               sort: true,
-              render: (s) => <span className="whitespace-nowrap">{date(s.createdAt, true)}</span>,
+              render: (s) => (
+                <span className="whitespace-nowrap" title={date(s.createdAt, true)}>
+                  {when(s.createdAt)}
+                </span>
+              ),
             },
             {
               key: "status",

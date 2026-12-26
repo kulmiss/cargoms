@@ -1,6 +1,7 @@
 "use client";
+import { AddFirst } from "@/components/add-first";
+import { useFormKey } from "@/lib/use-form-key";
 import { useAddress } from "@/lib/address";
-import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
@@ -34,7 +35,7 @@ import type { POST as BatchesPost } from "@/app/api/v1/batches/route";
 import { many } from "@/lib/plural";
 
 export default function BatchesPage() {
-  const { can, date, user } = useApp();
+  const { can, date, when, user } = useApp();
   const [tab, setTab] = useAddress<"OPEN" | "ALL">("tab", "OPEN", ["OPEN", "ALL"]);
   const [step, setStep] = useAddress("step", "");
   const list = useServerTable<ApiData<typeof BatchesGet>>("batches", "/batches", {
@@ -72,12 +73,12 @@ export default function BatchesPage() {
                 key={`${x.branchId}>${x.toCityId}`}
                 className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-slate-200 p-3 dark:border-slate-700"
               >
-                <div className="min-w-40 flex-1">
+                <div className="min-w-[min(100%,10rem)] flex-1">
                   <div className="font-semibold [overflow-wrap:anywhere]">
                     {user.allBranches ? `${x.branchName} → ${x.cityName}` : `To ${x.cityName}`}
                   </div>
                   <div className="text-xs text-slate-500">
-                    {x.count} {x.count === 1 ? "item" : "items"} · oldest from {date(x.oldest)}
+                    {x.count} {x.count === 1 ? "item" : "items"} · oldest: {when(x.oldest, false)}
                   </div>
                 </div>
                 <Button
@@ -134,6 +135,11 @@ export default function BatchesPage() {
                 text="Make a batch to send items on a flight."
               />
             }
+            short={(b) => ({
+              right: many(b._count.shipments, "item"),
+              line: `${b.branch.name} → ${b.toCity?.name}`,
+              note: b.flightNumber || when(b.createdAt),
+            })}
             columns={[
               {
                 key: "code",
@@ -148,7 +154,12 @@ export default function BatchesPage() {
               { key: "flight", label: "Flight", sort: true, render: (b) => b.flightNumber || "—" },
               { key: "awb", label: "Air waybill", render: (b) => b.awbNumber || "—" },
               { key: "items", label: "Items", sort: true, render: (b) => b._count.shipments },
-              { key: "date", label: "Made", sort: true, render: (b) => date(b.createdAt, true) },
+              {
+                key: "date",
+                label: "Made",
+                sort: true,
+                render: (b) => <span title={date(b.createdAt, true)}>{when(b.createdAt)}</span>,
+              },
               {
                 key: "status",
                 label: "Step",
@@ -198,6 +209,7 @@ function NewBatch({
   const [flightNumber, setFlight] = useState("");
   const [awbNumber, setAwb] = useState("");
   const [driverOutId, setDriver] = useState("");
+  const once = useFormKey();
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const myCity = user.allBranches ? br?.branches?.find((b) => b.id === branchId)?.cityId : user.cityId;
@@ -215,6 +227,7 @@ function NewBatch({
             setBusy(true);
             try {
               const r = await api<ApiData<typeof BatchesPost>>("/batches", {
+                once,
                 body: {
                   branchId,
                   toCityId,
@@ -238,9 +251,30 @@ function NewBatch({
       }
     >
       <div className="space-y-3">
+        {br && !br.branches.length ? (
+          <AddFirst text="There is no branch yet. Add a branch first." link="Open Branches" href="/places" />
+        ) : (
+          c &&
+          c.cities.length < 2 && (
+            <AddFirst
+              text="A batch goes to another city. Add a second city first."
+              link="Open Cities"
+              href="/places?tab=cities"
+            />
+          )
+        )}
         {user.allBranches && (
           <Field label="Sending branch">
-            <Select data-field="branchId" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+            <Select
+              data-field="branchId"
+              value={branchId}
+              onChange={(e) => {
+                setBranchId(e.target.value);
+                // Another branch has other drivers, and maybe is in the city that was picked.
+                setDriver("");
+                if (br?.branches?.find((b) => b.id === e.target.value)?.cityId === toCityId) setTo("");
+              }}
+            >
               <option value="">— Pick —</option>
               {br?.branches?.map((b) => (
                 <option key={b.id} value={b.id}>

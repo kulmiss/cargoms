@@ -1,4 +1,6 @@
 "use client";
+import { DateBox } from "@/components/date-box";
+import { typedNumber, BAD_NUMBER } from "@/lib/money";
 import { datesProblem } from "@/lib/dates";
 import { useAddress } from "@/lib/address";
 import { useState } from "react";
@@ -21,6 +23,7 @@ import {
 } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
 import { useServerTable } from "@/lib/use-server-table";
+import { useAnswerLink } from "@/lib/use-answer-link";
 import { ShipmentPanel, StatusBadge } from "@/modules/shipments/detail";
 import { DECISION, DecisionBadge } from "@/modules/damage/ui";
 import type { ApiData } from "@/lib/api-types";
@@ -31,7 +34,7 @@ type Report = ApiData<typeof DamageGet>["reports"][number];
 
 // All damage reports. Workers see their branch. The owner sees all and decides.
 export default function DamagePage() {
-  const { user, date } = useApp();
+  const { user, date, when } = useApp();
   const [tab, setTab] = useAddress<"WAITING" | "ALL">("tab", "WAITING", ["WAITING", "ALL"]);
   const [branchId, setBranchId] = useAddress("branchId", "");
   const [decision, setDecision] = useAddress("answer", "");
@@ -48,7 +51,17 @@ export default function DamagePage() {
   const { data, mutate } = list;
   const [answer, setAnswer] = useState<Report | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  useAnswerLink<ApiData<typeof DamageGet>, Report>("/damage", (d) => d.reports, setAnswer);
   const [photo, setPhoto] = useState<string | null>(null);
+  const photos = (r: Report) => (
+    <div className="flex shrink-0 gap-1">
+      {r.photos.map((u: string, i: number) => (
+        <button key={u} onClick={() => setPhoto(u)} aria-label={`See photo ${i + 1} of ${r.shipment.code}`}>
+          <img src={u} alt="" loading="lazy" decoding="async" className="h-10 w-10 rounded object-cover" />
+        </button>
+      ))}
+    </div>
+  );
   return (
     <div>
       <PageHeader
@@ -95,10 +108,10 @@ export default function DamagePage() {
               </Select>
             )}
             <Field label="From date">
-              <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+              <DateBox value={from} onChange={(e) => setFrom(e.target.value)} />
             </Field>
             <Field label="To date" error={datesProblem(from, to)}>
-              <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+              <DateBox value={to} onChange={(e) => setTo(e.target.value)} />
             </Field>
           </>
         }
@@ -115,6 +128,31 @@ export default function DamagePage() {
             title={tab === "WAITING" ? "Nothing waiting" : "No damage reports"}
           />
         }
+        short={(r) => ({
+          right:
+            r.status === "WAITING" && data?.canDecide ? (
+              <Button size="sm" onClick={() => setAnswer(r)}>
+                Decide
+              </Button>
+            ) : (
+              <DecisionBadge r={r} />
+            ),
+          line: <span className="whitespace-normal">{r.note}</span>,
+          below: (
+            <div className="mt-1 flex items-center gap-3">
+              {photos(r)}
+              <div className="min-w-0 text-xs text-slate-500">
+                {r.branchName} · {r.reportedByName} · {when(r.createdAt)}
+                {r.status === "DONE" && (
+                  <div>
+                    Answer by {r.answeredBy}
+                    {r.answerNote && ` — ${r.answerNote}`}
+                  </div>
+                )}
+              </div>
+            </div>
+          ),
+        })}
         columns={[
           {
             key: "code",
@@ -126,7 +164,7 @@ export default function DamagePage() {
             render: (r) => (
               <button
                 onClick={() => setOpenId(r.shipment.id)}
-                className="whitespace-nowrap font-mono font-semibold text-brand hover:underline"
+                className="tap whitespace-nowrap font-mono font-semibold text-brand hover:underline"
               >
                 {r.shipment.code}
               </button>
@@ -150,15 +188,7 @@ export default function DamagePage() {
           {
             key: "photos",
             label: "Photos",
-            render: (r) => (
-              <div className="flex gap-1">
-                {r.photos.map((u: string, i: number) => (
-                  <button key={u} onClick={() => setPhoto(u)} aria-label={`See photo ${i + 1} of ${r.shipment.code}`}>
-                    <img src={u} alt="" loading="lazy" decoding="async" className="h-10 w-10 rounded object-cover" />
-                  </button>
-                ))}
-              </div>
-            ),
+            render: photos,
           },
           {
             key: "step",
@@ -180,7 +210,11 @@ export default function DamagePage() {
             key: "when",
             label: "When",
             sort: true,
-            render: (r) => <span className="whitespace-nowrap">{date(r.createdAt, true)}</span>,
+            render: (r) => (
+              <span className="whitespace-nowrap" title={date(r.createdAt, true)}>
+                {when(r.createdAt)}
+              </span>
+            ),
           },
           {
             key: "answer",
@@ -242,12 +276,14 @@ function DecideModal({
   const toast = useToast();
   const save = async () => {
     if (!decision) return toast.error("Please choose what to do.");
-    if (decision === "PAY" && !(Number(amount) > 0))
+    const money = typedNumber(amount);
+    if (decision === "PAY" && Number.isNaN(money)) return toast.error(BAD_NUMBER);
+    if (decision === "PAY" && !(Number(money) > 0))
       return toast.error("Please type how much money to give the customer.");
     setBusy(true);
     try {
       await api(`/damage/${r.id}`, {
-        body: { decision, amount: decision === "PAY" ? Number(amount) : undefined, note },
+        body: { decision, amount: decision === "PAY" ? money : undefined, note },
       });
       toast.ok("Answer saved. The branch was told.");
       onDone();
@@ -315,13 +351,12 @@ function DecideModal({
         {decision === "PAY" && (
           <Field
             label={`How much money to give the customer? (${r.shipment.currency})`}
+            error={Number.isNaN(typedNumber(amount)) ? BAD_NUMBER : null}
             hint="This is only written down. It does not change the daily money check."
           >
             <Input
               data-field="amount"
-              type="number"
               inputMode="decimal"
-              min={0}
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               autoFocus

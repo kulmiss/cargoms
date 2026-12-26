@@ -15,6 +15,8 @@ export const GET = route({ perm: ["requests.decide", "requests.ask"], feature: "
   const q = query(req);
   const where: Prisma.OwnerRequestWhereInput = {};
   if (!user.allBranches) where.branchId = user.branchId ?? "__none__";
+  const id = q.get("id"); // one question, from an alert
+  if (id) where.id = id;
   const st = q.get("status");
   if (st) where.status = st as never;
   // Pages: the refunds screen asks for one page at a time. Other screens get the 200 newest, as before.
@@ -85,7 +87,7 @@ const Schema = z.object({
   reason: z.string().trim().min(3, "Please write the reason.").max(500, "The reason is too long (500 letters max)."),
 });
 
-export const POST = route({ perm: "requests.ask", feature: "requests" }, async ({ req, user }) => {
+export const POST = route({ perm: "requests.ask", feature: "requests", once: true }, async ({ req, user }) => {
   const d = await body(req, Schema);
   const s = await db.shipment.findUnique({ where: { id: d.shipmentId }, include: { payments: true } });
   if (!s || !(canSeeBranch(user, s.originBranchId) || canSeeBranch(user, s.destBranchId)))
@@ -96,21 +98,25 @@ export const POST = route({ perm: "requests.ask", feature: "requests" }, async (
     fail(400, "This item is already on its trip back to the sender. You cannot return it again.");
   if (d.type === "RETURN" && s!.decision === "RETURN")
     fail(400, "The answer was already yes. This item goes back when it arrives.");
-  if (await db.ownerRequest.findFirst({ where: { shipmentId: s!.id, type: d.type, status: "WAITING" } }))
-    fail(400, "There is already a question waiting for an answer about this.");
   const paid = round2(s!.payments.reduce((t, p) => t + toNum(p.amount), 0));
   if (d.type === "REFUND" && paid <= 0) fail(400, "Nothing was paid, so there is nothing to give back.");
   const branchId = user.branchId ?? s!.originBranchId;
-  const r = await db.ownerRequest.create({
-    data: {
-      type: d.type,
-      shipmentId: s!.id,
-      branchId,
-      reason: d.reason,
-      amount: d.type === "REFUND" ? paid : null,
-      askedById: user.id,
-      askedByName: user.name,
-    },
+  const r = await db.$transaction(async (tx) => {
+    // Lock the item, then look: two workers who ask at the same moment make one question, not two.
+    await tx.$executeRaw`SELECT id FROM "Shipment" WHERE id = ${s!.id} FOR UPDATE`;
+    if (await tx.ownerRequest.findFirst({ where: { shipmentId: s!.id, type: d.type, status: "WAITING" } }))
+      fail(400, "There is already a question waiting for an answer about this.");
+    return tx.ownerRequest.create({
+      data: {
+        type: d.type,
+        shipmentId: s!.id,
+        branchId,
+        reason: d.reason,
+        amount: d.type === "REFUND" ? paid : null,
+        askedById: user.id,
+        askedByName: user.name,
+      },
+    });
   });
   await logActivity({
     user,
@@ -125,7 +131,7 @@ export const POST = route({ perm: "requests.ask", feature: "requests" }, async (
     level: "warn",
     title: `${d.type === "REFUND" ? "Refund" : "Return"} asked: ${s!.code}`,
     body: d.reason,
-    link: "/requests",
+    link: `/requests?answer=${r.id}`,
     permission: "requests.decide",
   });
   return { request: r };

@@ -13,6 +13,9 @@ import { twilioSend, twilioReady, channelsReady } from "./twilio";
 
 export const MAX_TRIES = 3;
 const RETRY_MINUTES = [2, 10, 30];
+/** Sent one time only, never again later: a password code must not go by WhatsApp, or come after it stopped working
+ *  (15 minutes). The person presses "Send the code again". */
+const ONE_TRY = ["RESET_CODE"];
 
 type Kind = "SAVED_SENDER" | "SAVED_RECEIVER" | "READY" | "PICKED_UP" | "RETURN" | "REMINDER" | "RESET_CODE" | "TEST";
 
@@ -95,7 +98,6 @@ export async function trySend(id: string, smsOnly = false): Promise<boolean> {
     }
     errors.push(`${ch}: ${r.error}`);
   }
-  const giveUp = m.tries >= MAX_TRIES;
   await db.messageLog.update({
     where: { id },
     data: {
@@ -104,18 +106,22 @@ export async function trySend(id: string, smsOnly = false): Promise<boolean> {
       nextTryAt: new Date(Date.now() + (RETRY_MINUTES[m.tries - 1] ?? 60) * 60_000),
     },
   });
-  if (giveUp && m.kind !== "RESET_CODE") {
-    await addAlert({
-      type: "message_failed",
-      level: "warn",
-      title: "A message could not be sent",
-      body: `To ${m.to}. Please call the customer or press Resend.`,
-      link: m.shipmentId ? `/shipments?open=${m.shipmentId}` : "/messages",
-      branchId: m.branchId,
-      permission: "messages.resend",
-    });
-  }
+  if (m.tries >= MAX_TRIES) await tellNotSent(m);
   return false;
+}
+
+/** All tries are used: a worker must call the customer. */
+async function tellNotSent(m: { to: string; kind: string; shipmentId: string | null; branchId: string | null }) {
+  if (ONE_TRY.includes(m.kind)) return;
+  await addAlert({
+    type: "message_failed",
+    level: "warn",
+    title: "A message could not be sent",
+    body: `To ${m.to}. Please call the customer or press Resend.`,
+    link: m.shipmentId ? `/shipments?open=${m.shipmentId}` : "/messages",
+    branchId: m.branchId,
+    permission: "messages.resend",
+  });
 }
 
 async function templateFor(m: { kind: string; shipmentId: string | null }) {
@@ -144,21 +150,53 @@ export async function onStatus(providerId: string, status: string, errorCode?: s
         where: { id: m.id },
         data: { status: "FAILED", error: err, tries: Math.max(0, m.tries - 1) },
       });
-      await trySend(m.id, true);
+      await tryAgain(m.id, true);
     } else {
       await db.messageLog.update({
         where: { id: m.id },
         data: { status: "FAILED", error: err, nextTryAt: new Date(Date.now() + 10 * 60_000) },
       });
+      // It was the last try. Before, nobody was told: the message looked sent, and then only failed in the list.
+      if (m.tries >= MAX_TRIES) await tellNotSent(m);
     }
   }
+}
+
+/** Why this message must not be sent any more (null = send it). Asked before each new try, not before the first one. */
+async function outOfDate(m: { id: string; kind: string; shipmentId: string | null; createdAt: Date }) {
+  if (!m.shipmentId) return null;
+  // The pickup branch or the phone changed, or a worker pressed "Send again": only the newest one goes out.
+  const newer = await db.messageLog.findFirst({
+    where: { shipmentId: m.shipmentId, kind: m.kind, id: { not: m.id }, createdAt: { gt: m.createdAt } },
+    select: { id: true },
+  });
+  if (newer) return "Not sent: there is a newer message.";
+  if (m.kind === "PICKED_UP") return null;
+  const s = await db.shipment.findUnique({ where: { id: m.shipmentId }, select: { status: true } });
+  if (!s) return null;
+  if (s.status === "CANCELLED") return "Not sent: the item was cancelled.";
+  if (s.status === "RETURNED") return "Not sent: the item goes back to the sender.";
+  if (s.status === "PICKED_UP") return "Not sent: the item was already picked up.";
+  return null;
+}
+
+/** Send it again, but not when it is wrong by now, like "Your item is ready" for an item that was picked up. */
+async function tryAgain(id: string, smsOnly = false) {
+  const m = await db.messageLog.findUnique({ where: { id } });
+  const why = m && (await outOfDate(m));
+  if (!why) return trySend(id, smsOnly);
+  await db.messageLog.updateMany({
+    where: { id, status: { in: ["WAITING", "FAILED"] } },
+    data: { status: "OFF", error: why },
+  });
+  return false;
 }
 
 /** Called every minute: try again the messages that failed. */
 export async function retryDue() {
   if (!(await isOn("messages")) || !(await twilioReady())) return 0;
   const due = await db.messageLog.findMany({
-    where: { status: "FAILED", tries: { lt: MAX_TRIES }, nextTryAt: { lte: new Date() } },
+    where: { status: "FAILED", kind: { notIn: ONE_TRY }, tries: { lt: MAX_TRIES }, nextTryAt: { lte: new Date() } },
     // Speed: oldest first, by the (status, nextTryAt) index. Without an order the database read every message
     // one by one (about 1 second with 370,000 messages), every minute.
     orderBy: { nextTryAt: "asc" },
@@ -175,6 +213,10 @@ export async function retryDue() {
       { status: "SENDING", OR: [{ sendingAt: { lt: old } }, { sendingAt: null, createdAt: { lt: old } }] },
     ],
   };
+  await db.messageLog.updateMany({
+    where: { AND: [stuckWhere, { kind: { in: ONE_TRY } }] },
+    data: { status: "FAILED", error: "It was not sent in time." },
+  });
   const stuck = await db.messageLog.findMany({ where: stuckWhere, take: 50, select: { id: true } });
   if (stuck.length)
     await db.messageLog.updateMany({
@@ -184,7 +226,7 @@ export async function retryDue() {
   // Speed: 5 at a time, and no new ones after 40 seconds (the next minute goes on). Before, they went one by one.
   // When Twilio was slow (up to 30 seconds for each message), this took up to 50 minutes, and all other
   // background jobs waited for it. Also the one that tells the owner that messages are not sent.
-  return inLines([...due, ...stuck], (m) => trySend(m.id));
+  return inLines([...due, ...stuck], (m) => tryAgain(m.id));
 }
 
 /** Fill in a message text, e.g. "Your item {code}" -> "Your item ADD-48213" */

@@ -1,7 +1,9 @@
 import { getSettings } from "@/lib/settings";
+import { staffMetadata } from "@/lib/staff-metadata";
 import { ThemeSwitch } from "@/components/shell";
 
 export const dynamic = "force-dynamic";
+export const generateMetadata = staffMetadata;
 
 // The default mark: a simple box. Used when no logo picture is set.
 function BoxMark({ className }: { className?: string }) {

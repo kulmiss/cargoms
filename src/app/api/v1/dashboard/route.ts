@@ -4,6 +4,21 @@ import { can } from "@/lib/auth";
 import { isOn } from "@/lib/features";
 import { dayKey, startOfLocalDay } from "@/lib/dates";
 import { toNum, round2 } from "@/lib/money";
+import { todoList } from "@/modules/dashboard/todo";
+
+/** What a new company has so far (for the "First steps" on Home). */
+async function setupCounts() {
+  const open = { active: true, city: { active: true, country: { active: true } } };
+  const [countries, cities, branches, categories, prices, workers] = await Promise.all([
+    db.country.count({ where: { active: true } }),
+    db.city.count({ where: { active: true, country: { active: true } } }),
+    db.branch.findMany({ where: open, select: { cityId: true }, distinct: ["cityId"] }),
+    db.category.count({ where: { active: true } }),
+    db.routePrice.count(),
+    db.user.count({ where: { active: true, role: { allBranches: false } } }),
+  ]);
+  return { countries, cities, branchCities: branches.length, categories, prices, workers };
+}
 
 // Home page numbers. Different for each role.
 export const GET = route({ perm: "shipments.view" }, async ({ user }) => {
@@ -20,7 +35,8 @@ export const GET = route({ perm: "shipments.view" }, async ({ user }) => {
     moneyView === "none"
       ? { id: "__none__" }
       : { ...(all ? {} : { branchId: b }), ...(moneyView === "mine" ? { userId: user.id } : {}) };
-  const since = new Date(Date.now() - 13 * 864e5);
+  // From the START of the first day. Before, the first day counted only from this hour on, so its bar was too low.
+  const since = startOfLocalDay(tz, new Date(Date.now() - 13 * 864e5));
   const days: string[] = [];
   for (let i = 13; i >= 0; i--) days.push(dayKey(new Date(Date.now() - i * 864e5), tz));
 
@@ -131,7 +147,13 @@ export const GET = route({ perm: "shipments.view" }, async ({ user }) => {
     };
   }
 
+  // A new company: what must be added before the first shipment can be saved.
+  const first = all && !(await db.shipment.findFirst({ select: { id: true } }));
+  const setup = first ? await setupCounts() : null;
+
   return {
+    setup,
+    todo: await todoList(user, { notPicked, late }),
     role: all ? "owner" : isWorker ? "worker" : "manager",
     money: moneyView,
     today,

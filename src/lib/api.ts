@@ -6,17 +6,10 @@ import { isOn } from "./features";
 import { recordRequest } from "./health";
 import { tzOffsetMinutes } from "./dates";
 import type { Handler } from "./api-types";
+import { ApiError } from "./api-error";
+import { once } from "./once";
 
-export class ApiError extends Error {
-  constructor(
-    public status: number,
-    message: string,
-    /** The box with the problem, for example "sender.phone". The screen marks it red. */
-    public field?: string,
-  ) {
-    super(message);
-  }
-}
+export { ApiError };
 
 export const fail = (status: number, message: string, field?: string): never => {
   throw new ApiError(status, message, field);
@@ -25,7 +18,13 @@ export const fail = (status: number, message: string, field?: string): never => 
 type Ctx = { req: Request; user: CurrentUser; params: Record<string, string> };
 type PublicCtx = { req: Request; user: CurrentUser | null; params: Record<string, string> };
 
-type Opts = { perm?: string | string[]; feature?: string | string[]; public?: boolean };
+type Opts = {
+  perm?: string | string[];
+  feature?: string | string[];
+  public?: boolean;
+  /** This makes something new. The same form sent again (header "x-form-key") saves only once: see once.ts. */
+  once?: boolean;
+};
 
 function json(data: unknown, status = 200) {
   return NextResponse.json(data, { status, headers: { "Cache-Control": "no-store" } });
@@ -50,7 +49,11 @@ export function route<T>(opts: Opts, h: (c: Ctx) => Promise<T>): Handler<T> {
         if (!perms.some((p) => can(user, p))) fail(403, "You are not allowed to do this.");
       }
       // For a public route, user can be null here: the public overload above says so to its handler.
-      const out = await h({ req, user: user as CurrentUser, params });
+      const run = () => h({ req, user: user as CurrentUser, params });
+      const formKey = opts.once && user ? req.headers.get("x-form-key") : null;
+      const out = formKey
+        ? await once(user!.id, formKey, (await readLimited(req.clone(), MAX_JSON_BYTES)).toString("utf8"), run)
+        : await run();
       if (out instanceof Response) {
         status = out.status;
         return out;
