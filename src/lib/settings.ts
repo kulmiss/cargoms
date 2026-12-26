@@ -1,6 +1,7 @@
 import { db } from "./db";
 import { FALLBACK_COMPANY_NAME, companyName } from "./company";
 import { DEFAULT_LOYALTY, type LoyaltySettings } from "./loyalty";
+import type { TaxSettings } from "./tax";
 
 export { FALLBACK_COMPANY_NAME, companyName };
 
@@ -43,6 +44,8 @@ export const DEFAULT_SETTINGS = {
   reviews: [] as { name: string; city: string; text: string }[],
   // Customer loyalty rewards (Settings > Loyalty). Off until the owner turns it on.
   loyalty: DEFAULT_LOYALTY as LoyaltySettings,
+  // TIN and VAT of each country (Settings > TIN and VAT). Empty until someone fills it in.
+  tax: {} as TaxSettings,
 };
 
 export type Settings = typeof DEFAULT_SETTINGS;
@@ -79,4 +82,24 @@ export async function saveSetting<K extends SettingKey>(key: K, value: Settings[
     update: { value: value as never },
   });
   store.__cargomsSettings = null;
+}
+
+/**
+ * Changes a setting that has many parts (one for each country). change = gets the newest value and gives the new one.
+ * Two people who save at the same moment wait for each other, so both changes stay.
+ */
+export async function changeSetting<K extends SettingKey>(key: K, change: (now: Settings[K]) => Settings[K]) {
+  const value = await db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`setting:${key}`}))`;
+    const row = await tx.setting.findUnique({ where: { key } });
+    const next = change((row?.value ?? DEFAULT_SETTINGS[key]) as Settings[K]);
+    await tx.setting.upsert({
+      where: { key },
+      create: { key, value: next as never },
+      update: { value: next as never },
+    });
+    return next;
+  });
+  store.__cargomsSettings = null;
+  return value;
 }

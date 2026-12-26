@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { fail } from "@/lib/api";
 import type { CurrentUser } from "@/lib/auth";
-import { dayKey, tzOffsetMinutes } from "@/lib/dates";
+import { dayKey, monthOf, tzOffsetMinutes, wholeMonths } from "@/lib/dates";
 import { round2, toNum } from "@/lib/money";
 import { getSettings } from "@/lib/settings";
 import { many } from "@/lib/plural";
@@ -43,6 +43,11 @@ export const REPORT_TYPES = [
     key: "loyalty",
     label: "Loyalty discounts",
     note: "Every loyalty discount given or removed, in the sending branch. Cancelled shipments are not here.",
+  },
+  {
+    key: "vat",
+    label: "VAT for each month",
+    note: "VAT of the items saved in each month, in the sending country. Whole months are always counted. Money given back, and cancelled or returned items nobody paid, are taken away.",
   },
   {
     key: "damage",
@@ -533,6 +538,92 @@ export async function buildReport(user: CurrentUser, input: ReportInput): Promis
     };
   }
 
+  if (meta.key === "vat") {
+    const { calendar } = await getSettings();
+    // Whole months: with "Last 30 days" half of a month would be missing, and the accountant would not see it.
+    // Not later than this month: no item is saved in the future.
+    const last = r.to < base.today ? r.to : base.today;
+    const { from, to } = wholeMonths(r.from < last ? r.from : last, last, calendar);
+    const start = localDayStart(from, r.tz);
+    const end = new Date(localDayStart(to, r.tz).getTime() + 864e5);
+    // The part of the price that counts. Normal item: all of it. Money was given back, or the item ended without
+    // a delivery: only the money that was kept.
+    const list = await db.$queryRaw<
+      { day: string; country: string; currency: string; percent: number; n: number; vat: number; total: number }[]
+    >`
+      SELECT x.day, x.country, x.currency, x.percent, count(*)::int AS n,
+        sum(round(x.vat * x.part, 2))::float AS vat, sum(round(x.total * x.part, 2))::float AS total
+      FROM (
+        SELECT to_char((s."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${r.tz}, 'YYYY-MM-DD') AS day, c.name AS country,
+          s.currency, s."vatPercent"::float AS percent, s.vat, s.total,
+          CASE WHEN s.status IN ('CANCELLED', 'RETURNED') OR p.back
+            THEN least(1, greatest(0, p.paid) / s.total) ELSE 1 END AS part
+        FROM "Shipment" s
+        JOIN "City" ci ON ci.id = s."fromCityId"
+        JOIN "Country" c ON c.id = ci."countryId"
+        CROSS JOIN LATERAL (
+          SELECT coalesce(sum(amount), 0) AS paid, coalesce(bool_or(amount < 0), false) AS back
+          FROM "Payment" WHERE "shipmentId" = s.id
+        ) p
+        WHERE s."createdAt" >= ${start} AND s."createdAt" < ${end} AND s.vat > 0
+          ${r.branchId ? Prisma.sql`AND s."originBranchId" = ${r.branchId}` : Prisma.empty}
+      ) x
+      WHERE x.part > 0 GROUP BY 1, 2, 3, 4`;
+    const lines = new Map<
+      string,
+      {
+        month: string;
+        sort: number;
+        country: string;
+        percent: string;
+        currency: string;
+        items: number;
+        net: number;
+        vat: number;
+        total: number;
+      }
+    >();
+    for (const x of list) {
+      const m = monthOf(x.day, calendar);
+      const k = `${m.sort}|${x.country}|${x.percent}|${x.currency}`;
+      const l = lines.get(k) ?? {
+        month: m.name,
+        sort: m.sort,
+        country: x.country,
+        percent: `${x.percent}%`,
+        currency: x.currency,
+        items: 0,
+        net: 0,
+        vat: 0,
+        total: 0,
+      };
+      l.items += x.n;
+      l.vat = round2(l.vat + x.vat);
+      l.total = round2(l.total + x.total);
+      l.net = round2(l.total - l.vat);
+      lines.set(k, l);
+    }
+    const rows = [...lines.values()]
+      .sort((a, b) => a.sort - b.sort || a.country.localeCompare(b.country) || a.currency.localeCompare(b.currency))
+      .map(({ sort: _, ...l }) => l);
+    return {
+      ...base,
+      from,
+      to,
+      columns: [
+        { key: "month", label: "Month" },
+        { key: "country", label: "Country" },
+        { key: "percent", label: "VAT %" },
+        { key: "currency", label: "Currency" },
+        { key: "items", label: "Items", type: "number" },
+        { key: "net", label: "Price before VAT", type: "money" },
+        { key: "vat", label: "VAT", type: "money" },
+        { key: "total", label: "Price with VAT", type: "money" },
+      ],
+      rows: withTotals(rows, ["items", "net", "vat", "total"], "currency"),
+    };
+  }
+
   // profit per route
   const cities = await db.city.findMany({ select: { id: true, name: true } });
   const cName = (id: string) => cities.find((c) => c.id === id)?.name ?? "-";
@@ -546,7 +637,7 @@ export async function buildReport(user: CurrentUser, input: ReportInput): Promis
         returnOfId: null, // a trip back is free and is not a new item
         ...(r.branchId ? { originBranchId: r.branchId } : {}),
       },
-      _sum: { total: true },
+      _sum: { total: true, vat: true },
       _count: true,
     }),
     db.batch.findMany({
@@ -580,7 +671,7 @@ export async function buildReport(user: CurrentUser, input: ReportInput): Promis
       route: `${cName(i.fromCityId)} → ${cName(i.toCityId)}`,
       currency: i.currency,
       items: i._count,
-      income: round2(toNum(i._sum.total)),
+      income: round2(toNum(i._sum.total) - toNum(i._sum.vat)), // VAT is for the tax office, not income
       cost: 0,
       batches: 0,
     });
@@ -603,7 +694,7 @@ export async function buildReport(user: CurrentUser, input: ReportInput): Promis
     .sort((a, b) => b.profit - a.profit);
   return {
     ...base,
-    note: meta.note + " Airline cost comes from flight batches.",
+    note: meta.note + " VAT is not counted as income. Airline cost comes from flight batches.",
     warning,
     columns: [
       { key: "route", label: "Route" },

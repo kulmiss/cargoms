@@ -444,7 +444,7 @@ export function ShipmentPanel({
               <span>{formatMoney(s.subtotal, s.currency)}</span>
             </div>
             {s.loyaltyDiscount > 0 && (
-              <div className="flex justify-between text-emerald-600">
+              <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
                 <span>
                   Loyalty ({s.loyaltyPercent}% off, shipment {s.loyaltyNo} of this sender)
                 </span>
@@ -458,9 +458,15 @@ export function ShipmentPanel({
               </div>
             )}
             {s.discount > 0 && (
-              <div className="flex justify-between text-emerald-600">
+              <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
                 <span>Discount ({s.discountReason})</span>
                 <span>− {formatMoney(s.discount, s.currency)}</span>
+              </div>
+            )}
+            {s.vat > 0 && (
+              <div className="flex justify-between">
+                <span className="text-slate-500">VAT ({s.vatPercent}%)</span>
+                <span>+ {formatMoney(s.vat, s.currency)}</span>
               </div>
             )}
             <div className="mt-1 flex justify-between font-semibold">

@@ -149,3 +149,24 @@ export function startOfLocalDay(timeZone: string, at = new Date()) {
 export function datesProblem(from: string, to: string) {
   return from && to && from > to ? "This is before the From date. Please change one of them." : null;
 }
+
+/** The day some days later (or before) a day like 2026-12-24. */
+const moveDay = (key: string, days: number) =>
+  new Date(Date.parse(`${key}T00:00:00Z`) + days * 864e5).toISOString().slice(0, 10);
+
+/** The month of a day in the calendar of the company: "Dec 2026" or "Tahsas 2019". sort = the same, to put months in order. */
+export function monthOf(key: string, calendar?: Calendar) {
+  const [y, m, d] = key.split("-").map(Number);
+  const e = calendar === "ethiopian" ? toEthiopian(y, m, d) : { year: y, month: m, day: d };
+  const names = calendar === "ethiopian" ? ETH_MONTHS : G_MONTHS;
+  return { name: `${names[e.month - 1]} ${e.year}`, sort: e.year * 100 + e.month, day: e.day };
+}
+
+/** Whole months around two days: the first day of the first month, and the last day of the last month. */
+export function wholeMonths(from: string, to: string, calendar?: Calendar) {
+  const start = moveDay(from, 1 - monthOf(from, calendar).day);
+  let end = to;
+  // No month has more than 31 days. The limit also stops a day we cannot read from going on for ever.
+  for (let i = 0; i < 31 && monthOf(moveDay(end, 1), calendar).day !== 1; i++) end = moveDay(end, 1);
+  return { from: start, to: end };
+}

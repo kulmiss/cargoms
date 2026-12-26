@@ -113,6 +113,7 @@ const SETTING: Record<string, string> = {
   messageCost: "Message cost",
   reviews: "Customer words",
   loyalty: "Loyalty rewards",
+  tax: "TIN and VAT",
 };
 
 /** Old lines in the log have the code name of the setting. Show the easy name for them too. Days like 2026-12-24 too. */

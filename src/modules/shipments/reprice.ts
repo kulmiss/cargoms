@@ -12,6 +12,7 @@ import { isOn } from "@/lib/features";
 import { getSettings } from "@/lib/settings";
 import { MAX_MONEY } from "@/lib/limits";
 import { loyaltyDiscount } from "@/lib/loyalty";
+import { addVat } from "@/lib/tax";
 import { boxPrice, round2, toNum } from "@/lib/money";
 import { routePrices } from "@/modules/prices/service";
 import { checkPaymentType, recordPayment } from "@/modules/payments/service";
@@ -119,7 +120,8 @@ export async function changeBoxPrices(
   const discount = toNum(now.discount);
   if (discount > round2(subtotal - loyaltyOff))
     fail(400, "The new price is lower than the discount on this item. Please cancel it and save it again.");
-  const total = round2(subtotal - loyaltyOff - discount);
+  // The VAT % of the day the item was saved, also when it changed in Settings since then.
+  const { vat, total } = addVat(round2(subtotal - loyaltyOff - discount), toNum(now.vatPercent));
   if (expectTotal !== undefined && round2(expectTotal) !== total)
     fail(409, `The new price is ${total} ${now.currency}. Please check it and save again.`);
   const paid = round2(now.payments.reduce((t, x) => t + toNum(x.amount), 0));
@@ -177,11 +179,16 @@ export async function changeBoxPrices(
     data: {
       subtotal,
       loyaltyDiscount: loyaltyOff,
+      vat,
       total,
       // "Sender pays" is always paid now. "Receiver pays" only when enough money came in before (or it is free now).
       ...(changed ? { paid: now.payer === "SENDER" || paid >= total } : {}),
     },
   });
+  if (vat !== toNum(now.vat)) {
+    before.vat = toNum(now.vat);
+    after.vat = vat;
+  }
   before.total = oldTotal;
   after.total = total;
   if (took) after.took = took;

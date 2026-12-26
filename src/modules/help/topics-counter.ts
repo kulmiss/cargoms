@@ -62,6 +62,9 @@ export const COUNTER_TOPICS: HelpTopic[] = [
       {
         p: 'A branch can only take money in the money of its own country. If the shipment is in another money, you do not see "Take payment". The other branch takes it.',
       },
+      {
+        p: "Does the company take VAT (a tax on top of the price)? Then the system adds it by itself. The total on the screen is what the customer pays.",
+      },
       { p: 'If the sender did not pay yet, open the shipment and press "Take payment".' },
       { p: "If an item must go back to the sender, do not take money for it. The system does not allow it." },
       {

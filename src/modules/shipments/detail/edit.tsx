@@ -6,6 +6,7 @@ import { api, fetcher, errorText, photoGoing, PHOTO_WAIT } from "@/lib/client";
 import { usePhotoGoing } from "@/lib/use-photo-going";
 import { useApp } from "@/components/app-context";
 import { BAD_NUMBER, typedNumber, boxPrice, formatMoney, round2 } from "@/lib/money";
+import { addVat } from "@/lib/tax";
 import { loyaltyDiscount } from "@/lib/loyalty";
 import { Alert, Button, Field, Input, Modal, Select, Textarea, useToast } from "@/components/ui";
 import { PhotoPick } from "@/modules/shipments/new/photo-pick";
@@ -106,7 +107,7 @@ export function EditShipment({
   const ready = lines.every((l) => l.price != null);
   const subtotal = round2(lines.reduce((t, l) => t + (l.price ?? 0), 0));
   const loyaltyOff = s.loyaltyUsed ? loyaltyDiscount(subtotal, s.loyaltyPercent ?? 0) : 0;
-  const total = round2(subtotal - loyaltyOff - s.discount);
+  const { vat, total } = addVat(round2(subtotal - loyaltyOff - s.discount), s.vatPercent);
   const newPrice = priceChanged && ready && total !== s.total;
   const more = newPrice && s.payer === "SENDER" ? round2(Math.max(0, total - s.paidAmount)) : 0;
   const back = newPrice ? round2(Math.max(0, s.paidAmount - total)) : 0;
@@ -324,6 +325,11 @@ export function EditShipment({
             <span>New total</span>
             <span>{formatMoney(total, s.currency)}</span>
           </div>
+          {vat > 0 && (
+            <p className="text-slate-500">
+              VAT ({s.vatPercent}%) is in the new total: {formatMoney(vat, s.currency)}.
+            </p>
+          )}
           {more > 0 && (
             <>
               <Alert kind="warn">Take {formatMoney(more, s.currency)} more from the sender now.</Alert>

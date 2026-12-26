@@ -15,21 +15,43 @@ import { PaymentTypes } from "@/modules/settings/ui/payments";
 import { LoginSafety } from "@/modules/settings/ui/login";
 import { TwilioKeys } from "@/modules/settings/ui/twilio";
 import { TelegramBot } from "@/modules/settings/ui/telegram";
+import { Tax } from "@/modules/settings/ui/tax";
 
-type Tab = "branding" | "rules" | "loyalty" | "messages" | "payments" | "login" | "twilio" | "telegram";
+type Tab = "branding" | "rules" | "loyalty" | "tax" | "messages" | "payments" | "login" | "twilio" | "telegram";
 
 export default function SettingsPage() {
-  const { data, mutate } = useSWR<ApiData<typeof SettingsGet>>("/settings", fetcher);
-  const { user } = useApp();
-  const [tab, setTab] = useAddress<Tab>("tab", "branding", [
-    "branding",
-    "rules",
-    "loyalty",
-    "messages",
-    "payments",
-    "login",
-    ...(user.isSuperAdmin ? (["twilio", "telegram"] as const) : []),
-  ]);
+  const { user, can } = useApp();
+  // A role can have only the TIN and VAT right. Then the page shows only that tab.
+  const all = can("settings.manage");
+  const { data, mutate } = useSWR<ApiData<typeof SettingsGet>>(all ? "/settings" : null, fetcher);
+  const tabs: { key: Tab; label: string }[] = [
+    ...(all
+      ? ([
+          { key: "branding", label: "Branding" },
+          { key: "rules", label: "Rules" },
+          { key: "loyalty", label: "Loyalty" },
+        ] as const)
+      : []),
+    ...(can("tax.manage") ? ([{ key: "tax", label: "TIN and VAT" }] as const) : []),
+    ...(all
+      ? ([
+          { key: "messages", label: "Message texts" },
+          { key: "payments", label: "Payment types" },
+          { key: "login", label: "Login safety" },
+        ] as const)
+      : []),
+    ...(user.isSuperAdmin
+      ? ([
+          { key: "twilio", label: "Messages (Twilio)" },
+          { key: "telegram", label: "Telegram" },
+        ] as const)
+      : []),
+  ];
+  const [tab, setTab] = useAddress<Tab>(
+    "tab",
+    all ? "branding" : "tax",
+    tabs.map((t) => t.key),
+  );
   const guard = useLeaveGuard("Your changes are not saved.");
   const onSaved = () => {
     guard.saved();
@@ -38,26 +60,13 @@ export default function SettingsPage() {
   return (
     <div>
       {guard.dialog}
-      <PageHeader title="Settings" sub="Company look, rules and message texts." />
-      <Tabs
-        tabs={[
-          { key: "branding", label: "Branding" },
-          { key: "rules", label: "Rules" },
-          { key: "loyalty", label: "Loyalty" },
-          { key: "messages", label: "Message texts" },
-          { key: "payments", label: "Payment types" },
-          { key: "login", label: "Login safety" },
-          ...(user.isSuperAdmin
-            ? [
-                { key: "twilio" as Tab, label: "Messages (Twilio)" },
-                { key: "telegram" as Tab, label: "Telegram" },
-              ]
-            : []),
-        ]}
-        value={tab}
-        onChange={(t) => guard.check(() => setTab(t))}
-      />
-      {!data ? (
+      <PageHeader title="Settings" sub={all ? "Company look, rules and message texts." : "Tax numbers and VAT."} />
+      <Tabs tabs={tabs} value={tab} onChange={(t) => guard.check(() => setTab(t))} />
+      {tab === "tax" ? (
+        <div {...guard.watch}>
+          <Tax onSaved={onSaved} />
+        </div>
+      ) : !data ? (
         <Skeleton />
       ) : (
         <div {...guard.watch}>

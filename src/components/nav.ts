@@ -117,7 +117,7 @@ export const NAV: NavGroup[] = [
       { href: "/workers", label: "Workers", icon: UserCog, perm: "users.view" },
       { href: "/workers/online", label: "Online now", icon: Radio, perm: "users.online" },
       { href: "/roles", label: "Roles", icon: KeyRound, perm: "roles.manage" },
-      { href: "/settings", label: "Settings", icon: Settings, perm: "settings.manage" },
+      { href: "/settings", label: "Settings", icon: Settings, perm: ["settings.manage", "tax.manage"] },
       { href: "/features", label: "Feature Switches", icon: ToggleRight, perm: "features.manage" },
     ],
   },

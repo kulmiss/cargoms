@@ -91,6 +91,9 @@ export default async function PrintPage({
                 <div className="text-[10px]">
                   {s.originBranch.name}, {s.originBranch.city.name} · {s.originBranch.phone}
                 </div>
+                {/* The numbers saved with the item, not the ones of now: an old receipt stays the same. */}
+                {s.tin && <div className="text-[10px]">TIN: {s.tin}</div>}
+                {s.vatNo && <div className="text-[10px]">VAT number: {s.vatNo}</div>}
               </div>
               <div className="text-right text-[10px]">
                 RECEIPT
@@ -162,6 +165,18 @@ export default async function PrintPage({
                   <span>Discount</span>
                   <span>− {formatMoney(s.discount, s.currency)}</span>
                 </div>
+              )}
+              {toNum(s.vat) > 0 && (
+                <>
+                  <div className="flex justify-between">
+                    <span>Price before VAT</span>
+                    <span>{formatMoney(round2(toNum(s.total) - toNum(s.vat)), s.currency)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>VAT ({toNum(s.vatPercent)}%)</span>
+                    <span>{formatMoney(s.vat, s.currency)}</span>
+                  </div>
+                </>
               )}
               <div className="flex justify-between text-sm font-bold">
                 <span>TOTAL</span>

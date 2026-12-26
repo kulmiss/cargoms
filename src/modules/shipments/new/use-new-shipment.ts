@@ -10,6 +10,7 @@ import { BAD_NUMBER, typedNumber, boxPrice, round2 } from "@/lib/money";
 import { forbiddenHits } from "@/lib/rules";
 import { useToast } from "@/components/ui";
 import { loyaltyDiscount } from "@/lib/loyalty";
+import { addVat } from "@/lib/tax";
 import type { LoyaltyInfo } from "@/modules/loyalty/service";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as PricesRoutePricesGet } from "@/app/api/v1/prices/route-prices/route";
@@ -198,7 +199,9 @@ export function useNewShipment() {
   const disc = round2(Math.min(typedNumber(discount) || 0, round2(subtotal - loyOff)));
   // Before, a discount that was typed too big became the whole price, and the shipment was free.
   const tooMuch = lines.every((l) => l.price != null) && (typedNumber(discount) || 0) > round2(subtotal - loyOff);
-  const total = round2(subtotal - loyOff - disc);
+  const net = round2(subtotal - loyOff - disc);
+  const vatPercent = (origin && fd?.vat[origin.city.country.id]) || 0;
+  const { vat, total } = addVat(net, vatPercent);
   const warnings: string[] = [];
   boxes.forEach((b, i) => {
     if (fd && (typedNumber(b.weightKg) ?? 0) > fd.maxWeightKg)
@@ -497,6 +500,9 @@ export function useNewShipment() {
     loyOff,
     disc,
     tooMuch,
+    net,
+    vat,
+    vatPercent,
     total,
     warnings,
     lookup,

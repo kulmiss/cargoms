@@ -243,6 +243,39 @@ export const OWNER_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: "tax",
+    part: "role",
+    perm: ["tax.manage"],
+    title: "TIN and VAT",
+    sub: "Tax numbers on the receipt, and VAT on top of the price.",
+    page: { href: "/settings?tab=tax", label: "Open TIN and VAT" },
+    blocks: [
+      {
+        words: [
+          ["TIN", "The tax number of the company."],
+          ["VAT", "A tax that the customer pays on top of the price. The company gives it to the tax office."],
+        ],
+      },
+      {
+        steps: [
+          'Open "Settings", then "TIN and VAT". Each country has its own box.',
+          "Type the TIN number and the VAT number.",
+          'To take VAT: type the VAT percent and turn on "Add VAT to the price".',
+          'Read the example, then press "Save".',
+        ],
+      },
+      {
+        list: [
+          "An item uses the numbers of the country it is sent from.",
+          "VAT comes after all discounts. Example: 1,000 minus 100 discount, plus 15% VAT, is 1,035.",
+          "A change is only for new items. Old items and old receipts stay the same.",
+          'Reports, then "VAT for each month", shows the VAT for your accountant.',
+        ],
+      },
+      { warn: "Ask your accountant first: which percent is right, and if you need another official receipt too." },
+    ],
+  },
+  {
     id: "features",
     part: "role",
     perm: ["features.manage"],

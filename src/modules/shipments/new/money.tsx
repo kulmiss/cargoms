@@ -143,6 +143,9 @@ export function Summary({ f }: { f: ReadyForm }) {
     loyNow,
     loyOff,
     disc,
+    net,
+    vat,
+    vatPercent,
     total,
     warnings,
     save,
@@ -164,16 +167,28 @@ export function Summary({ f }: { f: ReadyForm }) {
             </div>
           ))}
           {loyOff > 0 && (
-            <div className="flex justify-between text-emerald-600">
+            <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
               <span>Loyalty ({loyNow!.percent}% off)</span>
               <span>− {formatMoney(loyOff, currency)}</span>
             </div>
           )}
           {disc > 0 && (
-            <div className="flex justify-between text-emerald-600">
+            <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
               <span>Discount</span>
               <span>− {formatMoney(disc, currency)}</span>
             </div>
+          )}
+          {vat > 0 && (
+            <>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Price before VAT</span>
+                <span>{formatMoney(net, currency)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">VAT ({vatPercent}%)</span>
+                <span>+ {formatMoney(vat, currency)}</span>
+              </div>
+            </>
           )}
         </div>
         {warnings.length > 0 && (
@@ -190,12 +205,15 @@ export function Summary({ f }: { f: ReadyForm }) {
           className="mt-3 border-t border-slate-200 pt-3 dark:border-slate-800 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 max-lg:m-0 max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-3 max-lg:bg-white max-lg:px-3 max-lg:py-2.5 max-lg:shadow-[0_-4px_14px_rgb(0_0_0/0.08)] max-lg:sm:px-5 max-lg:dark:bg-slate-900"
         >
           <div>
-            <div className="flex items-end justify-between max-lg:justify-start max-lg:gap-2">
+            <div className="flex items-end justify-between max-lg:flex-wrap max-lg:justify-start max-lg:gap-x-2">
               <span className="text-sm text-slate-500">Total</span>
-              <span className="text-2xl font-bold tracking-tight max-lg:text-xl">{formatMoney(total, currency)}</span>
+              <span className="whitespace-nowrap text-2xl font-bold tracking-tight max-lg:text-xl">
+                {formatMoney(total, currency)}
+              </span>
             </div>
             <div className="mt-1 text-right text-xs text-slate-500 max-lg:mt-0 max-lg:text-left">
               {payer === "SENDER" ? "Sender pays now" : "Receiver pays at pickup"}
+              {vat > 0 && " · with VAT"}
             </div>
           </div>
           {error && (
