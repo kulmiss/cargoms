@@ -38,7 +38,7 @@ import {
   OldRows,
 } from "@/components/ui";
 import { StatusBadge, ShipmentPanel } from "@/modules/shipments/detail";
-import { PhotoPick } from "@/modules/shipments/new-form";
+import { PhotoPick } from "@/modules/shipments/new/photo-pick";
 import { CameraScanner } from "@/modules/scan/camera";
 import { parseScan } from "@/modules/scan/parse";
 import { ReportDamage } from "@/modules/damage/ui";

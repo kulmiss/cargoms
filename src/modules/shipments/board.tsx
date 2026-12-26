@@ -5,7 +5,6 @@
 import { useList } from "@/lib/use-list";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import useSWR from "swr";
 import { Clock, Eye, Plane, ScanLine, HandHelping, PackageCheck, Filter, X } from "lucide-react";
 import { useApp } from "@/components/app-context";
 import { formatMoney } from "@/lib/money";

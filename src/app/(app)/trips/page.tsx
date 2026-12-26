@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { api, fetcher, errorText, photoGoing, PHOTO_WAIT } from "@/lib/client";
 import { usePhotoGoing } from "@/lib/use-photo-going";
-import { PhotoPick } from "@/modules/shipments/new-form";
+import { PhotoPick } from "@/modules/shipments/new/photo-pick";
 import { useApp } from "@/components/app-context";
 import { ReportDamageByCode } from "@/modules/damage/ui";
 import {

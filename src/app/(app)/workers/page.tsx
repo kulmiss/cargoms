@@ -35,7 +35,7 @@ import { many } from "@/lib/plural";
 import { deviceName } from "@/lib/device";
 
 export default function WorkersPage() {
-  const { can, date, when } = useApp();
+  const { can, when } = useApp();
   const sp = useSearchParams();
   const search = useAddressSearch("q", 200);
   const { data, loading, mutate } = useList<ApiData<typeof UsersGet>>(`/users?q=${encodeURIComponent(search.ready)}`);
@@ -296,7 +296,7 @@ function WorkerForm({
 
 function WorkerPanel({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged: () => void }) {
   const { data, mutate } = useSWR<ApiData<typeof UsersOneGet>>(`/users/${id}`, fetcher);
-  const { can, date, when, user: me } = useApp();
+  const { can, date, user: me } = useApp();
   const toast = useToast();
   const [edit, setEdit] = useState(false);
   const [pw, setPw] = useState(false);

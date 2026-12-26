@@ -7,7 +7,7 @@ import { backgroundFetcher, fetcher } from "@/lib/client";
 import { beep } from "@/lib/sound";
 import { useApp } from "@/components/app-context";
 import { BATCH_STATUS } from "@/lib/status";
-import { Badge, Button, LinkButton, Empty, PageHeader, Select, Skeleton } from "@/components/ui";
+import { Badge, Button, LinkButton, Empty, PageHeader, Select } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
 import { ShipmentPanel, StatusBadge } from "@/modules/shipments/detail";
 import { useIncomingSound, useNewItems } from "@/modules/incoming/new-items";

@@ -3,7 +3,7 @@ import { BAD_NUMBER, typedNumber, formatMoney } from "@/lib/money";
 import { use, useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
-import { ArrowLeft, Printer, Plane, PackageCheck, Plus, X, Check, AlertTriangle } from "lucide-react";
+import { ArrowLeft, Printer, PackageCheck, Plus, X, Check } from "lucide-react";
 import { api, fetcher, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { BATCH_STATUS } from "@/lib/status";

@@ -1,7 +1,7 @@
 // Bug fixes from round 24: roles and permissions (all-branch rights, refunds, second login code, logging out old sessions).
 // Each test failed BEFORE its fix. The code in each test name (like R23-1) is the bug-hunt round and bug number (evidence: bug-hunt/evidence/R24-*).
 import { describe, it, expect, beforeAll } from "vitest";
-import { call, login, PHONES, branch, mustSave, sendToAirport, loginWithCode, BASE, TEST_TOTP_SECRET } from "./helpers";
+import { call, login, PHONES, branch, mustSave, sendToAirport, BASE } from "./helpers";
 import { testDb } from "./db";
 import type { Branch, Role } from "./types";
 

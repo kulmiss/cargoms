@@ -35,7 +35,7 @@ type Alerts = ApiData<typeof AlertsGet>;
 import { Badge, Button, Field, Input, Modal, ToastProvider, clsx, useToast } from "./ui";
 import { useCanOpen, usePageRule } from "./can-open";
 import { useEsc, useStillPage } from "./layers";
-import { leaveNow, leaveTo } from "./leave-guard";
+import { leaveTo } from "./leave-guard";
 import { LoadProblemProvider } from "./load-problem";
 import { IdleLogout, LoginAgain, logOut } from "./login-again";
 
