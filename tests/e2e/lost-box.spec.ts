@@ -46,6 +46,7 @@ test("Past checks shows the days that nobody confirmed, and opens the day", asyn
     await o.goto("/money-check");
     await o.getByRole("button", { name: "Past checks" }).click();
     const list = o.getByRole("region", { name: "Not confirmed" });
+    await expect(list).toBeVisible();
     const more = list.getByRole("button", { name: /^Show all/ });
     if (await more.isVisible()) await more.click();
     await list.getByRole("button").last().click(); // the oldest day

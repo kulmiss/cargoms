@@ -5,6 +5,7 @@ import { existsSync, readFileSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { totpCode, TOTP_PERIOD_MS } from "../../src/lib/totp";
+import { testDb } from "./db";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as FormDataGet } from "@/app/api/v1/shipments/form-data/route";
 import type { GET as ShipmentGet } from "@/app/api/v1/shipments/[id]/route";
@@ -74,6 +75,20 @@ export async function freshCode(phone: string, secret = TEST_TOTP_SECRET) {
   used[key] = Math.floor(Date.now() / TOTP_PERIOD_MS);
   writeFileSync(STEPS_FILE, JSON.stringify(used));
   return totpCode(secret);
+}
+
+/**
+ * A code at once, for tests that only need to be logged in. It clears the "last code used" of this person in the TEST
+ * database. Before, every login of the owner waited up to 30 seconds for a new code: most of the test time.
+ * Tests about the code itself use freshCode, which keeps the real rule (a code works one time).
+ */
+export async function quickCode(phone: string) {
+  await testDb.user.updateMany({ where: { phone }, data: { totpLastStep: 0 } });
+  const used: Record<string, number> = existsSync(STEPS_FILE) ? JSON.parse(readFileSync(STEPS_FILE, "utf8")) : {};
+  // freshCode must know that this code is used.
+  used[`${phone}:${TEST_TOTP_SECRET}`] = Math.floor(Date.now() / TOTP_PERIOD_MS);
+  writeFileSync(STEPS_FILE, JSON.stringify(used));
+  return totpCode(TEST_TOTP_SECRET);
 }
 
 /** Password step, then the code step when the server asks for it. Returns the last answer. */
