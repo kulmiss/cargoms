@@ -696,6 +696,7 @@ export const HELP_TOPICS: HelpTopic[] = [
           'Open "Money check" in the menu.',
           'For each worker and each payment type, you see "Should be" (what the system says).',
           "Count the cash. Type the counted amount. For mobile money and bank, check the payment photos and type the checked amount.",
+          'Bank transfer: look at the bank account or the payment photos first. Is the amount right? Press "Same as should be". If not, type the real amount.',
           'The difference shows. "OK" in green means it matches.',
           "If there is a difference, write a note to explain it.",
           'Press "Save (not confirmed)" if you want to finish later.',

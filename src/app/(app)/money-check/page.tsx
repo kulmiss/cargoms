@@ -257,15 +257,35 @@ export default function MoneyCheckPage() {
                               </div>
                             )}
                           </div>
-                          <Input
-                            // Money given back is typed with a minus. The number keys of a phone have no minus.
-                            inputMode={l.expected < 0 ? "text" : "decimal"}
-                            disabled={!canDo}
-                            aria-label={`${w.userName}, ${l.typeName}, ${l.currency}`}
-                            value={counted[k] ?? ""}
-                            onChange={(e) => setCounted({ ...counted, [k]: e.target.value })}
-                            placeholder={l.kind === "CASH" ? "Counted cash" : "Checked amount"}
-                          />
+                          <div>
+                            <Input
+                              // Money given back is typed with a minus. The number keys of a phone have no minus.
+                              inputMode={l.expected < 0 ? "text" : "decimal"}
+                              disabled={!canDo}
+                              aria-label={`${w.userName}, ${l.typeName}, ${l.currency}`}
+                              value={counted[k] ?? ""}
+                              onChange={(e) => setCounted({ ...counted, [k]: e.target.value })}
+                              placeholder={l.kind === "CASH" ? "Counted cash" : "Checked amount"}
+                            />
+                            {/* Bank money only: cash must be counted and typed. It never changes an amount that is typed. */}
+                            {l.kind === "BANK" && canDo && !counted[k]?.trim() && (
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                className="mt-1.5 w-full"
+                                data-change
+                                aria-label={`Same as should be, ${l.typeName}, ${w.userName}`}
+                                onClick={(e) => {
+                                  setCounted({ ...counted, [k]: String(l.expected) });
+                                  // The button goes away. With the keyboard (detail 0), go on from the box. Not after a
+                                  // tap: a phone would open its number keys.
+                                  if (e.detail === 0) e.currentTarget.parentElement?.querySelector("input")?.focus();
+                                }}
+                              >
+                                Same as should be
+                              </Button>
+                            )}
+                          </div>
                           <div
                             className={clsx(
                               "text-right text-sm font-semibold",

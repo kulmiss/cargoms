@@ -463,3 +463,8 @@ The person asked to fix every bug found, also when something then works a little
 - **Windows that change something send only what was changed there** (flight details, prices). Else an old open window wipes the work of a coworker.
 - **Small choices of a worker** are saved with `savePrefs`, which puts them together in the database. Never write all of `prefs`.
 - **Item codes in a search box** work without the dash and with the box number (`codeSearch`).
+
+## Quick button in the money check (26 Dec 2026)
+
+- **"Same as should be"** fills in the amount for one bank transfer line. The manager looks at the bank account or the payment photos first. It shows only when the box is empty, so it never changes an amount that is typed.
+- **Cash has no button** and there is no button that fills everything. Why: people could press it without counting, and then missing money is not found.
