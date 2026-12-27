@@ -1,6 +1,6 @@
 # How the code of the app is built
 
-The app has only about 3,400 lines. There is no big framework in it. You can read all of it in one day.
+The app has only about 3,700 lines. There is no big framework in it. You can read all of it in one day.
 
 ## Where it starts
 
@@ -40,7 +40,7 @@ stateDiagram-v2
 | `mobile/driver/lib/core/pin.dart` | The PIN: 4 numbers, 5 tries |
 | `mobile/driver/lib/core/sticker.dart` | Reads a QR code or a typed code. **The same rules as `src/modules/scan/parse.ts`. Change both** |
 | `mobile/driver/lib/core/push.dart` | Alerts that ring. See [Alerts on the phone](/driver-app/push) |
-| `mobile/driver/lib/core/phone.dart` | Camera and calls. Tests put a pretend phone here |
+| `mobile/driver/lib/core/phone.dart` | Camera, calls, sounds and shaking. Tests put a pretend phone here |
 
 The screens are on [their own page](/driver-app/screens).
 
@@ -69,6 +69,10 @@ mobile/driver/lib/core/api.dart from "bool get offline" to "bool get tryLater"
 ```
 
 `true` = nothing was saved because of the way or the server, so it stays on the phone and goes later. `false` = the server said no, and the driver must read why.
+
+## When CargoMS answers, but not well
+
+`online = false` means: no internet. `trouble` holds a text when the server **did** answer, but with a problem. My trips shows it. So a driver with good internet never reads "No internet".
 
 ## Old phones
 

@@ -41,6 +41,8 @@ mobile/driver/lib/core/outbox.dart from "Future<Sent> add(" to "_listeners.remov
 
 `patience` is how long the driver waits for the answer. Without internet it is only 0.6 seconds, so scanning stays fast.
 
+**The phone is full?** Then the app cannot keep it. It says "Not saved. This phone has no free space." It never says "saved" when it is not.
+
 ### 2. The order
 
 ```code-of
@@ -69,7 +71,7 @@ What if the server saved it, but the answer got lost? Then the app sends it agai
 
 ## The right time
 
-A scan at 9:00 that goes at 11:00 must say 9:00. But the clock of a phone can be wrong. So the app sends `at` (time of the scan) **and** `phoneTime` (the phone clock now). The server works out how wrong the clock is, and puts the time right. See `src/app/api/v1/scan/many/route.ts`.
+A scan at 9:00 that goes at 11:00 must say 9:00. But the clock of a phone can be wrong. So the app sends `at` (time of the scan) **and** `phoneTime` (the phone clock now). The server works out how wrong the clock is, and puts the time right. Only a scan older than one minute counts as "made without internet". A newer one gets the time of the server. See `src/app/api/v1/scan/many/route.ts`.
 
 ## Files that do not break
 
@@ -81,7 +83,7 @@ mobile/driver/lib/core/store.dart from "Object? read(String name)" to "fresh.ren
 
 ## Two drivers, one phone
 
-Each driver has an own list (`outbox_<id>.json`). Driver B never sends the scans of driver A. When A logs in again, they go.
+Each driver has an own list (`outbox_<id>.json`). Driver B never sends the scans of driver A. When A logs in again, they go. If B logs in while a form of A is on its way, `_check()` stops it. It waits for A.
 
 ## Half-filled forms
 

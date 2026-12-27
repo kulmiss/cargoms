@@ -22,10 +22,10 @@ Do you want alerts that ring? Then `google-services.json` must be in `mobile/dri
 In `mobile/driver/pubspec.yaml`:
 
 ```yaml
-version: 1.0.1+2
+version: 1.0.2+3
 ```
 
-`1.0.1` is for people. The number after `+` is for Android. **It must go up each time**, or the phone does not take the update.
+`1.0.2` is for people. The number after `+` is for Android. **It must go up each time**, or the phone does not take the update.
 
 ## 3. Build
 
