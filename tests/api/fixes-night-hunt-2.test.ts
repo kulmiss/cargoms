@@ -128,15 +128,15 @@ describe("money: the amount on the screen must still be right", () => {
     expect(html).toContain(">2.5</td>");
   });
 
-  it("the receipt says the box and its category, and not what is inside", async () => {
+  it("the receipt says the item number and its category, and not what is inside", async () => {
     const c = await login(PHONES.boleCounter);
     const s = await mustSave(c, { boxes: 2, box: { description: "Secret gift" } });
     const html = await (
       await fetch(`${BASE}/print/${s.id}?doc=receipt`, { headers: { cookie: `cms_session=${c}` } })
     ).text();
     const text = html.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, " ");
-    expect(text).toContain("Box 1 - Clothes");
-    expect(text).toContain("Box 2 - Clothes");
+    expect(text).toContain("Item 1 - Clothes");
+    expect(text).toContain("Item 2 - Clothes");
     expect(html).not.toContain("Secret gift");
   });
 });

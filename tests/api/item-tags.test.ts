@@ -42,7 +42,7 @@ describe("the list", () => {
     // The counter can pick it. A new name later does not change the item that is saved already.
     const s = await mustSave(counter, { box: { tagIds: [r.data.tag.id], description: "" } });
     expect((await call(sa, "PATCH", `/item-tags/${r.data.tag.id}`, { name: "Test Games" })).status).toBe(200);
-    expect(await receipt(s.id)).toContain("Box 1 - Test Toys");
+    expect(await receipt(s.id)).toContain("Item 1 - Test Toys");
   });
 });
 
@@ -61,7 +61,7 @@ describe("a new shipment", () => {
     const ids = await Promise.all(["Shoes", "Clothes", "Food"].map(async (n) => (await tag(n)).id));
     const s = await mustSave(counter, { box: { tagIds: [...ids, ids[0]], description: "Two bags" } });
     expect((await shipment(s.id)).boxes[0].tagNames).toEqual(["Clothes", "Food", "Shoes"]);
-    expect(await receipt(s.id)).toContain("Box 1 - Clothes, Food, Shoes");
+    expect(await receipt(s.id)).toContain("Item 1 - Clothes, Food, Shoes");
     const many = await saveItem(counter, { box: { tagIds: Array.from({ length: 11 }, (_, i) => `x${i}`) } });
     expect(many.data.error).toBe("What is inside: 10 tags at most for one box.");
   });
@@ -73,8 +73,8 @@ describe("a new shipment", () => {
       expect(empty.data.error).toBe("Box 1: please write what is inside.");
       const s = await mustSave(counter, { box: { tagIds: [], description: "Old clothes" } });
       const text = await receipt(s.id);
-      expect(text).toContain("Box 1");
-      expect(text).not.toContain("Box 1 -");
+      expect(text).toContain("Item 1");
+      expect(text).not.toContain("Item 1 -");
       expect(text).not.toContain("Old clothes");
     } finally {
       await allOn();

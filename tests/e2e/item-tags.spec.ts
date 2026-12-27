@@ -59,7 +59,7 @@ test("@phone the super admin adds a tag, the counter picks two, and the receipt 
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/3-change.png` });
 
   await page.goto(`/print/${id}?size=label`);
-  await expect(page.getByText(`Box 1 - Clothes, ${name}`)).toBeVisible();
+  await expect(page.getByText(`Item 1 - Clothes, ${name}`)).toBeVisible();
   await expect(page.getByText("For a small child")).toHaveCount(0);
 });
 

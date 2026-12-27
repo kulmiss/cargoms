@@ -634,9 +634,9 @@ The owner did not want the typed text of "What is inside" on the receipt. The ow
 
 - **A list of its own** (`ItemTag`, Settings > Item tags). It is not the price category ("Small box"), and it does not change the price. Only the super admin changes it.
 - **Every box needs one or more, 10 at most.** Nothing is picked before, so nobody saves a wrong one by mistake. The text is now "More details" and can be empty.
-- **Receipt:** "Box 1 - Clothes, Shoes". The text is never on the receipt. Workers see both ("Clothes, Shoes - red shirts"), also on the item list of a batch.
+- **Receipt:** "Item 1 - Clothes, Shoes". The owner chose the word "Item" and not "Box" for the receipt. All other pages and the stickers say "Box". The text is never on the receipt. Workers see both ("Clothes, Shoes - red shirts"), also on the item list of a batch.
 - **The box keeps the names** of that moment (`Box.tagNames`), so a new name does not change old items.
-- **Old boxes** have no tags: the receipt says "Box 1". They can be changed without picking one.
+- **Old boxes** have no tags: the receipt says "Item 1". They can be changed without picking one.
 - **Turn off, not delete.** When all are turned off, the worker writes what is inside, as before.
 - **Forbidden items** are looked for only in the text. The super admin chose the names of the list, so they give no warning.
 - **First list:** Clothes, Shoes, Documents, Phones and electronics, Food, Cosmetics, Medicine, Spare parts, House things, Other. "Other" is always last.

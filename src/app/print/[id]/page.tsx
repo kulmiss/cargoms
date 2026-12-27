@@ -150,7 +150,7 @@ export default async function PrintPage({
                   <tr key={bx.id} className="border-t border-dotted border-gray-400 align-top">
                     {/* Never the extra text: it is only for workers. Old boxes have no tags. */}
                     <td className="[overflow-wrap:anywhere]">
-                      {[`Box ${bx.number}`, bx.tagNames.join(", ")].filter(Boolean).join(" - ")}
+                      {[`Item ${bx.number}`, bx.tagNames.join(", ")].filter(Boolean).join(" - ")}
                     </td>
                     {hasWeight && <td className="whitespace-nowrap px-3">{bx.weightKg ? toNum(bx.weightKg) : ""}</td>}
                     <td className="whitespace-nowrap text-right">{formatMoney(bx.price, s.currency)}</td>
