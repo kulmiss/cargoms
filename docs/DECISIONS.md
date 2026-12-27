@@ -597,3 +597,14 @@ The app is in `mobile/driver` (Flutter). How to build it: `mobile/driver/README.
 - **Web address:** put in when the app file is made, or typed by the driver one time. Only https.
 - **Old phones:** Android 7 and newer. The app brings the certificates of Let's Encrypt along, because Android 7.0 does not have them.
 - **Signing key:** never in the repository. If it is lost, no update can be put over the old app.
+
+## All countries (27 Dec 2026)
+
+The owner asked why the list of countries was short (13 countries), and chose: all countries, and a button to change a country.
+
+- **The list** is in `src/lib/countries.ts` (242 countries and areas). It only fills in the form. The super admin can change every value before saving. The 13 old ones kept their values.
+- **Phone length:** some countries have more than one (Germany: 10 to 11). `Country.phoneLength` is then the smallest and `phoneLengthMax` the biggest. Empty = one length only, as before. The lengths are for mobile phones, because the messages go to mobiles.
+- **The first 0** is taken away, but not in the countries where it is a real part of the number (`KEEPS_ZERO` in `src/lib/phone.ts`, for example Ivory Coast and Italy).
+- **One time zone for each country.** A big country gets its main one. If the branch is in another part, change it.
+- **Change a country:** name, phone, money types and time zone. A money type that items or "money out" already use cannot be taken away, because then no branch could take or give back that money.
+- **Money has 2 numbers after the dot.** Kuwait, Bahrain, Oman, Jordan, Tunisia, Libya and Iraq have 3. Prices there must be round (1.25, not 1.255).

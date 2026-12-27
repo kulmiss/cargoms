@@ -150,6 +150,6 @@ describe("R29-3 form errors are in easy English (not the words of the checking l
       timeZone: "Africa/Addis_Ababa",
     });
     expect(r.status).toBe(400);
-    expect(r.data.error).toBe("Phone length must be 5 or more.");
+    expect(r.data.error).toBe("Numbers after the phone code: from 4 to 13.");
   });
 });
