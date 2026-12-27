@@ -49,7 +49,7 @@ test("new shipment: another country for the sending branch also changes the way 
   await field(p, "sender.name").fill("Night Sender");
   await field(p, "receiver.phone").fill(randomPhone());
   await field(p, "receiver.name").fill("Night Receiver");
-  await field(p, "boxes.0.description").fill("Clothes");
+  await p.getByRole("checkbox", { name: "Clothes", exact: true }).check();
   await field(p, "boxes.0.weightKg").fill("2");
   const shown = await pay.inputValue();
   const sent = p.waitForRequest((r) => r.url().endsWith("/api/v1/shipments") && r.method() === "POST");

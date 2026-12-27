@@ -28,7 +28,7 @@ async function fillShipment(p: Page, name: string) {
   await field(p, "sender.name").fill(name);
   await field(p, "receiver.phone").fill(randomPhone());
   await field(p, "receiver.name").fill("Receiver Six");
-  await field(p, "boxes.0.description").fill("Clothes");
+  await p.getByRole("checkbox", { name: "Clothes", exact: true }).check();
   await field(p, "boxes.0.weightKg").fill("2");
 }
 const found = async (name: string) =>
