@@ -98,6 +98,8 @@ export const GET = route({ perm: "shipments.view" }, async ({ req, user }) => {
         readyAt: true,
         notPickedUpAt: true,
         lateAlertAt: true,
+        normalEndAt: true,
+        cancelReason: true,
         warnings: true,
         originBranch: { select: { id: true, name: true, city: { select: { code: true, name: true } } } },
         destBranch: { select: { id: true, name: true, city: { select: { code: true, name: true } } } },

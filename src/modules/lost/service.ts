@@ -7,7 +7,7 @@ import { addAlert } from "@/lib/alerts";
 import type { CurrentUser } from "@/lib/auth";
 import { isOn } from "@/lib/features";
 import { formatMoney } from "@/lib/money";
-import { isLost, LOST_STEPS } from "@/lib/lost";
+import { ALL_LOST, isLost, LOST_STEPS } from "@/lib/lost";
 import { checkReady, refreshBatch } from "@/modules/batches/service";
 import { uncountShipment } from "@/modules/loyalty/service";
 import { closeReturnAsk } from "@/modules/returns/not-picked-up";
@@ -16,7 +16,6 @@ import { returnTripOf } from "@/modules/returns/service";
 import type { FullShipment } from "@/modules/shipments/service";
 
 const onTheWay = { in: ["AT_AIRPORT" as const, "FLYING" as const, "ARRIVED" as const] };
-const ALL_LOST = "All boxes are lost.";
 
 export async function markLost(sh: FullShipment, number: number, note: string, user: CurrentUser) {
   const boxCode = `${sh.code}-${number}`;

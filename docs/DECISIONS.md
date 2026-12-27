@@ -597,3 +597,10 @@ The app is in `mobile/driver` (Flutter). How to build it: `mobile/driver/README.
 - **Web address:** put in when the app file is made, or typed by the driver one time. Only https.
 - **Old phones:** Android 7 and newer. The app brings the certificates of Let's Encrypt along, because Android 7.0 does not have them.
 - **Signing key:** never in the repository. If it is lost, no update can be put over the old app.
+
+## How long an item is late (27 Dec 2026)
+
+- **The red label says the time:** "3 days 4 hours late · At airport" in the shipment window, and "3d 4h late" in the list, on the cards and on phones. Only workers see it, not customers.
+- **Counted from the end of the normal time** of the route (3 days when the route has too little history). An item still gets the label only after 1.5 times the normal time (Settings), so the first number is never 0.
+- **`Shipment.normalEndAt`** is saved one time, by the late check (every 15 minutes). So the number does not jump when the normal time of a route changes. Until it is saved, the label says only "Late".
+- **All boxes lost:** the item is closed as cancelled, as before, but the label says "Lost".
