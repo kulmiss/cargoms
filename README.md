@@ -30,7 +30,9 @@ Tools: Next.js + TypeScript, Tailwind, PostgreSQL + Prisma, Twilio.
 
 Use **Node 22** (the same as the server and the GitHub tests). The file `.nvmrc` says so, and `nvm use` picks it.
 
-New here? Read **[docs/HOW-THE-CODE-IS-BUILT.md](docs/HOW-THE-CODE-IS-BUILT.md)** first: folders, how a screen gets its data, and the rules for code.
+New here? Run `npm run docs`. It opens the **developer docs** at http://localhost:4000: a website with every feature, the key code step by step, recipes, and drawings (the pages are in [developer-docs/](developer-docs/)).
+
+For a short version, read **[docs/HOW-THE-CODE-IS-BUILT.md](docs/HOW-THE-CODE-IS-BUILT.md)** first: folders, how a screen gets its data, and the rules for code.
 
 ```
 npm install
@@ -63,6 +65,7 @@ npm run smoke -- http://localhost:3001     # full day test on the DEMO site (sav
 | `src/components/` | Shared look: buttons, tables, side panels, menu |
 | `docker/` | Start script, daily backup script |
 | `docs/` | Decisions and guides |
+| `developer-docs/` | The website that explains everything to a new developer |
 
 ### API for mobile apps
 

@@ -1,0 +1,5 @@
+node_modules/
+.vitepress/cache/
+.vitepress/dist/
+# Made from the code by scripts/generate.mjs each time the docs start.
+pages/reference/made/

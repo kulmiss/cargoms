@@ -1,0 +1,73 @@
+# Table or Table.column | what it is. Comments in prisma/schema.prisma are shown too.
+Country | A country where the company works. Its phone rules, money types and time zone are used everywhere.
+City | A city. Its 3 letters are the start of each item code (ADD-48213).
+Branch | An office. Items are saved in one branch and picked up in another.
+Branch.lat | Place on the map. Empty = not on the map
+Branch.lng | Place on the map
+Role | A list of permissions with a name.
+Role.isSuperAdmin | May do everything. The other people never see this account
+Role.builtIn | A ready role. It cannot be deleted
+User | A worker.
+User.passwordHash | The password, scrambled with bcrypt. Nobody can read it back
+User.branchId | Their branch. Empty = all branches
+User.failedLogins | Wrong passwords in a row
+User.lockedAt | Locked since. The lock ends by itself after the time in Settings
+Session | One login on one device.
+Session.tokenHash | The login token, scrambled (SHA-256). The real token is only in the browser or phone
+Session.lastSeenAt | Last real use. Auto logout looks at this
+LoginTicket | Step 1 of the login is done, step 2 (the code) is still open.
+PasswordResetCode | A code sent by SMS to set a new password.
+Setting | One row for each saved setting. Names that start with "_" are notes of background jobs.
+FeatureSwitch | One row for each switch that somebody changed. No row = the starting value.
+FeatureSwitchChange | History: who changed a switch.
+ActivityLog | Who did what, and when. The database itself refuses to change or delete a row.
+ActivityLog.before | Values before the change
+ActivityLog.after | Values after the change
+Alert | One message of the bell.
+AlertRead | This person read this alert.
+Customer | A sender or receiver. The phone number is what makes them one person.
+Category | A kind of box, like "Small box" or "Documents". It says how the price is counted.
+RoutePrice | The price of one category on one route in one money type.
+PaymentType | How people pay: Cash, telebirr, bank...
+PaymentType.countryId | Only for this country. Empty = everywhere
+PaymentType.needsPhoto | A photo of the payment is needed
+Shipment | One item from a sender to a receiver, with 1 or more boxes. The most important table.
+Shipment.code | Like ADD-48213. On the sticker and in messages
+Shipment.subtotal | All box prices together
+Shipment.discount | Discount typed by a worker
+Shipment.total | What the customer pays: subtotal - discounts + VAT
+Shipment.paid | true = all money is paid
+Shipment.warnings | Forbidden words and heavy boxes, found when it was saved
+Shipment.batchId | The flight batch it is in now
+Shipment.lateAlertAt | When we said that it is late (one time only)
+Shipment.archived | Older than 2 years. Hidden from normal lists
+Box | One box of a shipment. The times show how far it is.
+Box.takenAt | Scan BRANCH_OUT
+Box.airportOutAt | Scan AIRPORT_OUT: given to the airline
+Box.airportInAt | Scan AIRPORT_IN: collected at the airport
+Box.givenAt | Scan BRANCH_GIVEN
+Box.branchInAt | Scan BRANCH_IN: it is at the pickup branch
+Payment | One time that money was taken (plus) or given back (minus). Rows are never changed.
+Payment.dayKey | The day in the time zone of the branch. The money check uses it
+Payment.proofUrl | Photo of the payment
+Scan | History: one row for each scan.
+MoneyCheck | One day of one branch, with the counted money.
+MoneyOut | Money that left a branch: a cost, or cash to the bank.
+Batch | One flight batch: items of one branch that fly together to one city.
+Batch.toCityId | The arrival city. It is an id without a database link (see Batch rules)
+Batch.awbNumber | Number of the air waybill (the paper of the airline)
+DriverReport | A driver says: a box is lost, or the trip is late.
+DamageReport | Damaged or lost boxes, with photos, and the answer of the owner.
+OwnerRequest | A question for the owner: refund, return, or "not picked up".
+MessageLog | One SMS or WhatsApp message, and what happened with it. It is also the waiting line.
+MessageLog.nextTryAt | When the job may try it
+MessageLog.providerId | The number of the message at Twilio
+HealthCheck | One health test, every 5 minutes.
+GuessCount | Wrong tries on the tracking page.
+SavedForm | Forms that were already saved, so a double click saves one time.
+RequestStat | Slow or broken requests, for the Watchdog.
+SupplyItem | A supply: bag, tape, sticker paper.
+SupplyStock | How many of it one branch has.
+SupplyMove | History of the count.
+SupplySend | The owner sent supplies to a branch.
+SupplyAsk | A branch asks for supplies.

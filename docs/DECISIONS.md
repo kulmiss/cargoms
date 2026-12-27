@@ -597,3 +597,14 @@ The app is in `mobile/driver` (Flutter). How to build it: `mobile/driver/README.
 - **Web address:** put in when the app file is made, or typed by the driver one time. Only https.
 - **Old phones:** Android 7 and newer. The app brings the certificates of Let's Encrypt along, because Android 7.0 does not have them.
 - **Signing key:** never in the repository. If it is lost, no update can be put over the old app.
+
+## Developer docs (27 Dec 2026)
+
+The owner wants the next engineer to be ready to take over the project.
+
+- **A docs website in the code folder** (`developer-docs`). Each developer starts it on their own computer: `npm run docs`. Nobody else sees it, and it is not on the server.
+- **For whom:** a person who knows coding, but not CargoMS. Every feature has a page. Money, scanning, login and messages are explained step by step.
+- **Real code is taken from the files** when the website starts, and the lists (API, tables, rights...) are made from the code. So they are never old.
+- **GitHub checks it** in every pull request (`docs.yml`). Red: a page names something that is gone. Yellow: something new has no words yet. A person still has to change the texts.
+- **Pictures** show only made-up data. No passwords and no keys are in the docs.
+- **Own libraries:** the app and the server never get the libraries of the docs.
