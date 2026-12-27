@@ -182,6 +182,18 @@ describe("scans made without internet", () => {
     expect(await testDb.scan.count({ where: { shipmentId: s.id } })).toBe(2);
   });
 
+  it("a scan made just now is a normal scan, not one from before", async () => {
+    const s = await trip(1);
+    const r = await call(out, "POST", "/scan/many", {
+      phoneTime: ago(0),
+      scans: [{ id: "1", text: `${s.code}-1`, step: "BRANCH_OUT", at: ago(0) }],
+    });
+    expect(r.data.answers[0]).toMatchObject({ ok: true, already: false });
+    expect((await testDb.scan.findFirstOrThrow({ where: { shipmentId: s.id } })).savedAt).toBeNull();
+    const log = await testDb.activityLog.findFirstOrThrow({ where: { entityId: s.id, action: "scan.branch_out" } });
+    expect(log.summary).not.toContain("without internet");
+  });
+
   it("a time before the batch, or in the future, is put right", async () => {
     const s = await trip(2);
     await call(out, "POST", "/scan/many", {

@@ -45,6 +45,7 @@ class HomeScreen extends StatelessWidget {
                 ? 'No internet. Please connect one time to get your trips.'
                 : 'No internet. You can still scan. This list is from ${ago(app.freshAt!)}.',
           ),
+        if (app.trouble != null) Note.problem(app.trouble!),
         if (app.problemCount > 0)
           Note.problem(
             app.problemCount == 1
@@ -63,7 +64,18 @@ class HomeScreen extends StatelessWidget {
             icon: Icons.edit_note,
             onTap: () => openDraft(context, d.key),
           ),
-        if (now.isEmpty)
+        if (now.isEmpty && app.busy && app.freshAt == null)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 48),
+            child: Column(
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(height: 16),
+                Text('Getting your trips. Please wait.', textAlign: TextAlign.center),
+              ],
+            ),
+          )
+        else if (now.isEmpty && app.freshAt != null)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 48),
             child: Column(

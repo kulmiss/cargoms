@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/api.dart';
+import '../core/app_state.dart';
 import '../core/pin.dart';
 import 'widgets.dart';
 
@@ -16,6 +17,12 @@ class ServerScreen extends StatefulWidget {
 class _ServerScreenState extends State<ServerScreen> {
   final _address = TextEditingController();
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _address.text = AppScope.read(context).lastServer;
+  }
 
   @override
   void dispose() {
@@ -80,13 +87,19 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  bool _running = false;
+
   Future<void> _run(Future<void> Function() job) async {
+    if (_running) return; // the keyboard and the button at the same moment
+    _running = true;
     FocusScope.of(context).unfocus();
     setState(() => _error = null);
     try {
       await job();
     } on ApiError catch (e) {
       if (mounted) setState(() => _error = e.message);
+    } finally {
+      _running = false;
     }
   }
 
@@ -148,7 +161,13 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           if (_error != null) Note.problem(_error!),
           BigButton('Log in', onPressed: _sendCode),
-          TextButton(onPressed: () => setState(() => _ticket = null), child: const Text('Go back')),
+          TextButton(
+            onPressed: () => setState(() {
+              _ticket = _error = null;
+              _code.clear();
+            }),
+            child: const Text('Go back'),
+          ),
         ],
       ],
     );
@@ -185,6 +204,24 @@ class _PinScreenState extends State<PinScreen> {
     _busy = true;
     await Future<void>.delayed(const Duration(milliseconds: 120)); // so the last dot is seen
     String? error;
+    try {
+      error = await _check(app, typed);
+    } catch (e) {
+      debugPrint('PIN: $e');
+      error = 'This phone could not save or read the PIN. Please try again.';
+    }
+    _busy = false;
+    if (!mounted) return;
+    if (error != null) HapticFeedback.heavyImpact();
+    setState(() {
+      _typed = '';
+      _error = error;
+    });
+  }
+
+  /// Null = good. If not: what is wrong.
+  Future<String?> _check(AppState app, String typed) async {
+    String? error;
     if (!widget.isNew) {
       final left = await app.openWithPin(typed);
       if (left != null) error = 'Wrong PIN. You can try $left more ${left == 1 ? 'time' : 'times'}.';
@@ -200,13 +237,7 @@ class _PinScreenState extends State<PinScreen> {
     } else {
       await app.savePin(typed);
     }
-    _busy = false;
-    if (!mounted) return;
-    if (error != null) HapticFeedback.heavyImpact();
-    setState(() {
-      _typed = '';
-      _error = error;
-    });
+    return error;
   }
 
   Future<void> _forgot() async {

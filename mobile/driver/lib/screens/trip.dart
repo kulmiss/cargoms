@@ -72,6 +72,19 @@ class TripScreen extends StatelessWidget {
           ),
           _Waybill(t),
         ] else ...[
+          if (t.waybill.isNotEmpty)
+            Panel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Air waybill. Show this number at the airport to get the boxes:'),
+                  SelectableText(
+                    t.waybill,
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                ],
+              ),
+            ),
           _Step(
             number: 1,
             title: 'Take the boxes at the airport',
