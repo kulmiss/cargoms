@@ -18,6 +18,7 @@ model Country {
   name         String
   phoneCode    String // e.g. +251
   phoneLength  Int // digits after the phone code, e.g. 9
+  phoneLengthMax Int? // only when the length changes, e.g. 10 (phoneLength) to 11 in Germany
   currencies   String[] // e.g. ["ETB"] or ["USD","SOS"]
   timeZone     String // e.g. Africa/Addis_Ababa
   active       Boolean       @default(true)

@@ -1,42 +1,34 @@
 import { z } from "zod";
-import { route, body } from "@/lib/api";
+import { route, body, fail } from "@/lib/api";
 import { db } from "@/lib/db";
 import { logActivity, diff } from "@/lib/activity";
+import { CountryFields, phoneRange } from "@/modules/countries/rules";
 
-const Schema = z.object({
-  name: z.string().trim().min(2).max(60, "The name is too long (60 letters max).").optional(),
-  phoneCode: z
-    .string()
-    .regex(/^\+\d{1,4}$/)
-    .optional(),
-  phoneLength: z.number().int().min(5).max(12).optional(),
-  currencies: z
-    .array(
-      z
-        .string()
-        .length(3)
-        .transform((s) => s.toUpperCase()),
-    )
-    .min(1)
-    .optional(),
-  // A wrong time zone would break every date of this country (and the saving of items). Only real ones.
-  timeZone: z
-    .string()
-    .refine((tz) => {
-      try {
-        new Intl.DateTimeFormat("en", { timeZone: tz });
-        return true;
-      } catch {
-        return false;
-      }
-    }, "Unknown time zone. Use one like Africa/Addis_Ababa.")
-    .optional(),
-  active: z.boolean().optional(),
-});
+const Schema = CountryFields.omit({ code: true }).partial().extend({ active: z.boolean().optional() });
 
 export const PATCH = route({ perm: "countries.manage" }, async ({ req, user, params }) => {
   const data = await body(req, Schema);
   const before = await db.country.findUniqueOrThrow({ where: { id: params.id } });
+  if (data.phoneLength !== undefined || data.phoneLengthMax !== undefined)
+    Object.assign(
+      data,
+      phoneRange({
+        phoneLength: data.phoneLength ?? before.phoneLength,
+        phoneLengthMax: data.phoneLengthMax === undefined ? before.phoneLengthMax : data.phoneLengthMax,
+      }),
+    );
+  // A money type that items use must stay. Without it, no branch of this country could take or give back that money.
+  const gone = data.currencies ? before.currencies.filter((m) => !data.currencies!.includes(m)) : [];
+  if (gone.length) {
+    const here = { city: { countryId: before.id } };
+    const used =
+      (await db.shipment.findFirst({
+        where: { currency: { in: gone }, OR: [{ originBranch: here }, { destBranch: here }] },
+        select: { currency: true },
+      })) ??
+      (await db.moneyOut.findFirst({ where: { currency: { in: gone }, branch: here }, select: { currency: true } }));
+    if (used) fail(400, `${used.currency} is already used in ${before.name}. You cannot take it away.`);
+  }
   const c = await db.country.update({ where: { id: params.id }, data });
   const d = diff(before as never, c as never);
   if (d.changed)

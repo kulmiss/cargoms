@@ -1,5 +1,6 @@
 "use client";
 // New shipment: where it goes, who sends it and who gets it.
+import { phoneSize } from "@/lib/phone";
 import { User, MapPin } from "lucide-react";
 import { Field, Input, Select } from "@/components/ui";
 import { CityButtons, LoyaltyBox } from "@/modules/shipments/new/parts";
@@ -103,7 +104,7 @@ export function SenderPart({ f }: { f: ReadyForm }) {
         <Field
           label="Phone"
           error={wrongAt("sender.phone")}
-          hint={origin ? `${origin.city.country.phoneCode} · ${origin.city.country.phoneLength} numbers` : undefined}
+          hint={origin ? `${origin.city.country.phoneCode} · ${phoneSize(origin.city.country)} numbers` : undefined}
         >
           <Input
             ref={senderPhoneRef}
@@ -191,7 +192,7 @@ export function ReceiverPart({ f }: { f: ReadyForm }) {
         <Field
           label="Phone"
           error={wrongAt("receiver.phone")}
-          hint={dest ? `${dest.city.country.phoneCode} · ${dest.city.country.phoneLength} numbers` : undefined}
+          hint={dest ? `${dest.city.country.phoneCode} · ${phoneSize(dest.city.country)} numbers` : undefined}
         >
           <Input
             type="tel"

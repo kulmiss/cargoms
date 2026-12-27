@@ -608,3 +608,14 @@ The owner wants the next engineer to be ready to take over the project.
 - **GitHub checks it** in every pull request (`docs.yml`). Red: a page names something that is gone. Yellow: something new has no words yet. A person still has to change the texts.
 - **Pictures** show only made-up data. No passwords and no keys are in the docs.
 - **Own libraries:** the app and the server never get the libraries of the docs.
+
+## All countries (27 Dec 2026)
+
+The owner asked why the list of countries was short (13 countries), and chose: all countries, and a button to change a country.
+
+- **The list** is in `src/lib/countries.ts` (242 countries and areas). It only fills in the form. The super admin can change every value before saving. The 13 old ones kept their values.
+- **Phone length:** some countries have more than one (Germany: 10 to 11). `Country.phoneLength` is then the smallest and `phoneLengthMax` the biggest. Empty = one length only, as before. The lengths are for mobile phones, because the messages go to mobiles.
+- **The first 0** is taken away, but not in the countries where it is a real part of the number (`KEEPS_ZERO` in `src/lib/phone.ts`, for example Ivory Coast and Italy).
+- **One time zone for each country.** A big country gets its main one. If the branch is in another part, change it.
+- **Change a country:** name, phone, money types and time zone. A money type that items or "money out" already use cannot be taken away, because then no branch could take or give back that money.
+- **Money has 2 numbers after the dot.** Kuwait, Bahrain, Oman, Jordan, Tunisia, Libya and Iraq have 3. Prices there must be round (1.25, not 1.255).

@@ -1,6 +1,7 @@
 // Phone numbers. We keep every phone in full form, like +251911223344.
 
-export type PhoneRule = { phoneCode: string; phoneLength: number };
+/** phoneLengthMax is only there when the length changes in a country (Germany: 10 to 11). */
+export type PhoneRule = { phoneCode: string; phoneLength: number; phoneLengthMax?: number | null };
 
 export function cleanPhone(input: string) {
   return input.replace(/[^\d+]/g, "");
@@ -15,21 +16,32 @@ export function searchDigits(input: string) {
   return /\p{L}/u.test(input) && digits.length < 7 ? "" : digits;
 }
 
+/** How many numbers come after the phone code, in words: "9" or "10 to 11". */
+export function phoneSize(rule: PhoneRule) {
+  const max = rule.phoneLengthMax ?? 0;
+  return max > rule.phoneLength ? `${rule.phoneLength} to ${max}` : String(rule.phoneLength);
+}
+
+/** In these countries the first 0 is a real part of the number (Ivory Coast: 07 12 34 56 78 is +225 07 12 34 56 78). */
+const KEEPS_ZERO = new Set(["39", "225", "226", "229", "242", "378"]);
+
 /** Turn what a worker typed into a full phone number for that country. Returns null if wrong. */
 export function normalizePhone(input: string, rule: PhoneRule): string | null {
-  let p = cleanPhone(input);
+  const p = cleanPhone(input);
   const code = rule.phoneCode.replace("+", "");
-  if (p.startsWith("+")) p = p.slice(1);
-  else if (p.startsWith("00")) p = p.slice(2);
-  else if (p.startsWith("0")) p = code + p.slice(1);
-  else if (!p.startsWith(code) || p.length === rule.phoneLength) p = code + p;
-  if (!p.startsWith(code)) return null;
-  let national = p.slice(code.length);
-  // People often type the 0 after the country code too: +251 0911 223 344. Take that 0 away.
-  if (national.length === rule.phoneLength + 1 && national.startsWith("0")) national = national.slice(1);
-  p = code + national;
-  if (national.length !== rule.phoneLength || !/^\d+$/.test(national)) return null;
-  return "+" + p;
+  // The part after the phone code, or null when it is too short or too long.
+  const local = (n: string) => {
+    // People often type the 0 after the country code too: +251 0911 223 344. Take that 0 away.
+    const part = KEEPS_ZERO.has(code) ? n : n.replace(/^0/, "");
+    const max = rule.phoneLengthMax ?? rule.phoneLength;
+    return /^\d+$/.test(part) && part.length >= rule.phoneLength && part.length <= max ? "+" + code + part : null;
+  };
+  if (p.startsWith("+") || p.startsWith("00")) {
+    const full = p.replace(/^(\+|00)/, "");
+    return full.startsWith(code) ? local(full.slice(code.length)) : null;
+  }
+  // "251911..." is a full number without the +. If that does not fit, it is a number inside the country.
+  return (p.startsWith(code) ? local(p.slice(code.length)) : null) ?? local(p);
 }
 
 /** Check a full phone against a list of country rules. */
@@ -48,69 +60,3 @@ export function matchPhone(input: string, rules: PhoneRule[]): string | null {
 export function maskPhone(p: string) {
   return p.length > 6 ? p.slice(0, p.length - 6) + "***" + p.slice(-3) : "***";
 }
-
-// Countries we know. The super admin picks from this list when adding a country.
-export const KNOWN_COUNTRIES = [
-  {
-    code: "ET",
-    name: "Ethiopia",
-    phoneCode: "+251",
-    phoneLength: 9,
-    currencies: ["ETB"],
-    timeZone: "Africa/Addis_Ababa",
-  },
-  {
-    code: "SO",
-    name: "Somalia",
-    phoneCode: "+252",
-    phoneLength: 9,
-    currencies: ["USD", "SOS"],
-    timeZone: "Africa/Mogadishu",
-  },
-  {
-    code: "DJ",
-    name: "Djibouti",
-    phoneCode: "+253",
-    phoneLength: 8,
-    currencies: ["DJF", "USD"],
-    timeZone: "Africa/Djibouti",
-  },
-  { code: "KE", name: "Kenya", phoneCode: "+254", phoneLength: 9, currencies: ["KES"], timeZone: "Africa/Nairobi" },
-  {
-    code: "SD",
-    name: "Sudan",
-    phoneCode: "+249",
-    phoneLength: 9,
-    currencies: ["SDG", "USD"],
-    timeZone: "Africa/Khartoum",
-  },
-  {
-    code: "SS",
-    name: "South Sudan",
-    phoneCode: "+211",
-    phoneLength: 9,
-    currencies: ["SSP", "USD"],
-    timeZone: "Africa/Juba",
-  },
-  { code: "ER", name: "Eritrea", phoneCode: "+291", phoneLength: 7, currencies: ["ERN"], timeZone: "Africa/Asmara" },
-  { code: "UG", name: "Uganda", phoneCode: "+256", phoneLength: 9, currencies: ["UGX"], timeZone: "Africa/Kampala" },
-  {
-    code: "TZ",
-    name: "Tanzania",
-    phoneCode: "+255",
-    phoneLength: 9,
-    currencies: ["TZS"],
-    timeZone: "Africa/Dar_es_Salaam",
-  },
-  { code: "RW", name: "Rwanda", phoneCode: "+250", phoneLength: 9, currencies: ["RWF"], timeZone: "Africa/Kigali" },
-  { code: "YE", name: "Yemen", phoneCode: "+967", phoneLength: 9, currencies: ["YER", "USD"], timeZone: "Asia/Aden" },
-  {
-    code: "AE",
-    name: "United Arab Emirates",
-    phoneCode: "+971",
-    phoneLength: 9,
-    currencies: ["AED"],
-    timeZone: "Asia/Dubai",
-  },
-  { code: "SA", name: "Saudi Arabia", phoneCode: "+966", phoneLength: 9, currencies: ["SAR"], timeZone: "Asia/Riyadh" },
-];
