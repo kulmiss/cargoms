@@ -36,7 +36,7 @@ Only the own trips and the boxes in them. No money, no prices, no customers.
 ## Rules
 
 - A driver can scan only boxes of the own trips. The server checks it.
-- After giving the boxes, the driver types the **air waybill number** and can take a photo.
+- After giving the boxes, the driver types the **air waybill number** and can take a photo. In the same form the driver can write or correct the **flight number**. Then the driver at the other airport gets an alert.
 - A driver can tell about a lost box or a late trip. This only informs the branch.
 - A driver who is turned off or moves to another city comes off all open trips. The branch gets an alert to pick a new one (`freeLostTrips`).
 - When "Drivers" is off, a manager gives the batch to the airline with a button.

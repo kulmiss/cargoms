@@ -145,13 +145,43 @@ test("given to airline without a flight number: type it and press Yes", async ({
   const page = await loginAs(browser, "0911000010");
   await page.goto(`/batches/${id}`);
   await page.getByRole("button", { name: "Given to airline" }).click();
-  await page.getByRole("button", { name: "Yes", exact: true }).click();
+  // It cannot be undone, so the window says it clearly. "No" changes nothing.
+  await expect(page.getByRole("dialog").getByText("You can't undo this.")).toBeVisible();
+  await page.getByRole("button", { name: "No, go back" }).click();
+  expect((await shipment(s.id)).status).toBe("IN_BATCH");
+  await page.getByRole("button", { name: "Given to airline" }).click();
+  await page.getByRole("button", { name: "Yes, the airline has them" }).click();
   await expect(page.getByText("Please type the flight number first.")).toBeVisible();
   await page.getByRole("dialog").getByRole("textbox", { name: "Flight number" }).fill("et 108");
-  await page.getByRole("button", { name: "Yes", exact: true }).click();
+  await page.getByRole("button", { name: "Yes, the airline has them" }).click();
   await expect(page.getByText("Batch step changed.")).toBeVisible();
   await expect(page.getByText("ET 108")).toBeVisible();
   expect((await shipment(s.id)).status).toBe("AT_AIRPORT");
+});
+
+test("the driver corrects the flight number in My trips, without a waybill", async ({ browser }) => {
+  const s = await mustSave(await login(PHONES.boleCounter));
+  const m = await login(PHONES.boleManager);
+  const driver = (await call(await login(PHONES.boleDriver), "GET", "/auth/me")).data.user;
+  const made = await call(m, "POST", "/batches", {
+    toCityId: (await branch("Dire Dawa Center")).cityId,
+    flightNumber: "ET 100",
+    shipmentIds: [s.id],
+    driverOutId: driver.id,
+  });
+  const { id, code } = made.data.batch;
+  const manager = await loginAs(browser, "0911000010");
+  await manager.goto(`/batches/${id}`);
+  await manager.getByRole("button", { name: "Given to airline" }).click();
+  await expect(manager.getByRole("dialog").getByText("You don't need this button now.")).toBeVisible();
+  const page = await loginAs(browser, "0911000060");
+  await page.goto("/trips");
+  const card = page.locator(".card").filter({ hasText: code });
+  await card.getByRole("button", { name: "Type the air waybill number" }).click();
+  await card.getByRole("textbox", { name: "Flight number" }).fill("et 999");
+  await card.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+  await expect(card.getByText("Flight ET 999")).toBeVisible();
 });
 
 test("the bell opens the answer window: return and damage", async ({ browser }) => {

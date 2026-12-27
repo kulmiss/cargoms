@@ -226,7 +226,7 @@ class _Waybill extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '3. Air waybill',
+          '3. Air waybill and flight',
           style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 4),
@@ -235,9 +235,14 @@ class _Waybill extends StatelessWidget {
               ? 'The airline gives you this paper. Type its number and take a photo of it.'
               : 'Number: ${trip.waybill}\n${trip.hasWaybillPhoto ? 'Photo: added' : 'Photo: not added yet'}',
         ),
+        Text(
+          trip.flight.isEmpty
+              ? 'Flight: not known yet. Please write it here too.'
+              : 'Flight: ${trip.flight}. Is it another flight? Change it here.',
+        ),
         const SizedBox(height: 14),
         BigButton(
-          trip.waybill.isEmpty ? 'Add the air waybill' : 'Change the air waybill',
+          trip.waybill.isEmpty ? 'Add the air waybill' : 'Change waybill or flight',
           icon: Icons.description_outlined,
           second: trip.waybill.isNotEmpty,
           onPressed: () async => open(context, WaybillScreen(tripKey: trip.key)),

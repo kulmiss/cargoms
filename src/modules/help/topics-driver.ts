@@ -21,6 +21,7 @@ export const DRIVER_TOPICS: HelpTopic[] = [
           'At the airport, press "Scan boxes at the airport". The camera opens by itself.',
           "Scan the sticker of every box when you give it to the airline.",
           'Type the air waybill number from the airline paper. Take a photo of the paper. Press "Save".',
+          "Is the flight number missing, or are the boxes on another flight? Write the right number in the same place.",
         ],
       },
       { p: "Bring from the airport:" },

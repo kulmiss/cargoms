@@ -95,7 +95,7 @@ This is the best way to learn the system. Take 20 minutes.
 
 1. Log in as the **counter worker** in Addis Ababa. Save a new shipment to Dire Dawa. Look at the receipt and the stickers.
 2. Log in as the **manager** in Addis Ababa. Make a flight batch to Dire Dawa. Add your item.
-3. On the batch page press "Given to airline".
+3. On the batch page press "Given to airline", then "Yes, the airline has them".
 4. Log in as the **manager in Dire Dawa**. Open Scan. Pick "In at branch". Type the box code, for example `ADD-12345-1`.
 5. The item is now "Ready". Open Pick up and give it out.
 6. Log in as the **owner**. Look at Reports and at the Activity Log. Find everything you did.

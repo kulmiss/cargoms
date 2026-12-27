@@ -61,7 +61,7 @@ After 5 wrong passwords the account is locked. A manager or the owner can unlock
 
 1. `GET /api/v1/trips` - the driver's trips: `kind` is `OUT` (take to the airport) or `IN` (bring from the airport), with boxes scanned and the waybill.
 2. `POST /api/v1/scan` with `step: "AIRPORT_OUT"` or `"AIRPORT_IN"`. A driver can only scan boxes of batches given to him. When the last box is given to the airline, the batch is "At airport" by itself.
-3. `POST /api/v1/trips/{id}/waybill` with `awbNumber` and `awbPhotoUrl` (upload the photo first with `folder=proof`).
+3. `POST /api/v1/trips/{id}/waybill` with `awbNumber` and `awbPhotoUrl` (upload the photo first with `folder=proof`). It also takes `flightNumber`, alone or together with the waybill. Send it only when the driver wrote or changed it. It can change until the boxes arrive. The sending manager and the next driver get an alert when it changes.
 
 **Driver app**
 

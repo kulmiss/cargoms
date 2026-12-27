@@ -375,7 +375,8 @@ class AppState extends ChangeNotifier {
     final copy = Trip(jsonDecode(jsonEncode(t.json)) as Json);
     for (final x in mine) {
       if (x['type'] == 'waybill') {
-        copy.json['awbNumber'] = x['number'];
+        if (x['number'] != '') copy.json['awbNumber'] = x['number'];
+        if (x['flight'] != null) copy.json['flightNumber'] = x['flight'];
         if ((x['photos'] as List).isNotEmpty) copy.json['awbPhotoUrl'] = 'phone';
       } else if (x['type'] == 'scan') {
         for (final b in copy.allBoxes.where((b) => b.label == x['text'])) {

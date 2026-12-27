@@ -87,8 +87,8 @@ test("manager makes a flight batch and adds the waiting item", async ({ browser 
   await page.getByRole("button", { name: /^Add 1 item/ }).click();
   await expect(page.getByRole("cell", { name: s.code })).toBeVisible();
   await page.getByRole("button", { name: "Given to airline" }).click();
-  await expect(page.getByRole("heading", { name: "Given to the airline?" })).toBeVisible();
-  await page.getByRole("button", { name: "Yes", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Are the boxes really with the airline?" })).toBeVisible();
+  await page.getByRole("button", { name: "Yes, the airline has them" }).click();
   await expect
     .poll(async () => (await call(await login(PHONES.owner), "GET", `/shipments/${s.id}`)).data.shipment.status)
     .toBe("AT_AIRPORT");

@@ -129,12 +129,13 @@ void main() {
     await tap(t, find.text('Add the air waybill'));
     await tap(t, find.text('Save'));
     expect(find.text('Please type the waybill number.'), findsOneWidget);
-    await t.enterText(find.byType(TextField), '071-12345675');
+    await t.enterText(find.byType(TextField).first, '071-12345675');
     await tap(t, find.text('Take a photo of the paper'));
     await tap(t, find.text('Save'));
     final sent = k.server.bodies['POST /trips/OUT1/waybill']!.single;
     expect(sent['awbNumber'], '071-12345675');
     expect(sent['awbPhotoUrl'], contains('/proof/'));
+    expect(sent.containsKey('flightNumber'), false); // not changed, so a newer number of the branch stays
     await close(t);
   });
 
@@ -275,7 +276,7 @@ void main() {
       ],
     );
     await tap(t, find.byType(TripCard));
-    await tap(t, find.text('Change the air waybill'));
+    await tap(t, find.text('Change waybill or flight'));
     await tap(t, find.text('Take a photo of the paper'));
     expect(k.app.drafts, isEmpty);
     await close(t);
@@ -298,6 +299,33 @@ void main() {
     await settle(t);
     expect(k.server.bodies['POST /trips/OUT1/report']!.single['photos'], ['/api/v1/files/damage/1.jpg']);
     expect(k.app.drafts, isEmpty);
+    await close(t);
+  });
+
+  testWidgets('only the flight number, without internet; an unfinished one is kept', (t) async {
+    final k = await openHome(
+      t,
+      trips: [
+        {...tripOut(), 'flightNumber': ''},
+      ],
+    );
+    k.server.internet = false;
+    await tap(t, find.byType(TripCard));
+    await tap(t, find.text('Add the air waybill'));
+    await t.enterText(find.byType(TextField).last, 'et 1');
+    await tap(t, find.byType(BackButton));
+    await tap(t, find.byType(BackButton));
+    await tap(t, find.text('You did not finish: Air waybill and flight, trip B-OUT1'));
+    expect(find.text('ET 1'), findsOneWidget);
+    await t.enterText(find.byType(TextField).last, 'et 108');
+    await tap(t, find.text('Save'));
+    expect(k.app.drafts, isEmpty);
+    expect(k.app.trip('OUT1:OUT')!.flight, 'ET 108'); // seen at once
+    expect(k.app.trip('OUT1:OUT')!.waybill, '');
+    k.server.internet = true;
+    await t.runAsync(k.app.refresh);
+    await settle(t);
+    expect(k.server.bodies['POST /trips/OUT1/waybill']!.single, {'flightNumber': 'ET 108'});
     await close(t);
   });
 

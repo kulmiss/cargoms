@@ -7,7 +7,7 @@ const _topics = [
     'Boxes to the airport',
     '1. Open the trip. Press "Scan boxes" at step 1 and scan each box when you take it at the branch.\n'
         '2. At the airport, press "Scan boxes" at step 2 and scan each box when you give it.\n'
-        '3. Add the air waybill: type the number and take a photo of the paper.',
+        '3. Add the air waybill: type the number and take a photo of the paper. Write the flight number there too, if it is missing or not right.',
   ),
   (
     'Boxes from the airport',

@@ -431,13 +431,33 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
       )}
       <Confirm
         open={!!move}
-        title="Given to the airline?"
-        text={`${shipments.length === 1 ? "The item" : `All ${shipments.length} items`} will show "At airport". The pickup branch will see them coming. ${notScanned ? `Only ${outN} of ${outN + notScanned} boxes were scanned. The rest will be marked as given too.` : ""}`}
-        yes="Yes"
+        title="Are the boxes really with the airline?"
+        yes="Yes, the airline has them"
+        danger
         loading={busy}
         onNo={() => setMove(null)}
         onYes={doMove}
       >
+        <Alert kind="warn">
+          <b>You can&apos;t undo this.</b> Press Yes only when the airline has the boxes. Not when they are still at the
+          branch or on the way.
+        </Alert>
+        {on("drivers") && b.driverOutName && !!notScanned && (
+          <p className="mt-3 text-sm">
+            <b>You don&apos;t need this button now.</b> {b.driverOutName} has this trip. After the scan of the last box
+            at the airport, the batch moves by itself.
+          </p>
+        )}
+        <p className="mt-3 text-sm">After Yes:</p>
+        <ul className="list-disc space-y-1 pl-5 text-sm text-slate-600 dark:text-slate-300">
+          <li>Customers see that {many(shipments.length, "item")} went to the airline.</li>
+          <li>You can&apos;t add or take out items any more.</li>
+          {!!notScanned && (
+            <li>
+              Only {outN} of {outN + notScanned} boxes were scanned. The rest will be marked as given too.
+            </li>
+          )}
+        </ul>
         {!b.flightNumber && (
           <Field label="Flight number" className="mt-3">
             <Input
