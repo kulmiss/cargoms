@@ -305,6 +305,17 @@ void main() {
     });
   }
 
+  testWidgets('PIN: all numbers fit on a short phone', (t) async {
+    small(t, size: const Size(360, 592));
+    final k = await openHome(t);
+    k.app.lock();
+    await settle(t);
+    await pin(t, '1111'); // with the red message too
+    expect(t.getRect(find.text('0')).bottom, lessThan(592 - 10));
+    expect(t.getRect(find.text('Hello Dawit. Type your PIN')).top, greaterThan(0));
+    await close(t);
+  });
+
   test('company color: white or black letters, always easy to read', () {
     for (final c in [0xFF0f766e, 0xFFfde047, 0xFFffffff, 0xFF000000, 0xFF2563eb]) {
       final s = theme(c);

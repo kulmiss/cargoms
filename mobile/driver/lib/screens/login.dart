@@ -223,6 +223,8 @@ class _PinScreenState extends State<PinScreen> {
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     final colors = Theme.of(context).colorScheme;
+    // A short phone: all numbers must fit on the screen, so the logo makes room.
+    final short = MediaQuery.sizeOf(context).height < 700;
     final title = !widget.isNew
         ? 'Hello ${app.me?.name.split(' ').first ?? ''}. Type your PIN'
         : _first == null
@@ -232,7 +234,7 @@ class _PinScreenState extends State<PinScreen> {
       padding: const EdgeInsets.all(6),
       child: TextButton(
         style: TextButton.styleFrom(
-          minimumSize: const Size(80, 64),
+          minimumSize: Size(80, short ? 56 : 64),
           backgroundColor: colors.surfaceContainerHighest,
           foregroundColor: colors.onSurface,
           textStyle: const TextStyle(fontFamily: 'Roboto', fontSize: 26, fontWeight: FontWeight.w600),
@@ -248,15 +250,21 @@ class _PinScreenState extends State<PinScreen> {
             padding: const EdgeInsets.all(16),
             child: Column(
               children: [
-                const CompanyHead(),
-                const SizedBox(height: 20),
+                if (!short) const CompanyHead(),
+                if (short)
+                  Text(
+                    app.company.name,
+                    style: Theme.of(context).textTheme.titleLarge,
+                    textAlign: TextAlign.center,
+                  ),
+                SizedBox(height: short ? 8 : 20),
                 Text(title, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
                 if (widget.isNew && _first == null)
                   const Padding(
                     padding: EdgeInsets.only(top: 4),
                     child: Text('You use it each time you open the app.', textAlign: TextAlign.center),
                   ),
-                const SizedBox(height: 16),
+                SizedBox(height: short ? 4 : 16),
                 Semantics(
                   label: '${_typed.length} of 4 numbers typed',
                   child: Row(

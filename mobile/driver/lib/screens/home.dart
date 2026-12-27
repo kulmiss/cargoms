@@ -54,7 +54,7 @@ class HomeScreen extends StatelessWidget {
           ),
         if (app.waitingCount > 0)
           Note.wait(
-            '${app.waitingCount} not sent yet. They go by themselves when you have internet.',
+            '${app.waitingCount} not sent yet. ${app.waitingCount == 1 ? 'It goes by itself' : 'They go by themselves'} when you have internet.',
             onTap: () => open(context, const WaitingScreen()),
           ),
         for (final d in app.drafts.entries)

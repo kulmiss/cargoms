@@ -149,6 +149,14 @@ class _Step extends StatelessWidget {
   final Stop? stop;
   final _Place? place;
 
+  /// Fits at the top of a small phone.
+  String get _short => switch (step) {
+    ScanStep.takeAtBranch => 'Take at the branch',
+    ScanStep.giveAtAirport => 'Give at the airport',
+    ScanStep.takeAtAirport => 'Take at the airport',
+    ScanStep.giveAtBranch => 'Give to the branch',
+  };
+
   @override
   Widget build(BuildContext context) {
     final all = trip.boxes(stopId: stop?.id).length;
@@ -185,7 +193,7 @@ class _Step extends StatelessWidget {
               icon: Icons.qr_code_scanner,
               second: done >= all,
               onPressed: () async =>
-                  open(context, ScanScreen(tripKey: trip.key, step: step, stop: stop, title: title)),
+                  open(context, ScanScreen(tripKey: trip.key, step: step, stop: stop, title: _short)),
             ),
           ],
         ],
