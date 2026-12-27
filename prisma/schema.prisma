@@ -343,6 +343,7 @@ model Shipment {
   notPickedUpAt    DateTime? // marked as not picked up after X days
   decision         String? // RETURN or KEEP (owner decides)
   lateAlertAt      DateTime?
+  normalEndAt      DateTime? // late items only: when the normal time of the route ended ("3 days 4 hours late")
   archived         Boolean        @default(false)
   remindedAt       DateTime? // when the "please pick up" reminder was sent (only one for each item)
   // The trip back of a returned item is its own shipment (from the pickup branch to the sending branch).

@@ -619,3 +619,10 @@ The owner asked why the list of countries was short (13 countries), and chose: a
 - **One time zone for each country.** A big country gets its main one. If the branch is in another part, change it.
 - **Change a country:** name, phone, money types and time zone. A money type that items or "money out" already use cannot be taken away, because then no branch could take or give back that money.
 - **Money has 2 numbers after the dot.** Kuwait, Bahrain, Oman, Jordan, Tunisia, Libya and Iraq have 3. Prices there must be round (1.25, not 1.255).
+
+## How long an item is late (27 Dec 2026)
+
+- **The red label says the time:** "3 days 4 hours late · At airport" in the shipment window, and "3d 4h late" in the list, on the cards and on phones. Only workers see it, not customers.
+- **Counted from the end of the normal time** of the route (3 days when the route has too little history). An item still gets the label only after 1.5 times the normal time (Settings), so the first number is never 0.
+- **`Shipment.normalEndAt`** is saved one time, by the late check (every 15 minutes). So the number does not jump when the normal time of a route changes. Until it is saved, the label says only "Late".
+- **All boxes lost:** the item is closed as cancelled, as before, but the label says "Lost".

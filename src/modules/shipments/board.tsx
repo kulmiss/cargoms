@@ -9,6 +9,7 @@ import { Clock, Eye, Plane, ScanLine, HandHelping, PackageCheck, Filter, X } fro
 import { useApp } from "@/components/app-context";
 import { formatMoney } from "@/lib/money";
 import { SHIPMENT_STATUS } from "@/lib/status";
+import { lateText } from "@/lib/late";
 import { Badge, Button, SearchBox, clsx, OldRows } from "@/components/ui";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as ShipmentsGet } from "@/app/api/v1/shipments/route";
@@ -171,14 +172,14 @@ function BoardCard({
       <div className="flex items-center gap-2 px-3 pb-1.5 pt-2.5">
         <button
           onClick={() => onOpen(s.id)}
-          className="-my-1.5 py-1.5 font-mono text-sm font-semibold text-brand hover:underline"
+          className="-my-1.5 whitespace-nowrap py-1.5 font-mono text-sm font-semibold text-brand hover:underline"
         >
           {s.code}
         </button>
         {(late || notPicked) && (
           <Badge color="red">
             <Clock className="h-3 w-3" />
-            {notPicked ? "Not picked up" : "Late"}
+            {notPicked ? "Not picked up" : lateText(s.normalEndAt, true)}
           </Badge>
         )}
         <button

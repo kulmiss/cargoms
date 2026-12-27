@@ -28,6 +28,23 @@ export async function routeTimes() {
   return m;
 }
 
+/**
+ * Saves when the normal time ended, for late items that do not have it yet (new ones, and items from before this was
+ * added). It is saved one time, so the late time on the screen does not jump when the normal time of a route changes.
+ */
+async function saveNormalEnd(normal: Map<string, number>) {
+  const where = { status: { in: [...ACTIVE] }, lateAlertAt: { not: null }, normalEndAt: null };
+  const routes = await db.shipment.groupBy({ by: ["fromCityId", "toCityId"], where });
+  for (const { fromCityId, toCityId } of routes) {
+    const ms = Math.round((normal.get(`${fromCityId}|${toCityId}`) ?? DEFAULT_HOURS) * 36e5);
+    const ids = (await db.shipment.findMany({ where: { ...where, fromCityId, toCityId }, select: { id: true } })).map(
+      (x) => x.id,
+    );
+    await db.$executeRaw`
+      UPDATE "Shipment" SET "normalEndAt" = "createdAt" + ${ms}::float8 * interval '1 millisecond' WHERE id = ANY(${ids})`;
+  }
+}
+
 /** Marks items that are slower than normal and tells the branches. */
 export async function lateCheck() {
   if (!(await isOn("late_alerts"))) return "off";
@@ -50,8 +67,10 @@ export async function lateCheck() {
     const limit = (normal.get(`${x.fromCityId}|${x.toCityId}`) ?? DEFAULT_HOURS) * s.lateFactor;
     return (now - x.createdAt.getTime()) / 36e5 > Math.max(limit, 6);
   });
+  if (late.length)
+    await db.shipment.updateMany({ where: { id: { in: late.map((x) => x.id) } }, data: { lateAlertAt: new Date() } });
+  await saveNormalEnd(normal);
   if (!late.length) return "0 late";
-  await db.shipment.updateMany({ where: { id: { in: late.map((x) => x.id) } }, data: { lateAlertAt: new Date() } });
   const byBranch = new Map<string, string[]>();
   for (const x of late)
     for (const b of new Set([x.originBranchId, x.destBranchId])) byBranch.set(b, [...(byBranch.get(b) ?? []), x.code]);

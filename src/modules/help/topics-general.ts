@@ -171,7 +171,7 @@ export const GENERAL_TOPICS: HelpTopic[] = [
       { p: "Two red warnings can show too:" },
       {
         list: [
-          '"Late": the item is slower than normal on its route.',
+          '"3d 4h late": the item is slower than normal on its route. The time is 3 days and 4 hours more than the normal time.',
           '"Not picked up": the item has waited at the pickup branch too many days.',
         ],
       },
