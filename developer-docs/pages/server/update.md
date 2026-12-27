@@ -57,4 +57,8 @@ Later: `git checkout main`, and then `bash update.sh` with the fix.
 
 ## On a Windows laptop
 
-Double-click `update.bat`.
+Double-click `update.bat`. It gets the new code and starts the system with it. When a step does not work, it says "CargoMS is NOT updated" and stops.
+
+The `cargoms` folder can also be inside Ubuntu (WSL, the small Linux in Windows). Windows cannot run commands in such a folder, so `start.bat`, `stop.bat` and `update.bat` then ask Ubuntu to run them.
+
+If you change these files: keep the Windows line ends (`.gitattributes` does it), and keep all steps of `update.bat` in one block `( … )`. `git pull` can change the file while it runs.

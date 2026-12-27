@@ -126,8 +126,9 @@ export async function backupReport(dir = process.env.BACKUP_DIR, now = Date.now(
           fileNote,
         }),
       );
-      st.message = r.ok;
-      out.push(r.ok ? "message sent" : `message not sent: ${r.error}`);
+      // One of the chats got it: done. With "try again", the good chats got the same message every 10 minutes.
+      st.message = r.sent > 0;
+      out.push(r.ok ? "message sent" : `message not sent${r.sent ? " to everyone" : ""}: ${r.error}`);
     }
   }
   if (sendFiles.length) {

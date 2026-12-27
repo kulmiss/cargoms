@@ -275,10 +275,13 @@ class _WaybillScreenState extends State<WaybillScreen> with _Draft {
     final trip = app.trip(widget.tripKey);
     if (trip == null) return setState(() => error = 'This trip is not on your list any more.');
     final flight = _newFlight;
+    // Nothing is new, and the number is there already: nothing to send.
+    if (_empty && _before.isNotEmpty) return Navigator.pop(context);
     // Only the flight is new: the waybill stays as it is, or comes later.
     final onlyFlight = flight != null && photos.isEmpty && _sameNumber;
-    final number = onlyFlight ? '' : note.text.trim();
-    if (!onlyFlight && number.length < 3) {
+    // Not changed: not sent, so a newer number of the branch is never written over.
+    final number = _sameNumber ? '' : note.text.trim();
+    if (!onlyFlight && number.length < 3 && (_before.isEmpty || !_sameNumber)) {
       return setState(() => error = 'Please type the waybill number.');
     }
     if (!onlyFlight && photos.isEmpty && !trip.hasWaybillPhoto) {

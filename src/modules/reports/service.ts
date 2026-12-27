@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { fail } from "@/lib/api";
 import type { CurrentUser } from "@/lib/auth";
-import { dayKey, monthOf, tzOffsetMinutes, wholeMonths } from "@/lib/dates";
+import { dayKey, localDayStart, monthOf, moveDay, wholeMonths } from "@/lib/dates";
 import { round2, toNum } from "@/lib/money";
 import { getSettings } from "@/lib/settings";
 import { many } from "@/lib/plural";
@@ -58,12 +58,6 @@ export const REPORT_TYPES = [
 ] as const;
 export type ReportType = (typeof REPORT_TYPES)[number]["key"];
 
-/** Start of a local day (key = YYYY-MM-DD) as a real time. */
-export function localDayStart(key: string, tz: string) {
-  const guess = new Date(key + "T00:00:00Z");
-  return new Date(guess.getTime() - tzOffsetMinutes(tz, guess) * 60000);
-}
-
 export type ReportInput = { type: string; from?: string | null; to?: string | null; branchId?: string | null };
 
 export async function resolveRange(user: CurrentUser, input: ReportInput) {
@@ -79,13 +73,11 @@ export async function resolveRange(user: CurrentUser, input: ReportInput) {
   };
   const to = isKey(input.to) ? input.to! : today;
   // Only the last day is given: the 30 days before it. (Before: 30 days before today, also for an older last day.)
-  const from = isKey(input.from)
-    ? input.from!
-    : new Date(new Date(to + "T00:00:00Z").getTime() - 29 * 864e5).toISOString().slice(0, 10);
+  const from = isKey(input.from) ? input.from! : moveDay(to, -29);
   const [a, b] = from <= to ? [from, to] : [to, from];
   const branchId = user.allBranches ? input.branchId || null : (user.branchId ?? "__none__");
   const start = localDayStart(a, tz);
-  const end = new Date(localDayStart(b, tz).getTime() + 864e5);
+  const end = localDayStart(moveDay(b, 1), tz);
   return { from: a, to: b, start, end, branchId, tz };
 }
 
@@ -548,7 +540,7 @@ export async function buildReport(user: CurrentUser, input: ReportInput): Promis
     const last = r.to < base.today ? r.to : base.today;
     const { from, to } = wholeMonths(r.from < last ? r.from : last, last, calendar);
     const start = localDayStart(from, r.tz);
-    const end = new Date(localDayStart(to, r.tz).getTime() + 864e5);
+    const end = localDayStart(moveDay(to, 1), r.tz);
     // The part of the price that counts. Normal item: all of it. Money was given back, or the item ended without
     // a delivery: only the money that was kept.
     const list = await db.$queryRaw<

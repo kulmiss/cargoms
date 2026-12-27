@@ -662,3 +662,15 @@ The owner did not want the typed text of "What is inside" on the receipt. The ow
 - **The super admin changes the landing page** on the screen "Landing page": the 2 colors, all texts of Home, the big picture at the top, the questions and the words of customers. Only the super admin, not the owner. Branches, cities and tracking always come from the system.
 - **Parts can be hidden, moved and added** (a title, a text and a picture). It is not a free drag-and-drop builder: that is easy to break on phones. There is always a way back: the last version, or the first design.
 - **Customers see a change only after "Publish".** Until then it is a draft. The system warns about colors that are hard to read, but does not stop the person.
+
+## Deep bug hunt (27 Dec 2026)
+
+All code was read again: server, pages, public website, driver app, scripts. Fixed:
+
+- **Air waybill: only what is new is sent** ("My trips" and the driver app). Before, a driver who only added a photo sent the old number too. So a number that the branch had put right was written over with the old one. Now a photo alone is enough when the number is there already.
+- **Windows files** (`start.bat`, `stop.bat`, `update.bat`): they work also when the folder is inside Ubuntu (WSL). They say "updated" or "stopped" only when it is true. Before, `update.bat` always said "CargoMS is updated.", also without internet.
+- **Backup message on Telegram:** if one person blocked the bot, the others got the same message again and again. Now one time.
+- **Two SMS for one message:** if Twilio tells us the same failure two times at the same moment, the customer could get two SMS. This is very rare (we saw it in the code, not in real use). Now it cannot happen.
+- **Days when the clocks change:** Ethiopia, Somalia and Kenya never change the clock. In other countries (Egypt, Europe), the first or last hour of such a day was counted on the wrong day in reports and money pages. `localDayStart` in `src/lib/dates.ts` is now the only place that knows when a day starts. The end of a day is the start of the next one, never "24 hours later".
+- **Activity log:** the reports of drivers could not be picked in the filter.
+- **Strange addresses:** the same word two times in the address broke the small sum on the tracking page, and the step after login. An unknown sort like `constructor` gave "Something went wrong". Now they work or say what is wrong.

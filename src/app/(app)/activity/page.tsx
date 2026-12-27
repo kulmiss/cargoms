@@ -31,6 +31,7 @@ const ACTIONS = [
   ["batch", "Flight batches"],
   ["scan", "Scans"],
   ["pickup", "Pick ups"],
+  ["driver", "Driver reports"],
   ["moneycheck", "Money checks"],
   ["money_out", "Money out"],
   ["supply", "Supplies"],

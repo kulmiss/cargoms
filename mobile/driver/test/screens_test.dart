@@ -282,6 +282,26 @@ void main() {
     await close(t);
   });
 
+  testWidgets('air waybill: only a new photo is sent, not the old number', (t) async {
+    final k = await openHome(
+      t,
+      trips: [
+        {...tripOut(), 'awbNumber': '071-12345675'},
+      ],
+    );
+    await tap(t, find.byType(TripCard));
+    await tap(t, find.text('Change waybill or flight'));
+    await tap(t, find.text('Save')); // nothing is new: the form only closes
+    expect(k.server.count('POST /trips/OUT1/waybill'), 0);
+    await tap(t, find.text('Change waybill or flight'));
+    pretend.photo = k.photo().path;
+    await tap(t, find.text('Take a photo of the paper'));
+    await tap(t, find.text('Save'));
+    expect(k.server.bodies['POST /trips/OUT1/waybill']!.single.keys, ['awbPhotoUrl']);
+    expect(k.app.trip('OUT1:OUT')!.waybill, '071-12345675');
+    await close(t);
+  });
+
   testWidgets('while a form is on its way, nothing in it can change', (t) async {
     final k = await openHome(t, trips: [tripOut()]);
     await tap(t, find.byType(TripCard));

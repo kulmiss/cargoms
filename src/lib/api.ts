@@ -4,7 +4,7 @@ import { ZodError, type ZodType } from "zod";
 import { getCurrentUser, can, type CurrentUser } from "./auth";
 import { DRIVER_APP_OFF, isOn } from "./features";
 import { recordRequest } from "./health";
-import { tzOffsetMinutes } from "./dates";
+import { localDayStart, moveDay } from "./dates";
 import type { Handler } from "./api-types";
 import { ApiError } from "./api-error";
 import { once } from "./once";
@@ -197,9 +197,7 @@ export function dayParam(value: string | null, endOfDay = false, timeZone = "Afr
     !isNaN(new Date(value).getTime()) &&
     new Date(value).toISOString().slice(0, 10) === value;
   if (!ok) fail(400, "Bad date. Please use a real day, like 2026-12-15.");
-  const guess = new Date(value + "T00:00:00Z");
-  const start = new Date(guess.getTime() - tzOffsetMinutes(timeZone, guess) * 60000);
-  return endOfDay ? new Date(start.getTime() + 864e5 - 1) : start;
+  return endOfDay ? new Date(localDayStart(moveDay(value, 1), timeZone).getTime() - 1) : localDayStart(value, timeZone);
 }
 
 /** The visitor's address, or "" when it can't be known safely (see src/lib/https.ts). */

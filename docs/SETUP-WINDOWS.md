@@ -49,6 +49,10 @@ notepad .env
 ## Get the newest version
 
 - Double-click **update.bat**. It gets the new code from GitHub and restarts CargoMS.
+- At the end it says "CargoMS is updated." If it says "CargoMS is NOT updated", read the text above it. The most
+  common reasons: no internet, or Docker Desktop is not open.
+
+The 3 files also work when the `cargoms` folder is inside Ubuntu (WSL, the small Linux in Windows).
 
 ## Backups
 

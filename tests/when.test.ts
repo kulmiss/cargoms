@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { daysAgo, formatWhen } from "../src/lib/dates";
+import { dayKey, daysAgo, formatWhen, localDayStart, moveDay, startOfLocalDay } from "../src/lib/dates";
 
 const tz = "Africa/Addis_Ababa"; // 3 hours ahead of UTC
 const now = new Date("2026-12-26T07:00:00Z"); // 10:00 there
@@ -21,5 +21,37 @@ describe("easy dates in lists", () => {
   it("counts the days an item waits", () => {
     expect(daysAgo("2026-12-26T01:00:00Z", tz, now)).toBe(0);
     expect(daysAgo("2026-12-08T15:33:00Z", tz, now)).toBe(18);
+  });
+});
+
+describe("the first moment of a day", () => {
+  const hours = (day: string, zone: string) =>
+    (localDayStart(moveDay(day, 1), zone).getTime() - localDayStart(day, zone).getTime()) / 3_600_000;
+
+  it("is midnight where the clocks never change", () => {
+    expect(localDayStart("2026-12-24", tz).toISOString()).toBe("2026-12-23T21:00:00.000Z");
+    expect(hours("2026-12-24", tz)).toBe(24);
+  });
+  it("is right on the days when the clocks change: 23 or 25 hours", () => {
+    expect(localDayStart("2026-03-29", "Europe/Berlin").toISOString()).toBe("2026-03-28T23:00:00.000Z");
+    expect(hours("2026-03-29", "Europe/Berlin")).toBe(23);
+    expect(hours("2026-10-25", "Europe/Berlin")).toBe(25);
+    expect(hours("2026-10-04", "Australia/Sydney")).toBe(23);
+    // In Egypt the clocks change at midnight: that day starts at 01:00.
+    expect(localDayStart("2026-04-24", "Africa/Cairo").toISOString()).toBe("2026-04-23T22:00:00.000Z");
+    expect(hours("2026-04-24", "Africa/Cairo")).toBe(23);
+  });
+  it("today starts today, also late on the evening of a day when the clocks changed", () => {
+    // Before, 23:30 on this day in Berlin gave a start one hour too early: the last hour of the day before was counted.
+    const start = startOfLocalDay("Europe/Berlin", new Date("2026-03-29T21:30:00Z"));
+    expect(start.toISOString()).toBe("2026-03-28T23:00:00.000Z");
+  });
+  it("belongs to its day, and the moment before does not (each day of a year)", () => {
+    for (const zone of ["Europe/Berlin", "Africa/Cairo", "Australia/Sydney", "America/New_York", "Asia/Beirut", tz])
+      for (let day = "2026-01-01"; day < "2027-01-01"; day = moveDay(day, 1)) {
+        const start = localDayStart(day, zone);
+        expect(dayKey(start, zone), `${zone} ${day}`).toBe(day);
+        expect(dayKey(new Date(start.getTime() - 1), zone), `${zone} ${day}`).toBe(moveDay(day, -1));
+      }
   });
 });

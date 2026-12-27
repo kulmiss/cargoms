@@ -218,15 +218,19 @@ function Waybill({ t, onChange }: { t: TripRow; onChange: () => void }) {
   const [num, setNum] = useState(t.awbNumber ?? "");
   const [photo, setPhoto] = useState<string | null>(t.awbPhotoUrl ?? null);
   const [flight, setFlight] = useState(t.flightNumber);
+  // What the form showed when it opened. Only what the driver changed is sent, so a newer number of the branch stays.
+  const [start, setStart] = useState({ num: "", photo: null as string | null, flight: "" });
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const needed = t.scanned > 0 && !t.awbNumber;
   // Opens with the number that is saved NOW. The branch may have changed it after this page was opened. What was typed
   // before and cancelled does not come back.
   const open = () => {
-    setNum(t.awbNumber ?? "");
-    setPhoto(t.awbPhotoUrl ?? null);
-    setFlight(t.flightNumber);
+    const now = { num: t.awbNumber ?? "", photo: t.awbPhotoUrl ?? null, flight: t.flightNumber };
+    setStart(now);
+    setNum(now.num);
+    setPhoto(now.photo);
+    setFlight(now.flight);
     setEdit(true);
   };
   if (!edit && t.awbNumber) {
@@ -255,16 +259,15 @@ function Waybill({ t, onChange }: { t: TripRow; onChange: () => void }) {
     );
   const save = async () => {
     if (photoGoing()) return toast.error(PHOTO_WAIT);
+    const changed = {
+      ...(num.trim() !== start.num ? { awbNumber: num } : {}),
+      ...(photo !== start.photo ? { awbPhotoUrl: photo } : {}),
+      ...(flight.trim() !== start.flight ? { flightNumber: flight } : {}),
+    };
+    if (start.num && !Object.keys(changed).length) return setEdit(false);
     setBusy(true);
     try {
-      await api(`/trips/${t.batchId}/waybill`, {
-        body: {
-          // Only the flight number is known now: the waybill can come later.
-          ...(num.trim() || flight.trim() === t.flightNumber ? { awbNumber: num } : {}),
-          awbPhotoUrl: photo,
-          ...(flight.trim() !== t.flightNumber ? { flightNumber: flight } : {}),
-        },
-      });
+      await api(`/trips/${t.batchId}/waybill`, { body: changed });
       toast.ok("Saved.");
       setEdit(false);
       onChange();

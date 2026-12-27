@@ -4,7 +4,7 @@ import { route, body, query, fail } from "@/lib/api";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
 import { can } from "@/lib/auth";
-import { dayKey } from "@/lib/dates";
+import { dayKey, moveDay } from "@/lib/dates";
 import { MAX_TEXT, money, photoUrl } from "@/lib/limits";
 import { formatMoney, round2, toNum } from "@/lib/money";
 import { checkDay, resolveBranch } from "@/modules/money-check/service";
@@ -17,7 +17,7 @@ export const GET = route({ perm: "moneyout.view", feature: "money_out" }, async 
   const branchId = user.allBranches ? q.get("branchId") || null : (user.branchId ?? "__none__");
   const today = dayKey(new Date(), user.timeZone);
   const to = checkDay(q.get("to") || today, user.timeZone);
-  const from = checkDay(q.get("from") || dayKey(new Date(Date.now() - 29 * 864e5), user.timeZone), user.timeZone);
+  const from = checkDay(q.get("from") || moveDay(dayKey(new Date(), user.timeZone), -29), user.timeZone);
   const where: Prisma.MoneyOutWhereInput = {
     dayKey: { gte: from <= to ? from : to, lte: from <= to ? to : from },
     ...(branchId ? { branchId } : {}),

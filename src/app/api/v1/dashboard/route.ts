@@ -2,7 +2,7 @@ import { route } from "@/lib/api";
 import { db } from "@/lib/db";
 import { can } from "@/lib/auth";
 import { isOn } from "@/lib/features";
-import { dayKey, startOfLocalDay } from "@/lib/dates";
+import { dayKey, localDayStart, moveDay, startOfLocalDay } from "@/lib/dates";
 import { toNum, round2 } from "@/lib/money";
 import { todoList } from "@/modules/dashboard/todo";
 
@@ -36,9 +36,8 @@ export const GET = route({ perm: "shipments.view" }, async ({ user }) => {
       ? { id: "__none__" }
       : { ...(all ? {} : { branchId: b }), ...(moneyView === "mine" ? { userId: user.id } : {}) };
   // From the START of the first day. Before, the first day counted only from this hour on, so its bar was too low.
-  const since = startOfLocalDay(tz, new Date(Date.now() - 13 * 864e5));
-  const days: string[] = [];
-  for (let i = 13; i >= 0; i--) days.push(dayKey(new Date(Date.now() - i * 864e5), tz));
+  const days = Array.from({ length: 14 }, (_, i) => moveDay(today, i - 13));
+  const since = localDayStart(days[0], tz);
 
   const originWhere = all ? {} : { originBranchId: b };
   const destWhere = all ? {} : { destBranchId: b };

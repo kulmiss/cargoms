@@ -6,7 +6,7 @@ import { useState } from "react";
 import useSWR from "swr";
 import { CalendarDays, Download, FileSpreadsheet, Lightbulb } from "lucide-react";
 import { errorStatus, errorText, fetcher } from "@/lib/client";
-import { dayKey } from "@/lib/dates";
+import { dayKey, moveDay } from "@/lib/dates";
 import { useApp } from "@/components/app-context";
 import { BarChart } from "@/components/charts";
 import {
@@ -52,8 +52,9 @@ export default function ReportsPage() {
   const [ownFrom, setFrom] = useAddress("from", "");
   const [ownTo, setTo] = useAddress("to", "");
   const custom = range === "custom";
-  const from = custom ? ownFrom : dayKey(new Date(Date.now() - (Number(range) - 1) * 864e5), user.timeZone);
-  const to = custom ? ownTo : dayKey(new Date(), user.timeZone);
+  const today = dayKey(new Date(), user.timeZone);
+  const from = custom ? ownFrom : moveDay(today, 1 - Number(range));
+  const to = custom ? ownTo : today;
   const [branchId, setBranchId] = useAddress("branchId", "");
   const { data: types } = useSWR<ApiData<typeof ReportsGet>>("/reports", fetcher);
   const { data: br } = useSWR<ApiData<typeof BranchesGet>>(user.allBranches ? "/branches" : null, fetcher);
