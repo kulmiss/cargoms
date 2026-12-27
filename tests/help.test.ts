@@ -48,6 +48,8 @@ describe("Help guide", () => {
     );
     expect(o).not.toContain("features");
     expect(ids("super_admin")).toContain("features");
+    expect(o).not.toContain("landing-page");
+    expect(ids("super_admin")).toContain("landing-page");
   });
 
   it("a feature that is OFF hides its help", () => {

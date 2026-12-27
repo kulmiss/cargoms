@@ -56,6 +56,7 @@ src/app/(app)/requests/page.tsx | Refunds and returns: ask and answer
 src/app/(app)/roles/page.tsx | Roles and their permissions
 src/app/(app)/scan/page.tsx | Scan page: camera, USB scanner or typed code
 src/app/(app)/settings/page.tsx | Settings: the tabs. Each tab is in src/modules/settings/ui
+src/app/(app)/website/page.tsx | Landing page screen: the super admin changes the customer website
 src/app/(app)/shipments/page.tsx | Shipments: list, board and filters
 src/app/(app)/shipments/new/page.tsx | New shipment page. The form is in src/modules/shipments
 src/app/(app)/supplies/page.tsx | Branch supplies: the tabs. The parts are in src/modules/supplies/ui
@@ -74,13 +75,16 @@ src/app/(auth)/forgot/page.tsx | Set a new password with a code by SMS
 src/app/(public)/layout.tsx | The outside of the customer website: menu, footer, always light
 src/app/(public)/site.css | All styles of the customer website
 src/app/(public)/data.ts | What the public pages need: settings, switches and open branches
+src/app/(public)/site-frame.tsx | The menu, footer and colors around every public page
 src/app/(public)/parts.tsx | Parts that more than one public page uses
-src/app/(public)/drawings.tsx | All drawings (SVG) of the customer website
-src/app/(public)/city-picture.tsx | Picks the drawing of a city
+src/app/(public)/airport.tsx | The drawings (SVG) of the customer website: the airport from above, and the trip of an item
 src/app/(public)/force-light.tsx | Keeps the public pages light
 src/app/(public)/map-link.ts | Makes a Google Maps link for a branch
 src/app/(public)/site-nav.tsx | The menu at the top
 src/app/(public)/welcome/page.tsx | The first page of the customer website
+src/app/(public)/welcome/home.tsx | The parts of the first page. The preview uses them too
+src/app/website-preview/page.tsx | The first page with changes that are not published yet (only the super admin)
+src/app/website-preview/preview-link.tsx | Messages between the preview and the Landing page screen
 src/app/(public)/(pages)/about/page.tsx | About us
 src/app/(public)/(pages)/branches/page.tsx | Branches page
 src/app/(public)/(pages)/branches/branch-list.tsx | Branch list with search and city buttons
@@ -373,6 +377,15 @@ src/modules/settings/ui/tax.tsx | Settings tab: TIN and VAT
 src/modules/settings/ui/telegram.tsx | Settings tab: Telegram
 src/modules/settings/ui/texts.tsx | Settings tab: message texts
 src/modules/settings/ui/twilio.tsx | Settings tab: Twilio keys
+src/modules/settings/ui/image-pick.tsx | Upload or remove one picture (logo, login picture, landing page)
+src/modules/website/service.ts | The draft of the customer website, and Publish
+src/modules/website/rules.ts | What the server accepts from the Landing page screen
+src/modules/website/ui/editor.tsx | The Landing page screen
+src/modules/website/ui/colors.tsx | Pick the 2 colors
+src/modules/website/ui/go-back.tsx | Go back to another version
+src/modules/website/ui/part-texts.tsx | The boxes for texts, questions and customer words
+src/modules/website/ui/preview.tsx | The preview for computer and phone
+src/modules/website/ui/use-draft.ts | Saves each change by itself
 src/modules/shipments/service.ts | Price, save, load and limit shipments. The heart of the system
 src/modules/shipments/schema.ts | Checks what the New shipment form sends
 src/modules/shipments/tags.ts | The item tags of each new box

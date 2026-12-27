@@ -16,7 +16,7 @@ import {
   oneAtATime,
 } from "@/modules/tracking/guard";
 import { TrackSearch, TrackingOff } from "../../track/search-bar";
-import { TripPicture } from "../../../drawings";
+import { TripPicture } from "../../../airport";
 import { Steps } from "../../../parts";
 import { mapLink } from "../../../map-link";
 

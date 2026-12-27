@@ -274,3 +274,6 @@ export const companyPermsInBranchRole = (perms: string[], allBranches: boolean) 
 /** The easy name of a permission, like "Add and change branches". */
 export const permLabel = (key: string) =>
   PERMISSION_GROUPS.flatMap((g) => g.perms).find((p) => p.key === key)?.label ?? key;
+
+/** Not a real right: no role can have it. The super admin may do everything, so only that person passes this check. */
+export const ONLY_SUPER_ADMIN = "only-super-admin";
