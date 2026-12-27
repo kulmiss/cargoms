@@ -109,6 +109,7 @@ model Session {
   lastSeenAt DateTime @default(now())
   userAgent  String   @default("")
   ip         String   @default("")
+  app        Boolean  @default(false) // the driver app: no auto logout, the app asks for its PIN
 
   @@index([userId])
 }
@@ -192,6 +193,7 @@ model Alert {
   link       String?
   branchId   String? // null = for owner/admins
   permission String? // who can see it (a permission key)
+  userId     String? // only for this person (a driver)
   key        String? // to avoid the same alert many times
   createdAt  DateTime    @default(now())
   reads      AlertRead[]
@@ -199,6 +201,7 @@ model Alert {
   @@index([createdAt])
   @@index([branchId])
   @@index([key])
+  @@index([userId, createdAt])
 }
 
 model AlertRead {
@@ -374,9 +377,11 @@ model Box {
   weightKg      Decimal?  @db.Decimal(10, 2)
   price         Decimal   @db.Decimal(14, 2)
   photoUrl      String?
-  // scan marks
+  // scan marks (the first and the last one are from the driver app)
+  takenAt       DateTime? // the driver took it from the sending branch
   airportOutAt  DateTime?
   airportInAt   DateTime?
+  givenAt       DateTime? // the driver gave it to the pickup branch (the branch still scans it in)
   branchInAt    DateTime?
   lostAt        DateTime? // a manager said it never came. Lost = lostAt and no branchInAt (see lib/lost.ts)
 
@@ -410,11 +415,12 @@ model Scan {
   shipmentId String
   shipment   Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
   boxNumber  Int?
-  step       String // AIRPORT_OUT, AIRPORT_IN, BRANCH_IN, PICKED_UP
+  step       String // BRANCH_OUT, AIRPORT_OUT, AIRPORT_IN, BRANCH_GIVEN, BRANCH_IN, PICKED_UP
   branchId   String?
   userId     String?
   userName   String   @default("")
-  at         DateTime @default(now())
+  at         DateTime @default(now()) // when it was made
+  savedAt    DateTime? // made without internet: when it came to the server
 
   @@index([shipmentId])
 }
@@ -506,12 +512,31 @@ model Batch {
   arrivedAt    DateTime?
   doneAt       DateTime?
   shipments    Shipment[]
+  reports      DriverReport[]
 
   @@index([branchId, status])
   @@index([toCityId, status])
   @@index([driverOutId])
   @@index([driverInId])
   @@index([createdAt]) // speed: newest batches first
+}
+
+// A driver tells the branch: a box is lost, or the trip is late. It only informs. A manager still marks a box as lost.
+model DriverReport {
+  id           String   @id @default(cuid())
+  batchId      String
+  batch        Batch    @relation(fields: [batchId], references: [id])
+  kind         String // LOST, LATE
+  side         String // OUT = trip to the airport, IN = trip from the airport
+  boxCode      String? // like ADD-48213-2 (only LOST)
+  destBranchId String? // the pickup branch of this box (only LOST)
+  note         String
+  photos       String[] // 0 to 4
+  userId       String
+  userName     String
+  at           DateTime @default(now())
+
+  @@index([batchId])
 }
 
 // ---------- Damage reports ----------

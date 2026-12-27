@@ -63,11 +63,23 @@ After 5 wrong passwords the account is locked. A manager or the owner can unlock
 2. `POST /api/v1/scan` with `step: "AIRPORT_OUT"` or `"AIRPORT_IN"`. A driver can only scan boxes of batches given to him. When the last box is given to the airline, the batch is "At airport" by itself.
 3. `POST /api/v1/trips/{id}/waybill` with `awbNumber` and `awbPhotoUrl` (upload the photo first with `folder=proof`).
 
+**Driver app**
+
+1. Log in with `app: "driver"` next to `phone` and `password` (and in `/auth/login/code`). This login has no auto logout; it still ends after 30 days. Roles that see all branches keep the auto logout. People who do not drive get `403`.
+2. `GET /api/v1/auth/me` works also while the "Driver app" switch is OFF. Look at `features.driver_app`. All other calls of the app then answer `403`.
+3. `GET /api/v1/trips?boxes=1` adds `boxList` to each trip: every box with `taken`, `out`, `airport`, `given`, `branchIn`, `lost`, and `oldCode` (the sticker of a trip back can have the old code). Keep it on the phone to check stickers without internet.
+4. Two more scan steps, only for drivers: `BRANCH_OUT` (taken from the sending branch) and `BRANCH_GIVEN` (given to the pickup branch). They do not make an item READY. The branch still scans with `BRANCH_IN`.
+5. `POST /api/v1/scan/many` with `phoneTime` (the clock of the phone now) and `scans[{id, text, step, at}]`, 100 at most. For scans made without internet. Each scan has its own answer: `{id, ok, already, message}` or `{id, ok: false, retry, error}`. `retry: true` = keep it and send it again. Sending a scan two times is safe.
+6. `POST /api/v1/trips/{id}/report` with `kind` (`LOST` or `LATE`), `box` (only for `LOST`), `note` and `photos[]` (0 to 4, upload with `folder=damage`). The branch gets an alert. A broken box goes to `POST /api/v1/damage`.
+7. `GET /api/v1/alerts` gives the driver's own alerts (`type: "trip"`): new, changed and cancelled trips.
+
+Send `x-form-key` with a report, so the same report sent again is saved only once.
+
 Managers pick the driver: `POST /api/v1/batches/{id}/driver` with `side` (`OUT` or `IN`) and `driverId`. `GET /api/v1/drivers?cityId=...` lists the drivers of a city.
 
 **Scan**
 
-`POST /api/v1/scan` with `text` (what the scanner read: the QR link or a code like `ADD-48213-2`) and `step` (`AIRPORT_OUT`, `AIRPORT_IN`, `BRANCH_IN`, `CHECK`).
+`POST /api/v1/scan` with `text` (what the scanner read: the QR link or a code like `ADD-48213-2`) and `step` (`AIRPORT_OUT`, `AIRPORT_IN`, `BRANCH_IN`, `CHECK`, and for drivers `BRANCH_OUT`, `BRANCH_GIVEN`).
 When the last box is in at the branch, the item becomes READY and the receiver gets a message.
 `PUT /api/v1/scan` with `batchId` = "I finished scanning", returns missing boxes.
 
@@ -195,6 +207,7 @@ If you host on a service that cannot run all the time, call `GET /api/v1/cron` e
 | PATCH | `/api/v1/roles/{id}` | roles.manage |
 | POST | `/api/v1/scan` | [scan.do, trips.drive] |
 | PUT | `/api/v1/scan` | scan.do |
+| POST | `/api/v1/scan/many` | [scan.do, trips.drive] |
 | GET | `/api/v1/search` | (logged in) |
 | GET | `/api/v1/settings` | settings.manage |
 | PATCH | `/api/v1/settings` | settings.manage |
@@ -214,6 +227,7 @@ If you host on a service that cannot run all the time, call `GET /api/v1/cron` e
 | POST | `/api/v1/shipments/{id}/pay` | payments.take |
 | POST | `/api/v1/shipments/{id}/pickup` | pickup.do |
 | GET | `/api/v1/trips` | trips.drive |
+| POST | `/api/v1/trips/{id}/report` | trips.drive |
 | POST | `/api/v1/trips/{id}/waybill` | [trips.drive, batches.manage] |
 | POST | `/api/v1/uploads` | (logged in) |
 | GET | `/api/v1/users` | users.view |

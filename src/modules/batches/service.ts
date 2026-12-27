@@ -9,6 +9,7 @@ import { makeReturnTrip, tellReturnTrip } from "../returns/service";
 import { addAlert } from "@/lib/alerts";
 import { many } from "@/lib/plural";
 import { isLost } from "@/lib/lost";
+import { tellDriver } from "../drivers/service";
 
 export const STEP_ORDER = ["AT_BRANCH", "AT_AIRPORT", "ARRIVED", "DONE"] as const;
 
@@ -127,6 +128,8 @@ export async function missingBoxes(batchId: string, destBranchId?: string | null
         select: {
           number: true,
           description: true,
+          takenAt: true,
+          givenAt: true,
           airportOutAt: true,
           airportInAt: true,
           branchInAt: true,
@@ -141,6 +144,8 @@ export async function missingBoxes(batchId: string, destBranchId?: string | null
     box: number;
     description: string;
     branch: string;
+    taken: boolean;
+    given: boolean;
     out: boolean;
     airport: boolean;
     branchIn: boolean;
@@ -153,6 +158,8 @@ export async function missingBoxes(batchId: string, destBranchId?: string | null
         box: b.number,
         description: b.description,
         branch: s.destBranch.name,
+        taken: !!b.takenAt,
+        given: !!b.givenAt,
         out: !!b.airportOutAt,
         airport: !!b.airportInAt,
         branchIn: !!b.branchInAt,
@@ -183,13 +190,14 @@ export async function atAirportIfAllOut(
   batchId: string,
   user: CurrentUser,
   batch?: { code: string; branchId: string; status: string },
+  at = new Date(), // when the last box was given (a scan can come later)
 ) {
   const b = batch ?? (await db.batch.findUnique({ where: { id: batchId } }));
   if (!b || b.status !== "AT_BRANCH") return false;
   const all = await missingBoxes(batchId, null);
   if (!all.length || !all.every((x) => x.out)) return false;
   // Two last boxes scanned at the same moment: only one moves the batch (and logs it).
-  const moved = await markAtAirport(batchId);
+  const moved = await markAtAirport(batchId, at);
   if (moved)
     await logActivity({
       user,
@@ -206,7 +214,7 @@ export async function atAirportIfAllOut(
 
 /** newFlight = a flight number typed together with this step. It is saved only when the batch has none yet. */
 export async function markAtAirport(batchId: string, at = new Date(), newFlight?: string) {
-  return db.$transaction(async (tx) => {
+  const won = await db.$transaction(async (tx) => {
     // The batch first, then its items: the same order as when items are added or taken out. In the other order, the
     // two at the same moment waited for each other, and one worker saw "Something went wrong".
     await tx.$executeRaw`SELECT id FROM "Batch" WHERE id = ${batchId} FOR UPDATE`;
@@ -226,4 +234,10 @@ export async function markAtAirport(batchId: string, at = new Date(), newFlight?
     });
     return true;
   });
+  // From now on the trip is in "My trips" of the driver in the other city.
+  if (won) {
+    const b = await db.batch.findUnique({ where: { id: batchId }, select: { code: true, driverInId: true } });
+    if (b) await tellDriver(b.driverInId, "NEW", b.code, "Bring it from the airport. It is with the airline now.");
+  }
+  return won;
 }

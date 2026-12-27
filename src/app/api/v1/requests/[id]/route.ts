@@ -7,6 +7,7 @@ import { addAlert } from "@/lib/alerts";
 import { formatMoney, toNum, round2 } from "@/lib/money";
 import { giveMoneyBack } from "@/modules/payments/service";
 import { atAirportIfAllOut } from "@/modules/batches/service";
+import { tellItemsLeft } from "@/modules/drivers/service";
 import { loadShipment } from "@/modules/shipments/service";
 import { closeNotPickedUp } from "@/modules/returns/not-picked-up";
 import { makeReturnTrip, tellReturnTrip, type ReturnTrip } from "@/modules/returns/service";
@@ -128,7 +129,10 @@ export const POST = route({ perm: "requests.decide", feature: "requests" }, asyn
   });
   if (trip) await tellReturnTrip(full!, trip, user);
   // The item left its batch: the boxes left may all be with the airline already.
-  if (leftBatch) await atAirportIfAllOut(leftBatch, user);
+  if (leftBatch) {
+    await tellItemsLeft(leftBatch, [rq.shipment.code], user);
+    await atAirportIfAllOut(leftBatch, user);
+  }
   // The branch that took the money must give it back, so that branch is told, with the amount.
   // Before, only the branch that asked was told "Give the money back", also when it never had the money.
   const sum = (x: { amount: number }) => formatMoney(x.amount, rq.shipment.currency);

@@ -61,7 +61,7 @@ export async function publicTrack(code: string) {
       lng: s.originBranch.lng,
     },
     /** True: the item never left the sender's branch (cancelled, or returned before the flight). */
-    atSender: !s.batch?.atAirportAt && !s.scans.some((x) => x.step !== "PICKED_UP"),
+    atSender: !s.batch?.atAirportAt && !s.scans.some((x) => x.step !== "PICKED_UP" && x.step !== "BRANCH_OUT"),
     to: {
       city: s.destBranch.city.name,
       country: s.destBranch.city.country.name,

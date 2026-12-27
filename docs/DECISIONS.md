@@ -571,3 +571,16 @@ All code was read again, and every fix has a test (`tests/api/fixes-night-scan-3
 - **A role cannot lose "Sees all branches"** while an active worker with this role has no branch. Before, that worker saw only empty pages.
 - **Logos stay PNG** when they are made smaller. As a JPEG, the empty background became black.
 - **Settings, message texts:** a text that is not sent stays as it is.
+
+## Driver app, phase 1: the server (27 Dec 2026)
+
+The owner wants a phone app for drivers (Flutter, Android first, English). It uses the same server, workers, roles, switches and settings. The answers of the owner:
+
+- **A driver gives boxes only to an airport or a branch.** Never to a person, so no receiver name is asked. No cash, no live map (not in version 1), no GPS.
+- **Two more scans:** "taken from the branch" (`BRANCH_OUT`, `Box.takenAt`) and "given to the branch" (`BRANCH_GIVEN`, `Box.givenAt`). They only show who has the box. The branch still scans every box in: only that scan makes an item ready and sends the message. The two scans are only in the app; the website for drivers did not change.
+- **Work without internet** (changes "No offline mode", only for the driver app). The scan keeps the time when it was made (`Scan.at`), and `Scan.savedAt` says when it came. A time in the future, or before the batch was made, is put right. Known risk: an item that is cancelled while the driver has no internet can still be given to the airline.
+- **Login one time, then a PIN in the app.** So a login of the app has no auto logout (`Session.app`). It ends after 30 days, and "log out of all devices" still works. Roles that see all branches keep the auto logout.
+- **Alerts for one person** (`Alert.userId`): a driver hears about new, changed and cancelled trips. Nobody else sees them, also not the super admin. The driver from the airport hears about a trip when the batch leaves, because it shows in "My trips" only then.
+- **Driver reports** (`DriverReport`): a lost box or a late trip, with 0 to 4 photos. The branch gets an alert and sees it on the page of the batch. It only informs: a manager of the pickup branch still marks a box as lost. Damage from a driver now alerts the branch too.
+- **Switch "Driver app"** (needs "Drivers"). OFF: the app stops, and drivers use the website.
+- **Fixed:** with "Drivers" OFF, the server still took the scans of a driver.

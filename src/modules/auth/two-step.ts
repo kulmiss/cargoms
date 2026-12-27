@@ -9,7 +9,8 @@ import { lockMinutesLeft, addIpWrong, KNOWN_PLACE_DAYS, timeText } from "@/lib/l
 import { getSettings } from "@/lib/settings";
 import { logActivity } from "@/lib/activity";
 import { totpStepFor } from "@/lib/totp";
-import { needsTwoStepRole } from "@/lib/permissions";
+import { needsTwoStepRole, usablePermissions } from "@/lib/permissions";
+import { DRIVER_APP_OFF, isOn } from "@/lib/features";
 import type { Role, User } from "@prisma/client";
 
 export type LoginUser = User & { role: Role };
@@ -110,7 +111,8 @@ export async function knownPlace(userId: string, ip: string) {
 }
 
 /** All checks passed: make the session and the login cookie. */
-export async function finishLogin(u: LoginUser, req: Request, ip: string, how: string) {
+export async function finishLogin(u: LoginUser, req: Request, ip: string, how: string, app = false) {
+  if (app) await failIfNoDriverApp(u);
   // Checked again here, in one step with the save. Before, the lock was only checked at the start: many guesses sent
   // at the same moment all passed that check, so one could try hundreds of passwords at once instead of 5.
   const { lockMinutes } = (await getSettings()).loginLimits;
@@ -119,7 +121,14 @@ export async function finishLogin(u: LoginUser, req: Request, ip: string, how: s
     data: { failedLogins: 0, lastLoginAt: new Date() },
   });
   if (!open.count) fail(423, `This account is locked. Try again in ${timeText(lockMinutes)}.`);
-  const token = await createSession(u.id, req.headers.get("user-agent") ?? "", ip);
+  const token = await createSession(u.id, req.headers.get("user-agent") ?? "", ip, app);
+  // The app keeps the token itself. It needs no cookie.
+  if (!app) await setCookie(token);
+  await logActivity({ user: u, action: "login", entity: "user", entityId: u.id, summary: how, ip });
+  return token;
+}
+
+async function setCookie(token: string) {
   const secure = (process.env.APP_URL ?? "").startsWith("https://");
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
@@ -128,8 +137,13 @@ export async function finishLogin(u: LoginUser, req: Request, ip: string, how: s
     path: "/",
     maxAge: SESSION_DAYS * 24 * 60 * 60,
   });
-  await logActivity({ user: u, action: "login", entity: "user", entityId: u.id, summary: how, ip });
-  return token;
+}
+
+/** The driver app is only for people who drive, and only while it is turned on. */
+async function failIfNoDriverApp(u: LoginUser) {
+  if (!(await isOn("driver_app"))) fail(403, DRIVER_APP_OFF);
+  if (!u.role.isSuperAdmin && !usablePermissions(u.role).includes("trips.drive"))
+    fail(403, "This app is only for drivers. Please use the website.");
 }
 
 /** Check a code from the app. A code can be used only once (saved in one step, so two fast tries can't both use it). */

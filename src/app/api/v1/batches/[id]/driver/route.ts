@@ -3,7 +3,7 @@ import { route, body, fail } from "@/lib/api";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
 import { loadBatch } from "@/modules/batches/service";
-import { checkDriver, driverNames } from "@/modules/drivers/service";
+import { checkDriver, driverNames, tellDriver } from "@/modules/drivers/service";
 
 const Schema = z.object({ side: z.enum(["OUT", "IN"]), driverId: z.string().nullable() });
 
@@ -27,6 +27,13 @@ export const POST = route(
     }
     const field = d.side === "OUT" ? "driverOutId" : "driverInId";
     await db.batch.update({ where: { id: batch.id }, data: { [field]: d.driverId } });
+    // The driver before is told too. A trip from the airport shows only after the batch left the branch.
+    if (batch[field] !== d.driverId && (d.side === "OUT" || batch.status !== "AT_BRANCH")) {
+      await tellDriver(batch[field], "CANCELLED", batch.code, "Another driver has this trip now.", user);
+      const todo =
+        d.side === "OUT" ? `Take it from ${batch.branch.name} to the airport.` : "Bring it from the airport.";
+      await tellDriver(d.driverId, "NEW", batch.code, todo, user);
+    }
     const names = await driverNames([d.driverId]);
     await logActivity({
       user,

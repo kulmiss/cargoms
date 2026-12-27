@@ -5,6 +5,32 @@ import { addAlert } from "@/lib/alerts";
 import { logActivity } from "@/lib/activity";
 import type { CurrentUser } from "@/lib/auth";
 
+const TRIP_ALERT = {
+  NEW: { level: "info", title: "New trip" },
+  CHANGED: { level: "warn", title: "Your trip changed" },
+  CANCELLED: { level: "danger", title: "Trip cancelled" },
+} as const;
+
+/** An alert for one driver about one trip. by = who did it (nobody gets an alert about their own click). */
+export async function tellDriver(
+  driverId: string | null | undefined,
+  what: keyof typeof TRIP_ALERT,
+  batchCode: string,
+  body: string,
+  by?: { id: string },
+) {
+  if (!driverId || driverId === by?.id) return;
+  const { level, title } = TRIP_ALERT[what];
+  await addAlert({ type: "trip", level, title: `${title}: ${batchCode}`, body, link: "/trips", userId: driverId });
+}
+
+/** Items left a batch that did not leave yet (taken out, cancelled or returned): the driver may have the boxes already. */
+export async function tellItemsLeft(batchId: string, codes: string[], by: { id: string }) {
+  const b = await db.batch.findUnique({ where: { id: batchId }, select: { code: true, driverOutId: true } });
+  if (b && codes.length)
+    await tellDriver(b.driverOutId, "CHANGED", b.code, `Do not take: ${codes.join(", ")}. Leave it at the branch.`, by);
+}
+
 /** Drivers who work in a city (their home branch is in that city). */
 export async function listDrivers(cityId: string) {
   return db.user.findMany({
@@ -69,6 +95,7 @@ export async function freeLostTrips(user: CurrentUser) {
       if (await worksIn(side === "OUT" ? b.branch.cityId : b.toCityId, id)) continue;
       const won = await db.batch.updateMany({ where: { id: b.id, [field]: id }, data: { [field]: null } });
       if (!won.count) continue;
+      await tellDriver(id, "CANCELLED", b.code, "This trip is not yours any more.", user);
       const where = side === "OUT" ? "takes it to the airport" : "collects it at the airport";
       await logActivity({
         user,

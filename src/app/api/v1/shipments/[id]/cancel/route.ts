@@ -6,6 +6,7 @@ import { logActivity } from "@/lib/activity";
 import { loadShipment, isEditable } from "@/modules/shipments/service";
 import { uncountShipment } from "@/modules/loyalty/service";
 import { atAirportIfAllOut } from "@/modules/batches/service";
+import { tellItemsLeft } from "@/modules/drivers/service";
 import { closeReturnAsk } from "@/modules/returns/not-picked-up";
 import { askFullRefund, tellRefundAsked } from "@/modules/returns/refund-ask";
 
@@ -58,7 +59,10 @@ export const POST = route({ perm: "shipments.cancel" }, async ({ req, user, para
     branchId: sh.originBranchId,
   });
   // The item left its batch. If every box left in the batch is already with the airline, the batch is "At airport".
-  if (sh.batchId) await atAirportIfAllOut(sh.batchId, user);
+  if (sh.batchId) {
+    await tellItemsLeft(sh.batchId, [sh.code], user);
+    await atAirportIfAllOut(sh.batchId, user);
+  }
   if (paid > 0)
     await tellRefundAsked(
       sh.code,

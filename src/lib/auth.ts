@@ -28,6 +28,8 @@ export type CurrentUser = {
   currencies: string[];
   prefs: Record<string, unknown>;
   sessionId: string;
+  /** Logged in with the driver app (not the website). */
+  app: boolean;
 };
 
 export function hashToken(t: string) {
@@ -49,9 +51,9 @@ export function newToken() {
   return randomBytes(32).toString("base64url");
 }
 
-export async function createSession(userId: string, ua = "", ip = "") {
+export async function createSession(userId: string, ua = "", ip = "", app = false) {
   const token = newToken();
-  await db.session.create({ data: { userId, tokenHash: hashToken(token), userAgent: ua.slice(0, 200), ip } });
+  await db.session.create({ data: { userId, tokenHash: hashToken(token), userAgent: ua.slice(0, 200), ip, app } });
   return token;
 }
 
@@ -102,8 +104,11 @@ export async function getUserByToken(token: string): Promise<CurrentUser | null>
     return null;
   }
   const settings = await getSettings();
+  // The driver app has no auto logout: it asks for its PIN, and scans made without internet must still be sent hours
+  // later. Not for strong accounts (roles that see all branches).
+  const noIdle = s.app && !s.user.role.allBranches && !s.user.role.isSuperAdmin;
   const idleMs = settings.idleLogoutMinutes * 60_000;
-  if (idleMs > 0 && Date.now() - s.lastSeenAt.getTime() > idleMs) {
+  if (!noIdle && idleMs > 0 && Date.now() - s.lastSeenAt.getTime() > idleMs) {
     await db.session.delete({ where: { id: s.id } }).catch(() => {});
     return null;
   }
@@ -132,6 +137,7 @@ export async function getUserByToken(token: string): Promise<CurrentUser | null>
     currencies: country?.currencies ?? [],
     prefs: (u.prefs as Record<string, unknown>) ?? {},
     sessionId: s.id,
+    app: s.app,
   };
   // Take out the copies that are too old to use. Before, each login stayed in the memory until a restart.
   if (sessionCache.size >= 200)

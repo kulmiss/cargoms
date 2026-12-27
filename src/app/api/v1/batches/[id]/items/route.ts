@@ -3,6 +3,7 @@ import { route, body, fail } from "@/lib/api";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
 import { loadBatch, atAirportIfAllOut } from "@/modules/batches/service";
+import { tellDriver, tellItemsLeft } from "@/modules/drivers/service";
 import { many } from "@/lib/plural";
 
 const Schema = z.object({ add: z.array(z.string()).default([]), remove: z.array(z.string()).default([]) });
@@ -13,7 +14,7 @@ export const POST = route({ perm: "batches.manage", feature: "batches" }, async 
   const { batch, isOrigin } = await loadBatch(params.id, user);
   if (!isOrigin) fail(403, "Only the sending branch can change this batch.");
   if (batch.status !== "AT_BRANCH") fail(400, "This batch has left the branch. Items cannot be added or taken out.");
-  const { added, removed } = await db.$transaction(async (tx) => {
+  const { added, removed, left } = await db.$transaction(async (tx) => {
     // Lock the batch and check again: it may be given to the airline at this same moment. Without the lock,
     // an item added in that moment stayed "In batch" inside a batch that had already left (stuck for ever).
     const [now] = await tx.$queryRaw<
@@ -43,7 +44,16 @@ export const POST = route({ perm: "batches.manage", feature: "batches" }, async 
       },
       data: { batchId: null, status: "SAVED" },
     });
-    return { added, removed };
+    // A box that comes in a batch again starts its trip again: the old "taken by the driver" does not count.
+    const left = await tx.shipment.findMany({
+      where: { id: { in: d.remove }, batchId: null, status: "SAVED" },
+      select: { id: true, code: true },
+    });
+    await tx.box.updateMany({
+      where: { shipmentId: { in: left.map((s) => s.id) }, takenAt: { not: null } },
+      data: { takenAt: null },
+    });
+    return { added, removed, left: removed.count ? left.map((s) => s.code) : [] };
   });
   if (added.count || removed.count)
     await logActivity({
@@ -55,6 +65,15 @@ export const POST = route({ perm: "batches.manage", feature: "batches" }, async 
       after: d,
       branchId: batch.branchId,
     });
+  if (added.count)
+    await tellDriver(
+      batch.driverOutId,
+      "CHANGED",
+      batch.code,
+      `${many(added.count, "item")} added to this trip.`,
+      user,
+    );
+  await tellItemsLeft(batch.id, left, user);
   // The items left may all be with the airline already: then the batch is "At airport" by itself.
   if (removed.count) await atAirportIfAllOut(batch.id, user);
   // Items with a box already given to the airline stay in the batch.

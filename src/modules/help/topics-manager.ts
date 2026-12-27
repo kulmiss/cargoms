@@ -55,7 +55,13 @@ export const MANAGER_TOPICS: HelpTopic[] = [
         ],
       },
       { steps: ["Open the batch.", 'Press "change" next to the driver.', 'Pick the driver. Press "Save".'] },
-      { p: 'The driver sees the batch on their "My trips" page.' },
+      { p: 'The driver sees the batch on their "My trips" page, and gets an alert.' },
+      {
+        p: 'A driver with the driver app also scans the boxes when taking them from the branch and when giving them to the branch. You still scan every box in with "In at branch".',
+      },
+      {
+        p: "The driver can tell you that a box is lost or that the trip is late. You get an alert, and you see it on the page of the batch. Only you can mark a box as lost.",
+      },
       { p: 'No driver in the list? Ask your manager to add a worker with the role "Driver" in your city.' },
     ],
   },
