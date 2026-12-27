@@ -2,6 +2,7 @@
 import { PERMISSION_GROUPS } from "./permissions";
 import { BATCH_STATUS, SHIPMENT_STATUS } from "./status";
 import { settingName } from "./activity-names";
+import { DECORATIONS } from "./decorations";
 
 const NAMES: Record<string, string> = {
   active: "In use",
@@ -40,6 +41,8 @@ const NAMES: Record<string, string> = {
   pickedUpBy: "Picked up by",
   qty: "Number",
   returnOf: "Trip back of",
+  event: "Event",
+  until: "Last day",
   subtotal: "Price before discount",
   timeZone: "Time zone",
   tin: "TIN number",
@@ -74,6 +77,7 @@ const WORDS: Record<string, string> = {
   receiver: "The receiver",
   gregorian: "Normal (Gregorian)",
   ethiopian: "Ethiopian",
+  ...Object.fromEntries(DECORATIONS.map((d) => [d.key, d.name])),
 };
 
 const PERMISSIONS = new Map(PERMISSION_GROUPS.flatMap((g) => g.perms.map((p) => [p.key, p.label] as const)));

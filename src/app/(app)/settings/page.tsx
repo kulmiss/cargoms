@@ -13,6 +13,7 @@ import { Loyalty } from "@/modules/settings/ui/loyalty";
 import { Texts } from "@/modules/settings/ui/texts";
 import { PaymentTypes } from "@/modules/settings/ui/payments";
 import { LoginSafety } from "@/modules/settings/ui/login";
+import { Decorations } from "@/modules/settings/ui/decorations";
 import { TwilioKeys } from "@/modules/settings/ui/twilio";
 import { TelegramBot } from "@/modules/settings/ui/telegram";
 import { PhoneAlerts } from "@/modules/settings/ui/phone-alerts";
@@ -28,6 +29,7 @@ type Tab =
   | "messages"
   | "payments"
   | "login"
+  | "decorations"
   | "twilio"
   | "telegram"
   | "phones";
@@ -56,6 +58,7 @@ export default function SettingsPage() {
     ...(user.isSuperAdmin
       ? ([
           { key: "tags", label: "Item tags" },
+          { key: "decorations", label: "Decorations" },
           { key: "twilio", label: "Messages (Twilio)" },
           { key: "telegram", label: "Telegram" },
           { key: "phones", label: "Driver phone alerts" },
@@ -100,6 +103,7 @@ export default function SettingsPage() {
             </div>
           )}
           {tab === "login" && <LoginSafety s={data.settings} onSaved={onSaved} />}
+          {tab === "decorations" && user.isSuperAdmin && <Decorations s={data.settings} onSaved={onSaved} />}
           {tab === "twilio" && user.isSuperAdmin && <TwilioKeys onSaved={guard.saved} />}
           {tab === "telegram" && user.isSuperAdmin && <TelegramBot onSaved={onSaved} />}
           {tab === "phones" && user.isSuperAdmin && <PhoneAlerts onSaved={guard.saved} />}

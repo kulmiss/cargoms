@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { getSettings } from "@/lib/settings";
+import { decorationNow } from "@/lib/decorations";
+import { SideDecoration } from "@/components/decoration";
 import { fillText } from "@/modules/messages/service";
 import { CityPicture } from "../city-picture";
 import { exampleItem, publicData } from "../data";
@@ -17,6 +19,7 @@ export async function generateMetadata() {
 export default async function Landing() {
   const data = await publicData();
   const { settings: s, name, track, list, messages, branches, cities } = data;
+  const event = decorationNow(s.decoration);
   const ex = exampleItem(branches);
   const qr = qrPath(ex.code);
   const words = {
@@ -31,7 +34,14 @@ export default async function Landing() {
   return (
     <>
       <section className="hero">
+        {event && (
+          <>
+            <SideDecoration event={event.key} className="deco" />
+            <SideDecoration event={event.key} className="deco right" />
+          </>
+        )}
         <div>
+          {event && <p className="greet">{event.greeting}</p>}
           <h1>Send a box to another city. We fly it.</h1>
           <p className="lead">
             Bring your box to a {name} branch. Your family, friend or customer picks it up at a branch in their city.

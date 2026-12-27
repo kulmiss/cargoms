@@ -84,6 +84,7 @@ export const menu = [
     ["Feature Switches page", "feature-switches"],
     ["Countries, cities, branches", "places"],
     ["Settings", "settings"],
+    ["Holiday decorations", "decorations"],
     ["Search, menu and shortcuts", "search-and-menu"],
     ["Help pages", "help"],
     ["Customer website", "public-website"],
