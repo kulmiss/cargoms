@@ -45,6 +45,9 @@ class AppState extends ChangeNotifier {
   bool online = true;
   bool busy = false;
 
+  /// CargoMS answered, but not with the trips. Why, in easy English. Null = all is good.
+  String? trouble;
+
   /// Shown on the login page: why the driver must log in again.
   String? loginNote;
 
@@ -69,7 +72,7 @@ class AppState extends ChangeNotifier {
 
   void _keepDevice(Json change) {
     _device = {..._device, ...change};
-    store.write('device.json', _device);
+    _keep('device.json', _device);
   }
 
   // ---- Start, server and login ----
@@ -127,6 +130,9 @@ class AppState extends ChangeNotifier {
 
   void changeServer() => _go(Stage.server);
 
+  /// The address from before, so nobody has to type it again.
+  String get lastServer => _device['server'] as String? ?? '';
+
   /// The name, logo and color, before the login.
   Future<void> loadCompany() async {
     final j = (await api.get('/settings/public'))['branding'];
@@ -145,7 +151,11 @@ class AppState extends ChangeNotifier {
       final fresh = await api.logo(company.logoUrl!);
       if (fresh != null) {
         logo = fresh;
-        store.file('logo').writeAsBytesSync(fresh);
+        try {
+          store.file('logo').writeAsBytesSync(fresh);
+        } on FileSystemException {
+          // No free space. It is loaded again next time.
+        }
       }
     }
     notifyListeners();
@@ -199,6 +209,7 @@ class AppState extends ChangeNotifier {
     trips = _readTrips(saved is Json ? saved['trips'] : null);
     freshAt = saved is Json ? DateTime.tryParse(saved['at'] as String? ?? '') : null;
     alerts = [];
+    trouble = null;
   }
 
   static List<Trip> _readTrips(Object? list) => [for (final t in list as List? ?? []) Trip(t as Json)];
@@ -237,9 +248,9 @@ class AppState extends ChangeNotifier {
   /// Boxes and reports that were not sent stay on the phone. They go when the same driver logs in again.
   Future<void> logout() async {
     try {
-      await api.post('/auth/logout', {});
-    } on ApiError {
-      // No internet: the login still ends on this phone.
+      await api.post('/auth/logout', {}).timeout(const Duration(seconds: 6));
+    } on Exception {
+      // No internet, or too slow: the login still ends on this phone.
     }
     await _endLogin(null);
   }
@@ -254,26 +265,40 @@ class AppState extends ChangeNotifier {
 
   // ---- Trips ----
 
-  Future<void>? _refreshing;
+  ({String? token, Future<void> job})? _refreshing;
 
   /// Sends what waits, then asks for the trips and the alerts. Never throws.
-  Future<void> refresh() => _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
+  Future<void> refresh() {
+    final now = _refreshing;
+    // One at a time. But a new login does not wait for the old one.
+    if (now != null && now.token == api.token) return now.job;
+    late final ({String? token, Future<void> job}) mine;
+    mine = (
+      token: api.token,
+      job: _refresh().whenComplete(() {
+        if (identical(_refreshing?.job, mine.job)) _refreshing = null;
+      }),
+    );
+    return (_refreshing = mine).job;
+  }
 
   Future<void> _refresh() async {
     final who = me;
-    if (who == null || api.token == null) return;
+    final token = api.token;
+    if (who == null || token == null) return;
     busy = true;
     notifyListeners();
     try {
       await outbox!.send();
       final now = await api.get('/auth/me');
-      if (me != who || api.token == null) return;
+      if (me != who || api.token != token) return;
       me = Me(now);
       _keepDevice({'me': now});
       unawaited(_setCompany(now['branding'] as Json? ?? {}));
       if (!me!.appOn) {
         if (stage == Stage.home) stage = Stage.off;
         online = true;
+        trouble = null;
         return;
       }
       if (stage == Stage.off) stage = Stage.home;
@@ -284,28 +309,43 @@ class AppState extends ChangeNotifier {
         before = _scansSaved;
         list = await api.get('/trips?boxes=1');
       } while (before != _scansSaved);
-      if (api.token == null || me?.id != who.id) return;
+      if (api.token != token) return;
       trips = _readTrips(list['trips']);
       freshAt = DateTime.now();
       _saveTrips();
       online = true;
+      trouble = null;
       await _loadAlerts();
     } on ApiError catch (e) {
+      if (api.token != token) return; // about the login before
       if (e.status == 401) {
         await _endLogin('Your login ended. Please log in again. Your scans are safe on this phone.');
       } else {
         online = !e.offline;
+        trouble = e.offline ? null : e.message;
       }
+    } catch (e) {
+      debugPrint('Strange answer: $e');
+      trouble = 'CargoMS gave a strange answer. Please try again, or tell your manager.';
     } finally {
       busy = false;
       notifyListeners();
     }
   }
 
-  void _saveTrips() => store.write('trips_${me!.id}.json', {
+  void _saveTrips() => _keep('trips_${me!.id}.json', {
     'at': freshAt?.toIso8601String(),
     'trips': [for (final t in trips) t.json],
   });
+
+  /// Good to have, but the app goes on without it when the phone has no free space.
+  void _keep(String name, Object value) {
+    try {
+      store.write(name, value);
+    } on FileSystemException catch (e) {
+      debugPrint('Not kept: $e');
+    }
+  }
 
   void _scanSaved(Json scan) {
     _scansSaved++;
@@ -410,9 +450,9 @@ class AppState extends ChangeNotifier {
     switch (sent) {
       case SentOk(:final message):
         return (mark: ScanMark.ok, title: box.label, text: message);
-      case SentNo(:final error):
+      case SentNo(:final error, :final id):
         // The driver sees it now, so it does not have to wait in the list of problems.
-        final p = outbox!.problems.where((p) => p['text'] == box.label && p['error'] == error).lastOrNull;
+        final p = outbox!.problems.where((p) => p['id'] == id).firstOrNull;
         if (p != null) outbox!.clearProblem(p);
         unawaited(refresh());
         return (mark: ScanMark.no, title: box.label, text: error);
@@ -455,6 +495,8 @@ class AppState extends ChangeNotifier {
   Future<void> readAlerts() async {
     if (unread == 0) return;
     try {
+      // "Read" is for all alerts. So first get the newest: one that came just now must still ring.
+      await _loadAlerts();
       await api.post('/alerts', {});
       alerts = [
         for (final a in alerts) TripAlert({...a.json, 'read': true}),
@@ -478,7 +520,7 @@ class AppState extends ChangeNotifier {
     } else {
       all[key] = value;
     }
-    store.write('drafts_${me!.id}.json', all);
+    _keep('drafts_${me!.id}.json', all);
   }
 
   /// Photos that came after Android closed the app: they go in the form that opened the camera.

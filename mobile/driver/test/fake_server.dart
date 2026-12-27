@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -26,7 +27,7 @@ class FakeServer {
   final formKeys = <String?>[];
 
   /// Special answers, like {'POST /scan/many': (body) => ...}.
-  final answers = <String, http.Response Function(Json body)>{};
+  final answers = <String, FutureOr<http.Response> Function(Json body)>{};
 
   int count(String call) => calls.where((c) => c == call).length;
 
@@ -48,7 +49,7 @@ class FakeServer {
       return error(401, 'Please log in again.');
     }
     final special = answers[call];
-    if (special != null) return special(body);
+    if (special != null) return await special(body);
     if (!public && path != '/auth/me' && features['driver_app'] != true) {
       return error(403, 'The driver app is turned off. Please use the website, or ask your manager.');
     }
@@ -108,13 +109,19 @@ class MemorySecrets implements Secrets {
 /// No real camera. A test calls [see] when the camera "sees" a sticker.
 class FakePhone extends PhoneTools {
   String? photo;
+
+  /// The camera stays open until this is ready.
+  Future<String?>? slowPhoto;
   String? called;
+  final signals = <Signal>[];
   late void Function(String text) see;
 
   @override
-  Future<String?> takePhoto() async => photo;
+  Future<String?> takePhoto() async => slowPhoto ?? photo;
   @override
   Future<List<String>> lostPhotos() async => [];
+  @override
+  Future<void> signal(Signal s) async => signals.add(s);
   @override
   Future<void> call(String number) async => called = number;
   @override

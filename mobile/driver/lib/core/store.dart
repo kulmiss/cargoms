@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 /// Small files on the phone: trips, scans that wait, photos.
@@ -40,7 +41,9 @@ class Store {
   /// Keeps a copy of a photo here. Android may delete the first one at any time.
   Future<String> keepPhoto(String path, String id) async {
     final folder = Directory('${dir.path}/photos')..createSync(recursive: true);
-    return (await File(path).copy('${folder.path}/$id.jpg')).path;
+    final kept = (await File(path).copy('${folder.path}/$id.jpg')).path;
+    dropPhotos([path]); // the first one only takes space now
+    return kept;
   }
 
   void dropPhotos(Iterable<String> paths) {
@@ -67,7 +70,14 @@ class PhoneSecrets implements Secrets {
   static const _box = FlutterSecureStorage();
 
   @override
-  Future<String?> read(String key) => _box.read(key: key);
+  Future<String?> read(String key) async {
+    try {
+      return await _box.read(key: key);
+    } on PlatformException {
+      return null; // the phone lost its key: the driver logs in again, the scans are still here
+    }
+  }
+
   @override
   Future<void> write(String key, String value) => _box.write(key: key, value: value);
   @override

@@ -26,8 +26,11 @@ class SentOk extends Sent {
 
 /// The server said no. Nothing was saved.
 class SentNo extends Sent {
-  const SentNo(this.error);
+  const SentNo(this.error, {this.id});
   final String error;
+
+  /// Its number in the list of problems. Null = it is not in that list.
+  final String? id;
 }
 
 /// It stays on the phone and goes later.
@@ -72,17 +75,31 @@ class Outbox extends ChangeNotifier {
   /// The login ended or the app is turned off: the reason why sending stopped. Null = no such problem.
   ApiError? stopped;
 
-  void _save() {
-    if (_closed) return; // a new login has its own list now
-    store.write(_file, {'waiting': waiting, 'problems': problems});
+  /// False = the phone could not keep it (no free space).
+  bool _save() {
+    if (_closed) return true; // a new login has its own list now
+    var kept = true;
+    try {
+      store.write(_file, {'waiting': waiting, 'problems': problems});
+    } on FileSystemException {
+      kept = false;
+    }
     notifyListeners();
+    return kept;
   }
 
   /// Keeps it on the phone first, then sends it. The answer comes after at most [patience].
   Future<Sent> add(Json item, {Duration patience = const Duration(seconds: 6)}) async {
     final id = newId();
     waiting.add({'id': id, 'at': DateTime.now().toUtc().toIso8601String(), ...item});
-    _save();
+    if (!_save()) {
+      // Never say "saved" when it is not.
+      waiting.removeWhere((x) => x['id'] == id);
+      notifyListeners();
+      return const SentNo(
+        'Not saved. This phone has no free space. Please delete some photos or videos, then try again.',
+      );
+    }
     final answer = _listeners[id] = Completer<Sent>();
     unawaited(send());
     try {
@@ -114,6 +131,8 @@ class Outbox extends ChangeNotifier {
       }
     } on ApiError catch (e) {
       if (e.status == 401 || e.status == 403) stopped = e;
+    } catch (e) {
+      debugPrint('Sending stopped: $e'); // a strange answer. Everything stays on the phone.
     } finally {
       // Whoever still waits for an answer hears: later.
       for (final l in _listeners.values) {
@@ -138,7 +157,7 @@ class Outbox extends ChangeNotifier {
       } else if (a['retry'] == true) {
         _tell(scan, const SentLater());
       } else {
-        _finish(scan, SentNo(a['error'] as String));
+        _finish(scan, SentNo(a['error'] as String, id: scan['id'] as String));
       }
     }
     _save();
@@ -148,6 +167,7 @@ class Outbox extends ChangeNotifier {
     try {
       final photos = await _photos(form);
       final id = form['id'] as String;
+      _check();
       switch (form['type']) {
         case 'waybill':
           await api.post('/trips/${form['tripId']}/waybill', {
@@ -164,6 +184,7 @@ class Outbox extends ChangeNotifier {
         case 'damage':
           final item = await api.get('/damage/item?code=${Uri.encodeQueryComponent(form['box'] as String)}');
           final shipment = item['shipment'] as Json;
+          _check();
           await api.post('/damage', {
             'shipmentId': shipment['id'],
             'boxNumbers': [shipment['box']],
@@ -172,14 +193,24 @@ class Outbox extends ChangeNotifier {
           }, formKey: id);
       }
       _finish(form, const SentOk('Sent to the branch.'));
-      store.dropPhotos((form['photos'] as List? ?? []).cast<String>());
+      // First the list, then the photos: a form that is still in the list needs them.
+      if (_save() && !_closed) store.dropPhotos((form['photos'] as List? ?? []).cast<String>());
+      return;
     } on ApiError catch (e) {
       // No internet or no login: stop, everything stays on the phone.
       if (e.offline || e.status == 401 || (e.status == 403 && !await _allowed())) rethrow;
       if (e.tryLater) return _tell(form, const SentLater());
-      _finish(form, SentNo(e.message));
+      _finish(form, SentNo(e.message, id: form['id'] as String));
+    } catch (e) {
+      debugPrint('This form waits: $e'); // for example a photo that cannot be read now. The others still go.
+      return _tell(form, const SentLater());
     }
     _save();
+  }
+
+  /// Another driver logged in while this was on the way: it is not theirs, so it must not go with their login.
+  void _check() {
+    if (_closed) throw const ApiError.offline();
   }
 
   /// "403" can mean: the app is turned off now. Then nothing is thrown away.
@@ -192,8 +223,7 @@ class Outbox extends ChangeNotifier {
     for (final path in photos) {
       if (sent[path] != null || !File(path).existsSync()) continue;
       sent[path] = await api.upload(form['type'] == 'waybill' ? 'proof' : 'damage', File(path));
-      // Another driver logged in while the photo was on the way: this form is not theirs.
-      if (_closed) throw const ApiError.offline();
+      _check();
       _save();
     }
     return [

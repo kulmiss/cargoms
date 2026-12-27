@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:cargoms_driver/app.dart';
 import 'package:cargoms_driver/core/app_state.dart';
+import 'package:cargoms_driver/core/models.dart';
 import 'package:cargoms_driver/core/phone.dart';
 import 'package:cargoms_driver/screens/home.dart';
 import 'package:cargoms_driver/screens/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import 'fake_server.dart';
@@ -228,6 +232,109 @@ void main() {
     expect(find.text('Wrong PIN. You can try 4 more times.'), findsOneWidget);
     await pin(t, '2580');
     expect(find.text('My trips'), findsOneWidget);
+    await close(t);
+  });
+
+  testWidgets('an alert on the PIN page does not open a page without the PIN', (t) async {
+    final k = await openHome(t);
+    k.app.lock();
+    await settle(t);
+    k.app.onNewAlert!(
+      TripAlert({'id': 'a1', 'title': 'New trip: B-1', 'createdAt': '2026-12-27T06:00:00.000Z'}),
+    );
+    await settle(t);
+    expect(find.textContaining('New trip: B-1'), findsOneWidget);
+    expect(pretend.signals, [Signal.alert]);
+    expect(find.text('See'), findsNothing);
+    await close(t);
+  });
+
+  testWidgets('the camera was open for a long time: the photo is still in the form', (t) async {
+    final k = await openHome(t, trips: [tripOut()]);
+    await tap(t, find.byType(TripCard));
+    await tap(t, find.text('Report a problem'));
+    await tap(t, find.text('Broken box'));
+    await t.enterText(find.byType(TextField), 'One side is open.');
+    final camera = Completer<String?>();
+    pretend.slowPhoto = camera.future;
+    await tap(t, find.text('Take a photo'));
+    k.app.lock();
+    await settle(t);
+    await t.runAsync(() async => camera.complete(k.photo().path));
+    await settle(t);
+    expect(k.app.draft('broken|OUT1:OUT')['photos'], hasLength(1));
+    expect(k.app.draft('broken|OUT1:OUT')['note'], 'One side is open.');
+    await close(t);
+  });
+
+  testWidgets('air waybill: back from the camera without a photo leaves nothing to finish', (t) async {
+    final k = await openHome(
+      t,
+      trips: [
+        {...tripOut(), 'awbNumber': '071-12345675'},
+      ],
+    );
+    await tap(t, find.byType(TripCard));
+    await tap(t, find.text('Change the air waybill'));
+    await tap(t, find.text('Take a photo of the paper'));
+    expect(k.app.drafts, isEmpty);
+    await close(t);
+  });
+
+  testWidgets('while a form is on its way, nothing in it can change', (t) async {
+    final k = await openHome(t, trips: [tripOut()]);
+    await tap(t, find.byType(TripCard));
+    await tap(t, find.text('Report a problem'));
+    await tap(t, find.text('I am late'));
+    pretend.photo = k.photo().path;
+    await tap(t, find.text('Take a photo (you can skip this)'));
+    await t.enterText(find.byType(TextField), 'The road is closed.');
+    final slow = Completer<http.Response>();
+    k.server.answers['POST /uploads'] = (_) => slow.future;
+    await tap(t, find.text('Send to the branch'));
+    await t.tap(find.byTooltip('Delete photo 1'), warnIfMissed: false);
+    await settle(t);
+    slow.complete(FakeServer.json({'url': '/api/v1/files/damage/1.jpg'}));
+    await settle(t);
+    expect(k.server.bodies['POST /trips/OUT1/report']!.single['photos'], ['/api/v1/files/damage/1.jpg']);
+    expect(k.app.drafts, isEmpty);
+    await close(t);
+  });
+
+  testWidgets('from the airport: the waybill number is there to show at the airport', (t) async {
+    await openHome(
+      t,
+      trips: [
+        {...tripIn(), 'awbNumber': '071-12345675'},
+      ],
+    );
+    await tap(t, find.byType(TripCard));
+    expect(find.text('071-12345675'), findsOneWidget);
+    await close(t);
+  });
+
+  testWidgets('a late "no" is seen on the scan page; a lost box can be typed after the last scan', (t) async {
+    final k = await openHome(
+      t,
+      trips: [
+        tripOut(boxes: [box('ADD-10001', 1), box('ADD-10001', 2, lost: true)]),
+      ],
+    );
+    await tap(t, find.byType(TripCard));
+    await tap(t, find.text('Scan boxes').first);
+    pretend.see('ADD-10001-1');
+    await settle(t);
+    expect(find.text('All boxes are scanned. Finish'), findsOneWidget);
+    expect(find.text('Type the code'), findsOneWidget);
+    pretend.see('ZZZ-99999-1');
+    await settle(t);
+    expect(pretend.signals, [Signal.ok, Signal.no]); // the driver hears the difference
+    await t.runAsync(() async {
+      k.app.outbox!.problems.add({'id': 'x', 'type': 'scan', 'error': 'STOP'});
+      await k.app.refresh();
+    });
+    await settle(t);
+    expect(find.text('1 thing was not saved. Please look.'), findsOneWidget);
     await close(t);
   });
 
