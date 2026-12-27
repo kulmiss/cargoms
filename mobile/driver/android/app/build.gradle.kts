@@ -60,6 +60,9 @@ kotlin {
     }
 }
 
+// Phone alerts: only when the file from Firebase is here. It is not in the repository: see README.md.
+if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
+
 flutter {
     source = "../.."
 }

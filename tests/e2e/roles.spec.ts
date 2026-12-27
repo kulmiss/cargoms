@@ -176,6 +176,19 @@ test("Settings > Telegram: the super admin sees it, the owner does not", async (
   await expect(owner.getByRole("tab", { name: "Telegram", exact: true })).toHaveCount(0);
 });
 
+test("Settings > Driver phone alerts: only the super admin sees it, and wrong text is refused", async ({ browser }) => {
+  const sa = await loginAs(browser, "+251900000000");
+  await sa.goto("/settings?tab=phones");
+  await expect(sa.getByText("Phone alerts are not set up yet.")).toBeVisible();
+  await sa.getByLabel("Firebase key").fill("hello");
+  await sa.getByRole("button", { name: "Save the key" }).click();
+  await expect(sa.getByText("This is not the key file from Firebase.", { exact: false })).toBeVisible();
+  const owner = await loginAs(browser, "0911000001");
+  await owner.goto("/settings?tab=phones");
+  await expect(owner.getByRole("tab", { name: "Login safety" })).toBeVisible();
+  await expect(owner.getByRole("tab", { name: "Driver phone alerts" })).toHaveCount(0);
+});
+
 test("R28-12 when 'Password reset by SMS' is off, the login page has no 'Forgot password?' link", async ({ page }) => {
   const { login, call, PHONES } = await import("../api/helpers");
   const sa = await login(PHONES.superAdmin);

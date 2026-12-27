@@ -3,6 +3,7 @@ import { fail } from "@/lib/api";
 import { isOn } from "@/lib/features";
 import { addAlert } from "@/lib/alerts";
 import { logActivity } from "@/lib/activity";
+import { pushToDriver } from "@/modules/push/service";
 import type { CurrentUser } from "@/lib/auth";
 
 const TRIP_ALERT = {
@@ -22,6 +23,8 @@ export async function tellDriver(
   if (!driverId || driverId === by?.id) return;
   const { level, title } = TRIP_ALERT[what];
   await addAlert({ type: "trip", level, title: `${title}: ${batchCode}`, body, link: "/trips", userId: driverId });
+  // The branch manager does not wait for Google.
+  void pushToDriver(driverId, `${title}: ${batchCode}`, body);
 }
 
 /** Items left a batch that did not leave yet (taken out, cancelled or returned): the driver may have the boxes already. */

@@ -224,6 +224,10 @@ export const OWNER_TOPICS: HelpTopic[] = [
           ["Message texts", "The words of the SMS and WhatsApp messages."],
           ["Telegram", "The Telegram bot that sends alerts and backups to a phone. Only the super admin sees it."],
           [
+            "Driver phone alerts",
+            "The phone of a driver rings for a new, changed or cancelled trip, also when the driver app is closed. Only the super admin sees it.",
+          ],
+          [
             "Payment types",
             'Ways customers can pay, like Cash or Mobile money. Tick "Needs photo" if workers must take a photo of the proof.',
           ],

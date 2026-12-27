@@ -235,7 +235,7 @@ class _PinScreenState extends State<PinScreen> {
           minimumSize: const Size(80, 64),
           backgroundColor: colors.surfaceContainerHighest,
           foregroundColor: colors.onSurface,
-          textStyle: const TextStyle(fontSize: 26, fontWeight: FontWeight.w600),
+          textStyle: const TextStyle(fontFamily: 'Roboto', fontSize: 26, fontWeight: FontWeight.w600),
         ),
         onPressed: () => _add(digit),
         child: Text(digit),

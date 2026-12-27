@@ -14,6 +14,7 @@ import 'package:http/testing.dart';
 class FakeServer {
   bool internet = true;
   bool loginOk = true;
+  String scanText = 'Saved it.';
   Map<String, bool> features = {'driver_app': true, 'drivers': true, 'scan': true, 'damage': true};
   String userId = 'u1';
   List<Json> trips = [];
@@ -77,7 +78,7 @@ class FakeServer {
         return json({
           'answers': [
             for (final s in body['scans'] as List)
-              {'id': s['id'], 'ok': true, 'already': false, 'message': 'Saved it.'},
+              {'id': s['id'], 'ok': true, 'already': false, 'message': scanText},
           ],
         });
       case 'POST /uploads':

@@ -128,7 +128,7 @@ ThemeData theme(int? color) {
   );
   final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
   const size = Size(64, 54);
-  const text = TextStyle(fontSize: 17, fontWeight: FontWeight.w600);
+  const text = TextStyle(fontFamily: 'Roboto', fontSize: 17, fontWeight: FontWeight.w600);
   return ThemeData(
     colorScheme: colors,
     scaffoldBackgroundColor: colors.surface,

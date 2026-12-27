@@ -110,6 +110,7 @@ model Session {
   userAgent  String   @default("")
   ip         String   @default("")
   app        Boolean  @default(false) // the driver app: no auto logout, the app asks for its PIN
+  pushId  String? // the address of this phone at Google, for alerts when the app is closed. It ends with the login.
 
   @@index([userId])
 }

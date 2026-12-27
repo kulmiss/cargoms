@@ -8,5 +8,6 @@ playwright-report
 test-results
 staging-backups
 next-env.d.ts
+mobile
 # Docs keep the layout they were written with.
 *.md

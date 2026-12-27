@@ -51,9 +51,8 @@ class AppState extends ChangeNotifier {
   /// A new alert came while the app is open.
   void Function(TripAlert alert)? onNewAlert;
 
-  /// Runs after a login (and before a logout), for the phone alerts.
+  /// Runs each time the driver opens the app, for the phone alerts. (A logout ends them on the server.)
   Future<void> Function()? onLogin;
-  Future<void> Function()? onLogout;
 
   int get unread => alerts.where((a) => !a.read).length;
   int get waitingCount => outbox?.waiting.length ?? 0;
@@ -238,7 +237,6 @@ class AppState extends ChangeNotifier {
   /// Boxes and reports that were not sent stay on the phone. They go when the same driver logs in again.
   Future<void> logout() async {
     try {
-      await onLogout?.call();
       await api.post('/auth/logout', {});
     } on ApiError {
       // No internet: the login still ends on this phone.

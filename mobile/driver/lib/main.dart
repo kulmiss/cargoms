@@ -9,6 +9,7 @@ import 'app.dart';
 import 'core/api.dart';
 import 'core/app_state.dart';
 import 'core/phone.dart';
+import 'core/push.dart';
 import 'core/store.dart';
 
 /// Put in when the app file is made: --dart-define=SERVER=https://cargo.example.com
@@ -24,6 +25,7 @@ Future<void> main() async {
     fixedServer: _server,
   );
   runApp(DriverApp(state));
+  await startPush(state);
   await state.start();
   await state.rescuePhotos(await phone.lostPhotos());
 }

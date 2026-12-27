@@ -20,6 +20,10 @@ export const fake = {
     vars?: string;
   }[],
   telegram: [] as { chat: string; text: string }[],
+  /** Alerts sent to phones of drivers (the fake Google). The app is deleted from gonePhones: they have no app any more. */
+  push: [] as { fid: string; title: string; body: string; pass: string; project: string }[],
+  gonePhones: [] as string[],
+  wrongKey: false,
   /** The answer to "who wrote to the bot?" (getUpdates), and the bot tokens this fake does not know. */
   updates: [] as object[],
   wrongTokens: [] as string[],
@@ -36,6 +40,21 @@ export function startFakeTwilio(port = 4010) {
       let raw = "";
       req.on("data", (c) => (raw += c));
       req.on("end", async () => {
+        // The same fake also plays Google: a pass for our key, and alerts to phones.
+        if (req.url === "/token") {
+          if (fake.mode === "down") return req.socket.destroy();
+          res.setHeader("content-type", "application/json");
+          if (fake.wrongKey) return res.writeHead(400).end(JSON.stringify({ error: "invalid_grant" }));
+          return res.writeHead(200).end(JSON.stringify({ access_token: "google-pass", expires_in: 3600 }));
+        }
+        const project = req.url?.match(/^\/v1\/projects\/([^/]+)\/messages:send$/)?.[1];
+        if (project) {
+          const m = JSON.parse(raw).message;
+          if (fake.gonePhones.includes(m.fid)) return res.writeHead(404).end("{}");
+          const pass = (req.headers.authorization ?? "").replace("Bearer ", "");
+          fake.push.push({ fid: m.fid, ...m.notification, pass, project });
+          return res.writeHead(200).end("{}");
+        }
         // The same fake also plays Telegram (phone alerts for the owner).
         const [, bot, method] = req.url?.match(/^\/bot([^/]+)\/(\w+)$/) ?? [];
         if (bot) fake.lastBot = bot;
