@@ -659,3 +659,5 @@ The owner did not want the typed text of "What is inside" on the receipt. The ow
 - The owner wanted a new look: **bright yellow and black, with red as the accent color**. It replaces the "City to city" look of 22 Dec. It is on all public pages. The staff screens do not change.
 - **The idea:** an airport. The top shows a cargo plane from above, with boxes going in. Each city is a yellow airport sign with its 3 letters. The old drawings of cities and people are gone.
 - **The 2 colors are a setting** (`website`), only for the public website. The brand color (Settings > Branding) is only for the staff pages now. The text on a color is black or white, the one that is easier to read.
+- **The super admin changes the landing page** on the screen "Landing page": the 2 colors, all texts of Home, the big picture at the top, the questions and the words of customers. Only the super admin, not the owner. Branches, cities and tracking always come from the system.
+- **Customers see a change only after "Publish".** Until then it is a draft. The system warns about colors that are hard to read, but does not stop the person.

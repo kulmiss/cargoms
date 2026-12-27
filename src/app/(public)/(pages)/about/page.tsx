@@ -5,7 +5,8 @@ import { Why } from "../../parts";
 export const metadata = { title: "About us" };
 
 export default async function About() {
-  const { name, branches, cities, countries, messages } = await publicData();
+  const data = await publicData();
+  const { name, branches, cities, countries } = data;
   const names = countries.length > 1 ? `${countries.slice(0, -1).join(", ")} and ${countries.at(-1)}` : countries[0];
   return (
     <>
@@ -17,7 +18,7 @@ export default async function About() {
             airport and collect it on the other side.
           </p>
         </div>
-        <Airport company={name} />
+        <Airport data={data} />
       </section>
       {branches.length > 0 && (
         <section className="band">
@@ -40,7 +41,7 @@ export default async function About() {
       <section className="band sun">
         <div>
           <h2>How we take care of your box</h2>
-          <Why messages={messages} />
+          <Why data={data} />
         </div>
       </section>
     </>

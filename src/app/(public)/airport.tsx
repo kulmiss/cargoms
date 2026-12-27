@@ -1,5 +1,6 @@
 // The drawings of the public website: an airport seen from above. They are plain SVG, so they are sharp and very small.
 // The colors come from the website colors (--sun and --brand).
+import type { PublicData } from "./data";
 
 const TAIL_WINGS = "M8 206 112 272v20L6 270ZM-8 206-112 272v20L-6 270Z";
 const BODY = "M0-300C21-296 32-255 32-212V150C32 210 14 272 6 300H-6C-14 272-32 210-32 150V-212C-32-255-21-296 0-300Z";
@@ -42,7 +43,15 @@ function PlaneBody({ company }: { company?: string }) {
 const BOXES = ["#e0a458", "#fff", "#e0a458", "var(--brand)"];
 
 /** The big picture: black airport ground with yellow lines, and a plane. Boxes go in through the side door. */
-export function Airport({ company }: { company: string }) {
+export function Airport({ data: { name: company, settings } }: { data: PublicData }) {
+  const photo = settings.website.topImage;
+  // The super admin can put a photo here. The words next to it say everything, so it needs no text of its own.
+  if (photo)
+    return (
+      <div className="airport">
+        <img className="ground" src={photo} alt="" fetchPriority="high" />
+      </div>
+    );
   return (
     <div className="airport">
       <svg className="ground" viewBox="0 0 600 700" preserveAspectRatio="xMidYMid slice" aria-hidden>

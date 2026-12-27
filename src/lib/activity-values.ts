@@ -3,8 +3,11 @@ import { PERMISSION_GROUPS } from "./permissions";
 import { BATCH_STATUS, SHIPMENT_STATUS } from "./status";
 import { settingName } from "./activity-names";
 import { DECORATIONS } from "./decorations";
+import { PARTS, TEXTS, type PartKey, type TextKey } from "./website";
 
 const NAMES: Record<string, string> = {
+  a: "Answer",
+  accentColor: "Accent color",
   active: "In use",
   airlineCost: "Airline cost",
   allBranches: "Sees all branches",
@@ -24,6 +27,7 @@ const NAMES: Record<string, string> = {
   lng: "Map place (longitude)",
   lowAt: "Alert when under",
   loyaltyNo: "Shipment number of this customer",
+  mainColor: "Main color",
   mode: "Price type",
   needsPhoto: "Needs a photo",
   new: "New price",
@@ -39,13 +43,17 @@ const NAMES: Record<string, string> = {
   photoUrl: "Photo",
   photos: "Photos",
   pickedUpBy: "Picked up by",
+  q: "Question",
   qty: "Number",
   returnOf: "Trip back of",
   event: "Event",
   until: "Last day",
+  reviews: "What people say",
   subtotal: "Price before discount",
   timeZone: "Time zone",
+  texts: "Texts",
   tin: "TIN number",
+  topImage: "Big picture at the top",
   vat: "VAT",
   vatNo: "VAT number",
   vatOn: "VAT is on",
@@ -85,9 +93,13 @@ const PERMISSIONS = new Map(PERMISSION_GROUPS.flatMap((g) => g.perms.map((p) => 
 /** Only the computer needs these: long record numbers and save times. */
 const HIDDEN = /^(id|key|formKey|stamp|createdAt|updatedAt|sentAt|by|entity)$|[a-z]Ids?$|(Hash|Key)$/;
 
+/** "top.title" -> "Top of the page, Title". */
+const websiteText = (key: TextKey) => `${PARTS[key.split(".")[0] as PartKey].name}, ${TEXTS[key].label}`;
+
 /** "flightNumber" -> "Flight number". */
 function nameOf(key: string): string {
   if (NAMES[key]) return NAMES[key];
+  if (Object.hasOwn(TEXTS, key)) return websiteText(key as TextKey);
   if (settingName(key) !== key) return settingName(key);
   const t = key.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ");
   return t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();

@@ -4,7 +4,8 @@ import { Go, Head, HowSteps, Sticker } from "../../parts";
 export const metadata = { title: "How it works" };
 
 export default async function HowItWorks() {
-  const { branches, list, name } = await publicData();
+  const data = await publicData();
+  const { branches, list, name, t } = data;
   return (
     <>
       <Head
@@ -15,12 +16,10 @@ export default async function HowItWorks() {
         <div className="split">
           <div>
             <h2>5 easy steps</h2>
-            <p className="lead">
-              Every box gets a sticker like this one. We scan the QR code (the square pattern) on the way.
-            </p>
+            <p className="lead">{t("how.text")}</p>
             <Sticker name={name} ex={exampleItem(branches)} />
           </div>
-          <HowSteps />
+          <HowSteps data={data} />
         </div>
       </section>
       <section className="band">

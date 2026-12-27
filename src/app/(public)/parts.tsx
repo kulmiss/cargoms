@@ -74,29 +74,29 @@ export function Steps({ steps }: { steps: Step[] }) {
   );
 }
 
-export function Why({ messages }: { messages: boolean }) {
+export function Why({ data: { t, messages } }: { data: PublicData }) {
   const all: { icon: LucideIcon; title: string; text: string }[] = [
     {
       icon: Plane,
-      title: "It goes by plane",
-      text: "Boxes between cities fly. We take them to the airport and collect them.",
+      title: t("why.plane"),
+      text: t("why.planetext"),
     },
     ...(messages
       ? [
           {
             icon: MessageSquareText,
-            title: "You get messages",
-            text: "By WhatsApp or SMS, to the sender and to the person who picks up.",
+            title: t("why.messages"),
+            text: t("why.messagestext"),
           },
         ]
       : []),
-    { icon: QrCode, title: "Every box has a QR sticker", text: "We scan it on the way, so we know where it is." },
-    { icon: IdCard, title: "We check the ID", text: "We give the box only to the right person." },
+    { icon: QrCode, title: t("why.sticker"), text: t("why.stickertext") },
+    { icon: IdCard, title: t("why.id"), text: t("why.idtext") },
   ];
   return (
     <ul className="why">
-      {all.map((x) => (
-        <li key={x.title}>
+      {all.map((x, i) => (
+        <li key={i}>
           <x.icon className="ic" aria-hidden />
           <h3>{x.title}</h3>
           <p>{x.text}</p>
@@ -174,56 +174,25 @@ export function Sticker({ name, ex }: { name: string; ex: ReturnType<typeof exam
 }
 
 /** The 5 steps, from bringing the box to picking it up. */
-export function HowSteps() {
+export function HowSteps({ data: { t } }: { data: PublicData }) {
   return (
     <ol className="steps">
-      {HOW.map((x) => (
-        <li key={x.title}>
-          <h3>{x.title}</h3>
-          <p>{x.text}</p>
+      {([1, 2, 3, 4, 5] as const).map((n) => (
+        <li key={n}>
+          <h3>{t(`how.step${n}`)}</h3>
+          <p>{t(`how.step${n}text`)}</p>
         </li>
       ))}
     </ol>
   );
 }
 
-const HOW = [
-  {
-    title: "Bring your box",
-    text: "Come to any branch. Tell us the name and phone number of the person who will pick it up.",
-  },
-  {
-    title: "Pay, or let them pay",
-    text: "We tell you the price at the counter. You can pay now, or the other person can pay at pickup.",
-  },
-  { title: "Get your code", text: "You get a receipt with a code. We put a QR sticker on every box." },
-  { title: "We fly it", text: "We take your box to the airport. It flies to the other city." },
-  { title: "They pick it up", text: "They come to the branch with the code and an ID card." },
-];
-
-export function Questions({ data }: { data: PublicData }) {
-  const days = data.settings.notPickedUpDays;
-  const all = [
-    {
-      q: "How much does it cost?",
-      a: "It depends on what you send, the weight and the cities. We tell you the price at the branch before you pay.",
-    },
-    { q: "What do I need for pickup?", a: "Your code and your ID card." },
-    {
-      q: "Can someone else pick up my box?",
-      a: "Yes, if the receiver says yes first. That person must show an ID card.",
-    },
-    ...(days ? [{ q: "How long do you keep my box?", a: `Please come within ${days} days after it is ready.` }] : []),
-    {
-      q: "My code does not work. What can I do?",
-      a: "Check the letters and numbers on your receipt. Then call the branch.",
-    },
-    { q: "My box is damaged. What can I do?", a: "Tell the staff at the branch." },
-  ];
+export function Questions({ data: { questions } }: { data: PublicData }) {
+  if (!questions.length) return null;
   return (
     <dl className="faq">
-      {all.map((x) => (
-        <div key={x.q}>
+      {questions.map((x, i) => (
+        <div key={i}>
           <dt>{x.q}</dt>
           <dd>{x.a}</dd>
         </div>
