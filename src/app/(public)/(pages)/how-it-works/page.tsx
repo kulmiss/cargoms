@@ -1,34 +1,29 @@
 import { exampleItem, publicData } from "../../data";
-import { stepPictures } from "../../drawings";
-import { Go, Head, HOW } from "../../parts";
+import { Go, Head, HowSteps, Sticker } from "../../parts";
 
 export const metadata = { title: "How it works" };
 
 export default async function HowItWorks() {
-  const { branches, list } = await publicData();
-  const pictures = stepPictures(exampleItem(branches).code);
+  const { branches, list, name } = await publicData();
   return (
     <>
       <Head
         title="How it works"
         text="You bring the box to a branch. We fly it. It is picked up at a branch in the other city."
       />
-      <section className="band">
-        <ol className="steps pics">
-          {HOW.map((x, i) => (
-            <li key={x.title}>
-              {pictures[i]}
-              <div>
-                <h2>
-                  {i + 1}. {x.title}
-                </h2>
-                <p>{x.text}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
+      <section className="band black">
+        <div className="split">
+          <div>
+            <h2>5 easy steps</h2>
+            <p className="lead">
+              Every box gets a sticker like this one. We scan the QR code (the square pattern) on the way.
+            </p>
+            <Sticker name={name} ex={exampleItem(branches)} />
+          </div>
+          <HowSteps />
+        </div>
       </section>
-      <section className="band grey">
+      <section className="band">
         <div className="split">
           <h2>We work from branch to branch</h2>
           <div>

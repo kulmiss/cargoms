@@ -18,8 +18,10 @@ Everybody can open it, without a login.
 ## How it is made
 
 - The pages are made on the server. They need very little JavaScript, so they are fast on old phones.
-- Everything comes from the system: name, logo, color, branches, forbidden items. `publicData()` in `src/app/(public)/data.ts` reads it.
-- The look is in `src/app/(public)/site.css`. The drawings of the cities are in `src/app/(public)/drawings.tsx`. A new city gets a general drawing.
+- Everything comes from the system: name, logo, branches, forbidden items. `publicData()` in `src/app/(public)/data.ts` reads it.
+- The look is yellow and black, like an airport. It is in `src/app/(public)/site.css`. The drawings (the plane from above, the trip of an item) are in `src/app/(public)/airport.tsx`. Each city is a sign with its 3 letters, so a new city needs no drawing.
+- The 2 colors are the setting `website`: the main color and the accent color. `websiteColors` in `src/lib/website.ts` gives them to the pages, and picks black or white text, so the text is easy to read on every color. The staff pages keep the brand color.
+- The letters of the titles are in `src/app/(public)/fonts/archivo-wide.woff2`: the Archivo font with only one width, so it is small.
 - It is always light. The staff pages have light and dark.
 
 ## Tracking

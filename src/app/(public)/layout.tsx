@@ -2,15 +2,15 @@ import Link from "next/link";
 import { Package } from "lucide-react";
 import { decorationNow } from "@/lib/decorations";
 import { SmallDecoration } from "@/components/decoration";
+import { websiteColors } from "@/lib/website";
 import { publicData } from "./data";
-import { DrawingParts } from "./drawings";
 import { ForceLight } from "./force-light";
 import { SiteNav } from "./site-nav";
 import "./site.css";
 
 export const dynamic = "force-dynamic";
 
-// Public pages (no login): landing page, tracking, branches and help. The name, logo and color come from Settings.
+// Public pages (no login): landing page, tracking, branches and help. The name, logo and colors come from Settings.
 // These pages are always light, whatever the phone or app theme is.
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
   const { settings, name, track, list } = await publicData();
@@ -36,11 +36,10 @@ export default async function PublicLayout({ children }: { children: React.React
   );
 
   return (
-    <div className="site">
+    <div className="site" style={websiteColors(settings.website)}>
       {/* Runs before the page shows, so there is no dark flash on a dark phone. */}
       <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.remove('dark')" }} />
       <ForceLight />
-      <DrawingParts company={name} />
       <header>
         <div>
           {logo}

@@ -75,8 +75,7 @@ src/app/(public)/layout.tsx | The outside of the customer website: menu, footer,
 src/app/(public)/site.css | All styles of the customer website
 src/app/(public)/data.ts | What the public pages need: settings, switches and open branches
 src/app/(public)/parts.tsx | Parts that more than one public page uses
-src/app/(public)/drawings.tsx | All drawings (SVG) of the customer website
-src/app/(public)/city-picture.tsx | Picks the drawing of a city
+src/app/(public)/airport.tsx | The drawings (SVG) of the customer website: the airport from above, and the trip of an item
 src/app/(public)/force-light.tsx | Keeps the public pages light
 src/app/(public)/map-link.ts | Makes a Google Maps link for a branch
 src/app/(public)/site-nav.tsx | The menu at the top

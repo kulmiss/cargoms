@@ -3,6 +3,7 @@ import { FALLBACK_COMPANY_NAME, companyName } from "./company";
 import { DEFAULT_DECORATION, type DecorationSetting } from "./decorations";
 import { DEFAULT_LOYALTY, type LoyaltySettings } from "./loyalty";
 import type { TaxSettings } from "./tax";
+import { DEFAULT_WEBSITE } from "./website";
 
 export { FALLBACK_COMPANY_NAME, companyName };
 
@@ -43,6 +44,8 @@ export const DEFAULT_SETTINGS = {
   messageCost: { WHATSAPP: 0.01, SMS: 0.05 } as Record<string, number>, // US dollars, used only if Twilio gives no price
   // Real customer words for the public landing page. The section shows only when there is at least one.
   reviews: [] as { name: string; city: string; text: string }[],
+  // The 2 colors of the public website.
+  website: DEFAULT_WEBSITE,
   // Customer loyalty rewards (Settings > Loyalty). Off until the owner turns it on.
   loyalty: DEFAULT_LOYALTY as LoyaltySettings,
   // TIN and VAT of each country (Settings > TIN and VAT). Empty until someone fills it in.

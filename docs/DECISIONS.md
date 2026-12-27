@@ -654,3 +654,8 @@ The owner did not want the typed text of "What is inside" on the receipt. The ow
 - **Only the super admin** can turn them on or off (Settings > Decorations). A last day can be set. After it, the decoration turns off by itself.
 - **They show** in the top bar, on Home, on the login page and on the public website. Receipts and stickers do not change.
 - **Light:** small SVG drawings made on the server. Nothing moves, and nothing is sent when it is off.
+
+## New look for the customer website (27 Dec 2026)
+- The owner wanted a new look: **bright yellow and black, with red as the accent color**. It replaces the "City to city" look of 22 Dec. It is on all public pages. The staff screens do not change.
+- **The idea:** an airport. The top shows a cargo plane from above, with boxes going in. Each city is a yellow airport sign with its 3 letters. The old drawings of cities and people are gone.
+- **The 2 colors are a setting** (`website`), only for the public website. The brand color (Settings > Branding) is only for the staff pages now. The text on a color is black or white, the one that is easier to read.

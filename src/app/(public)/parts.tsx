@@ -1,5 +1,6 @@
 import Link from "next/link";
 import {
+  ArrowRight,
   Ban,
   Banknote,
   BatteryLow,
@@ -13,7 +14,8 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import type { PublicData } from "./data";
+import type { exampleItem, PublicData } from "./data";
+import { qrPath } from "@/lib/qr";
 import { goTrack } from "./(pages)/track/actions";
 
 // Pieces that more than one public page uses.
@@ -129,7 +131,63 @@ export function CannotSend({ items }: { items: string[] }) {
   );
 }
 
-export const HOW = [
+/** A yellow airport sign with the letters of a city. The name of the city is always next to it. */
+export function Sign({ code }: { code: string }) {
+  return (
+    <span className="sign" aria-hidden>
+      {code}
+      <ArrowRight className="ic" />
+    </span>
+  );
+}
+
+/** The sticker that goes on a box. */
+export function Sticker({ name, ex }: { name: string; ex: ReturnType<typeof exampleItem> }) {
+  const qr = qrPath(ex.code);
+  return (
+    <div className="stick">
+      <div>
+        <span>{name}</span>
+        <span>By plane</span>
+      </div>
+      <div className="ro">
+        {ex.from.code}
+        <ArrowRight className="ic" aria-label="to" />
+        {ex.to.code}
+      </div>
+      <div className="q">
+        <svg viewBox={`0 0 ${qr.size} ${qr.size}`} aria-hidden shapeRendering="crispEdges">
+          <path transform="translate(1 1)" d={qr.path} />
+        </svg>
+        <p>
+          Pick up at
+          <b>{ex.to.branch}</b>
+          {ex.to.address}
+        </p>
+      </div>
+      <div>
+        <span>{ex.code}</span>
+        <span>Box 1 of 2</span>
+      </div>
+    </div>
+  );
+}
+
+/** The 5 steps, from bringing the box to picking it up. */
+export function HowSteps() {
+  return (
+    <ol className="steps">
+      {HOW.map((x) => (
+        <li key={x.title}>
+          <h3>{x.title}</h3>
+          <p>{x.text}</p>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+const HOW = [
   {
     title: "Bring your box",
     text: "Come to any branch. Tell us the name and phone number of the person who will pick it up.",
@@ -174,7 +232,7 @@ export function Questions({ data }: { data: PublicData }) {
   );
 }
 
-/** A round button that is a link. */
+/** A button that is a link. */
 export function Go({ href, line, children }: { href: string; line?: boolean; children: React.ReactNode }) {
   return (
     <Link href={href} className={line ? "btn line" : "btn"}>

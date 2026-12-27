@@ -1,7 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
 import { Navigation, Phone, Search } from "lucide-react";
-import { CityPicture } from "../../city-picture";
 import type { PublicBranch } from "../../data";
 import { LocationsMap } from "./locations-map";
 
@@ -67,7 +66,9 @@ export function BranchList({ branches, cities, city: first }: Props) {
           <div aria-live="polite">
             {shown.map((b) => (
               <article key={b.id} className="br">
-                <CityPicture code={b.city.code} />
+                <span className="sign" aria-hidden>
+                  {b.city.code}
+                </span>
                 <div>
                   <h2>{b.name}</h2>
                   {b.address && <p>{b.address}</p>}

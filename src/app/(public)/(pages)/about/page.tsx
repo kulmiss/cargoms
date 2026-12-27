@@ -1,5 +1,5 @@
 import { publicData } from "../../data";
-import { Scene } from "../../drawings";
+import { Airport } from "../../airport";
 import { Why } from "../../parts";
 
 export const metadata = { title: "About us" };
@@ -17,8 +17,8 @@ export default async function About() {
             airport and collect it on the other side.
           </p>
         </div>
+        <Airport company={name} />
       </section>
-      <Scene />
       {branches.length > 0 && (
         <section className="band">
           <ul className="facts">
@@ -37,7 +37,7 @@ export default async function About() {
           </ul>
         </section>
       )}
-      <section className="band grey">
+      <section className="band sun">
         <div>
           <h2>How we take care of your box</h2>
           <Why messages={messages} />
