@@ -49,11 +49,14 @@ export default async function TrackCode({
   searchParams,
 }: {
   params: Promise<{ code: string }>;
-  searchParams: Promise<{ ct?: string; ca?: string; b?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   if (!(await isOn("tracking"))) return <TrackingOff />;
   const { code: raw } = await params;
-  const sp = await searchParams;
+  const asked = await searchParams;
+  // An address with the same word two times (?ct=a&ct=b) gives a list, not a text. Before, the small sum crashed on it.
+  const one = (key: string) => [asked[key]].flat()[0];
+  const sp = { ct: one("ct"), ca: one("ca"), b: one("b") };
   // A broken address (like %E0%A4) must not crash the page: then use the text as it is.
   let code = raw;
   try {

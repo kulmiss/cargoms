@@ -8,7 +8,7 @@ import { Banknote, Image as ImageIcon, Plus } from "lucide-react";
 import { api, fetcher, errorText, photoGoing, PHOTO_WAIT } from "@/lib/client";
 import { usePhotoGoing } from "@/lib/use-photo-going";
 import { useApp } from "@/components/app-context";
-import { dayKey } from "@/lib/dates";
+import { dayKey, moveDay } from "@/lib/dates";
 import { BAD_NUMBER, typedNumber, formatMoney } from "@/lib/money";
 import {
   Alert,
@@ -54,7 +54,7 @@ export default function MoneyOutPage() {
   const [photo, setPhoto] = useState<string | null>(null);
   const { data: br } = useSWR<ApiData<typeof BranchesGet>>("/branches", fetcher);
   const qs = new URLSearchParams({
-    from: dayKey(new Date(Date.now() - (Number(days) - 1) * 864e5), user.timeZone),
+    from: moveDay(dayKey(new Date(), user.timeZone), 1 - Number(days)),
     ...(branchId ? { branchId } : {}),
   });
   const { data, loading, mutate } = useList<ApiData<typeof MoneyOutGet>>(`/money-out?${qs}`);

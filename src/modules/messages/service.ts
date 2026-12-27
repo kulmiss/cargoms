@@ -148,17 +148,19 @@ export async function onStatus(providerId: string, status: string, errorCode?: s
   if (!m) return;
   if ((status === "failed" || status === "undelivered") && m.status === "SENT") {
     const err = `${m.channel}: ${status}${errorCode ? ` (error ${errorCode})` : ""}`;
-    if (m.channel === "WHATSAPP" && (await channelsReady()).SMS) {
-      await db.messageLog.update({
-        where: { id: m.id },
-        data: { status: "FAILED", error: err, tries: Math.max(0, m.tries - 1) },
-      });
-      await tryAgain(m.id, true);
-    } else {
-      await db.messageLog.update({
-        where: { id: m.id },
-        data: { status: "FAILED", error: err, nextTryAt: new Date(Date.now() + 10 * 60_000) },
-      });
+    const bySms = m.channel === "WHATSAPP" && (await channelsReady()).SMS;
+    // Twilio can tell the same thing two times at the same moment. Only the first one counts, else two SMS go out.
+    const { count } = await db.messageLog.updateMany({
+      where: { id: m.id, status: "SENT", providerId },
+      data: {
+        status: "FAILED",
+        error: err,
+        ...(bySms ? { tries: Math.max(0, m.tries - 1) } : { nextTryAt: new Date(Date.now() + 10 * 60_000) }),
+      },
+    });
+    if (!count) return;
+    if (bySms) await tryAgain(m.id, true);
+    else {
       // It was the last try. Before, nobody was told: the message looked sent, and then only failed in the list.
       if (m.tries >= MAX_TRIES) await tellNotSent(m);
     }

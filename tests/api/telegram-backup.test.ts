@@ -142,6 +142,20 @@ describe("the daily backup on Telegram", () => {
     expect(fake.files.map((f) => f.body)).toEqual(["LOCKED-LATER"]);
   });
 
+  it("one person blocked the bot: the others get the message one time, not every 10 minutes", async () => {
+    fake.telegram.length = 0;
+    fake.wrongChats = ["222"];
+    newBackup({ locked: true, files: { "cargoms_test_2026-12-23_0630.dump.gpg": "LOCKED" } });
+    try {
+      await runJobs();
+      await runJobs();
+      await runJobs();
+    } finally {
+      fake.wrongChats = [];
+    }
+    expect(backupMessages().map((t) => t.chat)).toEqual(["111"]);
+  });
+
   it("the owner can turn the file off, or both off", async () => {
     const o = await login(PHONES.owner);
     expect((await call(o, "PATCH", "/settings", { backupOnTelegram: { message: true, file: false } })).status).toBe(

@@ -27,6 +27,8 @@ export const fake = {
   /** The answer to "who wrote to the bot?" (getUpdates), and the bot tokens this fake does not know. */
   updates: [] as object[],
   wrongTokens: [] as string[],
+  /** Chats that Telegram cannot reach (the person blocked the bot). */
+  wrongChats: [] as string[],
   /** The bot token of the last Telegram message. */
   lastBot: "",
   /** Files sent to the fake Telegram (the backup file). */
@@ -69,6 +71,8 @@ export function startFakeTwilio(port = 4010) {
         if (req.url?.endsWith("/sendMessage")) {
           if (fake.mode === "down") return req.socket.destroy();
           const j = JSON.parse(raw || "{}");
+          if (fake.wrongChats.includes(String(j.chat_id)))
+            return res.writeHead(403).end(JSON.stringify({ ok: false, error_code: 403, description: "Forbidden" }));
           fake.telegram.push({ chat: String(j.chat_id), text: String(j.text) });
           res.setHeader("content-type", "application/json");
           return res.writeHead(200).end(JSON.stringify({ ok: true, result: { message_id: fake.telegram.length } }));

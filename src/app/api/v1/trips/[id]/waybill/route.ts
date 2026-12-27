@@ -21,9 +21,11 @@ export const POST = route(
   async ({ req, user, params }) => {
     const d = await body(req, Schema);
     const flight = d.flightNumber?.toUpperCase() || undefined;
-    if (!d.awbNumber && !flight) fail(400, "Please type the waybill number or the flight number.", "awbNumber");
     const b = await db.batch.findUnique({ where: { id: params.id } });
     if (!b) fail(404, "Batch not found.");
+    // Only a photo is fine too, when the number is there already.
+    if (!d.awbNumber && !flight && (d.awbPhotoUrl === undefined || !b!.awbNumber))
+      fail(400, "Please type the waybill number or the flight number.", "awbNumber");
     const isDriver = b!.driverOutId === user.id;
     const isManager = can(user, "batches.manage") && canSeeBranch(user, b!.branchId);
     if (!isDriver && !isManager) fail(403, "This is not your trip.");

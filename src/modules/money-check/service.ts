@@ -2,9 +2,8 @@ import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { fail } from "@/lib/api";
 import type { CurrentUser } from "@/lib/auth";
-import { dayKey } from "@/lib/dates";
+import { dayKey, localDayStart, moveDay } from "@/lib/dates";
 import { round2, toNum } from "@/lib/money";
-import { localDayStart } from "@/modules/reports/service";
 
 export type Line = {
   userId: string;
@@ -181,7 +180,7 @@ export async function loyaltyOnDay(branchId: string, day: string, tz: string) {
     by: ["currency"],
     where: {
       originBranchId: branchId,
-      createdAt: { gte: start, lt: new Date(start.getTime() + 864e5) },
+      createdAt: { gte: start, lt: localDayStart(moveDay(day, 1), tz) },
       loyaltyUsed: true,
       status: { not: "CANCELLED" },
     },

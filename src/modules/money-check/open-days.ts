@@ -1,7 +1,7 @@
 // Days with payments that nobody confirmed yet. Used by "To do now" on Home, and by the alert below.
 import { db } from "@/lib/db";
 import { addAlert } from "@/lib/alerts";
-import { dayKey, formatDayKey, tzOffsetMinutes } from "@/lib/dates";
+import { dayKey, formatDayKey, moveDay, tzOffsetMinutes } from "@/lib/dates";
 import { isOn } from "@/lib/features";
 import { many } from "@/lib/plural";
 import { getSettings } from "@/lib/settings";
@@ -31,7 +31,7 @@ async function openDays(first: string, branchId?: string) {
     .sort((a, b) => a.day.localeCompare(b.day));
 }
 
-const daysAgo = (n: number, timeZone: string, now: Date) => dayKey(new Date(now.getTime() - n * 864e5), timeZone);
+const daysAgo = (n: number, timeZone: string, now: Date) => moveDay(dayKey(now, timeZone), -n);
 
 /** One branch: the open days of the last 7 days and today. */
 export async function openMoneyDays(branchId: string, timeZone: string, now: Date) {

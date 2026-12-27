@@ -16,7 +16,10 @@ class WaitingScreen extends StatelessWidget {
       ScanStep.giveAtBranch => 'Box ${x['text']}: given to the branch',
     },
     'waybill' => [
-      if (x['number'] != '') 'Air waybill ${x['number']}',
+      if (x['number'] != '')
+        'Air waybill ${x['number']}'
+      else if (x['flight'] == null)
+        'Photo of the air waybill',
       if (x['flight'] != null) 'Flight ${x['flight']}',
     ].join(', '),
     'damage' => 'Broken box ${x['box']}',

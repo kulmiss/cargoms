@@ -8,6 +8,6 @@ export function pageArgs<O>(q: URLSearchParams, sorts: Record<string, (dir: "asc
   const take = Math.min(maxTake, Math.max(1, Math.floor(Number(q.get("take"))) || 25));
   const dir: "asc" | "desc" = q.get("order") === "asc" ? "asc" : "desc";
   const key = q.get("sort");
-  if (key && !sorts[key]) fail(400, "Unknown sort.");
+  if (key && !Object.hasOwn(sorts, key)) fail(400, "Unknown sort.");
   return { paged, page, take, skip: (page - 1) * take, sort: key ? sorts[key](dir) : null };
 }

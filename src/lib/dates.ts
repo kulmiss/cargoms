@@ -141,8 +141,19 @@ export function tzOffsetMinutes(timeZone: string, at = new Date()) {
 
 /** The moment the local day started in this time zone. */
 export function startOfLocalDay(timeZone: string, at = new Date()) {
-  const key = dayKey(at, timeZone);
-  return new Date(new Date(key + "T00:00:00Z").getTime() - tzOffsetMinutes(timeZone, at) * 60000);
+  return localDayStart(dayKey(at, timeZone), timeZone);
+}
+
+/**
+ * The first moment of a day like 2026-12-24 in this time zone. The end of a day is the start of the next one, not
+ * 24 hours later: where the clocks change (Europe, Egypt, Australia...), one day a year has 23 hours and one has 25.
+ */
+export function localDayStart(key: string, timeZone: string) {
+  const utc = Date.parse(`${key}T00:00:00Z`);
+  // The clock of the day before and of the day after. On most days they are the same.
+  const [a, b] = [-864e5, 864e5].map((ms) => utc - tzOffsetMinutes(timeZone, new Date(utc + ms)) * 60_000);
+  const first = new Date(Math.min(a, b));
+  return dayKey(first, timeZone) === key ? first : new Date(Math.max(a, b));
 }
 
 /** For two date boxes ("From" and "To", like 2026-12-24): the text to show when they are the wrong way round. */
@@ -151,7 +162,7 @@ export function datesProblem(from: string, to: string) {
 }
 
 /** The day some days later (or before) a day like 2026-12-24. */
-const moveDay = (key: string, days: number) =>
+export const moveDay = (key: string, days: number) =>
   new Date(Date.parse(`${key}T00:00:00Z`) + days * 864e5).toISOString().slice(0, 10);
 
 /** The month of a day in the calendar of the company: "Dec 2026" or "Tahsas 2019". sort = the same, to put months in order. */

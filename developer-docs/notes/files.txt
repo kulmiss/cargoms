@@ -10,6 +10,7 @@ vitest.config.mts | Settings of the unit tests
 vitest.api.config.mts | Settings of the API tests
 playwright.config.ts | Settings of the browser tests: which browsers and screen sizes
 .env.example | All secret and server values, with a comment for each. Copy it to .env
+.gitattributes | Keeps the Windows line ends in the `.bat` files
 .gitignore | Files that Git does not take
 .prettierignore | Files that Prettier leaves alone
 .prettierrc.json | Prettier: lines of 120 letters
