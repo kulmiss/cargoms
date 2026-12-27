@@ -1,0 +1,55 @@
+# The driver app (mobile/driver): checks, its own tests, and tests against a real test copy of the server.
+# It also runs when the server changes, so the app and the server always fit together.
+name: Driver app
+on:
+  push:
+    branches: [main]
+  pull_request:
+concurrency:
+  group: driver-app-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+permissions:
+  contents: read
+jobs:
+  driver-app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: cargoms_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      FLUTTER: 3.50.4 # the same version as in mobile/driver/README.md
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Flutter
+        run: |
+          git clone --quiet --depth 1 --branch "$FLUTTER" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Check the code and run the tests of the app
+        working-directory: mobile/driver
+        run: |
+          flutter pub get --enforce-lockfile
+          dart format --output none --set-exit-if-changed lib test test_live tool
+          flutter analyze
+          flutter test
+      - name: Start a test copy of the server
+        run: |
+          npm ci --no-audit --no-fund
+          npx prisma generate
+          npm run build
+          scripts/test-server.sh > /tmp/server.log 2>&1 &
+          for i in $(seq 1 90); do curl -sf localhost:3100/api/health && exit 0; sleep 1; done
+          tail -50 /tmp/server.log; exit 1
+      - name: The app against the real server
+        working-directory: mobile/driver
+        run: flutter test test_live

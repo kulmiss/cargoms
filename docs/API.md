@@ -71,7 +71,8 @@ After 5 wrong passwords the account is locked. A manager or the owner can unlock
 4. Two more scan steps, only for drivers: `BRANCH_OUT` (taken from the sending branch) and `BRANCH_GIVEN` (given to the pickup branch). They do not make an item READY. The branch still scans with `BRANCH_IN`.
 5. `POST /api/v1/scan/many` with `phoneTime` (the clock of the phone now) and `scans[{id, text, step, at}]`, 100 at most. For scans made without internet. Each scan has its own answer: `{id, ok, already, message}` or `{id, ok: false, retry, error}`. `retry: true` = keep it and send it again. Sending a scan two times is safe.
 6. `POST /api/v1/trips/{id}/report` with `kind` (`LOST` or `LATE`), `box` (only for `LOST`), `note` and `photos[]` (0 to 4, upload with `folder=damage`). The branch gets an alert. A broken box goes to `POST /api/v1/damage`.
-7. `GET /api/v1/alerts` gives the driver's own alerts (`type: "trip"`): new, changed and cancelled trips.
+7. `POST /api/v1/push/phone` with `phoneId` (the Firebase installation number of this phone). Then the phone rings also when the app is closed. It ends with the login.
+8. `GET /api/v1/alerts` gives the driver's own alerts (`type: "trip"`): new, changed and cancelled trips.
 
 Send `x-form-key` with a report, so the same report sent again is saved only once.
 
@@ -195,6 +196,7 @@ If you host on a service that cannot run all the time, call `GET /api/v1/cron` e
 | POST | `/api/v1/prices/change-all` | prices.manage |
 | POST | `/api/v1/prices/copy` | prices.manage |
 | GET | `/api/v1/prices/route-prices` | shipments.create |
+| POST | `/api/v1/push/phone` | trips.drive (only the driver app) |
 | GET | `/api/v1/reports` | reports.view |
 | GET | `/api/v1/reports/smart` | reports.view |
 | GET | `/api/v1/reports/{type}` | reports.view |
@@ -211,6 +213,9 @@ If you host on a service that cannot run all the time, call `GET /api/v1/cron` e
 | GET | `/api/v1/search` | (logged in) |
 | GET | `/api/v1/settings` | settings.manage |
 | PATCH | `/api/v1/settings` | settings.manage |
+| GET | `/api/v1/settings/phone-alerts` | super admin only |
+| PUT | `/api/v1/settings/phone-alerts` | super admin only |
+| DELETE | `/api/v1/settings/phone-alerts` | super admin only |
 | GET | `/api/v1/settings/public` | none (public) |
 | GET | `/api/v1/settings/tax` | tax.manage |
 | PUT | `/api/v1/settings/tax` | tax.manage |

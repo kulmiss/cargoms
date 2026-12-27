@@ -24,6 +24,8 @@ export TWILIO_API_URL="http://127.0.0.1:4010"
 export CRON_SECRET="test-cron"   # lets the tests run the background jobs at once
 export SETTINGS_KEY="test-settings-key-for-tests-only-0123456789"   # locks secrets typed in Settings (Twilio token)
 export TELEGRAM_BOT_TOKEN="test-bot" TELEGRAM_CHAT_ID="111,222" TELEGRAM_API_URL="http://127.0.0.1:4010"
+# Google (alerts on the phones of drivers) is played by the same fake server.
+export FCM_API_URL="http://127.0.0.1:4010"
 # A backup folder for the tests (tests/api/telegram-backup.test.ts writes its own files here). It starts with a good
 # backup that was already told on Telegram, so the other tests get no "backup" messages.
 export BACKUP_DIR="${TMPDIR:-/tmp}/cargoms-test-backups"

@@ -1,0 +1,338 @@
+import 'package:cargoms_driver/app.dart';
+import 'package:cargoms_driver/core/app_state.dart';
+import 'package:cargoms_driver/core/phone.dart';
+import 'package:cargoms_driver/screens/home.dart';
+import 'package:cargoms_driver/screens/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'fake_server.dart';
+
+void main() {
+  late FakePhone pretend;
+  setUp(() => phone = pretend = FakePhone());
+
+  /// [real] work (files, waiting for the pretend server) runs outside the test clock.
+  Future<void> settle(WidgetTester t) async {
+    for (var i = 0; i < 9; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
+      await t.pump(const Duration(milliseconds: 400));
+    }
+  }
+
+  /// Scrolls to it like a person, then taps.
+  Future<void> tap(WidgetTester t, Finder f) async {
+    bool here() {
+      try {
+        return f.evaluate().isNotEmpty;
+      } on StateError {
+        return false; // "the first one" of nothing
+      }
+    }
+
+    if (!here()) {
+      final list = find.byType(ListView).last;
+      await t.drag(list, const Offset(0, 9000)); // to the top
+      for (var i = 0; i < 60 && !here(); i++) {
+        await t.pump(const Duration(milliseconds: 100));
+        await t.drag(list, const Offset(0, -150));
+      }
+      await t.pump(const Duration(milliseconds: 400));
+    }
+    await t.ensureVisible(f);
+    await t.pump(const Duration(milliseconds: 300));
+    await t.runAsync(() => t.tap(f));
+    await settle(t);
+  }
+
+  Future<void> pin(WidgetTester t, String digits) async {
+    for (final d in digits.split('')) {
+      await tap(t, find.widgetWithText(TextButton, d));
+    }
+    await settle(t);
+  }
+
+  /// A small cheap phone.
+  void small(WidgetTester t, {double letters = 1, Size size = const Size(320, 568)}) {
+    t.view
+      ..physicalSize = size
+      ..devicePixelRatio = 1;
+    t.platformDispatcher.textScaleFactorTestValue = letters;
+    addTearDown(() {
+      t.view.reset();
+      t.platformDispatcher.clearTextScaleFactorTestValue();
+    });
+  }
+
+  Future<Kit> openHome(WidgetTester t, {List<Map<String, dynamic>>? trips}) async {
+    final k = Kit()..server.trips = trips ?? [tripOut(), tripIn()];
+    await t.runAsync(k.home);
+    await t.pumpWidget(DriverApp(k.app));
+    await settle(t);
+    return k;
+  }
+
+  /// Stops the timer of the app.
+  Future<void> close(WidgetTester t) => t.pumpWidget(const SizedBox());
+
+  testWidgets('the whole way: log in, choose a PIN, scan, add the waybill', (t) async {
+    small(t, size: const Size(360, 720));
+    final k = Kit()..server.trips = [tripOut()];
+    await t.pumpWidget(DriverApp(k.app));
+    await t.runAsync(k.app.start);
+    await settle(t);
+    expect(find.text('Blue Nile Cargo'), findsOneWidget);
+
+    await tap(t, find.widgetWithText(FilledButton, 'Log in'));
+    expect(find.text('Please type your phone number.'), findsOneWidget);
+    await t.enterText(find.byType(TextField).at(0), '0911000060');
+    await t.enterText(find.byType(TextField).at(1), 'bad');
+    await tap(t, find.widgetWithText(FilledButton, 'Log in'));
+    expect(find.text('Wrong phone number or password.'), findsOneWidget);
+    await t.enterText(find.byType(TextField).at(1), 'right');
+    await tap(t, find.widgetWithText(FilledButton, 'Log in'));
+
+    await pin(t, '1234');
+    expect(find.textContaining('too easy'), findsOneWidget);
+    await pin(t, '2580');
+    await pin(t, '2581');
+    expect(find.textContaining('not the same'), findsOneWidget);
+    await pin(t, '2580');
+    await pin(t, '2580');
+    expect(find.text('My trips'), findsOneWidget);
+
+    await tap(t, find.byType(TripCard));
+    await tap(t, find.byTooltip('Call Addis Ababa Bole'));
+    expect(pretend.called, '+251911000010');
+    await tap(t, find.text('Scan boxes').first);
+    pretend.see('https://cargo.test/t/ADD-10001?b=1');
+    pretend.see('https://cargo.test/t/ADD-10001?b=1'); // the camera sees it many times
+    await settle(t);
+    expect(find.text('Saved it.'), findsOneWidget);
+    expect(find.text('Still missing (2)'), findsOneWidget);
+    pretend.see('https://cargo.test/t/ADD-99999?b=1');
+    await settle(t);
+    expect(find.text('STOP: not in this trip'), findsOneWidget);
+    await tap(t, find.text('Type the code'));
+    await t.enterText(find.byType(TextField), 'add 10001-2');
+    await tap(t, find.text('Save this box'));
+    pretend.see('ADD-10002');
+    await settle(t);
+    await tap(t, find.text('All boxes are scanned. Finish'));
+    expect(k.server.count('POST /scan/many'), 3);
+
+    pretend.photo = k.photo().path;
+    await tap(t, find.text('Add the air waybill'));
+    await tap(t, find.text('Save'));
+    expect(find.text('Please type the waybill number.'), findsOneWidget);
+    await t.enterText(find.byType(TextField), '071-12345675');
+    await tap(t, find.text('Take a photo of the paper'));
+    await tap(t, find.text('Save'));
+    final sent = k.server.bodies['POST /trips/OUT1/waybill']!.single;
+    expect(sent['awbNumber'], '071-12345675');
+    expect(sent['awbPhotoUrl'], contains('/proof/'));
+    await close(t);
+  });
+
+  testWidgets('without internet: scan, report a late trip, then all is sent', (t) async {
+    final k = await openHome(t, trips: [tripOut()]);
+    k.server.internet = false;
+    await tap(t, find.byType(TripCard));
+    await tap(t, find.text('Scan boxes').first);
+    pretend.see('ADD-10002-1');
+    await settle(t);
+    expect(find.textContaining('Saved on this phone'), findsOneWidget);
+    await tap(t, find.byType(BackButton));
+    await tap(t, find.text('Report a problem'));
+    await tap(t, find.text('I am late'));
+    await tap(t, find.text('Send to the branch'));
+    expect(find.text('Please write what happened.'), findsOneWidget);
+    await t.enterText(find.byType(TextField), 'The road is closed.');
+    await tap(t, find.text('Send to the branch'));
+    await tap(t, find.byType(BackButton));
+    expect(find.textContaining('No internet. You can still scan'), findsOneWidget);
+    await tap(t, find.textContaining('2 not sent yet'));
+    expect(find.text('Box ADD-10002-1: taken at the branch'), findsOneWidget);
+    k.server.internet = true;
+    await tap(t, find.text('Send now'));
+    expect(find.text('Everything else is sent.'), findsOneWidget);
+    expect(k.server.bodies['POST /trips/OUT1/report']!.single['kind'], 'LATE');
+    await close(t);
+  });
+
+  testWidgets('a broken box needs a box, a text and a photo; a "no" can be put right', (t) async {
+    final k = await openHome(t, trips: [tripOut()]);
+    await tap(t, find.byType(TripCard));
+    await tap(t, find.text('Report a problem'));
+    await tap(t, find.text('Broken box'));
+    await tap(t, find.text('Send to the branch'));
+    expect(find.text('Please choose the box.'), findsOneWidget);
+    await tap(t, find.text('Scan the box'));
+    pretend.see('ADD-10001-2');
+    await settle(t);
+    expect(find.text('ADD-10001-2'), findsOneWidget);
+    await t.enterText(find.byType(TextField), 'One side is open.');
+    await tap(t, find.text('Send to the branch'));
+    expect(find.text('Please take a photo of the broken box.'), findsOneWidget);
+    pretend.photo = k.photo().path;
+    await tap(t, find.text('Take a photo'));
+    k.server.answers['POST /damage'] = (_) => FakeServer.error(400, 'This box is not in the shipment.');
+    await tap(t, find.text('Send to the branch'));
+    expect(find.text('This box is not in the shipment.'), findsOneWidget);
+    expect(k.app.problemCount, 0);
+    k.server.answers.clear();
+    await tap(t, find.text('Send to the branch'));
+    expect(k.server.count('POST /damage'), 2);
+    expect(find.text('Report a problem'), findsOneWidget); // back on the trip
+    expect(k.app.drafts, isEmpty);
+    await close(t);
+  });
+
+  testWidgets('a form that is not finished is kept', (t) async {
+    final k = await openHome(t, trips: [tripOut()]);
+    await tap(t, find.byType(TripCard));
+    await tap(t, find.text('Report a problem'));
+    await tap(t, find.text('Lost box'));
+    await t.enterText(find.byType(TextField), 'Not here');
+    await tap(t, find.byType(BackButton));
+    await tap(t, find.byType(BackButton));
+    await tap(t, find.text('You did not finish: Lost box, trip B-OUT1'));
+    expect(find.text('Not here'), findsOneWidget);
+    await tap(t, find.byTooltip('Delete this form'));
+    await tap(t, find.text('Delete'));
+    expect(k.app.drafts, isEmpty);
+    await close(t);
+  });
+
+  testWidgets('features that are off on the website are not in the app', (t) async {
+    final k = Kit()..server.trips = [tripOut()];
+    k.server.features = {'driver_app': true, 'drivers': true, 'scan': false, 'damage': false};
+    await t.runAsync(k.home);
+    await t.pumpWidget(DriverApp(k.app));
+    await settle(t);
+    await tap(t, find.byType(TripCard));
+    expect(find.text('Scan boxes'), findsNothing);
+    await tap(t, find.text('Report a problem'));
+    expect(find.text('Broken box'), findsNothing);
+    expect(find.text('Lost box'), findsOneWidget);
+    await close(t);
+  });
+
+  testWidgets('PIN again after 5 minutes away, on top of every page', (t) async {
+    final k = await openHome(t);
+    await tap(t, find.byType(TripCard).first);
+    k.app.lock();
+    await settle(t);
+    expect(find.textContaining('Type your PIN'), findsOneWidget);
+    await pin(t, '1111');
+    expect(find.text('Wrong PIN. You can try 4 more times.'), findsOneWidget);
+    await pin(t, '2580');
+    expect(find.text('My trips'), findsOneWidget);
+    await close(t);
+  });
+
+  // Every page on a very small phone, also with big letters. An overflow makes a test fail by itself.
+  for (final letters in [1.0, 1.6]) {
+    testWidgets('small phone, letters x$letters: nothing is cut off', (t) async {
+      small(t, letters: letters);
+      final k = Kit()
+        ..server.trips = [
+          tripOut(boxes: [box('ADD-10001', 1, lost: true), for (var i = 2; i < 40; i++) box('ADD-10001', i)]),
+          tripIn(),
+        ]
+        ..server.alerts = [
+          {
+            'id': 'a1',
+            'type': 'trip',
+            'title': 'Your trip changed: B-OUT1',
+            'body': 'Do not take: ADD-10001. Leave it at the branch.',
+            'level': 'warn',
+            'read': false,
+            'createdAt': '2026-12-27T08:00:00Z',
+          },
+        ];
+      await t.pumpWidget(DriverApp(k.app));
+      k.app.changeServer();
+      await settle(t);
+      expect(find.text('Web address'), findsOneWidget);
+      await t.runAsync(k.app.start);
+      await settle(t);
+      await t.runAsync(() => k.app.login('0911', 'right'));
+      await settle(t);
+      await t.runAsync(() => k.app.savePin('2580'));
+      await settle(t);
+      k.server.internet = false;
+      await t.runAsync(k.app.refresh);
+      await settle(t);
+      expect(find.textContaining('Your trip changed'), findsOneWidget);
+      t.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger).first).removeCurrentSnackBar();
+      await settle(t);
+      await tap(t, find.byType(TripCard).first);
+      await tap(t, find.text('See all boxes'));
+      await t.drag(find.byType(ListView), const Offset(0, 9000)); // to the top again
+      await settle(t);
+      await tap(t, find.text('Scan boxes').first);
+      pretend.see('ADD-10001-3');
+      await settle(t);
+      await tap(t, find.text('Type the code'));
+      await tap(t, find.text('Go back'));
+      await tap(t, find.byType(BackButton));
+      for (final problem in ['Broken box', 'Lost box', 'I am late']) {
+        await tap(t, find.text('Report a problem'));
+        await tap(t, find.text(problem));
+        await t.scrollUntilVisible(
+          find.text('Send to the branch'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tap(t, find.byType(BackButton));
+      }
+      await tap(t, find.byType(BackButton));
+      await tap(t, find.byIcon(Icons.notifications_outlined));
+      expect(find.text('Your trip changed: B-OUT1'), findsOneWidget);
+      await tap(t, find.byType(BackButton));
+      for (final page in ['Not sent yet (1)', 'Help']) {
+        await tap(t, find.byTooltip('Menu'));
+        await tap(t, find.text(page));
+        await t.drag(find.byType(ListView), const Offset(0, -600));
+        await settle(t);
+        await tap(t, find.byType(BackButton));
+      }
+      k.app.lock();
+      await settle(t);
+      expect(k.app.stage, Stage.pin);
+      await close(t);
+    });
+  }
+
+  testWidgets('PIN: all numbers fit on a short phone', (t) async {
+    small(t, size: const Size(360, 592));
+    final k = await openHome(t);
+    k.app.lock();
+    await settle(t);
+    await pin(t, '1111'); // with the red message too
+    expect(t.getRect(find.text('0')).bottom, lessThan(592 - 10));
+    expect(t.getRect(find.text('Hello Dawit. Type your PIN')).top, greaterThan(0));
+    await close(t);
+  });
+
+  test('company color: white or black letters, always easy to read', () {
+    for (final c in [0xFF0f766e, 0xFFfde047, 0xFFffffff, 0xFF000000, 0xFF2563eb]) {
+      final s = theme(c);
+      double contrast(Color a, Color b) {
+        final (x, y) = (a.computeLuminance() + 0.05, b.computeLuminance() + 0.05);
+        return x > y ? x / y : y / x;
+      }
+
+      expect(contrast(s.appBarTheme.backgroundColor!, s.appBarTheme.foregroundColor!), greaterThan(3));
+      expect(contrast(s.colorScheme.primary, s.colorScheme.onPrimary), greaterThan(3), reason: '$c');
+    }
+  });
+
+  test('words', () {
+    expect(ago(DateTime.now()), 'now');
+    expect(ago(DateTime.now().subtract(const Duration(minutes: 1))), '1 minute ago');
+    expect(ago(DateTime.now().subtract(const Duration(hours: 30))), '1 day ago');
+    expect(boxes(1), '1 box');
+  });
+}

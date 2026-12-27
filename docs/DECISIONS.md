@@ -584,3 +584,16 @@ The owner wants a phone app for drivers (Flutter, Android first, English). It us
 - **Driver reports** (`DriverReport`): a lost box or a late trip, with 0 to 4 photos. The branch gets an alert and sees it on the page of the batch. It only informs: a manager of the pickup branch still marks a box as lost. Damage from a driver now alerts the branch too.
 - **Switch "Driver app"** (needs "Drivers"). OFF: the app stops, and drivers use the website.
 - **Fixed:** with "Drivers" OFF, the server still took the scans of a driver.
+
+## Driver app, phases 2 to 6: the app (27 Dec 2026)
+
+The app is in `mobile/driver` (Flutter). How to build it: `mobile/driver/README.md`.
+
+- **All rules stay on the server.** The phone only checks a sticker first, so a wrong box is seen at once, also without internet: not in this trip, wrong branch, which box.
+- **PIN:** 4 numbers, asked at each start and after 5 minutes away. After 5 wrong PINs the driver logs in with the password again. The PIN locks the app on the phone; it is not sent to the server.
+- **Not sent yet:** a scan or a form is written on the phone first, then sent. It is deleted from the phone only when the server answered. A "no" from the server is shown until the driver reads it. Each driver on a shared phone has an own list.
+- **It sends only while the app is open.** Android stops hidden apps on many cheap phones, so we do not promise more.
+- **Phone alerts** go through Firebase (free, from Google), because Android has no other way to wake a closed app. The key is in Settings > Driver phone alerts (super admin, locked). Without it, alerts come while the app is open.
+- **Web address:** put in when the app file is made, or typed by the driver one time. Only https.
+- **Old phones:** Android 7 and newer. The app brings the certificates of Let's Encrypt along, because Android 7.0 does not have them.
+- **Signing key:** never in the repository. If it is lost, no update can be put over the old app.
