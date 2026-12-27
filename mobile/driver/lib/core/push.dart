@@ -37,4 +37,6 @@ Future<void> startPush(AppState app) async {
   };
   // The app is open: it shows the alert itself.
   FirebaseMessaging.onMessage.listen((_) => app.refresh());
+  // The driver was faster than Google.
+  if (app.stage == Stage.home) await app.onLogin?.call();
 }

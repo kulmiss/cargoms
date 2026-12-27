@@ -72,13 +72,23 @@ mixin _Draft<T extends StatefulWidget> on State<T> {
 
   bool get _empty => note.text.trim().isEmpty && photos.isEmpty;
 
-  void keep({bool camera = false}) => app.saveDraft(
-    draftKey,
-    _empty && !camera ? null : {'note': note.text, 'box': box, 'photos': photos, if (camera) 'camera': true},
-  );
+  /// The form is on its way. Nothing can change now.
+  bool sending = false;
+
+  void keep({bool camera = false}) {
+    if (sending) return;
+    app.saveDraft(
+      draftKey,
+      _empty && !camera
+          ? null
+          : {'note': note.text, 'box': box, 'photos': photos, if (camera) 'camera': true},
+    );
+  }
 
   Future<void> addPhoto() async {
+    if (sending) return;
     keep(camera: true); // the phone may close the app now
+    final text = note.text;
     String? path;
     try {
       path = await phone.takePhoto();
@@ -86,10 +96,13 @@ mixin _Draft<T extends StatefulWidget> on State<T> {
     } catch (_) {
       if (mounted) setState(() => error = 'The camera did not work. Please try again.');
     }
-    if (!mounted) return;
-    setState(() {
-      if (path != null) photos = [...photos, path];
-    });
+    if (path != null) photos = [...photos, path];
+    if (!mounted) {
+      // The camera was open for a long time, so the PIN page closed this form. The photo goes in the draft.
+      final nothing = photos.isEmpty && text.trim().isEmpty;
+      return app.saveDraft(draftKey, nothing ? null : {'note': text, 'box': box, 'photos': photos});
+    }
+    setState(() {});
     keep();
   }
 
@@ -100,6 +113,7 @@ mixin _Draft<T extends StatefulWidget> on State<T> {
   }
 
   Future<void> throwAway() async {
+    if (sending) return;
     final yes = await ask(
       context,
       title: 'Delete this form?',
@@ -113,17 +127,21 @@ mixin _Draft<T extends StatefulWidget> on State<T> {
   }
 
   Future<void> sendForm(Json item) async {
+    if (sending) return;
+    FocusScope.of(context).unfocus();
     // On the phone first. Then the draft can go.
-    final sending = app.outbox!.add({
+    final answer = app.outbox!.add({
       ...item,
       'photos': photos,
     }, patience: Duration(seconds: app.online ? 15 : 1));
     app.saveDraft(draftKey, null);
-    final sent = await sending;
+    setState(() => sending = true);
+    final sent = await answer;
     if (!mounted) return;
+    sending = false;
     if (sent is SentNo) {
       // The driver can put it right here. So it is a form again, not a problem in the list.
-      final p = app.outbox!.problems.where((p) => p['error'] == sent.error).lastOrNull;
+      final p = app.outbox!.problems.where((p) => p['id'] == sent.id).firstOrNull;
       if (p != null) app.outbox!.takeBack(p);
       keep();
       setState(() => error = sent.error);
@@ -142,6 +160,9 @@ mixin _Draft<T extends StatefulWidget> on State<T> {
     );
     await app.refresh();
   }
+
+  /// No typing, no new photos and no deleting while the form is on its way. The back button of the phone still works.
+  Widget still(AppPage page) => AbsorbPointer(absorbing: sending, child: page);
 
   Widget photoPart(String button, int max) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -208,10 +229,18 @@ class _WaybillScreenState extends State<WaybillScreen> with _Draft {
   @override
   String get draftKey => 'waybill|${widget.tripKey}';
 
+  /// The number that is saved already.
+  late final String _before;
+
+  /// The same number and no photo: nothing to finish.
+  @override
+  bool get _empty => super._empty || (photos.isEmpty && note.text.trim() == _before);
+
   @override
   void initState() {
     super.initState();
-    if (_empty) note.text = app.trip(widget.tripKey)?.waybill ?? '';
+    _before = app.trip(widget.tripKey)?.waybill ?? '';
+    if (super._empty) note.text = _before;
   }
 
   Future<void> _save() async {
@@ -233,24 +262,29 @@ class _WaybillScreenState extends State<WaybillScreen> with _Draft {
   }
 
   @override
-  Widget build(BuildContext context) => AppPage(
-    title: 'Air waybill',
-    children: [
-      const Text(
-        'The air waybill is the paper from the airline. The number is at the top, like 071-12345675.',
-      ),
-      TextField(
-        controller: note,
-        maxLength: 40,
-        autocorrect: false,
-        enableSuggestions: false,
-        decoration: const InputDecoration(labelText: 'Waybill number', counterText: ''),
-        onChanged: (_) => keep(),
-      ),
-      photoPart('Take a photo of the paper', 1),
-      if (error != null) Note.problem(error!),
-      BigButton('Save', onPressed: _save),
-    ],
+  Widget build(BuildContext context) => still(
+    AppPage(
+      title: 'Air waybill',
+      actions: [
+        IconButton(tooltip: 'Delete this form', icon: const Icon(Icons.delete_outline), onPressed: throwAway),
+      ],
+      children: [
+        const Text(
+          'The air waybill is the paper from the airline. The number is at the top, like 071-12345675.',
+        ),
+        TextField(
+          controller: note,
+          maxLength: 40,
+          autocorrect: false,
+          enableSuggestions: false,
+          decoration: const InputDecoration(labelText: 'Waybill number', counterText: ''),
+          onChanged: (_) => keep(),
+        ),
+        photoPart('Take a photo of the paper', 1),
+        if (error != null) Note.problem(error!),
+        BigButton('Save', onPressed: _save),
+      ],
+    ),
   );
 }
 
@@ -286,13 +320,18 @@ class _ProblemScreenState extends State<ProblemScreen> with _Draft {
     if (text == null || !mounted) return;
     final s = readSticker(text);
     final t = app.trip(widget.tripKey);
-    final b = t == null || s == null
-        ? null
+    final found = t == null || s == null
+        ? <Box>[]
         : _choices(t)
-              .where((b) => (b.code == s.code || b.oldCode == s.code) && (s.box ?? 1) == b.number)
-              .firstOrNull;
+              .where((b) => (b.code == s.code || b.oldCode == s.code) && (s.box == null || s.box == b.number))
+              .toList();
+    final b = found.length == 1 ? found.single : null;
     setState(() {
-      error = b == null ? 'This box is not in this trip.' : null;
+      error = found.isEmpty
+          ? 'This box is not in this trip.'
+          : b == null
+          ? 'This item has ${found.length} boxes. Please choose the box from the list.'
+          : null;
       if (b != null) box = b.label;
     });
     keep();
@@ -304,7 +343,9 @@ class _ProblemScreenState extends State<ProblemScreen> with _Draft {
     if (trip == null) {
       return setState(() => error = 'This trip is not on your list any more. Please call the branch.');
     }
-    if (!_late && box == null) return setState(() => error = 'Please choose the box.');
+    if (!_late && !_choices(trip).any((b) => b.label == box)) {
+      return setState(() => error = 'Please choose the box.');
+    }
     if (note.text.trim().length < 3) return setState(() => error = 'Please write what happened.');
     if (_broken && photos.isEmpty) return setState(() => error = 'Please take a photo of the broken box.');
     await sendForm({
@@ -321,53 +362,59 @@ class _ProblemScreenState extends State<ProblemScreen> with _Draft {
   Widget build(BuildContext context) {
     final trip = AppScope.of(context).trip(widget.tripKey);
     final choices = trip == null ? <Box>[] : _choices(trip);
-    return AppPage(
-      title: widget.kind.title,
-      actions: [
-        IconButton(tooltip: 'Delete this form', icon: const Icon(Icons.delete_outline), onPressed: throwAway),
-      ],
-      children: [
-        Text(
-          _late
-              ? 'Tell the branch why you are late. They get an alert.'
-              : 'Tell the branch about the box. They get an alert.',
-        ),
-        if (!_late) ...[
-          DropdownButtonFormField<String>(
-            // A new key shows the box that was scanned.
-            key: ValueKey(box),
-            initialValue: choices.any((b) => b.label == box) ? box : null,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Which box?'),
-            items: [for (final b in choices) DropdownMenuItem(value: b.label, child: Text(b.label))],
-            onChanged: (v) {
-              setState(() => box = v);
-              keep();
-            },
+    return still(
+      AppPage(
+        title: widget.kind.title,
+        actions: [
+          IconButton(
+            tooltip: 'Delete this form',
+            icon: const Icon(Icons.delete_outline),
+            onPressed: throwAway,
           ),
-          if (_broken)
-            BigButton('Scan the box', icon: Icons.qr_code_scanner, second: true, onPressed: _scanBox),
         ],
-        TextField(
-          controller: note,
-          minLines: 3,
-          maxLines: 6,
-          maxLength: 500,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(
-            labelText: 'What happened?',
-            hintText: switch (widget.kind) {
-              ProblemKind.broken => 'One side is open.',
-              ProblemKind.lost => 'It was not with the other boxes.',
-              ProblemKind.late => 'The road is closed. I need 1 more hour.',
-            },
+        children: [
+          Text(
+            _late
+                ? 'Tell the branch why you are late. They get an alert.'
+                : 'Tell the branch about the box. They get an alert.',
           ),
-          onChanged: (_) => keep(),
-        ),
-        photoPart(_broken ? 'Take a photo' : 'Take a photo (you can skip this)', 4),
-        if (error != null) Note.problem(error!),
-        BigButton('Send to the branch', icon: Icons.send, onPressed: _send),
-      ],
+          if (!_late) ...[
+            DropdownButtonFormField<String>(
+              // A new key shows the box that was scanned.
+              key: ValueKey(box),
+              initialValue: choices.any((b) => b.label == box) ? box : null,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Which box?'),
+              items: [for (final b in choices) DropdownMenuItem(value: b.label, child: Text(b.label))],
+              onChanged: (v) {
+                setState(() => box = v);
+                keep();
+              },
+            ),
+            if (_broken)
+              BigButton('Scan the box', icon: Icons.qr_code_scanner, second: true, onPressed: _scanBox),
+          ],
+          TextField(
+            controller: note,
+            minLines: 3,
+            maxLines: 6,
+            maxLength: 500,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(
+              labelText: 'What happened?',
+              hintText: switch (widget.kind) {
+                ProblemKind.broken => 'One side is open.',
+                ProblemKind.lost => 'It was not with the other boxes.',
+                ProblemKind.late => 'The road is closed. I need 1 more hour.',
+              },
+            ),
+            onChanged: (_) => keep(),
+          ),
+          photoPart(_broken ? 'Take a photo' : 'Take a photo (you can skip this)', 4),
+          if (error != null) Note.problem(error!),
+          BigButton('Send to the branch', icon: Icons.send, onPressed: _send),
+        ],
+      ),
     );
   }
 }

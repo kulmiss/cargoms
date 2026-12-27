@@ -1,11 +1,11 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_state.dart';
 import '../core/models.dart';
 import '../core/phone.dart';
+import 'waiting.dart';
 import 'widgets.dart';
 
 /// The camera, the answer in big letters, and which boxes are still missing.
@@ -41,16 +41,16 @@ class _ScanScreenState extends State<ScanScreen> {
   Future<void> _scan(String text) async {
     if (_busy) return;
     setState(() => _busy = true);
-    final r = await AppScope.read(context).scan(widget.tripKey, widget.step, text, stop: widget.stop);
+    ScanResult r;
+    try {
+      r = await AppScope.read(context).scan(widget.tripKey, widget.step, text, stop: widget.stop);
+    } catch (e) {
+      debugPrint('Scan: $e');
+      r = (mark: ScanMark.no, title: 'Not saved', text: 'Something went wrong. Please scan this box again.');
+    }
     if (!mounted) return;
     _lastAt = DateTime.now();
-    if (r.mark == ScanMark.no) {
-      unawaited(HapticFeedback.vibrate());
-      unawaited(SystemSound.play(SystemSoundType.alert));
-    } else {
-      unawaited(HapticFeedback.mediumImpact());
-      unawaited(SystemSound.play(SystemSoundType.click));
-    }
+    unawaited(phone.signal(r.mark == ScanMark.no ? Signal.no : Signal.ok));
     setState(() {
       _result = r;
       _busy = false;
@@ -58,6 +58,7 @@ class _ScanScreenState extends State<ScanScreen> {
   }
 
   Future<void> _type() async {
+    if (_busy) return; // the box before is not ready yet: this code would be lost
     final text = await showDialog<String>(context: context, builder: (_) => const _TypeCode());
     if (text != null && text.trim().isNotEmpty && mounted) await _scan(text);
   }
@@ -91,6 +92,19 @@ class _ScanScreenState extends State<ScanScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                 children: [
                   _Answer(_result),
+                  if (app.problemCount > 0) ...[
+                    const SizedBox(height: 14),
+                    // A "no" can come late, when the driver has the next box in the hand.
+                    Note.problem(
+                      app.problemCount == 1
+                          ? '1 thing was not saved. Please look.'
+                          : '${app.problemCount} things were not saved. Please look.',
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(builder: (_) => const WaitingScreen()),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 14),
                   Progress(
                     widget.stop == null ? 'Scanned' : 'Scanned for ${widget.stop!.name}',
@@ -99,9 +113,16 @@ class _ScanScreenState extends State<ScanScreen> {
                   ),
                   const SizedBox(height: 14),
                   if (missing.isEmpty)
-                    BigButton('All boxes are scanned. Finish', onPressed: () async => Navigator.pop(context))
-                  else ...[
-                    BigButton('Type the code', icon: Icons.keyboard, second: true, onPressed: _type),
+                    BigButton('All boxes are scanned. Finish', onPressed: () async => Navigator.pop(context)),
+                  if (missing.isEmpty) const SizedBox(height: 14),
+                  // Also when all are scanned: a lost box can come back.
+                  BigButton(
+                    'Type the code',
+                    icon: Icons.keyboard,
+                    second: true,
+                    onPressed: _busy ? null : _type,
+                  ),
+                  if (missing.isNotEmpty) ...[
                     const SizedBox(height: 14),
                     Text(
                       'Still missing (${missing.length})',

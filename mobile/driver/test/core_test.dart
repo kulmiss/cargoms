@@ -1,3 +1,6 @@
+import 'package:http/http.dart' as http;
+
+import 'dart:async';
 import 'dart:io';
 
 import 'package:cargoms_driver/core/api.dart';
@@ -438,5 +441,100 @@ void main() {
     await k.app.rescuePhotos([k.photo().path]);
     expect(k.app.draft('late|OUT1:OUT')['photos'], hasLength(1));
     expect(k.app.draft('late|OUT1:OUT')['camera'], null);
+  });
+
+  group('things that go wrong', () {
+    test('no free space on the phone: the scan is not called saved', () async {
+      final k = Kit()..server.trips = [tripOut()];
+      await k.home();
+      k.server.internet = false;
+      final block = Directory('${k.dir.path}/outbox_u1.json.new')..createSync();
+      final r = await k.app.scan('OUT1:OUT', ScanStep.takeAtBranch, 'ADD-10001-1');
+      expect(r.mark, ScanMark.no);
+      expect(r.text, contains('no free space'));
+      expect(k.app.waitingCount, 0);
+      block.deleteSync();
+      expect((await k.app.scan('OUT1:OUT', ScanStep.takeAtBranch, 'ADD-10001-1')).mark, ScanMark.later);
+    });
+
+    test('a slow answer for the old login does not end the new login', () async {
+      final k = Kit()..server.trips = [tripOut()];
+      await k.home();
+      final slow = Completer<http.Response>();
+      k.server.answers['GET /trips'] = (_) => slow.future;
+      final old = k.app.refresh();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await k.app.logout();
+      k.server
+        ..answers.clear()
+        ..userId = 'u2'
+        ..trips = [tripOut(id: 'OUT2')];
+      await k.app.login('0922', 'right');
+      await k.app.savePin('2580');
+      await k.app.refresh(); // does not wait for the old one
+      expect(k.app.trips.single.code, 'B-OUT2');
+      slow.complete(FakeServer.error(401, 'Please log in again.'));
+      await old;
+      expect(k.app.stage, Stage.home);
+      expect(k.app.trips.single.code, 'B-OUT2');
+    });
+
+    test('the server has a problem: the driver sees why, and the old list stays', () async {
+      final k = Kit()..server.trips = [tripOut()];
+      await k.home();
+      k.server.answers['GET /trips'] = (_) =>
+          FakeServer.error(500, 'Something went wrong. Please try again.');
+      await k.app.refresh();
+      expect(k.app.trouble, 'Something went wrong. Please try again.');
+      k.server.answers['GET /trips'] = (_) => FakeServer.json({'trips': 'what?'});
+      await k.app.refresh(); // never throws
+      expect(k.app.trouble, contains('strange answer'));
+      expect(k.app.trips, hasLength(1));
+      k.server.answers.clear();
+      await k.app.refresh();
+      expect(k.app.trouble, null);
+    });
+
+    test('one form that cannot be sent does not stop the others', () async {
+      final k = Kit()..server.trips = [tripOut()];
+      await k.home();
+      k.server.internet = false;
+      const short = Duration(milliseconds: 50);
+      Json form(String type) => {
+        'type': type,
+        'kind': 'LATE',
+        'tripId': 'OUT1',
+        'trip': 'B-OUT1',
+        'box': 'ADD-10001-1',
+        'note': 'Road closed',
+        'photos': <String>[],
+      };
+      await k.app.outbox!.add(form('damage'), patience: short);
+      await k.app.outbox!.add(form('report'), patience: short);
+      k.server.internet = true;
+      k.server.answers['GET /damage/item'] = (_) => FakeServer.json({'strange': true});
+      await k.app.refresh();
+      expect(k.server.count('POST /trips/OUT1/report'), 1);
+      expect(k.app.outbox!.waiting.single['type'], 'damage'); // it waits for the next time
+    });
+
+    test('an alert that comes at the moment of reading still rings', () async {
+      Json alert(String id) => {
+        'id': id,
+        'type': 'trip',
+        'title': 'New trip',
+        'level': 'info',
+        'read': false,
+        'createdAt': '2026-12-27T06:00:00.000Z',
+      };
+      final k = Kit();
+      final rang = <String>[];
+      k.app.onNewAlert = (a) => rang.add(a.id);
+      k.server.alerts = [alert('a1')];
+      await k.home();
+      k.server.alerts = [alert('a2'), alert('a1')];
+      await k.app.readAlerts();
+      expect(rang, ['a1', 'a2']);
+    });
   });
 }

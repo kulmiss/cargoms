@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -25,7 +26,8 @@ Future<void> main() async {
     fixedServer: _server,
   );
   runApp(DriverApp(state));
-  await startPush(state);
+  // The app does not wait for Google.
+  unawaited(startPush(state));
   await state.start();
   await state.rescuePhotos(await phone.lostPhotos());
 }

@@ -83,7 +83,7 @@ class Api {
     final http.Response r;
     try {
       r = await call();
-    } on HandshakeException {
+    } on TlsException {
       throw const ApiError.offline(
         'We cannot make a safe connection. Please check the date and time of this phone, then try again.',
       );
@@ -110,8 +110,8 @@ class Api {
     if (r.statusCode >= 400) {
       throw ApiError(
         r.statusCode,
-        data['error'] as String? ?? 'Something went wrong. Please try again.',
-        field: data['field'] as String?,
+        data['error'] is String ? data['error'] as String : 'Something went wrong. Please try again.',
+        field: data['field'] is String ? data['field'] as String : null,
       );
     }
     return data;

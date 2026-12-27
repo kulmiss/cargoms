@@ -1,10 +1,10 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/app_state.dart';
 import 'core/models.dart';
+import 'core/phone.dart';
 import 'screens/alerts.dart';
 import 'screens/home.dart';
 import 'screens/login.dart';
@@ -75,17 +75,21 @@ class _DriverAppState extends State<DriverApp> with WidgetsBindingObserver {
   }
 
   void _newAlert(TripAlert alert) {
-    unawaited(HapticFeedback.vibrate());
-    unawaited(SystemSound.play(SystemSoundType.alert));
+    unawaited(phone.signal(Signal.alert));
     _toast.currentState?.showSnackBar(
       SnackBar(
         duration: const Duration(seconds: 8),
         content: Text('${alert.title}\n${alert.body}'),
-        action: SnackBarAction(
-          label: 'See',
-          onPressed: () =>
-              _nav.currentState?.push(MaterialPageRoute<void>(builder: (_) => const AlertsScreen())),
-        ),
+        // Not on the PIN page: nobody may open a page without the PIN.
+        action: app.stage != Stage.home
+            ? null
+            : SnackBarAction(
+                label: 'See',
+                onPressed: () {
+                  if (app.stage != Stage.home) return;
+                  _nav.currentState?.push(MaterialPageRoute<void>(builder: (_) => const AlertsScreen()));
+                },
+              ),
       ),
     );
   }
