@@ -60,6 +60,20 @@ export type ReportType = (typeof REPORT_TYPES)[number]["key"];
 
 export type ReportInput = { type: string; from?: string | null; to?: string | null; branchId?: string | null };
 
+/** For SQL with "Shipment" s: p.paid = the money we have for the item, p.back = some money was given back. */
+const PAID = Prisma.sql`CROSS JOIN LATERAL (
+  SELECT coalesce(sum(amount), 0) AS paid, coalesce(bool_or(amount < 0), false) AS back
+  FROM "Payment" WHERE "shipmentId" = s.id
+) p`;
+/**
+ * The part of the price that counts. Normal item: all of it, also when it is not paid yet. Money was given back, or
+ * the item ended without a delivery: only the money that was kept. Needs PAID.
+ */
+const KEPT_PART = Prisma.sql`CASE
+  WHEN s.status NOT IN ('CANCELLED', 'RETURNED') AND NOT p.back THEN 1
+  WHEN s.total = 0 THEN 0
+  ELSE least(1, greatest(0, p.paid) / s.total) END`;
+
 export async function resolveRange(user: CurrentUser, input: ReportInput) {
   const tz = user.timeZone;
   const today = dayKey(new Date(), tz);
@@ -541,8 +555,6 @@ export async function buildReport(user: CurrentUser, input: ReportInput): Promis
     const { from, to } = wholeMonths(r.from < last ? r.from : last, last, calendar);
     const start = localDayStart(from, r.tz);
     const end = localDayStart(moveDay(to, 1), r.tz);
-    // The part of the price that counts. Normal item: all of it. Money was given back, or the item ended without
-    // a delivery: only the money that was kept.
     const list = await db.$queryRaw<
       { day: string; country: string; currency: string; percent: number; n: number; vat: number; total: number }[]
     >`
@@ -551,15 +563,11 @@ export async function buildReport(user: CurrentUser, input: ReportInput): Promis
       FROM (
         SELECT to_char((s."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${r.tz}, 'YYYY-MM-DD') AS day, c.name AS country,
           s.currency, s."vatPercent"::float AS percent, s.vat, s.total,
-          CASE WHEN s.status IN ('CANCELLED', 'RETURNED') OR p.back
-            THEN least(1, greatest(0, p.paid) / s.total) ELSE 1 END AS part
+          ${KEPT_PART} AS part
         FROM "Shipment" s
         JOIN "City" ci ON ci.id = s."fromCityId"
         JOIN "Country" c ON c.id = ci."countryId"
-        CROSS JOIN LATERAL (
-          SELECT coalesce(sum(amount), 0) AS paid, coalesce(bool_or(amount < 0), false) AS back
-          FROM "Payment" WHERE "shipmentId" = s.id
-        ) p
+        ${PAID}
         WHERE s."createdAt" >= ${start} AND s."createdAt" < ${end} AND s.vat > 0
           ${r.branchId ? Prisma.sql`AND s."originBranchId" = ${r.branchId}` : Prisma.empty}
       ) x
@@ -624,17 +632,18 @@ export async function buildReport(user: CurrentUser, input: ReportInput): Promis
   const cName = (id: string) => cities.find((c) => c.id === id)?.name ?? "-";
   const branchCity = (id: string) => branches.find((b) => b.id === id)?.cityId ?? "";
   const [income, batches, noCost] = await Promise.all([
-    db.shipment.groupBy({
-      by: ["fromCityId", "toCityId", "currency"],
-      where: {
-        createdAt: inRange,
-        status: { notIn: ["CANCELLED"] },
-        returnOfId: null, // a trip back is free and is not a new item
-        ...(r.branchId ? { originBranchId: r.branchId } : {}),
-      },
-      _sum: { total: true, vat: true },
-      _count: true,
-    }),
+    // VAT is for the tax office, not income. A trip back is free and is not a new item.
+    db.$queryRaw<{ fromCityId: string; toCityId: string; currency: string; n: number; income: number }[]>`
+      SELECT x."fromCityId", x."toCityId", x.currency, count(*)::int AS n,
+        sum(round(x.total * x.part, 2) - round(x.vat * x.part, 2))::float AS income
+      FROM (
+        SELECT s."fromCityId", s."toCityId", s.currency, s.status, s.total, s.vat, ${KEPT_PART} AS part
+        FROM "Shipment" s
+        ${PAID}
+        WHERE s."createdAt" >= ${inRange.gte} AND s."createdAt" < ${inRange.lt} AND s."returnOfId" IS NULL
+          ${r.branchId ? Prisma.sql`AND s."originBranchId" = ${r.branchId}` : Prisma.empty}
+      ) x
+      WHERE x.status <> 'CANCELLED' OR x.part > 0 GROUP BY 1, 2, 3`,
     db.batch.findMany({
       where: { createdAt: inRange, airlineCost: { not: null }, ...(r.branchId ? { branchId: r.branchId } : {}) },
       select: { branchId: true, toCityId: true, airlineCost: true, costCurrency: true },
@@ -665,8 +674,8 @@ export async function buildReport(user: CurrentUser, input: ReportInput): Promis
     map.set(key(i.fromCityId, i.toCityId, i.currency), {
       route: `${cName(i.fromCityId)} → ${cName(i.toCityId)}`,
       currency: i.currency,
-      items: i._count,
-      income: round2(toNum(i._sum.total) - toNum(i._sum.vat)), // VAT is for the tax office, not income
+      items: i.n,
+      income: round2(i.income),
       cost: 0,
       batches: 0,
     });
@@ -689,7 +698,9 @@ export async function buildReport(user: CurrentUser, input: ReportInput): Promis
     .sort((a, b) => b.profit - a.profit);
   return {
     ...base,
-    note: meta.note + " VAT is not counted as income. Airline cost comes from flight batches.",
+    note:
+      meta.note +
+      " VAT is not counted as income. For a returned or cancelled item, only the money you kept counts. Airline cost comes from flight batches.",
     warning,
     columns: [
       { key: "route", label: "Route" },

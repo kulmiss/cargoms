@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { route, body, fail } from "@/lib/api";
 import { LOGIN_LIMITS_RANGE as R } from "@/lib/login-guard";
@@ -186,14 +187,15 @@ export const PATCH = route({ perm: "settings.manage" }, async ({ req, user }) =>
   for (const [k, message] of Object.entries(SUPER_ADMIN_ONLY))
     if (
       data[k as keyof typeof data] !== undefined &&
-      JSON.stringify(data[k as keyof typeof data]) !== JSON.stringify(before[k as SettingKey]) &&
+      !isDeepStrictEqual(data[k as keyof typeof data], before[k as SettingKey]) &&
       !user.isSuperAdmin
     )
       fail(403, message);
   for (const [k, v] of Object.entries(data)) {
     if (v === undefined) continue;
     const key = k as SettingKey;
-    if (JSON.stringify(before[key]) === JSON.stringify(v)) continue;
+    // The database does not keep the order of the words in a setting, so the texts cannot be compared.
+    if (isDeepStrictEqual(before[key], v)) continue;
     await saveSetting(key, v as never);
     await logActivity({
       user,
