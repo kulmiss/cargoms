@@ -3,13 +3,14 @@ import { db } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
 import { vatPercentOf } from "@/lib/tax";
 import { getFeatures } from "@/lib/features";
+import { activeTags } from "@/modules/shipments/tags";
 
 /** A saved choice (prefs) that should be text. Anything else counts as not saved. */
 const text = (v: unknown) => (typeof v === "string" ? v : null);
 
 // Everything the counter form needs, in one call (fast).
 export const GET = route({ perm: "shipments.create" }, async ({ user }) => {
-  const [branches, categories, paymentTypes, s, features, supplies] = await Promise.all([
+  const [branches, categories, paymentTypes, s, features, supplies, tags] = await Promise.all([
     db.branch.findMany({
       where: { active: true, city: { active: true, country: { active: true } } },
       orderBy: { name: "asc" },
@@ -46,10 +47,12 @@ export const GET = route({ perm: "shipments.create" }, async ({ user }) => {
       orderBy: { name: "asc" },
       select: { id: true, name: true, unit: true },
     }),
+    activeTags(),
   ]);
   return {
     branches,
     categories,
+    tags, // item tags: what is inside the box
     paymentTypes,
     forbiddenItems: s.forbiddenItems,
     maxWeightKg: s.maxWeightKg,

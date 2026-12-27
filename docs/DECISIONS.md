@@ -483,6 +483,7 @@ The person asked to fix every bug found, also when something then works a little
 
 - **Money is saved only when the amount on the screen is still right.** Money check: `seen`. Take payment and pick up: `expectDue`. Else the save stops and shows the new amount.
 - **Receipt:** when only a part is paid, it also says "Still to pay".
+- **Receipt, who pays (27 Dec 2026):** paid = "Paid by sender" or "Paid by receiver" with the amount. Not paid = "Sender pays" or "Receiver pays at pickup" with "NOT PAID". Before, a paid item could still say "Receiver pays at pickup". The kg column shows only when a box has a weight.
 - **Message tried again later:** not sent any more when the item is cancelled, returned or picked up, or when a newer message of the same kind was made (`outOfDate`). The "picked up" message is always still right.
 - **New pickup branch** before the item leaves: the sender and the receiver get the "saved" message again, with the new branch (it costs 2 more messages). "Send again" uses the words and the branch of now, not the old text.
 - **Trips back in reports:** not counted as new items in Items, Profit and Smart reports (like Home and Workers). "Items arrived" and "Picked up" still count them, because the branch does that work.
@@ -626,3 +627,16 @@ The owner asked why the list of countries was short (13 countries), and chose: a
 - **Counted from the end of the normal time** of the route (3 days when the route has too little history). An item still gets the label only after 1.5 times the normal time (Settings), so the first number is never 0.
 - **`Shipment.normalEndAt`** is saved one time, by the late check (every 15 minutes). So the number does not jump when the normal time of a route changes. Until it is saved, the label says only "Late".
 - **All boxes lost:** the item is closed as cancelled, as before, but the label says "Lost".
+
+## Item tags (27 Dec 2026)
+
+The owner did not want the typed text of "What is inside" on the receipt. The owner asked for a list that the super admin fills, where the counter can pick more than one (a box can have many things in it), and a text field if needed.
+
+- **A list of its own** (`ItemTag`, Settings > Item tags). It is not the price category ("Small box"), and it does not change the price. Only the super admin changes it.
+- **Every box needs one or more, 10 at most.** Nothing is picked before, so nobody saves a wrong one by mistake. The text is now "More details" and can be empty.
+- **Receipt:** "Box 1 - Clothes, Shoes". The text is never on the receipt. Workers see both ("Clothes, Shoes - red shirts"), also on the item list of a batch.
+- **The box keeps the names** of that moment (`Box.tagNames`), so a new name does not change old items.
+- **Old boxes** have no tags: the receipt says "Box 1". They can be changed without picking one.
+- **Turn off, not delete.** When all are turned off, the worker writes what is inside, as before.
+- **Forbidden items** are looked for only in the text. The super admin chose the names of the list, so they give no warning.
+- **First list:** Clothes, Shoes, Documents, Phones and electronics, Food, Cosmetics, Medicine, Spare parts, House things, Other. "Other" is always last.

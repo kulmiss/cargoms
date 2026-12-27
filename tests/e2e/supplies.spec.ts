@@ -55,7 +55,7 @@ test("owner sends bags, counter uses them in a shipment, manager uses tape by ha
   await names.nth(0).fill("Bag Sender");
   await phones.nth(1).fill(uniquePhone("0913"));
   await names.nth(1).fill("Bag Receiver");
-  await counter.getByPlaceholder(/What is inside/).fill("Clothes");
+  await counter.getByRole("checkbox", { name: "Clothes", exact: true }).check();
   await expect(counter.getByText("Bags and supplies used")).toBeVisible();
   // The form fills in the bags this worker used last time. Take them off, then add ours.
   const part = counter.locator("section").filter({ hasText: "Bags and supplies used" });

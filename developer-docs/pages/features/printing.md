@@ -9,7 +9,7 @@
 
 ## What is printed
 
-- **Receipt:** company, code, branches, people, boxes, price, discounts, TIN and VAT, paid or not.
+- **Receipt:** company, code, branches, people, boxes, price, discounts, TIN and VAT, paid or not. Each box shows as "Box 1 - Clothes, Shoes". The text "More details" is never on it.
 - **Stickers:** one for each box, with a QR code, the code, the city and the number of the box ("2 of 3").
 - **Batch list:** all items of a flight.
 

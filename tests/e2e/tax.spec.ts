@@ -42,7 +42,7 @@ test("the super admin turns VAT on; the counter, the item, the receipt and the r
   await names.nth(0).fill("Sara Bekele");
   await phones.nth(1).fill(uniquePhone("0919"));
   await names.nth(1).fill("Dawit Alemu");
-  await page.getByPlaceholder(/What is inside/).fill("Coffee");
+  await page.getByRole("checkbox", { name: "Other", exact: true }).check();
   await expect(page.getByText("VAT (15%)")).toBeVisible();
   await expect(page.getByText("Price before VAT")).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/2-counter.png` });

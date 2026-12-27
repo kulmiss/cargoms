@@ -62,7 +62,7 @@ test("after saving: one press opens the print window for both", async ({ browser
     .click();
   await expect(page.getByRole("textbox", { name: "Full name" }).nth(1)).toHaveValue("Known Receiver");
   await expect(page.getByRole("combobox", { name: "Pickup branch" })).toHaveValue(/.+/);
-  await page.getByPlaceholder(/What is inside/).fill("Shoes");
+  await page.getByRole("checkbox", { name: "Shoes", exact: true }).check();
   await page.getByRole("button", { name: "Save shipment" }).click();
   await expect(page.getByRole("heading", { name: "Shipment saved" })).toBeVisible();
   await page.getByRole("button", { name: "Print receipt and stickers" }).click();
@@ -77,7 +77,8 @@ test("copy an item to a new shipment", async ({ browser }) => {
   const page = await loginAs(browser, "0911000011");
   await page.goto(`/shipments?open=${s.id}`);
   await page.getByRole("link", { name: "Copy to a new shipment" }).click();
-  await expect(page.getByPlaceholder(/What is inside/)).toHaveValue("Blue bag with books");
+  await expect(page.getByRole("checkbox", { name: "Clothes" })).toBeChecked();
+  await expect(page.getByPlaceholder(/More details/)).toHaveValue("Blue bag with books");
   await expect(page.getByRole("textbox", { name: "Full name" }).nth(1)).toHaveValue("Test Receiver");
   await page.getByRole("button", { name: "Save shipment" }).click();
   await expect(page.getByRole("heading", { name: "Shipment saved" })).toBeVisible();

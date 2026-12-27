@@ -209,7 +209,8 @@ export function clientIp(req: Request) {
 
 // Easy names for fields that have no message of their own. Other names are split into words ("phoneLength" -> "phone length").
 const FIELD_NAMES: Record<string, string> = {
-  description: "What is inside",
+  description: "More details",
+  tagIds: "What is inside",
   declaredValue: "Value",
   lat: "Map place (latitude)",
   lng: "Map place (longitude)",

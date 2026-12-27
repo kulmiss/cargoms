@@ -357,7 +357,7 @@ describe("Damage: drivers (My trips and Scan)", () => {
   it("a worker finds an item by code too; a bad code gets a clear message", async () => {
     const s = await mustSave(boleC, { boxes: 1, box: { description: "Shoes" } });
     const r = await call(boleC, "GET", `/damage/item?code=${s.code}`);
-    expect(r.data.shipment.boxes[0].description).toBe("Shoes");
+    expect(r.data.shipment.boxes[0].description).toBe("Clothes - Shoes");
     expect((await call(piassaC, "GET", `/damage/item?code=${s.code}`)).status).toBe(404);
     expect((await call(boleC, "GET", "/damage/item?code=hello")).data.error).toMatch(/box code/);
   });

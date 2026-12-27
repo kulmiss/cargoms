@@ -28,6 +28,7 @@ export const GET = route({ perm: ["batches.view", "batches.manage"], feature: "b
       boxes: {
         select: {
           number: true,
+          tagNames: true,
           description: true,
           weightKg: true,
           takenAt: true,

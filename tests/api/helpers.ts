@@ -143,6 +143,7 @@ export async function formData(): Promise<FormData> {
 }
 export const branch = async (name: string) => (await formData()).branches.find((b) => b.name === name)!;
 export const category = async (name: string) => (await formData()).categories.find((c) => c.name === name)!;
+export const tag = async (name: string) => (await formData()).tags.find((t) => t.name === name)!;
 export const payType = async (name: string) => (await formData()).paymentTypes.find((p) => p.name === name)!;
 
 export function randomPhone(prefix = "09") {
@@ -162,6 +163,7 @@ export async function saveItem(
 ) {
   const dest = await branch(opts.to ?? "Dire Dawa Center");
   const small = await category("Small box");
+  const inside = await tag("Clothes");
   const cash = await payType("Cash");
   const payer = opts.payer ?? "SENDER";
   const body = {
@@ -170,6 +172,7 @@ export async function saveItem(
     receiver: { phone: randomPhone(), name: "Test Receiver" },
     boxes: Array.from({ length: opts.boxes ?? 1 }, () => ({
       categoryId: small.id,
+      tagIds: [inside.id],
       description: "Clothes",
       declaredValue: 100,
       ...opts.box,

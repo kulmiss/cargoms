@@ -55,7 +55,8 @@ test("owner sets up loyalty; the counter sees the count, the discount and the ba
   await expect(page.getByRole("textbox", { name: "Full name" }).nth(0)).toHaveValue("Loyal Lula");
   await phones.nth(1).fill(uniquePhone("0917"));
   await page.getByRole("textbox", { name: "Full name" }).nth(1).fill("Browser Receiver");
-  await page.getByPlaceholder(/What is inside/).fill("Coffee");
+  await page.getByRole("checkbox", { name: "Other", exact: true }).check();
+  await page.getByPlaceholder(/More details/).fill("Coffee");
   await expect(page.getByText("Loyalty (10% off)")).toBeVisible();
   // A counter worker cannot remove it (no right).
   await expect(page.getByRole("checkbox", { name: /Remove the loyalty discount/ })).toHaveCount(0);
@@ -122,7 +123,8 @@ test("manager removes the discount with a reason; the save stops if the discount
   await m.getByRole("textbox", { name: "Why do you remove it?" }).fill("Company staff");
   await phones.nth(1).fill(uniquePhone("0919"));
   await m.getByRole("textbox", { name: "Full name" }).nth(1).fill("Receiver");
-  await m.getByPlaceholder(/What is inside/).fill("Books");
+  await m.getByRole("checkbox", { name: "Other", exact: true }).check();
+  await m.getByPlaceholder(/More details/).fill("Books");
   if (SHOTS) await m.screenshot({ path: `${SHOTS}/6-manager-removes.png`, fullPage: true });
   await m.getByRole("button", { name: "Save shipment" }).click();
   await expect(m.getByRole("heading", { name: "Shipment saved" })).toBeVisible();
@@ -135,25 +137,26 @@ test("manager removes the discount with a reason; the save stops if the discount
     .nth(1)
     .fill(uniquePhone("0919"));
   await m.getByRole("textbox", { name: "Full name" }).nth(1).fill("Receiver");
-  await m.getByPlaceholder(/What is inside/).fill("Books");
-  await expect(m.getByPlaceholder(/What is inside/), "box text is kept").toHaveValue("Books");
+  await m.getByRole("checkbox", { name: "Other", exact: true }).check();
+  await m.getByPlaceholder(/More details/).fill("Books");
+  await expect(m.getByPlaceholder(/More details/), "box text is kept").toHaveValue("Books");
   await m
     .getByRole("textbox", { name: /^Phone/ })
     .nth(0)
     .fill(phone);
-  await expect(m.getByPlaceholder(/What is inside/), "box text is kept after the phone").toHaveValue("Books");
+  await expect(m.getByPlaceholder(/More details/), "box text is kept after the phone").toHaveValue("Books");
   await m
     .getByRole("textbox", { name: /^Phone/ })
     .nth(0)
     .blur();
   await expect(m.getByText(/This is number 4. This customer gets 20% off/)).toBeVisible();
-  await expect(m.getByPlaceholder(/What is inside/), "box text is kept after the lookup").toHaveValue("Books");
+  await expect(m.getByPlaceholder(/More details/), "box text is kept after the lookup").toHaveValue("Books");
   expect(
     (await saveItem(c, { extra: { sender: { phone, name: "Remove Me" }, loyalty: { expectPercent: 20 } } })).status,
   ).toBe(200);
   // Check the form is still full before Save (so a failure here says which field is empty).
   await expect(m.getByRole("textbox", { name: /^Phone/ }).nth(0)).toHaveValue(phone);
-  await expect(m.getByPlaceholder(/What is inside/)).toHaveValue("Books");
+  await expect(m.getByPlaceholder(/More details/)).toHaveValue("Books");
   await m.getByRole("button", { name: "Save shipment" }).click();
   await expect(m.getByText(/changed\. Please check the price and save again/)).toBeVisible();
   // The new numbers are loaded: number 4, no discount. Save again works.

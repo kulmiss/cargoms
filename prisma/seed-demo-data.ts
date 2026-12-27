@@ -85,6 +85,27 @@ const ITEMS = [
   "Bag",
 ];
 
+/** The item tags (made by the database setup) of each demo thing. */
+const TAG_OF: Record<string, string[]> = {
+  Clothes: ["Clothes"],
+  "Traditional dress": ["Clothes"],
+  Shoes: ["Shoes"],
+  Documents: ["Documents"],
+  Passport: ["Documents"],
+  Phone: ["Phones and electronics"],
+  Laptop: ["Phones and electronics"],
+  Electronics: ["Phones and electronics"],
+  "Coffee beans": ["Food"],
+  "Spices (berbere)": ["Food"],
+  Honey: ["Food"],
+  "Medicine (prescription)": ["Medicine"],
+  "Kitchen items": ["House things"],
+  "Car parts": ["Spare parts"],
+  Cosmetics: ["Cosmetics"],
+  "Gift box": ["Clothes", "Cosmetics"],
+  Bag: ["Clothes", "Shoes"],
+};
+
 let seed = 42;
 const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
 const pick = <T>(a: T[]) => a[Math.floor(rnd() * a.length)];
@@ -113,6 +134,7 @@ export async function seedDemoData(
     console.log("Demo shipments already exist. Skipping.");
     return;
   }
+  const tags = await db.itemTag.findMany();
   // Categories and prices for every route
   const cats = [];
   for (const [i, c] of CATEGORIES.entries())
@@ -206,10 +228,14 @@ export async function seedDemoData(
           const weight = c.mode === "KG" ? int(8, 45) : rnd() < 0.2 ? int(2, 15) : null;
           const p = c.mode === "KG" ? Number(price.amount) * weight! : Number(price.amount);
           subtotal += p;
+          const inside = c.name === "Passport" ? "Passport" : c.name === "Laptop" ? "Laptop" : pick(ITEMS);
+          const mine = tags.filter((t) => (TAG_OF[inside] ?? ["Other"]).includes(t.name));
           boxes.push({
             number: b,
             categoryId: c.row.id,
-            description: c.name === "Passport" ? "Passport" : c.name === "Laptop" ? "Laptop" : pick(ITEMS),
+            tagIds: mine.map((t) => t.id),
+            tagNames: mine.map((t) => t.name),
+            description: inside === mine[0]?.name ? "" : inside,
             declaredValue: int(5, 200) * 100,
             weightKg: weight,
             price: p,

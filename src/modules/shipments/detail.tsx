@@ -17,6 +17,7 @@ import {
   HandHelping,
 } from "lucide-react";
 import { fetcher } from "@/lib/client";
+import { insideText } from "@/lib/item-tag";
 import { useApp } from "@/components/app-context";
 import { ContactButtons } from "@/components/contact-buttons";
 import Link from "next/link";
@@ -418,7 +419,7 @@ export function ShipmentPanel({
                     >
                       {s.code}-{b.number}
                     </div>
-                    <div className="[overflow-wrap:anywhere]">{b.description}</div>
+                    <div className="[overflow-wrap:anywhere]">{insideText(b)}</div>
                     <div className="text-xs text-slate-500">
                       {b.weightKg ? `${b.weightKg} kg · ` : ""}Value {b.declaredValue.toLocaleString("en-US")} ·{" "}
                       {[

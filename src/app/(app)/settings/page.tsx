@@ -16,10 +16,21 @@ import { LoginSafety } from "@/modules/settings/ui/login";
 import { TwilioKeys } from "@/modules/settings/ui/twilio";
 import { TelegramBot } from "@/modules/settings/ui/telegram";
 import { PhoneAlerts } from "@/modules/settings/ui/phone-alerts";
+import { ItemTags } from "@/modules/settings/ui/item-tags";
 import { Tax } from "@/modules/settings/ui/tax";
 
 type Tab =
-  "branding" | "rules" | "loyalty" | "tax" | "messages" | "payments" | "login" | "twilio" | "telegram" | "phones";
+  | "branding"
+  | "rules"
+  | "loyalty"
+  | "tax"
+  | "tags"
+  | "messages"
+  | "payments"
+  | "login"
+  | "twilio"
+  | "telegram"
+  | "phones";
 
 export default function SettingsPage() {
   const { user, can } = useApp();
@@ -44,6 +55,7 @@ export default function SettingsPage() {
       : []),
     ...(user.isSuperAdmin
       ? ([
+          { key: "tags", label: "Item tags" },
           { key: "twilio", label: "Messages (Twilio)" },
           { key: "telegram", label: "Telegram" },
           { key: "phones", label: "Driver phone alerts" },
@@ -80,6 +92,11 @@ export default function SettingsPage() {
           {tab === "payments" && (
             <div data-now>
               <PaymentTypes />
+            </div>
+          )}
+          {tab === "tags" && user.isSuperAdmin && (
+            <div data-now>
+              <ItemTags />
             </div>
           )}
           {tab === "login" && <LoginSafety s={data.settings} onSaved={onSaved} />}

@@ -1,6 +1,6 @@
 // UI and UX fixes, sixth round (25 Dec 2026): saving two times, two people on one shipment, new company, tracking off.
 import { describe, it, expect, afterAll, beforeAll } from "vitest";
-import { call, login, PHONES, branch, category, payType, mustSave, randomPhone } from "./helpers";
+import { call, login, PHONES, branch, category, tag, payType, mustSave, randomPhone } from "./helpers";
 import { testDb } from "./db";
 
 const key = () => `test-${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -17,7 +17,7 @@ async function form(name: string) {
     destBranchId: (await branch("Dire Dawa Center")).id,
     sender: { phone: randomPhone(), name },
     receiver: { phone: randomPhone(), name: "Receiver Six" },
-    boxes: [{ categoryId: (await category("Small box")).id, description: "Clothes", declaredValue: 100 }],
+    boxes: [{ categoryId: (await category("Small box")).id, tagIds: [(await tag("Clothes")).id], declaredValue: 100 }],
     payer: "SENDER",
     currency: "ETB",
     payment: { paymentTypeId: (await payType("Cash")).id },

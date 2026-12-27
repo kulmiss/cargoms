@@ -32,6 +32,7 @@ const manager = await login("+251911000010");
 const form = (await call(owner, "GET", "/shipments/form-data")).data;
 const dd = form.branches.find((b) => b.name === "Dire Dawa Center");
 const small = form.categories.find((c) => c.name === "Small box");
+const inside = form.tags.find((k) => k.name === "Clothes");
 const cash = form.paymentTypes.find((p) => p.name === "Cash");
 const someCode = (await call(counter, "GET", "/shipments?take=1")).data.shipments[0].code;
 let n = 0;
@@ -40,7 +41,7 @@ const save = () =>
     destBranchId: dd.id,
     sender: { phone: "0912" + String(100000 + (Date.now() % 800000) + n++).slice(-6), name: "Perf Sender" },
     receiver: { phone: "0913000111", name: "Perf Receiver" },
-    boxes: [{ categoryId: small.id, description: "Clothes", declaredValue: 0 }],
+    boxes: [{ categoryId: small.id, tagIds: [inside.id], declaredValue: 0 }],
     payer: "SENDER",
     currency: "ETB",
     discount: 0,

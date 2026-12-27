@@ -19,7 +19,8 @@ test("typing at once after New shipment: every box keeps its own text", async ({
       .nth(1)
       .fill(r);
     await m.getByRole("textbox", { name: "Full name" }).nth(1).fill("Fast Receiver");
-    await m.getByPlaceholder(/What is inside/).fill("Books");
+    await m.getByRole("checkbox", { name: "Other", exact: true }).check();
+    await m.getByPlaceholder(/More details/).fill("Books");
     await m
       .getByRole("textbox", { name: /^Phone/ })
       .nth(0)
@@ -27,7 +28,7 @@ test("typing at once after New shipment: every box keeps its own text", async ({
     await m.getByRole("textbox", { name: "Full name" }).nth(0).fill("Fast Sender");
     await expect(m.getByRole("textbox", { name: /^Phone/ }).nth(0)).toHaveValue(s);
     await expect(m.getByRole("textbox", { name: /^Phone/ }).nth(1)).toHaveValue(r);
-    await expect(m.getByPlaceholder(/What is inside/)).toHaveValue("Books");
+    await expect(m.getByPlaceholder(/More details/)).toHaveValue("Books");
     await m.getByRole("button", { name: "Save shipment" }).click();
     await expect(m.getByRole("heading", { name: "Shipment saved" })).toBeVisible();
     await m.getByRole("button", { name: /New shipment/ }).click();

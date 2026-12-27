@@ -29,6 +29,7 @@ export function BoxesPart({ f }: { f: ReadyForm }) {
             box={b}
             wrong={wrong?.field.startsWith(`boxes.${i}.`) ? wrong.text : null}
             categories={fd.categories}
+            tags={fd.tags}
             line={lines[i]}
             currency={currency}
             photos={fd.photos}

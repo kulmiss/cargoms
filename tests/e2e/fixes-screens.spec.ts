@@ -18,7 +18,7 @@ test("R8-3 Ctrl+Enter pressed twice very fast (key held down) makes only ONE ite
   await names.nth(0).fill("Fast Sender");
   await phones.nth(1).fill(uniquePhone("0917"));
   await names.nth(1).fill("Fast Receiver");
-  await page.getByPlaceholder(/What is inside/).fill("Books");
+  await page.getByRole("checkbox", { name: "Other", exact: true }).check();
   // Two key presses in the same moment, like a held-down key repeating.
   await page.evaluate(() => {
     for (let i = 0; i < 2; i++)
@@ -37,7 +37,8 @@ test("R13-1 every box field and the money check filters have a name (screen read
   const page = await loginAs(browser, "0911000011");
   await page.goto("/shipments/new");
   await expect(page.getByRole("combobox", { name: "Box 1: category" })).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "Box 1: what is inside" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Box 1: what is inside" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Box 1: more details" })).toBeVisible();
   const m = await loginAs(browser, "0911000010");
   await m.goto("/money-check");
   await expect(m.getByLabel("Day")).toBeVisible();

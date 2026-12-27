@@ -222,6 +222,10 @@ export const OWNER_TOPICS: HelpTopic[] = [
             'Max weight per box, forbidden items, days before "not picked up", late item alert, auto logout time, the calendar for dates (normal or Ethiopian), the pick up reminder, and the daily message.',
           ],
           ["Message texts", "The words of the SMS and WhatsApp messages."],
+          [
+            "Item tags",
+            "What can be inside a box, like Clothes or Shoes. The counter worker picks one or more for each box, and they show on the receipt. They do not change the price. Only the super admin sees it.",
+          ],
           ["Telegram", "The Telegram bot that sends alerts and backups to a phone. Only the super admin sees it."],
           [
             "Driver phone alerts",
