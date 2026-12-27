@@ -28,6 +28,7 @@ flowchart TB
 - Only while the item is on the way (`AT_AIRPORT` or `ARRIVED`).
 - Lost means: `lostAt` is filled **and** `branchInAt` is empty. Always use `isLost()` from `src/lib/lost.ts`.
 - Marked by mistake? The button takes the mark away, while the item is still on the way.
+- **All boxes lost:** the item is closed as `CANCELLED`, but the screens say "Lost" (`isAllLost()` in the same file).
 - A lost box is not counted as missing in the batch.
 - A driver can *tell* that a box is lost. Only the manager can *mark* it.
 

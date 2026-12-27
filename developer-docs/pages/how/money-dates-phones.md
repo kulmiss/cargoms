@@ -49,7 +49,9 @@ Three things make dates hard here:
 
 We keep every phone in full form: `+251911223344`. Workers type `0911223344`, `911223344` or `00251911223344`. All of these work.
 
-- `normalizePhone(text, rule)`: full form, or `null` when it is wrong. The rule comes from the table `Country` (country code and length).
+- `normalizePhone(text, rule)`: full form, or `null` when it is wrong. The rule comes from the table `Country`: the code, the length, and in some countries a biggest length (`phoneLengthMax`).
+- **The first 0 is taken away**, but not in a few countries where it is a real part of the number, like Ivory Coast and Italy (`KEEPS_ZERO`).
+- `phoneSize(rule)`: the length in words, "9" or "10 to 11".
 - `searchDigits(text)`: the numbers to search for, without `0` or `+251`.
 - `maskPhone(phone)`: hides the middle, for places where not everybody may see it.
 

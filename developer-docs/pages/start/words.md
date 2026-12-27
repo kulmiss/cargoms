@@ -24,7 +24,7 @@ The same word always means the same thing: on the screen, in the code and in the
 | **Trip back** | A new free shipment that carries a returned item home | `Shipment.returnOfId` |
 | **Not picked up** | The item waits too long at the pickup branch | `OwnerRequest` |
 | **Lost** | A box that never came. A manager marked it | `Box.lostAt` |
-| **Late** | The item is slower than normal on its route | `Shipment.lateAlertAt` |
+| **Late** | The item is slower than normal on its route | `Shipment.lateAlertAt`, `Shipment.normalEndAt` |
 | **Supplies** | Bags, tape, pens | tables `Supply...` |
 
 ## The people

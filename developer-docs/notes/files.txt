@@ -261,6 +261,8 @@ src/lib/https.ts | Safety checks for a real web address
 src/lib/limits.ts | Biggest money, longest text, and photo link checks
 src/lib/lines.ts | Do a few things at the same time, not all at once
 src/lib/login-guard.ts | Locks after wrong passwords
+src/lib/countries.ts | All countries, with phone code, money types and time zone
+src/lib/late.ts | "3 days 4 hours late" in easy words
 src/lib/lost.ts | When is a box lost?
 src/lib/loyalty.ts | Loyalty math: levels, rewards and discount
 src/lib/message-note.ts | Easy words for message errors
@@ -304,6 +306,8 @@ src/modules/reminders.ts | Job: "your item still waits for you"
 src/modules/auth/service.ts | Makes the login answer and the cookie
 src/modules/auth/two-step.ts | Two-step login: tickets, codes and backup codes
 src/modules/batches/service.ts | Moves batches and items to the next step, and finds missing boxes
+src/modules/countries/countries.tsx | The list of countries, and the window to add or change one
+src/modules/countries/rules.ts | Checks the values of a country
 src/modules/customers/in-branch.ts | Which customers a branch may see, and their numbers
 src/modules/damage/service.ts | Rules for damage reports
 src/modules/damage/ui.tsx | "Report damage" window, and the damage box on an item

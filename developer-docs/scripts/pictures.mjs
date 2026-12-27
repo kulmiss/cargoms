@@ -174,6 +174,14 @@ const PICTURES = {
   activity: ["owner", "/activity"],
   alerts: ["owner", "/alerts"],
   places: ["admin", "/places"],
+  "add-country": [
+    "admin",
+    "/places?tab=countries",
+    async (page) => {
+      await page.getByRole("button", { name: "Add country" }).click();
+      await page.getByRole("dialog").getByLabel("Pick a country").fill("ger");
+    },
+  ],
   prices: ["owner", "/prices"],
   workers: ["owner", "/workers"],
   online: ["owner", "/workers/online"],

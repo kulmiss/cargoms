@@ -34,6 +34,18 @@ For each route we know the normal time: the middle value of the last 60 days, fr
 src/modules/watchdog/jobs.ts # routeTimes
 ```
 
+### "3 days 4 hours late"
+
+The red label says how late. It counts from the end of the **normal** time, not from the limit of 1.5 times. So the first number is never 0.
+
+- `Shipment.normalEndAt` keeps the end of the normal time. The job writes it **one time**. So the number does not jump when the normal time of a route changes later.
+- Until the job wrote it, the label says only "Late".
+- Only workers see it. Customers do not.
+
+```code-of
+src/lib/late.ts # lateText
+```
+
 ## System health (every 5 minutes)
 
 - How fast the database answers

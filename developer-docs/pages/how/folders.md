@@ -63,6 +63,7 @@ Two rules keep it clean:
 | --- | --- | --- |
 | `src/modules/auth` | Find a worker, second login step | [Login](/features/login) |
 | `src/modules/batches` | Flight batches | [Batches](/features/batches) |
+| `src/modules/countries` | Add and change a country | [Places](/features/places) |
 | `src/modules/customers` | Customers of one branch, fast | [Customers](/features/customers) |
 | `src/modules/damage` | Damage reports | [Damage](/features/damage) |
 | `src/modules/dashboard` | Home page | [Home](/features/home) |

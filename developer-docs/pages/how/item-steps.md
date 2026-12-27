@@ -80,7 +80,7 @@ stateDiagram-v2
 
 These are extra marks. An item can be READY **and** late.
 
-- **Late:** the item is slower than normal. See [Watchdog](/features/watchdog).
+- **Late:** the item is slower than normal. The label says how much, like "3d 4h late". See [Watchdog](/features/watchdog).
 - **Not picked up:** ready for too many days. See [Items not picked up](/features/not-picked-up).
 - **Paid or not:** worked out from the payments.
 - **Archived:** older than two years. See [Archive](/features/archive).
