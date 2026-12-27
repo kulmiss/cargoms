@@ -22,6 +22,9 @@ export async function getFeatures(): Promise<Record<string, boolean>> {
   return map;
 }
 
+/** The answer to the driver app when its switch is off. */
+export const DRIVER_APP_OFF = "The driver app is turned off. Please use the website, or ask your manager.";
+
 export async function isOn(key: string) {
   return (await getFeatures())[key] ?? false;
 }

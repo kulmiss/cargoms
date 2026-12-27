@@ -53,6 +53,8 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
   const { batch: b, shipments, canManage, canSeeCost } = data;
   const stepIdx = STEPS.indexOf(b.status);
   const boxes = shipments.flatMap((s) => s.boxes);
+  const takenN = boxes.filter((x) => x.takenAt).length;
+  const givenN = boxes.filter((x) => x.givenAt).length;
   const outN = boxes.filter((x) => x.airportOutAt).length;
   // A lost box is not at the branch (a trip back of an item with a lost box), so nobody gives it to the airline.
   const notScanned = boxes.filter((x) => !x.airportOutAt && !isLost(x)).length;
@@ -257,6 +259,11 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
                   </button>
                 )}
               </div>
+              {takenN > 0 && (
+                <div className="text-xs text-slate-500">
+                  Took {takenN} of {many(boxes.length, "box", "boxes")}
+                </div>
+              )}
             </div>
             <div>
               <div className="text-xs text-slate-500">Driver from the airport</div>
@@ -268,6 +275,11 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
                   </button>
                 )}
               </div>
+              {givenN > 0 && (
+                <div className="text-xs text-slate-500">
+                  Gave {givenN} of {many(boxes.length, "box", "boxes")} to the branch
+                </div>
+              )}
             </div>
             {b.awbPhotoUrl && (
               <div>
@@ -285,6 +297,29 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
           </div>
         )}
       </div>
+
+      {data.reports.length > 0 && (
+        <Alert kind="warn" className="mb-4">
+          <div className="font-medium">The driver told us:</div>
+          <ul className="mt-1 space-y-2">
+            {data.reports.map((r) => (
+              <li key={r.id}>
+                <div>
+                  <b>{r.kind === "LOST" ? `Cannot find box ${r.boxCode}` : "The trip is late"}</b>: {r.note}
+                </div>
+                <div className="text-xs">
+                  {r.userName} · {date(r.at, true)}
+                  {r.photos.map((u, i) => (
+                    <a key={u} href={u} target="_blank" rel="noreferrer" className="tap ml-2 font-medium underline">
+                      Photo {i + 1}
+                    </a>
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Alert>
+      )}
 
       {missing.length > 0 && (
         <Alert kind="warn" className="mb-4">

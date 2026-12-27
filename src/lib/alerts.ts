@@ -10,6 +10,7 @@ type AlertInput = {
   link?: string;
   branchId?: string | null; // null = owner level
   permission?: string; // only people with this permission see it
+  userId?: string; // only this person sees it (a driver)
   key?: string; // same key within `onceHours` = do not repeat
   onceHours?: number;
 };
@@ -34,6 +35,7 @@ export async function addAlert(a: AlertInput): Promise<boolean> {
         link: a.link,
         branchId: a.branchId ?? null,
         permission: a.permission ?? null,
+        userId: a.userId ?? null,
         key: a.key ?? null,
       },
     });
@@ -49,11 +51,12 @@ export function alertWhere(user: CurrentUser): Prisma.AlertWhereInput {
     ? {}
     : { OR: [{ permission: null }, { permission: { in: user.permissions } }] };
   const scope: Prisma.AlertWhereInput = user.allBranches ? {} : { branchId: user.branchId ?? "__none__" };
-  // Late items and money that is not confirmed: who sees all branches gets one alert for the whole company. The same
+  // Late items, money that is not confirmed and damage from drivers: who sees all branches gets one alert for the whole company. The same
   // things again, one alert for each branch, only filled the bell.
   const once: Prisma.AlertWhereInput =
     user.allBranches && (user.isSuperAdmin || user.permissions.includes("watchdog.view"))
-      ? { NOT: { type: { in: ["late", "money_open"] }, branchId: { not: null } } }
+      ? { NOT: { type: { in: ["late", "money_open", "driver_damage"] }, branchId: { not: null } } }
       : {};
-  return { AND: [permOk, scope, once] };
+  // An alert for one person is seen by that person, and by nobody else.
+  return { OR: [{ userId: user.id }, { AND: [{ userId: null }, permOk, scope, once] }] };
 }

@@ -2,7 +2,7 @@ import { route } from "@/lib/api";
 import { getFeatures } from "@/lib/features";
 import { getSettings } from "@/lib/settings";
 
-export const GET = route({}, async ({ user }) => {
+export const GET = route({ appOff: true }, async ({ user }) => {
   const [features, settings] = await Promise.all([getFeatures(), getSettings()]);
   return {
     user,

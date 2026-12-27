@@ -1,9 +1,11 @@
-import { route } from "@/lib/api";
+import { route, query } from "@/lib/api";
 import { db } from "@/lib/db";
 import { isLost } from "@/lib/lost";
 
 // The driver's trips: batches to take to the airport, and batches to bring from the airport.
-export const GET = route({ perm: "trips.drive", feature: "drivers" }, async ({ user }) => {
+export const GET = route({ perm: "trips.drive", feature: "drivers" }, async ({ req, user }) => {
+  // The app asks for every box, so it can check a sticker without internet. The website does not need the list.
+  const withBoxes = query(req).get("boxes") === "1";
   const recent = new Date(Date.now() - 2 * 864e5);
   const mine = user.allBranches ? {} : null; // owners and super admins see all trips
   const batches = await db.batch.findMany({
@@ -29,8 +31,19 @@ export const GET = route({ perm: "trips.drive", feature: "drivers" }, async ({ u
         select: {
           code: true,
           status: true,
-          destBranch: { select: { id: true, name: true, address: true } },
-          boxes: { select: { airportOutAt: true, airportInAt: true, branchInAt: true, lostAt: true } },
+          returnOf: { select: { code: true } },
+          destBranch: { select: { id: true, name: true, address: true, phone: true } },
+          boxes: {
+            select: {
+              number: true,
+              takenAt: true,
+              givenAt: true,
+              airportOutAt: true,
+              airportInAt: true,
+              branchInAt: true,
+              lostAt: true,
+            },
+          },
         },
       },
     },
@@ -40,6 +53,21 @@ export const GET = route({ perm: "trips.drive", feature: "drivers" }, async ({ u
   );
   const trips = [];
   for (const b of batches) {
+    // Yes or no for each scan. A sticker of a trip back can still have the old code.
+    const boxList = b.shipments.flatMap((s) =>
+      s.boxes.map((x) => ({
+        code: s.code,
+        oldCode: s.returnOf?.code ?? null,
+        box: x.number,
+        toBranchId: s.destBranch.id,
+        taken: !!x.takenAt,
+        out: !!x.airportOutAt,
+        airport: !!x.airportInAt,
+        given: !!x.givenAt,
+        branchIn: !!x.branchInAt,
+        lost: isLost(x),
+      })),
+    );
     // A lost box is not in the trip. Before, a trip with a lost box was never "Done".
     for (const s of b.shipments) s.boxes = s.boxes.filter((x) => !isLost(x));
     const boxes = b.shipments.flatMap((s) => s.boxes);
@@ -59,6 +87,7 @@ export const GET = route({ perm: "trips.drive", feature: "drivers" }, async ({ u
         .filter((s) => !["PICKED_UP", "RETURNED"].includes(s.status))
         .map((s) => s.code)
         .sort(),
+      ...(withBoxes ? { boxList } : {}),
     };
     const isOut =
       (user.allBranches ? !!b.driverOutId : b.driverOutId === user.id) &&
@@ -70,9 +99,9 @@ export const GET = route({ perm: "trips.drive", feature: "drivers" }, async ({ u
     }
     if (isIn) {
       const scanned = boxes.filter((x) => x.airportInAt).length;
-      const stops = new Map<string, { name: string; address: string; boxes: number }>();
+      const stops = new Map<string, { id: string; name: string; address: string; phone: string; boxes: number }>();
       for (const s of b.shipments) {
-        const x = stops.get(s.destBranch.id) ?? { name: s.destBranch.name, address: s.destBranch.address, boxes: 0 };
+        const x = stops.get(s.destBranch.id) ?? { ...s.destBranch, boxes: 0 };
         x.boxes += s.boxes.length;
         stops.set(s.destBranch.id, x);
       }

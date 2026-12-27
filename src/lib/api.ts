@@ -2,7 +2,7 @@ import { ipFrom } from "@/lib/https";
 import { NextResponse } from "next/server";
 import { ZodError, type ZodType } from "zod";
 import { getCurrentUser, can, type CurrentUser } from "./auth";
-import { isOn } from "./features";
+import { DRIVER_APP_OFF, isOn } from "./features";
 import { recordRequest } from "./health";
 import { tzOffsetMinutes } from "./dates";
 import type { Handler } from "./api-types";
@@ -24,6 +24,8 @@ type Opts = {
   public?: boolean;
   /** This makes something new. The same form sent again (header "x-form-key") saves only once: see once.ts. */
   once?: boolean;
+  /** The driver app may ask this also while its switch is off (to see that it is off). */
+  appOff?: boolean;
 };
 
 function json(data: unknown, status = 200) {
@@ -41,6 +43,7 @@ export function route<T>(opts: Opts, h: (c: Ctx) => Promise<T>): Handler<T> {
       const params = (await ctx?.params) ?? {};
       const user = await getCurrentUser();
       if (!opts.public && !user) fail(401, "Please log in again.");
+      if (user?.app && !opts.public && !opts.appOff && !(await isOn("driver_app"))) fail(403, DRIVER_APP_OFF);
       for (const f of [opts.feature ?? []].flat()) {
         if (!(await isOn(f))) fail(403, "This feature is turned off.");
       }

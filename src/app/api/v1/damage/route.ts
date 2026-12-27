@@ -152,6 +152,19 @@ export const POST = route(
       link: `/damage?answer=${r.id}`,
       permission: "damage.decide",
     });
+    // From a driver: the branch of this trip hears it too (before, only the people who decide did).
+    if (!can(user, "damage.report")) {
+      const forBranch = sh.batch?.driverInId === user.id ? sh.destBranchId : sh.originBranchId;
+      await addAlert({
+        type: "driver_damage",
+        level: "warn",
+        title: `The driver reported damage: ${sh.code}`,
+        body: `${user.name}: Box ${boxes}. ${d.note}`,
+        link: "/damage",
+        branchId: forBranch,
+        permission: "damage.report",
+      });
+    }
     return { report: r };
   },
 );

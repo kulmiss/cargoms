@@ -7,7 +7,7 @@ import { logActivity } from "@/lib/activity";
 import { can, canSeeBranch } from "@/lib/auth";
 import { toNum } from "@/lib/money";
 import { newBatchCode } from "@/modules/batches/service";
-import { checkDriver, onlyDriver, driverNames } from "@/modules/drivers/service";
+import { checkDriver, onlyDriver, driverNames, tellDriver } from "@/modules/drivers/service";
 import { isOn } from "@/lib/features";
 import { batchShipmentCounts } from "@/modules/shipments/counts";
 import { many } from "@/lib/plural";
@@ -160,5 +160,6 @@ export const POST = route({ perm: "batches.manage", feature: "batches", once: tr
     after: { ...b, items: added },
     branchId: branch.id,
   });
+  await tellDriver(b.driverOutId, "NEW", b.code, `Take it from ${branch.name} to the airport.`, user);
   return { batch: b, added };
 });

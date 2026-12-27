@@ -16,10 +16,11 @@ const getDummyHash = () => (dummyHash ??= hashPassword(randomBytes(16).toString(
 const Schema = z.object({
   phone: z.string().min(4, "Please type your phone number."),
   password: z.string().min(1, "Please type your password."),
+  app: z.literal("driver").optional(), // the login comes from the driver app
 });
 
 export const POST = route({ public: true }, async ({ req }) => {
-  const { phone, password } = await body(req, Schema);
+  const { phone, password, app } = await body(req, Schema);
   const ip = clientIp(req);
   const user = await findUserByPhone(phone);
   // A place that is guessing many phone numbers: new people there wait. Workers who logged in here before still get in.
@@ -49,7 +50,7 @@ export const POST = route({ public: true }, async ({ req }) => {
   if (!ok) await countWrong(u, ip, "password");
   // Owner and super admin: the password is only step 1. Step 2 is the authenticator code.
   if (needsTwoStep(u)) return { ok: true, step: u.totpOnAt ? "code" : "setup", ticket: await startTicket(u.id) };
-  const token = await finishLogin(u, req, ip, "Logged in");
+  const token = await finishLogin(u, req, ip, app ? "Logged in (driver app)" : "Logged in", !!app);
   // The token is also returned for mobile apps (send it as "Authorization: Bearer <token>").
   return { ok: true, token };
 });

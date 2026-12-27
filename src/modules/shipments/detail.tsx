@@ -81,8 +81,10 @@ function StepLine({ status }: { status: string }) {
 }
 
 const STEP_LABEL: Record<string, string> = {
+  BRANCH_OUT: "Taken by the driver",
   AIRPORT_OUT: "Given to airline",
   AIRPORT_IN: "Collected at airport",
+  BRANCH_GIVEN: "Driver says: given to the pickup branch",
   BRANCH_IN: "Scanned in at pickup branch",
   PICKED_UP: "Picked up",
 };
@@ -412,8 +414,10 @@ export function ShipmentPanel({
                     <div className="text-xs text-slate-500">
                       {b.weightKg ? `${b.weightKg} kg · ` : ""}Value {b.declaredValue.toLocaleString("en-US")} ·{" "}
                       {[
+                        b.takenAt && "taken by the driver",
                         b.airportOutAt && "given to airline",
                         b.airportInAt && "collected at airport",
+                        b.givenAt && !b.branchInAt && "given to the branch by the driver, not scanned in yet",
                         b.branchInAt && "at branch",
                       ]
                         .filter(Boolean)

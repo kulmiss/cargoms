@@ -8,10 +8,11 @@ import { countWrong, finishLogin, knownPlace, readTicket, useAppCode, useBackupC
 const Schema = z.object({
   ticket: z.string().min(1).max(200),
   code: z.string().min(1, "Please type the code.").max(30),
+  app: z.literal("driver").optional(), // the login comes from the driver app
 });
 
 export const POST = route({ public: true }, async ({ req }) => {
-  const { ticket, code } = await body(req, Schema);
+  const { ticket, code, app } = await body(req, Schema);
   const ip = clientIp(req);
   const t = await readTicket(ticket);
   const u = t.user;
@@ -29,6 +30,7 @@ export const POST = route({ public: true }, async ({ req }) => {
     req,
     ip,
     byApp ? "Logged in (password + app code)" : "Logged in (password + backup code)",
+    !!app,
   );
   const backupLeft = byBackup ? u.backupCodes.length - 1 : undefined;
   return { ok: true, token, backupLeft };

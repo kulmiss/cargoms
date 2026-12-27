@@ -78,6 +78,12 @@ export const FEATURES: FeatureDef[] = [
     needs: ["batches"],
   },
   {
+    key: "driver_app",
+    name: "Driver app",
+    description: "Drivers use the phone app for their trips. OFF: the app stops, and drivers use the website.",
+    needs: ["drivers"],
+  },
+  {
     key: "incoming",
     name: "Coming to my branch",
     description: "List of items on the way, with sound and pop-up.",

@@ -12,7 +12,8 @@ export const GET = route({ perm: "users.online" }, async ({ user }) => {
   const since = idleLogoutMinutes > 0 ? new Date(Date.now() - idleLogoutMinutes * 60_000) : undefined;
   const sessions = await db.session.findMany({
     where: {
-      ...(since ? { lastSeenAt: { gte: since } } : {}),
+      // The driver app has no auto logout: a lost phone stays in the list, so it can be logged out.
+      ...(since ? { OR: [{ lastSeenAt: { gte: since } }, { app: true }] } : {}),
       user: {
         active: true,
         ...branchScope(user),
