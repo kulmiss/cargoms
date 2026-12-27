@@ -1,12 +1,12 @@
 import { z } from "zod";
 import { MAX_MONEY } from "@/lib/limits";
 import { route, body, query, fail } from "@/lib/api";
-import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
 import { isOn } from "@/lib/features";
 import { moneyOutOnDay } from "@/modules/money-out/service";
 import {
   buildDay,
+  changeDay,
   checkDay,
   loyaltyOnDay,
   resolveBranch,
@@ -44,6 +44,7 @@ export const GET = route(
 const Schema = z.object({
   branchId: z.string().optional(),
   day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  /** Only the amounts that this person typed. The others stay as they are (another manager can be counting too). */
   lines: z.array(
     z.object({
       userId: z.string(),
@@ -53,7 +54,7 @@ const Schema = z.object({
       counted: z.number().min(-MAX_MONEY).max(MAX_MONEY).nullable(),
     }),
   ),
-  note: z.string().max(500, "The note is too long (500 letters max).").default(""),
+  note: z.string().max(500, "The note is too long (500 letters max).").optional(), // not sent = it did not change
 });
 
 // Save the counted amounts (not confirmed yet).
@@ -61,26 +62,20 @@ export const PUT = route({ perm: "moneycheck.do", feature: "money_check" }, asyn
   const data = await body(req, Schema);
   const b = await resolveBranch(user, data.branchId);
   checkDay(data.day, b.city.country.timeZone);
-  const { check, lines } = await buildDay(b.id, data.day);
-  if (check?.status === "CONFIRMED") fail(400, "This day is confirmed and locked. It cannot be changed.");
   const counted = new Map(data.lines.map((l) => [`${l.userId}|${l.paymentTypeId}|${l.currency}`, l.counted]));
-  const merged: Line[] = lines.map((l) => ({
-    ...l,
-    counted: counted.has(`${l.userId}|${l.paymentTypeId}|${l.currency}`)
-      ? counted.get(`${l.userId}|${l.paymentTypeId}|${l.currency}`)!
-      : l.counted,
-  }));
-  // Never change a day that was confirmed a moment ago (by another click or another manager).
-  await db.moneyCheck.upsert({
-    where: { branchId_dayKey: { branchId: b.id, dayKey: data.day } },
-    create: { branchId: b.id, dayKey: data.day },
-    update: {},
+  // Read and save in one step. Before, two managers who counted at the same time could wipe the numbers of each other.
+  await changeDay(b.id, data.day, async (tx) => {
+    const { check, lines } = await buildDay(b.id, data.day, tx);
+    if (check?.status === "CONFIRMED") fail(400, "This day is confirmed and locked. It cannot be changed.");
+    const merged: Line[] = lines.map((l) => {
+      const now = counted.get(`${l.userId}|${l.paymentTypeId}|${l.currency}`);
+      return now === undefined ? l : { ...l, counted: now };
+    });
+    await tx.moneyCheck.update({
+      where: { branchId_dayKey: { branchId: b.id, dayKey: data.day } },
+      data: { lines: merged as never, note: data.note },
+    });
   });
-  const saved = await db.moneyCheck.updateMany({
-    where: { branchId: b.id, dayKey: data.day, status: { not: "CONFIRMED" } },
-    data: { lines: merged as never, note: data.note },
-  });
-  if (!saved.count) fail(400, "This day is confirmed and locked. It cannot be changed.");
   await logActivity({
     user,
     action: "moneycheck.save",

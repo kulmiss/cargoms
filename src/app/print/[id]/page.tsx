@@ -5,6 +5,7 @@ import { getCurrentUser, canSeeBranch, can } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { db } from "@/lib/db";
 import { isOn } from "@/lib/features";
+import { isLost } from "@/lib/lost";
 import { formatDate } from "@/lib/dates";
 import { formatMoney, round2, toNum } from "@/lib/money";
 import { loadShipment, itemNames } from "@/modules/shipments/service";
@@ -43,6 +44,8 @@ export default async function PrintPage({
   const [st, tracking] = await Promise.all([getSettings(), isOn("tracking")]);
   const creator = await db.user.findUnique({ where: { id: s.createdById }, select: { name: true } });
   const b = st.branding;
+  // A lost box is not in the trip back, so it needs no new sticker.
+  const stickers = s.returnOfId ? s.boxes.filter((x) => !isLost(x)) : s.boxes;
   const tz = s.originBranch.city.country.timeZone;
   const when = formatDate(s.createdAt, { timeZone: tz, calendar: st.calendar, time: true });
   const paid = s.payments.reduce((t, p) => t + toNum(p.amount), 0);
@@ -227,7 +230,7 @@ export default async function PrintPage({
                 : "space-y-4 print:space-y-0"
             }
           >
-            {s.boxes.map((bx, i) => (
+            {stickers.map((bx, i) => (
               <div
                 key={bx.id}
                 className={
@@ -241,7 +244,7 @@ export default async function PrintPage({
                         width: "100mm",
                         // A little less than the paper (150 mm minus the edges), so nothing spills on an empty label.
                         height: "141mm",
-                        breakAfter: i < s.boxes.length - 1 ? "page" : undefined,
+                        breakAfter: i < stickers.length - 1 ? "page" : undefined,
                       }
                     : { height: "64mm" }
                 }

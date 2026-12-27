@@ -1,7 +1,7 @@
 "use client";
 import { DateBox } from "@/components/date-box";
 import { AddFirst } from "@/components/add-first";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import useSWR from "swr";
 import { Lock, CheckCircle2, Image as ImageIcon, History } from "lucide-react";
@@ -51,6 +51,13 @@ export default function MoneyCheckPage() {
   const { data, mutate } = useSWR<ApiData<typeof MoneyCheckGet>>(key, fetcher);
   const [counted, setCounted] = useState<Record<string, string>>({});
   const [note, setNote] = useState("");
+  // The amounts this person typed and did not save yet. Another manager can count the same day at the same time:
+  // only these are saved, and new numbers of the other manager show in all other boxes.
+  const typed = useRef(new Set<string>());
+  const type = (k: string, v: string) => {
+    typed.current.add(k);
+    setCounted({ ...counted, [k]: v });
+  };
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [proofs, setProofs] = useState<{ list: Line["proofs"]; currency: string } | null>(null);
@@ -64,11 +71,13 @@ export default function MoneyCheckPage() {
     const c: Record<string, string> = {};
     for (const l of data.lines)
       c[`${l.userId}|${l.paymentTypeId}|${l.currency}`] = l.counted == null ? "" : String(l.counted);
-    // A new payment can come in while someone counts. Then keep the numbers they typed.
-    const keep = guard.typed();
-    setCounted((old) =>
-      keep ? { ...c, ...Object.fromEntries(Object.entries(old).filter(([k, v]) => v && k in c)) } : c,
-    );
+    // A new payment can come in while someone counts. Then keep the numbers they typed. Not when the day is locked now.
+    const keep = guard.typed() && data.status !== "CONFIRMED";
+    if (!keep) typed.current.clear();
+    setCounted((old) => {
+      for (const k of typed.current) if (k in c && k in old) c[k] = old[k];
+      return c;
+    });
     if (!keep) setNote(data.check?.note ?? "");
   }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -100,12 +109,14 @@ export default function MoneyCheckPage() {
     return [...t.values()];
   }, [data, counted]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const newNote = note === (data?.check?.note ?? "") ? {} : { note };
   const save = async (silent = false) => {
     if (!data) return false; // the buttons show only when the day is loaded
     if (data.lines.some((l) => Number.isNaN(num(`${l.userId}|${l.paymentTypeId}|${l.currency}`)))) {
       toast.error(BAD_NUMBER);
       return false;
     }
+    const mine = [...typed.current];
     setBusy(true);
     try {
       await api("/money-check", {
@@ -113,17 +124,23 @@ export default function MoneyCheckPage() {
         body: {
           branchId: data.branch.id,
           day: data.day,
-          note,
-          lines: data.lines.map((l) => ({
-            userId: l.userId,
-            paymentTypeId: l.paymentTypeId,
-            currency: l.currency,
-            counted: num(`${l.userId}|${l.paymentTypeId}|${l.currency}`),
-          })),
+          ...newNote,
+          lines: data.lines
+            .map((l) => ({
+              userId: l.userId,
+              paymentTypeId: l.paymentTypeId,
+              currency: l.currency,
+              counted: num(`${l.userId}|${l.paymentTypeId}|${l.currency}`),
+            }))
+            .filter((l) => mine.includes(`${l.userId}|${l.paymentTypeId}|${l.currency}`)),
         },
       });
       guard.saved();
-      if (!silent) toast.ok("Saved. Not confirmed yet.");
+      typed.current.clear();
+      if (!silent) {
+        toast.ok("Saved. Not confirmed yet.");
+        void mutate();
+      }
       return true;
     } catch (e) {
       toast.error(errorText(e));
@@ -133,19 +150,21 @@ export default function MoneyCheckPage() {
     }
   };
   const doConfirm = async () => {
-    if (!data || !(await save(true))) return;
+    const typedNow = typed.current.size > 0 || "note" in newNote;
+    if (!data || (typedNow && !(await save(true)))) return;
     setBusy(true);
     try {
       const r = await api<ApiData<typeof MoneyCheckConfirmPost>>("/money-check/confirm", {
         body: {
           branchId: data.branch.id,
           day: data.day,
-          note,
+          ...newNote,
           seen: data.lines.map(({ userId, paymentTypeId, currency, expected }) => ({
             userId,
             paymentTypeId,
             currency,
             expected,
+            counted: num(`${userId}|${paymentTypeId}|${currency}`),
           })),
         },
       });
@@ -181,7 +200,10 @@ export default function MoneyCheckPage() {
             value={branchId}
             onChange={(e) => {
               const id = e.target.value;
-              guard.check(() => setBranchId(id));
+              guard.check(() => {
+                typed.current.clear();
+                setBranchId(id);
+              });
             }}
           >
             {br?.branches?.map((b) => (
@@ -198,7 +220,10 @@ export default function MoneyCheckPage() {
           max={data?.today}
           onChange={(e) => {
             const d = e.target.value;
-            guard.check(() => setDay(d));
+            guard.check(() => {
+              typed.current.clear();
+              setDay(d);
+            });
           }}
         />
         {data && (
@@ -274,7 +299,7 @@ export default function MoneyCheckPage() {
                               disabled={!canDo}
                               aria-label={`${w.userName}, ${l.typeName}, ${l.currency}`}
                               value={counted[k] ?? ""}
-                              onChange={(e) => setCounted({ ...counted, [k]: e.target.value })}
+                              onChange={(e) => type(k, e.target.value)}
                               placeholder={l.kind === "CASH" ? "Counted cash" : "Checked amount"}
                             />
                             {/* Bank money only: cash must be counted and typed. It never changes an amount that is typed. */}
@@ -286,7 +311,7 @@ export default function MoneyCheckPage() {
                                 data-change
                                 aria-label={`Same as should be, ${l.typeName}, ${w.userName}`}
                                 onClick={(e) => {
-                                  setCounted({ ...counted, [k]: String(l.expected) });
+                                  type(k, String(l.expected));
                                   // The button goes away. With the keyboard (detail 0), go on from the box. Not after a
                                   // tap: a phone would open its number keys.
                                   if (e.detail === 0) e.currentTarget.parentElement?.querySelector("input")?.focus();

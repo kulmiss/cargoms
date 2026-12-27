@@ -201,6 +201,7 @@ export const MANAGER_TOPICS: HelpTopic[] = [
         ],
       },
       { p: 'Pressed by mistake? Press "Not lost" next to the box. This works until the other boxes are ready.' },
+      { p: "Does the box come later? Scan it in with its sticker, also when the item is closed or went back." },
       { p: "The box comes later? Scan it in like every box. The page tells you what to do." },
     ],
   },

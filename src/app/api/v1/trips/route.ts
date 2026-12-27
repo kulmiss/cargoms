@@ -1,5 +1,6 @@
 import { route } from "@/lib/api";
 import { db } from "@/lib/db";
+import { isLost } from "@/lib/lost";
 
 // The driver's trips: batches to take to the airport, and batches to bring from the airport.
 export const GET = route({ perm: "trips.drive", feature: "drivers" }, async ({ user }) => {
@@ -29,7 +30,7 @@ export const GET = route({ perm: "trips.drive", feature: "drivers" }, async ({ u
           code: true,
           status: true,
           destBranch: { select: { id: true, name: true, address: true } },
-          boxes: { select: { airportOutAt: true, airportInAt: true } },
+          boxes: { select: { airportOutAt: true, airportInAt: true, branchInAt: true, lostAt: true } },
         },
       },
     },
@@ -39,6 +40,8 @@ export const GET = route({ perm: "trips.drive", feature: "drivers" }, async ({ u
   );
   const trips = [];
   for (const b of batches) {
+    // A lost box is not in the trip. Before, a trip with a lost box was never "Done".
+    for (const s of b.shipments) s.boxes = s.boxes.filter((x) => !isLost(x));
     const boxes = b.shipments.flatMap((s) => s.boxes);
     const base = {
       batchId: b.id,

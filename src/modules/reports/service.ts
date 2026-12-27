@@ -78,7 +78,10 @@ export async function resolveRange(user: CurrentUser, input: ReportInput) {
     return true;
   };
   const to = isKey(input.to) ? input.to! : today;
-  const from = isKey(input.from) ? input.from! : dayKey(new Date(Date.now() - 29 * 864e5), tz);
+  // Only the last day is given: the 30 days before it. (Before: 30 days before today, also for an older last day.)
+  const from = isKey(input.from)
+    ? input.from!
+    : new Date(new Date(to + "T00:00:00Z").getTime() - 29 * 864e5).toISOString().slice(0, 10);
   const [a, b] = from <= to ? [from, to] : [to, from];
   const branchId = user.allBranches ? input.branchId || null : (user.branchId ?? "__none__");
   const start = localDayStart(a, tz);

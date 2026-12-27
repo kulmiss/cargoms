@@ -37,6 +37,7 @@ const ACTIONS = [
   ["customer", "Customers"],
   ["request", "Refunds and returns"],
   ["damage", "Damage"],
+  ["box", "Lost boxes"],
   ["user", "Workers"],
   ["role", "Roles"],
   ["branch", "Branches"],
@@ -46,6 +47,7 @@ const ACTIONS = [
   ["settings", "Settings"],
   ["feature", "Feature switches"],
   ["message", "Messages"],
+  ["alert", "Test alerts"],
   ["report", "Reports"],
 ];
 

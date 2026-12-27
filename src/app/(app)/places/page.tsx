@@ -408,7 +408,7 @@ function TurnOff({ branch, onClose, onDone }: { branch: Branch; onClose: () => v
       </Alert>
       <Field label="Reason (optional)" className="mt-3">
         <Textarea
-          data-field="reason"
+          data-field="offReason"
           value={reason}
           onChange={(e) => setReason(e.target.value)}
           placeholder="Building repair"

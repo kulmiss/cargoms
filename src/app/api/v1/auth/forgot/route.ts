@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { isOn } from "@/lib/features";
 import { getSettings } from "@/lib/settings";
 import { findUserByPhone, makeResetCode, hashCode } from "@/modules/auth/service";
-import { sendNow } from "@/modules/messages/service";
+import { fillText, sendNow } from "@/modules/messages/service";
 import { logActivity } from "@/lib/activity";
 
 const Schema = z.object({ phone: z.string().min(4, "Please type your phone number.") });
@@ -36,7 +36,7 @@ export const POST = route({ public: true }, async ({ req }) => {
   // Too many codes: send nothing, but give the same answer (so the answer can't show the phone has an account).
   if (!made) return { ok: true };
   const s = await getSettings();
-  const text = s.messageTexts.resetCode.replace("{company}", s.branding.name).replace("{code}", code);
+  const text = fillText(s.messageTexts.resetCode, { company: s.branding.name, code });
   // On the demo site there are no real messages, so we show the code.
   if (demo) {
     await logActivity({

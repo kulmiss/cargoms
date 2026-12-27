@@ -15,7 +15,7 @@ const Schema = z.object({
   lat: z.number().min(-90).max(90).nullable().optional(),
   lng: z.number().min(-180).max(180).nullable().optional(),
   active: z.boolean().optional(),
-  offReason: z.string().nullable().optional(),
+  offReason: z.string().trim().max(300, "The reason is too long (300 letters max).").nullable().optional(),
 });
 
 export const PATCH = route({ perm: "branches.manage" }, async ({ req, user, params }) => {
