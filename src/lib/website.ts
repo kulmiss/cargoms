@@ -130,6 +130,11 @@ export const TEXTS = Object.fromEntries(
 
 export type Question = { q: string; a: string };
 export type Review = { name: string; city: string; text: string };
+/** A part that the super admin made. id = "own-" and some letters. */
+export type OwnPart = { id: string; title: string; text: string; image: string };
+/** The parts that can be moved and hidden: all but the top, which is always the first. */
+export type MovePart = Exclude<PartKey, "top">;
+export const MOVE_PARTS = (Object.keys(PARTS) as PartKey[]).filter((p): p is MovePart => p !== "top");
 
 export const FIRST_QUESTIONS: Question[] = [
   {
@@ -150,7 +155,17 @@ export const FIRST_QUESTIONS: Question[] = [
 ];
 
 /** The most letters in a box, and the most lines in a list. */
-export const WEBSITE_LIMITS = { questions: 12, question: 120, answer: 400, reviews: 6, review: 300, name: 40 };
+export const WEBSITE_LIMITS = {
+  questions: 12,
+  question: 120,
+  answer: 400,
+  reviews: 6,
+  review: 300,
+  name: 40,
+  own: 6,
+  ownTitle: 80,
+  ownText: 800,
+};
 
 export type WebsiteSettings = {
   mainColor: string;
@@ -163,6 +178,11 @@ export type WebsiteSettings = {
   questions: Question[] | null;
   /** Real words of customers. No words = this part does not show. */
   reviews: Review[];
+  own: OwnPart[];
+  /** The parts from top to bottom, own parts too. Empty = the first order. Read it with partOrder(). */
+  order: string[];
+  /** Parts that customers do not see. */
+  hidden: string[];
 };
 
 export const DEFAULT_WEBSITE: WebsiteSettings = {
@@ -172,7 +192,28 @@ export const DEFAULT_WEBSITE: WebsiteSettings = {
   texts: {},
   questions: null,
   reviews: [],
+  own: [],
+  order: [],
+  hidden: [],
 };
+
+/**
+ * All parts from top to bottom. A part that is not in the saved order gets a place too: a part that came with an update
+ * goes after the part before it, and an own part goes above the end of the page.
+ */
+export function partOrder({ order, own }: Pick<WebsiteSettings, "order" | "own">): string[] {
+  const all = [...MOVE_PARTS, ...own.map((o) => o.id)];
+  const out = [...new Set(order)].filter((p) => all.includes(p));
+  MOVE_PARTS.forEach((p, i) => {
+    if (!out.includes(p)) out.splice(i ? out.indexOf(MOVE_PARTS[i - 1]) + 1 : 0, 0, p);
+  });
+  for (const o of own) if (!out.includes(o.id)) out.splice(out.at(-1) === "end" ? out.length - 1 : out.length, 0, o.id);
+  return out;
+}
+
+/** The name of a part in easy words. */
+export const partName = (key: string, own: OwnPart[]) =>
+  Object.hasOwn(PARTS, key) ? PARTS[key as PartKey].name : own.find((o) => o.id === key)?.title.trim() || "New part";
 
 /** Words the system fills in. */
 export const FILL_WORDS = { company: "the company name", days: "days to keep a box", kg: "the most kg of one box" };
@@ -196,6 +237,9 @@ export function siteTexts(site: WebsiteSettings, fill: Record<keyof typeof FILL_
       .filter((x) => x.q.trim() && x.a.trim() && (fill.days || !x.a.includes("{days}")))
       .map((x) => ({ q: full(x.q), a: full(x.a) })),
     reviews: site.reviews.filter((r) => r.text.trim()),
+    own: site.own.map((o) => ({ ...o, title: full(o.title), text: full(o.text) })),
+    /** The parts that show, from top to bottom. */
+    parts: partOrder(site).filter((p) => !site.hidden.includes(p)),
   };
 }
 

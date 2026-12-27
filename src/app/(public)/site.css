@@ -115,6 +115,19 @@
       max-width: 56ch;
     }
 
+    /* A text with more lines, and the photo of an own part */
+    .lines {
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+    }
+    .photo {
+      display: block;
+      width: 100%;
+      max-height: 640px;
+      object-fit: cover;
+      border-radius: 12px;
+    }
+
     /* Bands: every part of a page is one band, from side to side. */
     main {
       flex: 1;

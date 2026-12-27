@@ -6,6 +6,8 @@ import {
   contrast,
   DEFAULT_WEBSITE,
   FIRST_QUESTIONS,
+  MOVE_PARTS,
+  partOrder,
   siteTexts,
   TEXTS,
   textOn,
@@ -67,5 +69,24 @@ describe("website texts", () => {
   it("every first text fits in its own box", () => {
     for (const [key, x] of Object.entries(TEXTS)) expect(x.text.length, key).toBeLessThanOrEqual(x.max);
     expect(FIRST_QUESTIONS.length).toBeLessThanOrEqual(WEBSITE_LIMITS.questions);
+  });
+});
+
+describe("website parts", () => {
+  const own = [{ id: "own-a", title: "Our staff", text: "", image: "" }];
+  it("has the first order when nothing is moved, with own parts above the end", () => {
+    expect(partOrder(DEFAULT_WEBSITE)).toEqual(MOVE_PARTS);
+    expect(partOrder({ order: [], own }).slice(-2)).toEqual(["own-a", "end"]);
+  });
+  it("keeps the saved order, forgets parts that are gone and gives new parts a place", () => {
+    const order = ["end", "own-gone", "help", "tracking", "tracking"];
+    const all = partOrder({ order, own });
+    expect(all.filter((p) => ["end", "help", "tracking"].includes(p))).toEqual(["end", "help", "tracking"]);
+    expect([...all].sort()).toEqual([...MOVE_PARTS, "own-a"].sort());
+    expect(all[all.indexOf("tracking") + 1]).toBe("how"); // after the part that was before it
+  });
+  it("leaves out hidden parts", () => {
+    const x = siteTexts({ ...DEFAULT_WEBSITE, hidden: ["why"] }, { company: "A", days: "1", kg: "1" });
+    expect(x.parts).toEqual(MOVE_PARTS.filter((p) => p !== "why"));
   });
 });

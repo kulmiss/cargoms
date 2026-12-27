@@ -3,7 +3,8 @@ import { DEFAULT_WEBSITE } from "../../src/lib/website";
 import { BASE, call, login, PHONES } from "./helpers";
 import { testDb } from "./db";
 
-const clean = () => testDb.setting.deleteMany({ where: { key: { in: ["website", "_websiteDraft"] } } });
+const clean = () =>
+  testDb.setting.deleteMany({ where: { key: { in: ["website", "_websiteDraft", "_websiteBefore"] } } });
 const home = async () => (await fetch(`${BASE}/welcome`)).text();
 const site = (x: object) => ({ ...DEFAULT_WEBSITE, ...x });
 
@@ -22,6 +23,7 @@ describe("Landing page: only the super admin can change it", () => {
         ["GET", "/website"],
         ["PUT", "/website", site({})],
         ["POST", "/website/publish"],
+        ["POST", "/website/back", { to: "last" }],
       ] as const)
         expect((await call(t, method, path, data)).status, `${phone} ${method}`).toBe(403);
     }
@@ -45,12 +47,12 @@ describe("Landing page: only the super admin can change it", () => {
   it("customers see a change only after Publish", async () => {
     const draft = site({ mainColor: "#ffbf00", texts: { "top.title": "Boxes fly with us" } });
     const saved = await call(sa, "PUT", "/website", draft);
-    expect(saved.data).toEqual({ draft, changed: true });
+    expect(saved.data).toEqual({ draft, changed: true, canGoBack: false });
     expect(await home()).not.toContain("Boxes fly with us");
     // Other people who can open Settings do not get the draft.
     expect(JSON.stringify((await call(sa, "GET", "/settings")).data)).not.toContain("Boxes fly with us");
 
-    expect((await call(sa, "POST", "/website/publish")).data).toEqual({ draft, changed: false });
+    expect((await call(sa, "POST", "/website/publish")).data).toEqual({ draft, changed: false, canGoBack: true });
     const page = await home();
     expect(page).toContain("Boxes fly with us");
     expect(page).toContain("--sun:#ffbf00");
@@ -62,6 +64,53 @@ describe("Landing page: only the super admin can change it", () => {
   it("the first words, or an empty box, are not kept as a change", async () => {
     const texts = { "top.title": "  ", "end.title": "Ready to send a box?" };
     expect((await call(sa, "PUT", "/website", site({ texts }))).data.draft.texts).toEqual({});
+  });
+
+  it("hides, moves and adds parts", async () => {
+    const own = [{ id: "own-a1", title: "Our new office", text: "Line 1\nLine 2", image: "" }];
+    const draft = site({ own, hidden: ["why", "nothing"], order: ["help", "own-a1"] });
+    const saved = (await call(sa, "PUT", "/website", draft)).data.draft;
+    expect(saved.hidden).toEqual(["why"]);
+    expect(saved.order).toHaveLength(9);
+    await call(sa, "POST", "/website/publish");
+    const page = await home();
+    expect(page).not.toContain('data-part="why"');
+    expect(page).toContain("Our new office");
+    expect(page.indexOf('data-part="help"')).toBeLessThan(page.indexOf('data-part="own-a1"'));
+    for (const bad of [
+      { own: [{ ...own[0], id: "x" }] },
+      { own: [own[0], own[0]] },
+      { own: [{ ...own[0], image: "https://example.com/a.jpg" }] },
+      { own: Array.from({ length: 7 }, (_, i) => ({ ...own[0], id: `own-${i}` })) },
+    ])
+      expect((await call(sa, "PUT", "/website", site(bad))).status).toBe(400);
+  });
+
+  it("goes back to the last version, and forward again", async () => {
+    const put = async (title: string) => {
+      await call(sa, "PUT", "/website", site({ texts: { "top.title": title } }));
+      expect((await call(sa, "POST", "/website/publish")).status).toBe(200);
+    };
+    await put("Version one");
+    await put("Version two");
+    const back = await call(sa, "POST", "/website/back", { to: "last" });
+    expect(back.data).toMatchObject({
+      changed: false,
+      canGoBack: true,
+      draft: { texts: { "top.title": "Version one" } },
+    });
+    expect(await home()).toContain("Version one");
+    await call(sa, "POST", "/website/back", { to: "last" });
+    expect(await home()).toContain("Version two");
+    // The first design, and throwing changes away: only the draft changes.
+    const first = await call(sa, "POST", "/website/back", { to: "first" });
+    expect(first.data).toMatchObject({ draft: DEFAULT_WEBSITE, changed: true });
+    expect(await home()).toContain("Version two");
+    expect((await call(sa, "POST", "/website/back", { to: "live" })).data).toMatchObject({
+      changed: false,
+      draft: { texts: { "top.title": "Version two" } },
+    });
+    expect((await call(sa, "POST", "/website/back", { to: "other" })).status).toBe(400);
   });
 
   it("shows what people type as plain text, never as code", async () => {

@@ -660,4 +660,5 @@ The owner did not want the typed text of "What is inside" on the receipt. The ow
 - **The idea:** an airport. The top shows a cargo plane from above, with boxes going in. Each city is a yellow airport sign with its 3 letters. The old drawings of cities and people are gone.
 - **The 2 colors are a setting** (`website`), only for the public website. The brand color (Settings > Branding) is only for the staff pages now. The text on a color is black or white, the one that is easier to read.
 - **The super admin changes the landing page** on the screen "Landing page": the 2 colors, all texts of Home, the big picture at the top, the questions and the words of customers. Only the super admin, not the owner. Branches, cities and tracking always come from the system.
+- **Parts can be hidden, moved and added** (a title, a text and a picture). It is not a free drag-and-drop builder: that is easy to break on phones. There is always a way back: the last version, or the first design.
 - **Customers see a change only after "Publish".** Until then it is a draft. The system warns about colors that are hard to read, but does not stop the person.

@@ -191,6 +191,7 @@ const PICTURES = {
   "settings-item-tags": ["admin", "/settings?tab=tags"],
   "settings-decorations": ["admin", "/settings?tab=decorations"],
   "settings-tax": ["admin", "/settings?tab=tax"],
+  "landing-page": ["admin", "/website"],
   features: ["admin", "/features"],
   help: ["manager", "/help"],
   search: [

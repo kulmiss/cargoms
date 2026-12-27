@@ -28,15 +28,19 @@ Everybody can open it, without a login.
 
 The super admin opens **Landing page** in the menu (`/website`). Nobody else can see it or use it.
 
+<Picture src="landing-page.webp" text="The boxes on one side, the preview on the other side." />
+
 | | |
 | --- | --- |
 | Screen | `src/modules/website/ui` |
-| API | `GET` and `PUT /api/v1/website` (the draft), `POST /api/v1/website/publish` |
+| API | `GET` and `PUT /api/v1/website` (the draft), `POST /api/v1/website/publish`, `POST /api/v1/website/back` |
 | Checks | `src/modules/website/rules.ts` |
 | Table | `Setting`: key `website` = what customers see, key `_websiteDraft` = the draft |
 
 - Each change is saved by itself in the **draft**: a copy that customers do not see. **Publish** makes the draft the real website, and writes a line in the Activity Log.
 - The preview is the real Home page with the draft: `/website-preview`. Only the super admin can open it.
+- The top is always the first part. The others can be hidden and moved, and the super admin can add up to 6 own parts. `partOrder` in `src/lib/website.ts` gives the order. A new part that comes with an update gets its normal place.
+- **Go back** (`POST /api/v1/website/back`): to the last published version (key `_websiteBefore`, customers see it at once), to what customers see now, or to the first design (as a draft).
 - Every text has its first words in `PARTS` in `src/lib/website.ts`. Only changed texts are saved. An empty box brings the first words back. The same steps, reasons and questions also show on the other pages.
 - To make a new text changeable: add it to `PARTS`, then use `t("part.field")` in the page. The box on the screen comes by itself.
 - `colorWarnings` warns about colors that are hard to read. It does not stop anybody.

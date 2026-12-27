@@ -3,12 +3,14 @@
 import type { ReactNode } from "react";
 import { Plus, RotateCcw, Trash2 } from "lucide-react";
 import { Button, Field, Input, Textarea } from "@/components/ui";
+import { ImagePick } from "@/modules/settings/ui/image-pick";
 import {
   FILL_WORDS,
   FIRST_QUESTIONS,
   PARTS,
   TEXTS,
   WEBSITE_LIMITS as L,
+  type OwnPart,
   type PartKey,
   type TextKey,
   type WebsiteSettings,
@@ -150,6 +152,24 @@ export function QuestionList({ site, change }: Props) {
       {site.questions && (
         <FirstWords onClick={() => change({ questions: null })}>Use the first questions again</FirstWords>
       )}
+    </>
+  );
+}
+
+export function OwnBoxes({ id, site, change }: Props & { id: string }) {
+  const own = site.own.find((o) => o.id === id);
+  if (!own) return null;
+  const set = (patch: Partial<OwnPart>) => change({ own: site.own.map((o) => (o.id === id ? { ...o, ...patch } : o)) });
+  return (
+    <>
+      <ImagePick
+        label="Picture (you can leave it empty)"
+        value={own.image}
+        onChange={(image) => set({ image })}
+        hint="It shows next to the text. On a phone it shows under the text."
+      />
+      <TextBox label="Title" value={own.title} max={L.ownTitle} onChange={(title) => set({ title })} />
+      <TextBox label="Text" value={own.text} max={L.ownText} onChange={(text) => set({ text })} />
     </>
   );
 }

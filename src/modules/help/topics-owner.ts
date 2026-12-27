@@ -1,4 +1,5 @@
 // The Help guide. For the people who run the company. See content.ts for how it works.
+import { ONLY_SUPER_ADMIN } from "@/lib/permissions";
 import type { HelpTopic } from "./types";
 
 export const OWNER_TOPICS: HelpTopic[] = [
@@ -294,6 +295,38 @@ export const OWNER_TOPICS: HelpTopic[] = [
       { p: "Turn a part of the system ON or OFF for the whole company. The change works at once." },
       { p: "When a part is OFF, its page and buttons are hidden, and its help is hidden here too." },
       { p: '"Change history" shows who changed what, and when.' },
+    ],
+  },
+  {
+    id: "landing-page",
+    part: "role",
+    perm: [ONLY_SUPER_ADMIN],
+    title: "Change the landing page",
+    sub: "The page that customers see first.",
+    page: { href: "/website", label: "Open Landing page" },
+    blocks: [
+      { p: "You can change the 2 colors, the texts, the pictures and the parts of the page." },
+      {
+        steps: [
+          'Open "Landing page" in the menu.',
+          "Press a part in the preview, or in the list. Its boxes open.",
+          "Change what you want. It is saved by itself. Customers do not see it yet.",
+          "Look at the preview, for a computer and for a phone.",
+          'Press "Publish". Now customers see it.',
+        ],
+      },
+      {
+        list: [
+          'Hide a part: turn off "Customers see this part". "Move up" and "Move down" change its place.',
+          '"Add your own part" makes a new part with a title, a text and a picture.',
+          "An empty box brings the first text back.",
+          "Words like {company} are filled in by the system. Do not change them.",
+        ],
+      },
+      {
+        p: 'Did you make a mistake? Open "Go back" at the end of the list. You can go back to the last version, or start again with the first design.',
+      },
+      { p: "The cities, branches and tracking always come from the system." },
     ],
   },
 ];

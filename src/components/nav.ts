@@ -28,6 +28,7 @@ import {
   Banknote,
   PanelsTopLeft,
 } from "lucide-react";
+import { ONLY_SUPER_ADMIN } from "@/lib/permissions";
 
 export type NavItem = {
   href: string;
@@ -38,9 +39,6 @@ export type NavItem = {
   key?: string;
 };
 export type NavGroup = { label: string; items: NavItem[] };
-
-/** Not a real right: no role can have it. The super admin may do everything, so only that person sees the page. */
-const ONLY_SUPER_ADMIN = "only-super-admin";
 
 // The side menu. "New shipment" is the big blue button on top of the menu (see shell.tsx).
 export const NAV: NavGroup[] = [

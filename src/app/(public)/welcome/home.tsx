@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { decorationNow } from "@/lib/decorations";
 import { SideDecoration } from "@/components/decoration";
+import type { MovePart, OwnPart } from "@/lib/website";
 import { fillText } from "@/modules/messages/service";
 import { Airport } from "../airport";
 import { exampleItem, type PublicData } from "../data";
@@ -13,19 +14,51 @@ export function Home({ data }: { data: PublicData }) {
   return (
     <>
       <Top data={data} />
-      <Tracking data={data} />
-      <How data={data} />
-      <Cities data={data} />
-      <WhyUs data={data} />
-      <Reviews data={data} />
-      <NotAllowed data={data} />
-      <Help data={data} />
-      <End data={data} />
+      {data.parts.map((key) => {
+        const own = data.own.find((o) => o.id === key);
+        if (own) return <Own key={key} part={own} />;
+        const View = VIEWS[key as MovePart];
+        return <View key={key} data={data} />;
+      })}
     </>
   );
 }
 
 type Part = { data: PublicData };
+
+const VIEWS: Record<MovePart, (p: Part) => React.ReactNode> = {
+  tracking: Tracking,
+  how: How,
+  cities: Cities,
+  why: WhyUs,
+  reviews: Reviews,
+  cannot: NotAllowed,
+  help: Help,
+  end: End,
+};
+
+/** A part that the super admin made: a title, a text and a picture. An empty part does not show. */
+function Own({ part: { id, title, text, image } }: { part: OwnPart }) {
+  if (!title && !text && !image) return null;
+  const words = (
+    <div>
+      {title && <h2>{title}</h2>}
+      {text && <p className="lead lines">{text}</p>}
+    </div>
+  );
+  return (
+    <section className="band" data-part={id}>
+      {image ? (
+        <div className={title || text ? "split" : undefined}>
+          {(title || text) && words}
+          <img className="photo" src={image} alt="" loading="lazy" />
+        </div>
+      ) : (
+        words
+      )}
+    </section>
+  );
+}
 
 function Top({ data }: Part) {
   const { settings, track, list, t } = data;

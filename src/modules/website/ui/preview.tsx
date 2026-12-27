@@ -2,7 +2,6 @@
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { Monitor, Smartphone } from "lucide-react";
-import type { PartKey } from "@/lib/website";
 import type { FromPreview, ToPreview } from "@/app/website-preview/preview-link";
 
 const SCREENS = {
@@ -13,10 +12,13 @@ const SCREENS = {
 /** The landing page with the changes that are not published yet, small enough to fit next to the boxes. */
 export function Preview({
   part,
+  places,
   saves,
   onPress,
 }: {
-  part: PartKey | null;
+  part: string | null;
+  /** The order of the parts that show. When it changes, the preview goes to the open part again. */
+  places: string;
   /** Goes up after each save: then the preview loads the new texts. */
   saves: number;
   onPress: (part: string) => void;
@@ -27,6 +29,12 @@ export function Preview({
   const frame = useRef<HTMLIFrameElement>(null);
   const tell = (m: ToPreview) => frame.current?.contentWindow?.postMessage(m, location.origin);
 
+  const shown = useRef(places);
+  const now = useRef({ part, places });
+  useEffect(() => {
+    now.current = { part, places };
+  });
+
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -35,7 +43,10 @@ export function Preview({
     return () => seen.disconnect();
   }, []);
   useEffect(() => {
-    if (saves) tell({ refresh: true });
+    if (!saves) return;
+    const { part, places } = now.current;
+    tell({ refresh: true, part: places !== shown.current && part ? part : undefined });
+    shown.current = places;
   }, [saves]);
   const seen = room.width > 0;
   useEffect(() => {

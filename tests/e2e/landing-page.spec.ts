@@ -5,7 +5,8 @@ import { testDb } from "../api/db";
 import { loginAs } from "./helpers";
 
 // The "Landing page" screen: the super admin changes the customer website.
-const clean = () => testDb.setting.deleteMany({ where: { key: { in: ["website", "_websiteDraft"] } } });
+const clean = () =>
+  testDb.setting.deleteMany({ where: { key: { in: ["website", "_websiteDraft", "_websiteBefore"] } } });
 test.beforeEach(clean);
 test.afterAll(clean);
 
@@ -75,6 +76,46 @@ test("a change is not lost when the super admin leaves the page at once, and a w
   await expect(sa.getByRole("button", { name: "Publish" })).toBeDisabled();
   await sa.getByLabel("Title").fill("Hello");
   await expect(sa.getByText("Saved. Customers do not see it yet.")).toBeVisible();
+});
+
+test("the super admin hides, moves and adds a part, and goes back to the last version", async ({
+  browser,
+  page: customer,
+}) => {
+  const sa = await loginAs(browser, PHONES.superAdmin);
+  await sa.goto("/website");
+  const parts = () =>
+    preview(sa)
+      .locator("[data-part]")
+      .evaluateAll((l) => l.map((x) => x.getAttribute("data-part")));
+
+  await sa.getByRole("button", { name: "Our cities" }).click();
+  await sa.getByRole("button", { name: "Move up" }).click();
+  await expect(sa.getByRole("button", { name: "Move up" })).toBeFocused();
+  await expect.poll(parts).toEqual(["top", "tracking", "cities", "how", "why", "cannot", "help", "end"]);
+  await sa.getByRole("switch", { name: "Customers see this part" }).click();
+  await expect.poll(parts).toEqual(["top", "tracking", "how", "why", "cannot", "help", "end"]);
+
+  await sa.getByRole("button", { name: "Add your own part" }).click();
+  await sa.getByLabel("Title").fill("New office in Juba");
+  await sa.getByRole("textbox", { name: "Text" }).fill("Open every day.\nCome and see us.");
+  await sa.locator("input[type=file]").setInputFiles({ name: "a.png", mimeType: "image/png", buffer: DOT });
+  await expect(preview(sa).getByRole("heading", { name: "New office in Juba" })).toBeInViewport();
+  await expect(preview(sa).locator("img.photo")).toBeVisible();
+  await sa.getByRole("button", { name: "Publish" }).click();
+  await expect(sa.getByText("Published. Customers see the new page now.")).toBeVisible();
+  await customer.goto("/");
+  await expect(customer.getByRole("heading", { name: "New office in Juba" })).toBeVisible();
+  await expect(customer.getByRole("heading", { name: "Our cities" })).toHaveCount(0);
+
+  await sa.getByRole("button", { name: "Go back", exact: true }).click();
+  await sa.getByRole("button", { name: "Go back to the last version" }).click();
+  await sa.getByRole("dialog").getByRole("button", { name: "Go back", exact: true }).click();
+  await expect(sa.getByText("Done. Customers see the last version now.")).toBeVisible();
+  await expect.poll(parts).toEqual(["top", "tracking", "how", "cities", "why", "cannot", "help", "end"]);
+  await customer.goto("/");
+  await expect(customer.getByRole("heading", { name: "New office in Juba" })).toHaveCount(0);
+  await expect(customer.getByRole("heading", { name: "Our cities" })).toBeVisible();
 });
 
 test("on a phone: change and preview have their own button @phone", async ({ browser }, info) => {

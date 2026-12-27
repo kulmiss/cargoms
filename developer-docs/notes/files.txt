@@ -382,6 +382,7 @@ src/modules/website/service.ts | The draft of the customer website, and Publish
 src/modules/website/rules.ts | What the server accepts from the Landing page screen
 src/modules/website/ui/editor.tsx | The Landing page screen
 src/modules/website/ui/colors.tsx | Pick the 2 colors
+src/modules/website/ui/go-back.tsx | Go back to another version
 src/modules/website/ui/part-texts.tsx | The boxes for texts, questions and customer words
 src/modules/website/ui/preview.tsx | The preview for computer and phone
 src/modules/website/ui/use-draft.ts | Saves each change by itself

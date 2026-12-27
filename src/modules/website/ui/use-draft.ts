@@ -15,6 +15,7 @@ export const readWebsite = () => lastSave.then(() => api<Website>("/website"));
 export function useDraft(start: Website) {
   const [site, setSite] = useState(start.draft);
   const [changed, setChanged] = useState(start.changed);
+  const [canGoBack, setCanGoBack] = useState(start.canGoBack);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState("");
   /** Goes up after each save, so the preview knows that there is something new. */
@@ -58,8 +59,28 @@ export function useDraft(start: Website) {
 
   const publish = async () => {
     if (!(await save())) return false;
-    setChanged((await api<Website>("/website/publish", { method: "POST" })).changed);
+    const r = await api<Website>("/website/publish", { method: "POST" });
+    setChanged(r.changed);
+    setCanGoBack(r.canGoBack);
     return true;
+  };
+
+  /** Go back to another version. What was typed just before is lost: that is what the person asks for. */
+  const goBack = async (to: "last" | "live" | "first") => {
+    clearTimeout(timer.current);
+    await lastSave;
+    const r = await api<Website>("/website/back", { body: { to } }).catch((e) => {
+      void save(); // it did not work, so keep what was typed
+      throw e;
+    });
+    open.current = false;
+    now.current = r.draft;
+    setSite(r.draft);
+    setChanged(r.changed);
+    setCanGoBack(r.canGoBack);
+    setSaving(false);
+    setProblem("");
+    setSaves((n) => n + 1);
   };
 
   const saveNow = useRef(save);
@@ -77,5 +98,5 @@ export function useDraft(start: Website) {
     };
   }, []);
 
-  return { site, change, changed, saving, problem, saves, save, publish };
+  return { site, change, changed, canGoBack, saving, problem, saves, save, publish, goBack };
 }
