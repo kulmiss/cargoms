@@ -171,7 +171,8 @@ class Outbox extends ChangeNotifier {
       switch (form['type']) {
         case 'waybill':
           await api.post('/trips/${form['tripId']}/waybill', {
-            'awbNumber': form['number'],
+            if (form['number'] != '') 'awbNumber': form['number'],
+            if (form['flight'] != null) 'flightNumber': form['flight'],
             if (photos.isNotEmpty) 'awbPhotoUrl': photos.first,
           });
         case 'report':

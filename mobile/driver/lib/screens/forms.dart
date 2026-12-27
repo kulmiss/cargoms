@@ -27,7 +27,7 @@ enum ProblemKind {
 String draftName(String key, AppState app) {
   final [what, tripKey] = key.split('|');
   final trip = app.trips.where((t) => t.key == tripKey).firstOrNull?.code ?? '';
-  final name = what == 'waybill' ? 'Air waybill' : ProblemKind.values.byName(what).title;
+  final name = what == 'waybill' ? 'Air waybill and flight' : ProblemKind.values.byName(what).title;
   return trip.isEmpty ? name : '$name, trip $trip';
 }
 
@@ -50,6 +50,9 @@ mixin _Draft<T extends StatefulWidget> on State<T> {
   late final AppState app;
 
   String get draftKey;
+
+  /// What this form keeps next to the text, the box and the photos.
+  Json get extra => {};
 
   @override
   void initState() {
@@ -81,7 +84,7 @@ mixin _Draft<T extends StatefulWidget> on State<T> {
       draftKey,
       _empty && !camera
           ? null
-          : {'note': note.text, 'box': box, 'photos': photos, if (camera) 'camera': true},
+          : {'note': note.text, 'box': box, 'photos': photos, ...extra, if (camera) 'camera': true},
     );
   }
 
@@ -89,6 +92,7 @@ mixin _Draft<T extends StatefulWidget> on State<T> {
     if (sending) return;
     keep(camera: true); // the phone may close the app now
     final text = note.text;
+    final more = extra;
     String? path;
     try {
       path = await phone.takePhoto();
@@ -99,8 +103,8 @@ mixin _Draft<T extends StatefulWidget> on State<T> {
     if (path != null) photos = [...photos, path];
     if (!mounted) {
       // The camera was open for a long time, so the PIN page closed this form. The photo goes in the draft.
-      final nothing = photos.isEmpty && text.trim().isEmpty;
-      return app.saveDraft(draftKey, nothing ? null : {'note': text, 'box': box, 'photos': photos});
+      final nothing = photos.isEmpty && text.trim().isEmpty && more.isEmpty;
+      return app.saveDraft(draftKey, nothing ? null : {'note': text, 'box': box, 'photos': photos, ...more});
     }
     setState(() {});
     keep();
@@ -215,7 +219,7 @@ mixin _Draft<T extends StatefulWidget> on State<T> {
   );
 }
 
-/// The number and the photo of the air waybill.
+/// The number and the photo of the air waybill, and the flight. The real flight is often known only at the airport.
 class WaybillScreen extends StatefulWidget {
   const WaybillScreen({required this.tripKey, super.key});
 
@@ -229,27 +233,55 @@ class _WaybillScreenState extends State<WaybillScreen> with _Draft {
   @override
   String get draftKey => 'waybill|${widget.tripKey}';
 
-  /// The number that is saved already.
-  late final String _before;
+  final _flight = TextEditingController();
 
-  /// The same number and no photo: nothing to finish.
+  /// The numbers that are saved already.
+  late final String _before;
+  late final String _flightBefore;
+
+  /// The flight that the driver wrote. Null = no change, so a newer number of the branch is never written over.
+  String? get _newFlight {
+    final f = _flight.text.trim().toUpperCase();
+    return f.isEmpty || f == _flightBefore ? null : f;
+  }
+
   @override
-  bool get _empty => super._empty || (photos.isEmpty && note.text.trim() == _before);
+  Json get extra => {'flight': ?_newFlight};
+
+  bool get _sameNumber => note.text.trim().isEmpty || note.text.trim() == _before;
+
+  /// The same numbers and no photo: nothing to finish.
+  @override
+  bool get _empty => photos.isEmpty && _sameNumber && _newFlight == null;
 
   @override
   void initState() {
     super.initState();
-    _before = app.trip(widget.tripKey)?.waybill ?? '';
-    if (super._empty) note.text = _before;
+    final trip = app.trip(widget.tripKey);
+    _before = trip?.waybill ?? '';
+    _flightBefore = trip?.flight ?? '';
+    if (note.text.trim().isEmpty) note.text = _before;
+    _flight.text = app.draft(draftKey)['flight'] as String? ?? _flightBefore;
+  }
+
+  @override
+  void dispose() {
+    _flight.dispose();
+    super.dispose();
   }
 
   Future<void> _save() async {
     setState(() => error = null);
     final trip = app.trip(widget.tripKey);
     if (trip == null) return setState(() => error = 'This trip is not on your list any more.');
-    final number = note.text.trim();
-    if (number.length < 3) return setState(() => error = 'Please type the waybill number.');
-    if (photos.isEmpty && !trip.hasWaybillPhoto) {
+    final flight = _newFlight;
+    // Only the flight is new: the waybill stays as it is, or comes later.
+    final onlyFlight = flight != null && photos.isEmpty && _sameNumber;
+    final number = onlyFlight ? '' : note.text.trim();
+    if (!onlyFlight && number.length < 3) {
+      return setState(() => error = 'Please type the waybill number.');
+    }
+    if (!onlyFlight && photos.isEmpty && !trip.hasWaybillPhoto) {
       final yes = await ask(
         context,
         title: 'No photo?',
@@ -258,13 +290,19 @@ class _WaybillScreenState extends State<WaybillScreen> with _Draft {
       );
       if (!yes || !mounted) return;
     }
-    await sendForm({'type': 'waybill', 'tripId': trip.id, 'trip': trip.code, 'number': number});
+    await sendForm({
+      'type': 'waybill',
+      'tripId': trip.id,
+      'trip': trip.code,
+      'number': number,
+      'flight': ?flight,
+    });
   }
 
   @override
   Widget build(BuildContext context) => still(
     AppPage(
-      title: 'Air waybill',
+      title: 'Waybill and flight',
       actions: [
         IconButton(tooltip: 'Delete this form', icon: const Icon(Icons.delete_outline), onPressed: throwAway),
       ],
@@ -278,6 +316,21 @@ class _WaybillScreenState extends State<WaybillScreen> with _Draft {
           autocorrect: false,
           enableSuggestions: false,
           decoration: const InputDecoration(labelText: 'Waybill number', counterText: ''),
+          onChanged: (_) => keep(),
+        ),
+        TextField(
+          controller: _flight,
+          maxLength: 20,
+          autocorrect: false,
+          enableSuggestions: false,
+          textCapitalization: TextCapitalization.characters,
+          decoration: const InputDecoration(
+            labelText: 'Flight number',
+            hintText: 'ET 108',
+            helperText: 'Are the boxes on another flight? Write the right number.',
+            helperMaxLines: 3,
+            counterText: '',
+          ),
           onChanged: (_) => keep(),
         ),
         photoPart('Take a photo of the paper', 1),
