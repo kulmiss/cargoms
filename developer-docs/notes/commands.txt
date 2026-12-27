@@ -1,0 +1,20 @@
+# npm command | what it does | when to use it
+dev | Starts the app on port 3000. Changes show at once | Daily work
+build | Makes the fast version for real use | Before the API and browser tests, and to check your work
+start | Runs the built version | On a server without Docker
+lint | Checks all TypeScript types | Before each commit
+format | Puts all files in the same layout | Before each commit
+format:check | Only checks the layout | GitHub runs it
+check:any | Stops new "any" types | GitHub runs it
+check:routes | Every API address must say who may use it | After you add an API address
+db:migrate | Brings the database to the newest plan | After you get new code
+db:dev | Makes a new migration from your change in schema.prisma | When you change a table
+db:setup | Migrate, then first setup (roles, super admin) | First time
+db:demo | Fills the database with demo data. Needs DEMO_MODE=true | On your computer
+test | Unit tests. Fast, no database | Often
+test:api | API tests. The test app must run | Before a pull request
+demo:reset | **Deletes everything** in the database of DATABASE_URL, then makes the demo data again | Only on a demo database
+smoke | A short test of a running website | After an update of the demo website
+test:e2e | Browser tests. The test app must run | Before a pull request
+reset-2fa | Resets the authenticator app of one person | The super admin lost the phone
+docs | Opens this docs website | When you want to read or change the docs

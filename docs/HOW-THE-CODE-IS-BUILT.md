@@ -1,6 +1,7 @@
 # How the code is built
 
-A short guide for a new developer. Read [DECISIONS.md](DECISIONS.md) too: it has every rule the owner decided.
+A short guide for a new developer. The long one is a website: run `npm run docs` (see [developer-docs](../developer-docs/README.md)).
+Read [DECISIONS.md](DECISIONS.md) too: it has every rule the owner decided.
 
 ## Tools
 

@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { fail } from "@/lib/api";
-import { normalizePhone, cleanPhone } from "@/lib/phone";
+import { normalizePhone, cleanPhone, phoneSize } from "@/lib/phone";
 
 /** Check phone, role and branch for a new or changed worker. */
 export async function checkWorker(
@@ -34,7 +34,7 @@ export async function checkWorker(
       if (!phone)
         fail(
           400,
-          `The phone number is not right for ${b!.city.country.name} (${b!.city.country.phoneCode} and ${b!.city.country.phoneLength} numbers).`,
+          `The phone number is not right for ${b!.city.country.name} (${b!.city.country.phoneCode} and ${phoneSize(b!.city.country)} numbers).`,
         );
     }
   } else if (data.phone) {

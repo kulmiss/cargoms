@@ -18,6 +18,7 @@ model Country {
   name         String
   phoneCode    String // e.g. +251
   phoneLength  Int // digits after the phone code, e.g. 9
+  phoneLengthMax Int? // only when the length changes, e.g. 10 (phoneLength) to 11 in Germany
   currencies   String[] // e.g. ["ETB"] or ["USD","SOS"]
   timeZone     String // e.g. Africa/Addis_Ababa
   active       Boolean       @default(true)
@@ -342,6 +343,7 @@ model Shipment {
   notPickedUpAt    DateTime? // marked as not picked up after X days
   decision         String? // RETURN or KEEP (owner decides)
   lateAlertAt      DateTime?
+  normalEndAt      DateTime? // late items only: when the normal time of the route ended ("3 days 4 hours late")
   archived         Boolean        @default(false)
   remindedAt       DateTime? // when the "please pick up" reminder was sent (only one for each item)
   // The trip back of a returned item is its own shipment (from the pickup branch to the sending branch).

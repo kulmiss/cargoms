@@ -11,6 +11,7 @@ import { api, fetcher, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { formatMoney } from "@/lib/money";
 import { SHIPMENT_STATUS } from "@/lib/status";
+import { isAllLost } from "@/lib/lost";
 import {
   Badge,
   Button,
@@ -392,7 +393,15 @@ export default function ShipmentsPage() {
               label: "Status",
               mobile: "sub",
               sort: true,
-              render: (s) => <StatusBadge status={s.status} late={!!s.lateAlertAt} notPickedUp={!!s.notPickedUpAt} />,
+              render: (s) => (
+                <StatusBadge
+                  status={s.status}
+                  late={!!s.lateAlertAt}
+                  normalEndAt={s.normalEndAt}
+                  lost={isAllLost(s)}
+                  notPickedUp={!!s.notPickedUpAt}
+                />
+              ),
             },
           ]}
         />

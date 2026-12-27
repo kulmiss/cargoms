@@ -33,6 +33,7 @@ const NAMES: Record<string, string> = {
   permissions: "May do",
   phoneCode: "Phone code",
   phoneLength: "Numbers in a phone",
+  phoneLengthMax: "Numbers in a phone, at most",
   photoUrl: "Photo",
   photos: "Photos",
   pickedUpBy: "Picked up by",

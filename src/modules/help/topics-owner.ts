@@ -148,7 +148,7 @@ export const OWNER_TOPICS: HelpTopic[] = [
       },
       { p: "A city or country that is turned off takes no new items. It is hidden in the New shipment form." },
       {
-        p: "Only the super admin can add countries. The city code (3 letters, like ADD) is used at the start of each code. It cannot be changed later.",
+        p: 'Only the super admin can add or change countries. Press "Add country" and type the name to find it. Check the phone numbers, money types and time zone before you save. A money type that items use cannot be taken away. The city code (3 letters, like ADD) is used at the start of each code. It cannot be changed later.',
       },
     ],
   },

@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { fail } from "@/lib/api";
 import type { CurrentUser } from "@/lib/auth";
-import { normalizePhone } from "@/lib/phone";
+import { normalizePhone, phoneSize } from "@/lib/phone";
 import { boxPrice, round2, toNum } from "@/lib/money";
 import { getSettings } from "@/lib/settings";
 import { isOn } from "@/lib/features";
@@ -120,7 +120,7 @@ export async function createShipment(user: CurrentUser, input: ShipmentInput) {
   if (!senderPhone)
     fail(
       400,
-      `Sender phone is not right for ${o.city.country.name} (${o.city.country.phoneCode}, ${o.city.country.phoneLength} numbers).`,
+      `Sender phone is not right for ${o.city.country.name} (${o.city.country.phoneCode}, ${phoneSize(o.city.country)} numbers).`,
       "sender.phone",
     );
   const receiverPhone =
@@ -128,7 +128,7 @@ export async function createShipment(user: CurrentUser, input: ShipmentInput) {
   if (!receiverPhone)
     fail(
       400,
-      `Receiver phone is not right for ${d.city.country.name} (${d.city.country.phoneCode}, ${d.city.country.phoneLength} numbers).`,
+      `Receiver phone is not right for ${d.city.country.name} (${d.city.country.phoneCode}, ${phoneSize(d.city.country)} numbers).`,
       "receiver.phone",
     );
 

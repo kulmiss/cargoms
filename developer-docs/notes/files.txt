@@ -1,0 +1,500 @@
+# One line for each file: path | what it does. Shown on the "Every file" pages.
+# A file with no line here still shows, with the first comment of the file. The check lists files that have nothing.
+
+# ---- Main folder ----
+package.json | The libraries and the commands (npm run ...)
+next.config.ts | Settings of Next.js: safety headers, and what goes into the build
+tsconfig.json | Settings of TypeScript. "@/..." means the folder src
+postcss.config.mjs | Turns on Tailwind (the CSS tool)
+vitest.config.mts | Settings of the unit tests
+vitest.api.config.mts | Settings of the API tests
+playwright.config.ts | Settings of the browser tests: which browsers and screen sizes
+.env.example | All secret and server values, with a comment for each. Copy it to .env
+.gitignore | Files that Git does not take
+.prettierignore | Files that Prettier leaves alone
+.prettierrc.json | Prettier: lines of 120 letters
+.dockerignore | Files that do not go into the Docker image
+Dockerfile | How the app image is built
+docker-compose.yml | The boxes on a laptop or an office computer: database, app, demo and backup
+docker-compose.server.yml | Added on a real server: Caddy with HTTPS
+docker-compose.staging.yml | Added for the full test copy: fake SMS and its own data
+start.bat | Windows: start CargoMS with a double click
+update.bat | Windows: get the newest code and restart
+update.sh | Server: backup, newest code, restart, then check that the app answers
+README.md | The first page of the project on GitHub
+AGENTS.md | A note for AI helpers: read the Next.js guide that comes with this version
+
+# ---- src: start ----
+src/proxy.ts | Runs before every page: security headers, and people without a login go to the login page or the public website
+src/instrumentation.ts | Runs one time when the server starts: checks the safety rules, then starts the background jobs
+src/app/layout.tsx | The outside of every page: language, theme and font
+src/app/not-found.tsx | The "page not found" page
+src/app/globals.css | Colors, dark look, print rules and small shared CSS classes for the staff pages
+src/app/staff.webmanifest/route.ts | Lets phones install the staff pages as an app
+src/app/app-icon/[size]/route.ts | Makes the app icon from the company logo and color
+
+# ---- src/app/(app): staff pages ----
+src/app/(app)/layout.tsx | The outside of all staff pages: checks the login, loads settings and shows the menu
+src/app/(app)/page.tsx | Home. Drivers go to My trips
+src/app/(app)/activity/page.tsx | Activity Log page
+src/app/(app)/alerts/page.tsx | All alerts of the bell
+src/app/(app)/batches/page.tsx | Flight batches: the list, waiting items and "New batch"
+src/app/(app)/batches/[id]/page.tsx | One flight batch: items, driver, flight, cost and steps
+src/app/(app)/customers/page.tsx | Customers list
+src/app/(app)/damage/page.tsx | Damage reports, and the answer of the owner
+src/app/(app)/features/page.tsx | Feature Switches page
+src/app/(app)/help/page.tsx | Help page for workers
+src/app/(app)/incoming/page.tsx | Coming to my branch
+src/app/(app)/messages/page.tsx | Messages list, cost and "Send again"
+src/app/(app)/money-check/page.tsx | Daily money check
+src/app/(app)/money-out/page.tsx | Money out: costs and cash to the bank
+src/app/(app)/pickup/page.tsx | Pick up: find the item, check the ID, take money, give it out
+src/app/(app)/places/page.tsx | Branches, cities and countries
+src/app/(app)/prices/page.tsx | Prices for each route, categories, copy and change all
+src/app/(app)/reports/page.tsx | Reports, with Excel and PDF
+src/app/(app)/requests/page.tsx | Refunds and returns: ask and answer
+src/app/(app)/roles/page.tsx | Roles and their permissions
+src/app/(app)/scan/page.tsx | Scan page: camera, USB scanner or typed code
+src/app/(app)/settings/page.tsx | Settings: the tabs. Each tab is in src/modules/settings/ui
+src/app/(app)/shipments/page.tsx | Shipments: list, board and filters
+src/app/(app)/shipments/new/page.tsx | New shipment page. The form is in src/modules/shipments
+src/app/(app)/supplies/page.tsx | Branch supplies: the tabs. The parts are in src/modules/supplies/ui
+src/app/(app)/trips/page.tsx | My trips: the website page for drivers
+src/app/(app)/watchdog/page.tsx | Watchdog: strange activity and system health
+src/app/(app)/workers/page.tsx | Workers list, new worker, password and lock
+src/app/(app)/workers/online/page.tsx | Who is logged in now, on which device
+
+# ---- src/app/(auth) ----
+src/app/(auth)/layout.tsx | The outside of the login pages: logo and picture
+src/app/(auth)/login/page.tsx | Login page (server part)
+src/app/(auth)/login/form.tsx | The login steps: password, code, first setup of the authenticator app
+src/app/(auth)/forgot/page.tsx | Set a new password with a code by SMS
+
+# ---- src/app/(public): customer website ----
+src/app/(public)/layout.tsx | The outside of the customer website: menu, footer, always light
+src/app/(public)/site.css | All styles of the customer website
+src/app/(public)/data.ts | What the public pages need: settings, switches and open branches
+src/app/(public)/parts.tsx | Parts that more than one public page uses
+src/app/(public)/drawings.tsx | All drawings (SVG) of the customer website
+src/app/(public)/city-picture.tsx | Picks the drawing of a city
+src/app/(public)/force-light.tsx | Keeps the public pages light
+src/app/(public)/map-link.ts | Makes a Google Maps link for a branch
+src/app/(public)/site-nav.tsx | The menu at the top
+src/app/(public)/welcome/page.tsx | The first page of the customer website
+src/app/(public)/(pages)/about/page.tsx | About us
+src/app/(public)/(pages)/branches/page.tsx | Branches page
+src/app/(public)/(pages)/branches/branch-list.tsx | Branch list with search and city buttons
+src/app/(public)/(pages)/branches/locations-map.tsx | Loads the branch map only in the browser
+src/app/(public)/(pages)/cannot-send/page.tsx | What people cannot send (from Settings > Rules)
+src/app/(public)/(pages)/contact/page.tsx | Contact page
+src/app/(public)/(pages)/how-it-works/page.tsx | How sending works, in steps
+src/app/(public)/(pages)/t/[code]/page.tsx | Tracking result for one code
+src/app/(public)/(pages)/track/page.tsx | The tracking search page
+src/app/(public)/(pages)/track/actions.ts | Cleans the typed code and opens the result page
+src/app/(public)/(pages)/track/search-bar.tsx | The box where people type the code
+
+# ---- src/app/print ----
+src/app/print/[id]/page.tsx | Receipt and QR stickers of one item
+src/app/print/[id]/print-bar.tsx | The bar above the paper: print, paper size, back
+src/app/print/batch/[id]/page.tsx | The item list of one flight batch, on paper
+src/app/print/batch/[id]/print-button.tsx | The print button of that page
+
+# ---- src/app/api ----
+src/app/api/health/route.ts | "Is the app alive?" for outside checkers. No login and no private data
+src/app/api/v1/activity/route.ts | Read the Activity Log
+src/app/api/v1/alerts/route.ts | The bell: list my alerts, or mark all as read
+src/app/api/v1/alerts/[id]/route.ts | Mark one alert as read
+src/app/api/v1/auth/login/route.ts | Login step 1: phone and password
+src/app/api/v1/auth/login/code/route.ts | Login step 2: the code of the authenticator app
+src/app/api/v1/auth/2fa/setup/route.ts | First login of a strong account: make the secret and the QR code
+src/app/api/v1/auth/2fa/confirm/route.ts | Check the first code, turn two-step login on, and give backup codes
+src/app/api/v1/auth/logout/route.ts | Log out this device
+src/app/api/v1/auth/me/route.ts | Who am I: my name, rights, branch, and which features are on
+src/app/api/v1/auth/password/route.ts | Change my own password
+src/app/api/v1/auth/forgot/route.ts | Send a reset code by SMS
+src/app/api/v1/auth/reset/route.ts | Set a new password with that code
+src/app/api/v1/batches/route.ts | List flight batches, or make a new one
+src/app/api/v1/batches/waiting/route.ts | How many saved items wait for each city
+src/app/api/v1/batches/[id]/route.ts | One batch: read it, or change flight, waybill and cost
+src/app/api/v1/batches/[id]/items/route.ts | Add items to a batch, or take them out
+src/app/api/v1/batches/[id]/driver/route.ts | Pick the driver of a batch
+src/app/api/v1/batches/[id]/missing/route.ts | Boxes of this batch that were not scanned in
+src/app/api/v1/batches/[id]/status/route.ts | Mark the batch as given to the airline
+src/app/api/v1/branches/route.ts | List branches, or add one
+src/app/api/v1/branches/[id]/route.ts | Change a branch, or turn it on and off
+src/app/api/v1/categories/route.ts | List categories (kinds of boxes), or add one
+src/app/api/v1/categories/[id]/route.ts | Change a category
+src/app/api/v1/cities/route.ts | List cities, or add one
+src/app/api/v1/cities/[id]/route.ts | Change a city
+src/app/api/v1/countries/route.ts | List countries, or add one
+src/app/api/v1/countries/[id]/route.ts | Change a country
+src/app/api/v1/cron/route.ts | Run the background jobs from outside (needs CRON_SECRET)
+src/app/api/v1/customers/route.ts | Customers list, page by page
+src/app/api/v1/customers/lookup/route.ts | Find a customer by phone while the worker types
+src/app/api/v1/customers/[id]/route.ts | Change the name of a customer
+src/app/api/v1/damage/route.ts | List damage reports, or make one
+src/app/api/v1/damage/item/route.ts | One item with its boxes, for the "Report damage" window
+src/app/api/v1/damage/[id]/route.ts | The owner answers a damage report
+src/app/api/v1/dashboard/route.ts | The numbers of the Home page
+src/app/api/v1/drivers/route.ts | Drivers of a city, to pick one
+src/app/api/v1/features/route.ts | Read the feature switches, or change one
+src/app/api/v1/features/history/route.ts | Who changed which switch, and when
+src/app/api/v1/files/[...path]/route.ts | Show a photo. Only the logo is open for everybody
+src/app/api/v1/incoming/route.ts | Items on the way to a branch
+src/app/api/v1/incoming/ids/route.ts | Only the ids of those items (asked every 30 seconds for the sound)
+src/app/api/v1/me/prefs/route.ts | Save small personal choices, like the menu style
+src/app/api/v1/messages/route.ts | List sent and failed messages
+src/app/api/v1/messages/stats/route.ts | Message numbers and cost for each month
+src/app/api/v1/messages/status/route.ts | Twilio tells us here if a message arrived
+src/app/api/v1/messages/test/route.ts | Send one test message
+src/app/api/v1/messages/[id]/resend/route.ts | Send a message again
+src/app/api/v1/money-check/route.ts | One day of one branch: read it, or save counted money
+src/app/api/v1/money-check/confirm/route.ts | Confirm the day. After this it is locked
+src/app/api/v1/money-check/history/route.ts | Old money checks, and days that nobody confirmed
+src/app/api/v1/money-out/route.ts | List money out, or add a line
+src/app/api/v1/money-out/[id]/remove/route.ts | Take a wrong line out (it stays visible with a line through it)
+src/app/api/v1/payment-types/route.ts | List payment types, or add one
+src/app/api/v1/payment-types/[id]/route.ts | Change a payment type
+src/app/api/v1/pickup/route.ts | Find items to give out: by code, scan or phone
+src/app/api/v1/prices/route.ts | Read routes and prices, or save prices of a route
+src/app/api/v1/prices/copy/route.ts | Copy all prices of one route to another
+src/app/api/v1/prices/change-all/route.ts | Raise or lower many prices by a percent
+src/app/api/v1/prices/route-prices/route.ts | Prices of one route, for the counter form
+src/app/api/v1/push/phone/route.ts | The driver app tells where its phone alerts should go
+src/app/api/v1/reports/route.ts | Which reports this person can open
+src/app/api/v1/reports/[type]/route.ts | One report: on screen, or as Excel or PDF
+src/app/api/v1/reports/smart/route.ts | Smart reports: busiest routes, slowest branches, best days
+src/app/api/v1/requests/route.ts | List refund and return requests, or ask for one
+src/app/api/v1/requests/[id]/route.ts | The owner answers a request
+src/app/api/v1/roles/route.ts | List roles, or make one
+src/app/api/v1/roles/[id]/route.ts | Change or delete a role
+src/app/api/v1/scan/route.ts | One scan (POST), or finish an arrival (PUT)
+src/app/api/v1/scan/many/route.ts | Many scans at once, from the driver app after no internet
+src/app/api/v1/search/route.ts | Quick search (Ctrl K): items, customers, batches
+src/app/api/v1/sessions/online/route.ts | Who is logged in now
+src/app/api/v1/sessions/[id]/route.ts | Log one device out
+src/app/api/v1/settings/route.ts | Read all settings, or change one
+src/app/api/v1/settings/public/route.ts | Company name, logo and color, for pages without a login
+src/app/api/v1/settings/tax/route.ts | TIN and VAT of each country
+src/app/api/v1/settings/twilio/route.ts | The Twilio keys (super admin only)
+src/app/api/v1/settings/telegram/route.ts | The Telegram bot (super admin only)
+src/app/api/v1/settings/telegram/chats/route.ts | Who wrote to the bot, to find a chat number
+src/app/api/v1/settings/phone-alerts/route.ts | The Firebase key for driver phone alerts (super admin only)
+src/app/api/v1/shipments/route.ts | List shipments, or save a new one
+src/app/api/v1/shipments/form-data/route.ts | Everything the New shipment form needs at the start
+src/app/api/v1/shipments/[id]/route.ts | One shipment: read it, or change it
+src/app/api/v1/shipments/[id]/cancel/route.ts | Cancel a shipment
+src/app/api/v1/shipments/[id]/lost/route.ts | Mark boxes as lost, or not lost
+src/app/api/v1/shipments/[id]/pay/route.ts | Take a payment for a shipment
+src/app/api/v1/shipments/[id]/pickup/route.ts | Give the item to the receiver
+src/app/api/v1/supplies/route.ts | Counts of supplies in each branch
+src/app/api/v1/supplies/change/route.ts | Use supplies by hand (tape, pens)
+src/app/api/v1/supplies/count/route.ts | Count again and put the right number
+src/app/api/v1/supplies/moves/route.ts | History of every change of a count
+src/app/api/v1/supplies/items/route.ts | Add a supply to the list
+src/app/api/v1/supplies/items/[id]/route.ts | Change a supply, or its alert number
+src/app/api/v1/supplies/asks/route.ts | List the asks of branches, or ask for supplies
+src/app/api/v1/supplies/asks/[id]/route.ts | Say no to an ask
+src/app/api/v1/supplies/sends/route.ts | List what was sent, or send supplies to a branch
+src/app/api/v1/trips/route.ts | The trips of a driver
+src/app/api/v1/trips/[id]/waybill/route.ts | Driver saves the air waybill number and photo
+src/app/api/v1/trips/[id]/report/route.ts | Driver reports a lost box or a late trip
+src/app/api/v1/uploads/route.ts | Upload one photo
+src/app/api/v1/users/route.ts | List workers, or add one
+src/app/api/v1/users/[id]/route.ts | Change a worker, or turn the account off
+src/app/api/v1/users/[id]/password/route.ts | Give a worker a new password
+src/app/api/v1/users/[id]/unlock/route.ts | Unlock a locked account
+src/app/api/v1/users/[id]/logout-all/route.ts | Log a worker out of all devices
+src/app/api/v1/users/[id]/2fa-reset/route.ts | Reset the authenticator app of a worker (lost phone)
+src/app/api/v1/watchdog/route.ts | Strange activity, health and job times
+src/app/api/v1/watchdog/test-alert/route.ts | Send a test alert to Telegram
+
+# ---- src/components ----
+src/components/add-first.tsx | "Add this first" box with a link, for a new and empty company
+src/components/app-context.tsx | useApp(): the person, their rights, switches and dates, for every staff page
+src/components/bottom-bar.tsx | The bar at the bottom on phones
+src/components/branch-map.tsx | A map with branch points (Leaflet)
+src/components/can-open.ts | May this person open this page? Uses the rules in nav.ts
+src/components/charts.tsx | Small charts for Home
+src/components/contact-buttons.tsx | Call and WhatsApp buttons on phones
+src/components/data-table.tsx | The big table of all lists: sort, columns, pages, cards on phones
+src/components/date-box.tsx | A date box that also shows the date in words
+src/components/install-app.ts | The "install on this phone" button
+src/components/layers.tsx | Windows on top of the page: Esc, Back button, Tab key, and "is something typed?"
+src/components/leave-guard.tsx | Asks before a half-filled form is lost
+src/components/load-problem.tsx | "Could not load" bar, and asks for page data early
+src/components/login-again.tsx | Log in again on top of the form, and auto logout
+src/components/loyalty-badge.tsx | The colored loyalty badge by a name
+src/components/nav.ts | The menu: every page with its permission and feature
+src/components/phone-menu.tsx | The full menu on phones
+src/components/shell.tsx | The frame around staff pages: top bar, side menu, bell and quick search
+src/components/ui.tsx | One door to all small parts in the folder ui
+src/components/ui/buttons.tsx | Buttons
+src/components/ui/inputs.tsx | Text boxes, lists, on/off buttons
+src/components/ui/list.tsx | Page title, search, filters, next and previous
+src/components/ui/show.tsx | Cards, badges, notes, empty lists, loading lines
+src/components/ui/tabs.tsx | Tabs
+src/components/ui/toast.tsx | Short messages in the corner
+src/components/ui/windows.tsx | Small window, side panel and "Are you sure?"
+
+# ---- src/lib ----
+src/lib/activity-names.ts | Easy words for each Activity Log code
+src/lib/activity-values.ts | Turns "before" and "after" into easy lines
+src/lib/activity.ts | logActivity(): write one line in the Activity Log
+src/lib/address.ts | Keeps search, filters and page number in the web address
+src/lib/ago.ts | "3 minutes ago"
+src/lib/alerts.ts | addAlert(): make a bell alert, and who may see it
+src/lib/api-error.ts | ApiError: an error with a status and an easy text
+src/lib/api-types.ts | ApiData: the type of an API answer, for the screens
+src/lib/api.ts | route(): the wrapper around every API address
+src/lib/auth.ts | Sessions, passwords, can() and the branch rules
+src/lib/backup.ts | Reads the note of the backup box: ok, old or failed
+src/lib/client.ts | api(): how screens call the server. Also photo upload
+src/lib/company.ts | The company name, never empty
+src/lib/csp.ts | The security header that says what a page may load
+src/lib/dates.ts | Dates in the branch time zone, and the Ethiopian calendar
+src/lib/db.ts | The one connection to the database (Prisma)
+src/lib/device.ts | "Chrome on Windows" from the browser text, and "online now"
+src/lib/features.ts | Is a feature on? And how a switch is changed
+src/lib/health.ts | Counts request times in memory, for the Watchdog
+src/lib/https.ts | Safety checks for a real web address
+src/lib/limits.ts | Biggest money, longest text, and photo link checks
+src/lib/lines.ts | Do a few things at the same time, not all at once
+src/lib/login-guard.ts | Locks after wrong passwords
+src/lib/countries.ts | All countries, with phone code, money types and time zone
+src/lib/late.ts | "3 days 4 hours late" in easy words
+src/lib/lost.ts | When is a box lost?
+src/lib/loyalty.ts | Loyalty math: levels, rewards and discount
+src/lib/message-note.ts | Easy words for message errors
+src/lib/money.ts | Money math: round, price of a box, read typed numbers
+src/lib/once.ts | A form sent two times is saved one time
+src/lib/paging.ts | Reads page, take, sort and order from the address
+src/lib/password-hint.ts | The help text under a new password box
+src/lib/password-rules.ts | Says no to easy passwords
+src/lib/permissions.ts | All permissions, the ready roles and their rules
+src/lib/phone-app.ts | Colors and names for the installed app
+src/lib/phone.ts | Checks and cleans phone numbers of each country
+src/lib/plural.ts | "1 box", "2 boxes"
+src/lib/price-change.ts | Math for "change all prices"
+src/lib/print-size.ts | Paper sizes for printing
+src/lib/qr.ts | Draws QR codes as SVG
+src/lib/rules.ts | Finds forbidden words in what is inside a box
+src/lib/safe-next.ts | After login, go only to a page of our own site
+src/lib/secret-box.ts | Locks (encrypts) secrets before they go into the database
+src/lib/settings.ts | All settings, their starting values, read and save
+src/lib/sound.ts | The "new item" sound
+src/lib/staff-metadata.ts | The browser tab name of staff pages
+src/lib/status.ts | Names and colors of each item step
+src/lib/storage.ts | Saves photos on disk or in S3, and checks that they are real photos
+src/lib/table.ts | Small helpers for the big table
+src/lib/tax.ts | VAT math and the tax settings of a country
+src/lib/totp.ts | Codes of the authenticator app
+src/lib/typed-early.ts | Keeps what people type before the page is ready
+src/lib/use-answer-link.ts | Opens the right row when an alert link is pressed
+src/lib/use-form-key.ts | One key for each opened form (see once.ts)
+src/lib/use-list.ts | Loads a simple list for a page
+src/lib/use-page-ready.ts | Is the code of the page there yet?
+src/lib/use-photo-going.ts | Is a photo still going up?
+src/lib/use-server-table.ts | Loads one page of a long list for the big table
+
+# ---- src/modules ----
+src/modules/registry.ts | The list of all features, and what each one needs
+src/modules/jobs.ts | The clock of the background jobs
+src/modules/jobs-extra.ts | The list of all background jobs
+src/modules/pickup-jobs.ts | Job: find items that nobody picked up
+src/modules/reminders.ts | Job: "your item still waits for you"
+src/modules/auth/service.ts | Makes the login answer and the cookie
+src/modules/auth/two-step.ts | Two-step login: tickets, codes and backup codes
+src/modules/batches/service.ts | Moves batches and items to the next step, and finds missing boxes
+src/modules/countries/countries.tsx | The list of countries, and the window to add or change one
+src/modules/countries/rules.ts | Checks the values of a country
+src/modules/customers/in-branch.ts | Which customers a branch may see, and their numbers
+src/modules/damage/service.ts | Rules for damage reports
+src/modules/damage/ui.tsx | "Report damage" window, and the damage box on an item
+src/modules/dashboard/home-view.tsx | The Home page
+src/modules/dashboard/first-steps.tsx | "First steps" on Home for a new company
+src/modules/dashboard/todo-card.tsx | "To do now" on Home
+src/modules/dashboard/todo.ts | Counts what waits for this person
+src/modules/drivers/pick.tsx | The list to pick a driver
+src/modules/drivers/service.ts | Driver rules, and alerts for drivers when a trip changes
+src/modules/help/content.ts | Puts all help topics together, and who sees what
+src/modules/help/topics-general.ts | Help for everybody
+src/modules/help/topics-counter.ts | Help for counter workers
+src/modules/help/topics-driver.ts | Help for drivers
+src/modules/help/topics-manager.ts | Help for branch managers
+src/modules/help/topics-owner.ts | Help for the owner
+src/modules/help/types.ts | The shape of a help topic
+src/modules/incoming/new-items.tsx | Sound and pop-up for new items on the way
+src/modules/lost/service.ts | Marks boxes as lost or not lost
+src/modules/lost/ui.tsx | The "Lost box" window
+src/modules/loyalty/service.ts | Counts shipments and rewards of a sender
+src/modules/messages/notify.ts | Which message goes to whom, at each step
+src/modules/messages/service.ts | The message queue: send, try again, status
+src/modules/messages/twilio-config.ts | Where the Twilio keys come from
+src/modules/messages/twilio.ts | Talks to Twilio
+src/modules/messages/use-resend.ts | The "Send again" button
+src/modules/money-check/service.ts | Builds the money of a day: should be, counted, difference
+src/modules/money-check/open-days.ts | Finds days that nobody confirmed
+src/modules/money-out/service.ts | Money out of one day
+src/modules/outside-alerts/check.ts | Every 2 minutes: is something wrong? Then tell Telegram
+src/modules/outside-alerts/problems.ts | The list of problems it looks for
+src/modules/outside-alerts/telegram.ts | Talks to Telegram
+src/modules/outside-alerts/telegram-config.ts | Where the Telegram keys come from
+src/modules/outside-alerts/telegram-rules.ts | Which Watchdog alerts go to Telegram
+src/modules/outside-alerts/daily-summary.ts | The daily summary message
+src/modules/outside-alerts/backup-report.ts | "The backup worked" and the backup file, on Telegram
+src/modules/payments/service.ts | Takes money, and gives money back
+src/modules/prices/service.ts | Finds the prices of a route
+src/modules/push/config.ts | Where the Firebase key comes from
+src/modules/push/service.ts | Sends alerts to the phones of drivers
+src/modules/reports/service.ts | All reports
+src/modules/reports/export.ts | Reports as Excel and PDF files
+src/modules/returns/service.ts | Makes the trip back of a returned item
+src/modules/returns/refund-ask.ts | Makes a refund question for the owner
+src/modules/returns/not-picked-up.ts | Closes old "not picked up" questions
+src/modules/scan/camera.tsx | The phone camera that reads QR codes
+src/modules/scan/parse.ts | Reads a sticker, link or typed code
+src/modules/scan/service.ts | oneScan(): what one scan does
+src/modules/settings/ui/branding.tsx | Settings tab: company name, logo and color
+src/modules/settings/ui/login.tsx | Settings tab: login safety
+src/modules/settings/ui/loyalty.tsx | Settings tab: loyalty
+src/modules/settings/ui/payments.tsx | Settings tab: payment types
+src/modules/settings/ui/phone-alerts.tsx | Settings tab: driver phone alerts
+src/modules/settings/ui/rules.tsx | Settings tab: rules
+src/modules/settings/ui/shared.ts | Shared save helper of the settings tabs
+src/modules/settings/ui/tax.tsx | Settings tab: TIN and VAT
+src/modules/settings/ui/telegram.tsx | Settings tab: Telegram
+src/modules/settings/ui/texts.tsx | Settings tab: message texts
+src/modules/settings/ui/twilio.tsx | Settings tab: Twilio keys
+src/modules/shipments/service.ts | Price, save, load and limit shipments. The heart of the system
+src/modules/shipments/schema.ts | Checks what the New shipment form sends
+src/modules/shipments/reprice.ts | Counts the price again after a change
+src/modules/shipments/counts.ts | How many items are in each step
+src/modules/shipments/find.ts | Search and filters of the shipments list
+src/modules/shipments/board.tsx | The board view: one column for each step
+src/modules/shipments/detail.tsx | The side panel of one shipment
+src/modules/shipments/detail/actions.tsx | Its buttons: pay, cancel, refund, return
+src/modules/shipments/detail/edit.tsx | Its "Change" form
+src/modules/shipments/detail/shared.tsx | Shared parts of the panel
+src/modules/shipments/new-form.tsx | The New shipment form: puts the parts together
+src/modules/shipments/new/use-new-shipment.ts | The brain of the form: typed values, live price and save
+src/modules/shipments/new/people.tsx | Where to, sender and receiver
+src/modules/shipments/new/boxes.tsx | Boxes and supplies
+src/modules/shipments/new/box-row.tsx | One box
+src/modules/shipments/new/money.tsx | Payment and the live summary
+src/modules/shipments/new/parts.tsx | Small parts of the form
+src/modules/shipments/new/photo-pick.tsx | Take a photo of the item
+src/modules/shipments/new/saved.tsx | What shows after the save
+src/modules/shipments/new/section.tsx | One card of the form
+src/modules/shipments/new/shared.ts | Shared types and small numbers of the form
+src/modules/shipments/print-all.tsx | Print many receipts at once
+src/modules/supplies/service.ts | Changes a count, writes the history and the low alert
+src/modules/supplies/ui/asks.tsx | Supplies tab: asks
+src/modules/supplies/ui/counts.tsx | Supplies tab: how many we have
+src/modules/supplies/ui/give.tsx | Window: send supplies to a branch
+src/modules/supplies/ui/history.tsx | Supplies tab: history
+src/modules/supplies/ui/list.tsx | Supplies tab: the supply list
+src/modules/supplies/ui/shared.tsx | Shared parts of the supplies tabs
+src/modules/tracking/guard.ts | Stops people who guess tracking codes
+src/modules/tracking/service.ts | What a customer sees for a code
+src/modules/watchdog/jobs.ts | Jobs: strange activity, late items, health and archive
+src/modules/workers/service.ts | Rules to add or change a worker
+
+# ---- prisma, docker, scripts ----
+prisma/schema.prisma | The plan of all database tables
+prisma/seed.ts | First setup: ready roles, the first super admin, Cash
+prisma/seed-demo.ts | Demo data: places, workers, supplies
+prisma/seed-demo-data.ts | Demo data: customers, prices, items, batches and money
+prisma/migrations/migration_lock.toml | Tells Prisma that the database is PostgreSQL
+docker/backup.Dockerfile | The image of the backup box
+docker/backup.sh | Makes the daily backup, locks it and keeps old copies
+docker/restore.sh | Puts a backup back
+docker/start.sh | Starts the app box: waits for the database, updates tables, first setup
+docker/db-ready.sh | Waits until the database answers, and sets its password
+docker/init-db.sql | Makes the demo database the first time
+docker/Caddyfile | Caddy: HTTPS and biggest upload
+docker/Caddyfile.staging | The same for the test copy, with a test certificate
+scripts/check-any.mjs | Stops new "any" types
+scripts/check-routes.mjs | Stops API addresses that do not say who may use them
+scripts/test-server.sh | Starts the test copy of the app on port 3100
+scripts/smoke.mjs | A short test of a running website: a full day of one item
+scripts/reset-2fa.ts | Resets the authenticator app of a person, from the server
+scripts/staging/run.sh | The full test on a copy of the real server
+scripts/staging/load.sh | Speed test on that copy
+scripts/perf/grow-activity.sql | Adds very many Activity Log lines, to test speed
+scripts/perf/grow-data.sql | Adds very many items, to test speed
+scripts/perf/load-test.ts | Many workers at the same time
+scripts/perf/measure-api.ts | Measures how fast API addresses are
+scripts/perf/measure-damage.ts | Measures the damage page
+scripts/perf/measure.mjs | Measures how fast pages open in a browser
+
+# ---- tests: helpers and files without a first line ----
+tests/README.md | The kinds of tests and how to run them
+tests/helpers.ts | Helpers for unit tests
+tests/api/db.ts | The test database, for API tests
+tests/api/helpers.ts | Helpers for API tests: login, save an item, scan, full trip
+tests/api/fake-twilio.ts | A fake Twilio, Telegram and Google, so no real message is sent
+tests/api/types.ts | Types for API tests
+tests/e2e/fixtures.ts | The "test" of every browser test. Closes windows after each test
+tests/e2e/helpers.ts | Helpers for browser tests: log in, slow internet
+tests/backup.test.ts | The backup status: ok, old, failed
+tests/bug-hunt.test.ts | Small parts fixed in bug hunts
+tests/device.test.ts | Device names and "online now"
+tests/early-answers.test.ts | Which browsers get page data early
+tests/help.test.ts | Every person sees the right help topics
+tests/loyalty.test.ts | Loyalty math
+tests/messages.test.ts | Message texts and errors
+tests/outside-alerts.test.ts | When Telegram alerts are sent
+tests/phone-app.test.ts | Colors of the installed app
+tests/rules.test.ts | Money math, codes, phones and forbidden words
+tests/search-digits.test.ts | Search by phone digits
+tests/table.test.ts | Helpers of the big table
+tests/ui-words.test.ts | Easy words on the screens
+tests/ui-words-2.test.ts | Easy words on the screens, part 2
+tests/when.test.ts | "Today", "Yesterday" and dates
+tests/e2e/fixes-bug-hunt.spec.ts | Screens fixed in the bug hunt of 22 Dec 2026
+
+# ---- driver app ----
+mobile/driver/README.md | How to test and build the driver app
+mobile/driver/pubspec.yaml | The libraries and the version number of the driver app
+mobile/driver/pubspec.lock | The exact library versions
+mobile/driver/analysis_options.yaml | Code rules of Flutter
+mobile/driver/lib/main.dart | Starts the app: phone storage, safe connection, phone alerts
+mobile/driver/lib/app.dart | Picks the screen for each stage, locks after 5 minutes, asks for news every 45 seconds
+mobile/driver/lib/core/api.dart | Talks to the CargoMS server
+mobile/driver/lib/core/app_state.dart | The brain: login, PIN, trips, scans and alerts
+mobile/driver/lib/core/models.dart | Company, driver, trip, stop, box and alert
+mobile/driver/lib/core/outbox.dart | Everything that waits for internet
+mobile/driver/lib/core/phone.dart | Camera and phone calls
+mobile/driver/lib/core/pin.dart | The 4 number PIN
+mobile/driver/lib/core/push.dart | Alerts when the app is closed (Firebase)
+mobile/driver/lib/core/sticker.dart | Reads a sticker or a typed code
+mobile/driver/lib/core/store.dart | Small files on the phone, and safe secrets
+mobile/driver/lib/screens/alerts.dart | Alerts page
+mobile/driver/lib/screens/forms.dart | Air waybill form and "Report a problem" form
+mobile/driver/lib/screens/help.dart | Help page
+mobile/driver/lib/screens/home.dart | My trips
+mobile/driver/lib/screens/login.dart | Web address, login, PIN and "app is off"
+mobile/driver/lib/screens/scan.dart | Scan page
+mobile/driver/lib/screens/trip.dart | One trip, step by step
+mobile/driver/lib/screens/waiting.dart | What waits to be sent, and what went wrong
+mobile/driver/lib/screens/widgets.dart | Shared parts: big button, notes, progress
+
+# ---- Small files ----
+.git-blame-ignore-revs | Changes that only moved code around. "git blame" skips them, so you see who really wrote a line
+.gitleaks.toml | Rules for the search for secret keys. The made-up keys in the tests are allowed
+.nvmrc | The version of Node we use (22)
+stop.bat | Windows: stops CargoMS. The data is kept
+assets/fonts/OFL.txt | The license of the letters (fonts) for PDF files
+claude/cargo-overview.md | An old report about the project (14 Dec 2026). Only for history
+docs/ALERTS.md | Guide for the owner: alerts on the phone (Telegram, outside checker)
+docs/API.md | Guide: how another program can use the API
+docs/DECISIONS.md | Every rule that the owner decided, with the date and the reason
+docs/GOING-LIVE.md | Guide: put CargoMS on a server, backups, restore
+docs/HOW-THE-CODE-IS-BUILT.md | The short guide for developers (one page). These docs are the long one
+docs/MESSAGES.md | Guide: Twilio, WhatsApp and SMS
+docs/SETUP-WINDOWS.md | Guide: run CargoMS on a Windows computer
+mobile/driver/.gitignore | Files of the driver app that Git leaves out (also the signing key)
+mobile/driver/.metadata | Made by Flutter. Do not change it
+mobile/driver/test/core_test.dart | Tests: waiting line, PIN, saving on the phone
+mobile/driver/test/screens_test.dart | Tests: the screens of the driver app

@@ -23,7 +23,16 @@ export const GET = route({ perm: "shipments.create" }, async ({ user }) => {
             id: true,
             name: true,
             code: true,
-            country: { select: { id: true, name: true, currencies: true, phoneCode: true, phoneLength: true } },
+            country: {
+              select: {
+                id: true,
+                name: true,
+                currencies: true,
+                phoneCode: true,
+                phoneLength: true,
+                phoneLengthMax: true,
+              },
+            },
           },
         },
       },

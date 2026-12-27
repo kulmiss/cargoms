@@ -9,5 +9,8 @@ test-results
 staging-backups
 next-env.d.ts
 mobile
+developer-docs/pages
+developer-docs/.vitepress/cache
+developer-docs/.vitepress/dist
 # Docs keep the layout they were written with.
 *.md

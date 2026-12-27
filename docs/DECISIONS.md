@@ -597,3 +597,32 @@ The app is in `mobile/driver` (Flutter). How to build it: `mobile/driver/README.
 - **Web address:** put in when the app file is made, or typed by the driver one time. Only https.
 - **Old phones:** Android 7 and newer. The app brings the certificates of Let's Encrypt along, because Android 7.0 does not have them.
 - **Signing key:** never in the repository. If it is lost, no update can be put over the old app.
+
+## Developer docs (27 Dec 2026)
+
+The owner wants the next engineer to be ready to take over the project.
+
+- **A docs website in the code folder** (`developer-docs`). Each developer starts it on their own computer: `npm run docs`. Nobody else sees it, and it is not on the server.
+- **For whom:** a person who knows coding, but not CargoMS. Every feature has a page. Money, scanning, login and messages are explained step by step.
+- **Real code is taken from the files** when the website starts, and the lists (API, tables, rights...) are made from the code. So they are never old.
+- **GitHub checks it** in every pull request (`docs.yml`). Red: a page names something that is gone. Yellow: something new has no words yet. A person still has to change the texts.
+- **Pictures** show only made-up data. No passwords and no keys are in the docs.
+- **Own libraries:** the app and the server never get the libraries of the docs.
+
+## All countries (27 Dec 2026)
+
+The owner asked why the list of countries was short (13 countries), and chose: all countries, and a button to change a country.
+
+- **The list** is in `src/lib/countries.ts` (242 countries and areas). It only fills in the form. The super admin can change every value before saving. The 13 old ones kept their values.
+- **Phone length:** some countries have more than one (Germany: 10 to 11). `Country.phoneLength` is then the smallest and `phoneLengthMax` the biggest. Empty = one length only, as before. The lengths are for mobile phones, because the messages go to mobiles.
+- **The first 0** is taken away, but not in the countries where it is a real part of the number (`KEEPS_ZERO` in `src/lib/phone.ts`, for example Ivory Coast and Italy).
+- **One time zone for each country.** A big country gets its main one. If the branch is in another part, change it.
+- **Change a country:** name, phone, money types and time zone. A money type that items or "money out" already use cannot be taken away, because then no branch could take or give back that money.
+- **Money has 2 numbers after the dot.** Kuwait, Bahrain, Oman, Jordan, Tunisia, Libya and Iraq have 3. Prices there must be round (1.25, not 1.255).
+
+## How long an item is late (27 Dec 2026)
+
+- **The red label says the time:** "3 days 4 hours late · At airport" in the shipment window, and "3d 4h late" in the list, on the cards and on phones. Only workers see it, not customers.
+- **Counted from the end of the normal time** of the route (3 days when the route has too little history). An item still gets the label only after 1.5 times the normal time (Settings), so the first number is never 0.
+- **`Shipment.normalEndAt`** is saved one time, by the late check (every 15 minutes). So the number does not jump when the normal time of a route changes. Until it is saved, the label says only "Late".
+- **All boxes lost:** the item is closed as cancelled, as before, but the label says "Lost".

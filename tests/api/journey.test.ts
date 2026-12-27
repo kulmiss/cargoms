@@ -1,7 +1,19 @@
 // Part A.1: the whole item journey.
 // Counter saves -> batch -> airline -> arrive -> scan in -> READY -> pick up with code + ID check.
-import { describe, it, expect } from "vitest";
-import { call, login, PHONES, mustSave, sendToAirport, scanIn, readyItem, shipment, branch, payType } from "./helpers";
+import { describe, it, expect, vi } from "vitest";
+import {
+  call,
+  login,
+  PHONES,
+  mustSave,
+  sendToAirport,
+  scanIn,
+  readyItem,
+  shipment,
+  sleep,
+  branch,
+  payType,
+} from "./helpers";
 import type { MissingBox, ShipmentRow } from "./types";
 
 const pickupBody = { idChecked: true, who: "receiver" };
@@ -142,7 +154,14 @@ describe("item journey", () => {
     expect(rs.filter((r) => r.data.ready)).toHaveLength(1);
     const sh = await shipment(s.id);
     expect(sh.scans.filter((x) => x.step === "BRANCH_IN")).toHaveLength(1);
-    expect(sh.messages.filter((x) => x.kind === "READY")).toHaveLength(1);
+    // The app makes the message right after its answer, so on a busy computer it comes a moment later.
+    const readyMessages = async () => (await shipment(s.id)).messages.filter((x) => x.kind === "READY");
+    await vi.waitFor(async () => expect((await readyMessages()).length).toBeGreaterThan(0), {
+      timeout: 10_000,
+      interval: 100,
+    });
+    await sleep(500); // time for a second, wrong one to show up
+    expect(await readyMessages()).toHaveLength(1);
   });
 
   it("quick search finds an item by code, receiver phone and sender name", async () => {

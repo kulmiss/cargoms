@@ -26,6 +26,7 @@ import { SHIPMENT_STATUS, STEPS } from "@/lib/status";
 import { Alert, Badge, Button, LinkButton, Field, Modal, SidePanel, Skeleton, clsx } from "@/components/ui";
 import { LoyaltyBadge } from "@/components/loyalty-badge";
 import { ReportDamage, DamageOnShipment, DAMAGE_CLOSED } from "@/modules/damage/ui";
+import { isAllLost } from "@/lib/lost";
 import { LostBox } from "@/modules/lost/ui";
 import { messageNote } from "@/lib/message-note";
 import type { ApiData } from "@/lib/api-types";
@@ -162,9 +163,16 @@ export function ShipmentPanel({
       width="max-w-2xl"
       title={
         s ? (
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-lg">{s.code}</span>
-            <StatusBadge status={s.status} late={!!s.lateAlertAt} notPickedUp={!!s.notPickedUpAt} />
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="whitespace-nowrap font-mono text-lg">{s.code}</span>
+            <StatusBadge
+              status={s.status}
+              late={!!s.lateAlertAt}
+              normalEndAt={s.normalEndAt}
+              long
+              lost={isAllLost(s)}
+              notPickedUp={!!s.notPickedUpAt}
+            />
           </div>
         ) : (
           "Shipment"
