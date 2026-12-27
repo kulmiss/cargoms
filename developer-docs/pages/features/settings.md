@@ -4,7 +4,7 @@
 | --- | --- |
 | Page | `/settings` |
 | Rights | `settings.manage`, `tax.manage`. Some tabs are only for the super admin |
-| API | `/settings`, `/settings/tax`, `/settings/twilio`, `/settings/telegram`, `/settings/phone-alerts`, `/payment-types` |
+| API | `/settings`, `/settings/tax`, `/settings/twilio`, `/settings/telegram`, `/settings/phone-alerts`, `/payment-types`, `/item-tags` |
 | Table | `Setting`: one row for each key, the value is JSON |
 
 <Picture src="settings.webp" text="Settings: branding." />
@@ -20,9 +20,12 @@
 | Message texts | Texts for customers | Owner |
 | Payment types | Cash, banks, mobile money | Owner |
 | Login safety | How many wrong passwords, how long locked | Super admin |
+| Item tags | What can be inside a box, like "Clothes". Own table `ItemTag`, not the price category | Super admin |
 | Messages (Twilio) | Keys of Twilio | Super admin |
 | Telegram | The bot and the people | Super admin |
 | Driver phone alerts | Key of Firebase | Super admin |
+
+<Picture src="settings-item-tags.webp" text="Settings: item tags." />
 
 Each tab is one file in `src/modules/settings/ui`.
 

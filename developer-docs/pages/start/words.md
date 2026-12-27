@@ -9,6 +9,7 @@ The same word always means the same thing: on the screen, in the code and in the
 | **Shipment**, **item** | What one sender gives us for one receiver. It has one code and one or more boxes. On screens and in messages we say "item". In the code we say `Shipment` | table `Shipment` |
 | **Box** | One package with one sticker | table `Box` |
 | **Code** | The number of a shipment: `ADD-48213`. The letters are the sending city | `Shipment.code` |
+| **Item tag** | What is inside a box, like "Clothes". Not the price category ("Small box") | table `ItemTag`, `Box.tagNames` |
 | **Box code** | The code and the number of the box: `ADD-48213-2` | made from `code` and `Box.number` |
 | **Flight batch**, **batch** | A list of items that go to one city on one flight | table `Batch`, code like `B-ADD-0001` |
 | **Trip** | A batch in the eyes of a driver | page `/trips` |

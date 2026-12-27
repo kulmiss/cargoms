@@ -16,7 +16,7 @@ export const COUNTER_TOPICS: HelpTopic[] = [
           "Where to: press the pickup city, then pick the pickup branch.",
           "Sender: type the phone number. If we know this customer, the name fills in by itself. Check the name.",
           "Receiver: type the phone number and the full name. The name must match the receiver's ID card. Did this sender send before? Then you see the last receivers. Press one to fill it in.",
-          'Boxes: for each box, pick the type (category) and write what is inside, like "clothes, shoes". Type the weight if the price is per kg. Type the value (what it is worth).',
+          'Boxes: for each box, pick the size (category), and press all that is inside, like "Clothes" and "Shoes". Type more details only if needed: workers see them, but they are not on the receipt. Type the weight if the price is per kg. Type the value (what it is worth).',
           'More boxes? Press "Add box". To remove a box, press the bin button.',
           'Payment: pick "Sender pays now" or "Receiver pays at pickup".',
           "Check the price: on the right side, or at the bottom of a phone.",

@@ -120,6 +120,7 @@ export function useNewShipment() {
         setBoxes(
           s.boxes.map((b) => ({
             ...emptyBox(keyRef.current++, cats[b.categoryId] ? b.categoryId : fd.categories[0]?.id),
+            tagIds: b.tagIds.filter((id) => fd.tags.some((t) => t.id === id)),
             description: b.description,
             declaredValue: b.declaredValue ? String(b.declaredValue) : "",
             weightKg: b.weightKg ? String(b.weightKg) : "",
@@ -333,6 +334,7 @@ export function useNewShipment() {
             receiver,
             boxes: boxes.map((b) => ({
               categoryId: b.categoryId,
+              tagIds: b.tagIds,
               description: b.description,
               declaredValue: typedNumber(b.declaredValue) ?? 0,
               weightKg: typedNumber(b.weightKg) || null,
@@ -368,6 +370,14 @@ export function useNewShipment() {
         if (errorStatus(e) === 409) {
           void loadPrices();
           void loadForm(); // a category may be priced another way now (per box or per kg)
+        }
+        // The super admin just turned this item tag off: load the list again.
+        if (e instanceof ClientError && e.field?.endsWith(".tagIds")) {
+          const now = await loadForm();
+          if (now)
+            setBoxes((all) =>
+              all.map((b) => ({ ...b, tagIds: b.tagIds.filter((id) => now.tags.some((t) => t.id === id)) })),
+            );
         }
       } finally {
         saving.current = false;

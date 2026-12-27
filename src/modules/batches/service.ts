@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { insideText } from "@/lib/item-tag";
 import { fail } from "@/lib/api";
 import type { CurrentUser } from "@/lib/auth";
 import { canSeeBranch } from "@/lib/auth";
@@ -127,6 +128,7 @@ export async function missingBoxes(batchId: string, destBranchId?: string | null
       boxes: {
         select: {
           number: true,
+          tagNames: true,
           description: true,
           takenAt: true,
           givenAt: true,
@@ -156,7 +158,7 @@ export async function missingBoxes(batchId: string, destBranchId?: string | null
         shipmentId: s.id,
         code: s.code,
         box: b.number,
-        description: b.description,
+        description: insideText(b),
         branch: s.destBranch.name,
         taken: !!b.takenAt,
         given: !!b.givenAt,

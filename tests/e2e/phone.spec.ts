@@ -49,7 +49,7 @@ test("@phone a counter saves a full item on a phone", async ({ browser }) => {
   await names.nth(0).fill("Phone Sender");
   await phones.nth(1).fill(uniquePhone("0917"));
   await names.nth(1).fill("Phone Receiver");
-  await page.getByPlaceholder(/What is inside/).fill("Clothes");
+  await page.getByRole("checkbox", { name: "Clothes", exact: true }).check();
   await page.getByRole("button", { name: "Save shipment" }).click();
   await expect(page.getByRole("heading", { name: "Shipment saved" })).toBeVisible();
 });

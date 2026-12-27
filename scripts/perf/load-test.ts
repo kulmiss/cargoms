@@ -2,7 +2,7 @@
 // Each worker: save an item, look at the list, search, open an item, check-scan it, open Home.
 // Each worker has its own address 10.77.x.x (not 10.9.x.x: the login-lock tests use those and may block them).
 // Use only on a TEST copy:  TEST_BASE_URL=http://localhost:3200 USERS=50 SECONDS=60 npx tsx scripts/perf/load-test.ts
-import { call, login, PHONES, branch, category, payType, randomPhone } from "../../tests/api/helpers";
+import { call, login, PHONES, branch, category, tag, payType, randomPhone } from "../../tests/api/helpers";
 import type { Role } from "../../tests/api/types";
 
 const USERS = Number(process.env.USERS ?? 50);
@@ -28,6 +28,7 @@ const pct = (a: number[], p: number) =>
   const roles = (await call(sa, "GET", "/roles")).data.roles;
   const counter = roles.find((r: Role) => r.key === "counter_worker");
   const small = await category("Small box");
+  const inside = await tag("Clothes");
   const cash = await payType("Cash");
   const branches = await Promise.all(BRANCHES.map((b) => branch(b)));
   // Make the workers (each with its own address, like real phones).
@@ -70,7 +71,7 @@ const pct = (a: number[], p: number) =>
               destBranchId: w.dest.id,
               sender: { phone: randomPhone(), name: "Load Sender" },
               receiver: { phone: randomPhone(), name: "Load Receiver" },
-              boxes: [{ categoryId: small.id, description: "Clothes", declaredValue: 100 }],
+              boxes: [{ categoryId: small.id, tagIds: [inside.id], declaredValue: 100 }],
               payer: "SENDER",
               currency: "ETB",
               discount: 0,

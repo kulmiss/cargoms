@@ -29,6 +29,7 @@ const LOGGED_IN = [
   "v1/uploads POST", // checks the rights for each folder
   "v1/branches GET", // lists that every form needs
   "v1/categories GET",
+  "v1/item-tags GET", // the list for the counter form: only names
   "v1/cities GET",
   "v1/countries GET",
   "v1/payment-types GET",

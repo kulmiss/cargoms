@@ -249,6 +249,14 @@ model Category {
   prices RoutePrice[]
 }
 
+// What can be inside a box ("Clothes", "Shoes"). The super admin makes the list. It does not change the price.
+model ItemTag {
+  id     String  @id @default(cuid())
+  name   String  @unique
+  active Boolean @default(true)
+  sort   Int     @default(0) // the same number: by name. "Other" has a big one, so it is last
+}
+
 // Price for one route + one category + one money type
 model RoutePrice {
   id         String   @id @default(cuid())
@@ -375,7 +383,9 @@ model Box {
   shipment      Shipment  @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
   number        Int // 1, 2, 3...
   categoryId    String
-  description   String
+  tagIds        String[] // the item tags (ItemTag) that the worker picked. Empty on old boxes
+  tagNames      String[] // their names at the time of saving, for the receipt
+  description   String // more details, only for workers. Can be empty when there is a tag
   declaredValue Decimal   @default(0) @db.Decimal(14, 2)
   weightKg      Decimal?  @db.Decimal(10, 2)
   price         Decimal   @db.Decimal(14, 2)

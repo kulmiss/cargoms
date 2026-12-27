@@ -1,14 +1,18 @@
 import { z } from "zod";
 import { money, personName, photoUrl, MAX_TEXT } from "@/lib/limits";
+import { MAX_TAGS } from "@/lib/item-tag";
 import { round2 } from "@/lib/money";
 
 export const BoxSchema = z.object({
   categoryId: z.string().min(1, "Please pick a category for each box."),
+  // What is inside: item tags from the list, and more details if needed (see tags.ts).
+  tagIds: z.array(z.string()).max(MAX_TAGS, `What is inside: ${MAX_TAGS} tags at most for one box.`).default([]),
   description: z
     .string()
     .trim()
-    .min(2, "Please write what is inside each box.")
-    .max(MAX_TEXT, `What is inside: ${MAX_TEXT} letters max.`),
+    .max(MAX_TEXT, `More details: ${MAX_TEXT} letters max.`)
+    .refine((t) => !t || t.length >= 2, "More details: please type at least 2 letters, or leave it empty.")
+    .default(""),
   declaredValue: money("The value").default(0),
   // The database keeps 2 decimals, so the price is made with that same weight (2.555 kg -> 2.56 kg).
   weightKg: z.coerce

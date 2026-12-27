@@ -45,10 +45,10 @@ After 5 wrong passwords the account is locked. A manager or the owner can unlock
 
 **Save an item (counter)**
 
-1. `GET /api/v1/shipments/form-data` - branches, categories, payment types, rules (one call, fast).
+1. `GET /api/v1/shipments/form-data` - branches, categories, `tags` (item tags: what is inside), payment types, rules (one call, fast).
 2. `GET /api/v1/customers/lookup?phone=...` - fill the name if the customer is known. Add `&role=sender` to also get `loyalty` (count, shipment number, `ready`, `percent`). When saving, send `loyalty: { expectPercent }` with the % you showed; the server answers 409 if it changed.
 3. `GET /api/v1/prices/route-prices?from=CITY_ID&to=CITY_ID` - prices for the route.
-4. `POST /api/v1/shipments` - save. Body: `destBranchId, sender{phone,name}, receiver{phone,name}, boxes[{categoryId, description, weightKg, declaredValue, photoUrl}], payer, currency, discount, discountReason, note, payment{paymentTypeId, proofUrl}`.
+4. `POST /api/v1/shipments` - save. Body: `destBranchId, sender{phone,name}, receiver{phone,name}, boxes[{categoryId, tagIds, description, weightKg, declaredValue, photoUrl}], payer, currency, discount, discountReason, note, payment{paymentTypeId, proofUrl}`. Every box needs `tagIds[]`: 1 to 10 ids from `tags`. `description` is more details (optional). Only when `tags` is empty, `description` is needed.
 5. Print: open `/print/{id}` (receipt and stickers).
 
 **Flight batch (branch manager)**
@@ -152,6 +152,9 @@ If you host on a service that cannot run all the time, call `GET /api/v1/cron` e
 | GET | `/api/v1/categories` | (logged in) |
 | POST | `/api/v1/categories` | prices.manage |
 | PATCH | `/api/v1/categories/{id}` | prices.manage |
+| GET | `/api/v1/item-tags` | (logged in) |
+| POST | `/api/v1/item-tags` | settings.manage, super admin only |
+| PATCH | `/api/v1/item-tags/{id}` | settings.manage, super admin only |
 | GET | `/api/v1/cities` | (logged in) |
 | POST | `/api/v1/cities` | countries.manage |
 | PATCH | `/api/v1/cities/{id}` | countries.manage |

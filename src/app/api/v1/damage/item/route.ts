@@ -1,4 +1,5 @@
 import { route, query, fail } from "@/lib/api";
+import { insideText } from "@/lib/item-tag";
 import { db } from "@/lib/db";
 import { can } from "@/lib/auth";
 import { isOn } from "@/lib/features";
@@ -23,7 +24,7 @@ export const GET = route({ perm: ["damage.report", "trips.drive"], feature: "dam
       code: sh.code,
       status: sh.status,
       box: p!.box,
-      boxes: sh.boxes.map((b) => ({ id: b.id, number: b.number, description: inside ? b.description : "" })),
+      boxes: sh.boxes.map((b) => ({ id: b.id, number: b.number, description: inside ? insideText(b) : "" })),
     },
   };
 });

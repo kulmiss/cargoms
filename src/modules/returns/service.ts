@@ -57,6 +57,8 @@ export async function makeReturnTrip(
         create: sh.boxes.map((b) => ({
           number: b.number, // the same numbers as on the old stickers
           categoryId: b.categoryId,
+          tagIds: b.tagIds,
+          tagNames: b.tagNames,
           description: b.description,
           declaredValue: b.declaredValue,
           weightKg: b.weightKg,

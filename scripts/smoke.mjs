@@ -38,6 +38,7 @@ const worker = await login("0911000011");
 const form = (await worker("/api/v1/shipments/form-data")).data;
 const dest = form.branches.find((b) => b.city.code === "DIR");
 const cat = form.categories[0];
+const tagIds = form.tags.slice(0, 2).map((t) => t.id); // what is inside
 const cash = form.paymentTypes.find((p) => p.kind === "CASH");
 const saved = await worker("/api/v1/shipments", {
   body: {
@@ -47,8 +48,8 @@ const saved = await worker("/api/v1/shipments", {
     sender: { phone: "0911555001", name: "Test Sender" },
     receiver: { phone: "0911555002", name: "Test Receiver" },
     boxes: [
-      { categoryId: cat.id, description: "Clothes and shoes", weightKg: 5 },
-      { categoryId: cat.id, description: "Coffee", weightKg: 3 },
+      { categoryId: cat.id, tagIds, description: "Clothes and shoes", weightKg: 5 },
+      { categoryId: cat.id, tagIds, description: "Coffee", weightKg: 3 },
     ],
     payment: { paymentTypeId: cash.id },
   },

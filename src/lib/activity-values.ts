@@ -17,6 +17,7 @@ const NAMES: Record<string, string> = {
   description: "Text",
   discount: "Discount",
   flightNumber: "Flight number",
+  inside: "What is inside",
   kind: "Type",
   lat: "Map place (latitude)",
   lng: "Map place (longitude)",

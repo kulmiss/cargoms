@@ -136,7 +136,7 @@ describe("R29-3 form errors are in easy English (not the words of the checking l
       boxes: [{ id: box.id, description: "x", declaredValue: 100 }],
     });
     expect(r.status).toBe(400);
-    expect(r.data.error).toBe("What is inside is too short. Please type at least 2 letters.");
+    expect(r.data.error).toBe("More details: please type at least 2 letters, or leave it empty.");
   });
 
   it("super admin adds a country with a wrong phone length: easy words", async () => {

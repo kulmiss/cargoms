@@ -57,19 +57,19 @@ test("save and print: one press saves and opens the print window, one time", asy
   await expect(
     page
       .getByRole("alert")
-      .or(page.getByText(/what is inside/i))
+      .or(page.getByText(/please pick what is inside/i))
       .first(),
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "Shipment saved" })).toHaveCount(0);
   expect(await printed()).toEqual([]);
-  await page.getByPlaceholder(/What is inside/).fill("Shoes");
+  await page.getByRole("checkbox", { name: "Shoes", exact: true }).check();
   await page.getByRole("button", { name: "Save and print" }).click();
   await expect(page.getByRole("heading", { name: "Shipment saved" })).toBeVisible();
   await expect.poll(printed).toEqual([expect.stringMatching(/^\/print\/.+doc=all$/)]);
   // The next one, with the normal button: it does not print by itself.
   await page.getByRole("button", { name: /^New shipment/ }).click();
   await fill();
-  await page.getByPlaceholder(/What is inside/).fill("Books");
+  await page.getByRole("checkbox", { name: "Other", exact: true }).check();
   await page.getByRole("button", { name: "Save shipment" }).click();
   await expect(page.getByRole("heading", { name: "Shipment saved" })).toBeVisible();
   await page.waitForTimeout(1000);

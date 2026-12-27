@@ -8,9 +8,13 @@ export type LastReceiver = NonNullable<ApiData<typeof CustomersLookupGet>["recei
 
 export type Category = ApiData<typeof ShipmentsFormDataGet>["categories"][number];
 
+export type Tag = ApiData<typeof ShipmentsFormDataGet>["tags"][number];
+
 export type Box = {
   key: number;
   categoryId: string;
+  /** The item tags: what is inside. */
+  tagIds: string[];
   description: string;
   declaredValue: string;
   weightKg: string;
@@ -25,6 +29,7 @@ export const TOO_MUCH = "The discount is bigger than the price.";
 export const emptyBox = (k: number, categoryId = ""): Box => ({
   key: k,
   categoryId,
+  tagIds: [],
   description: "",
   declaredValue: "",
   weightKg: "",

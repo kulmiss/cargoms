@@ -15,6 +15,7 @@ import { forbiddenHits } from "@/lib/rules";
 import { MAX_MONEY } from "@/lib/limits";
 import { takeForShipment } from "../supplies/service";
 import { addVat, taxOf, vatPercentOf } from "@/lib/tax";
+import { tagsOf } from "./tags";
 import { countNewShipment, getLoyalty, type LoyaltyResult } from "../loyalty/service";
 
 export const shipmentInclude = {
@@ -140,6 +141,8 @@ export async function createShipment(user: CurrentUser, input: ShipmentInput) {
     d.city.country.currencies,
   );
 
+  const tags = await tagsOf(input.boxes);
+
   let discount = round2(input.discount || 0);
   if (discount > 0) {
     if (!(await isOn("discounts"))) fail(400, "Discounts are turned off.");
@@ -233,6 +236,7 @@ export async function createShipment(user: CurrentUser, input: ShipmentInput) {
           create: priced.map((b, i) => ({
             number: i + 1,
             categoryId: b.categoryId,
+            ...tags[i],
             description: b.description,
             declaredValue: b.declaredValue ?? 0,
             weightKg: b.weightKg ?? null,

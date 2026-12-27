@@ -17,7 +17,7 @@ test("numbers with a comma are saved right, and a wrong number is not saved", as
   await tel.nth(1).fill("0912345622");
   await page.getByLabel("Full name").nth(0).fill("Comma Sender");
   await page.getByLabel("Full name").nth(1).fill("Comma Receiver");
-  await page.getByPlaceholder(/What is inside/).fill("Clothes");
+  await page.getByRole("checkbox", { name: "Clothes", exact: true }).check();
   await page.getByLabel("Weight in kg").fill("abc");
   await page.getByLabel("Value (what it is worth)").fill("1,000");
   await expect(page.getByText(/Please type a clear number/).first()).toBeVisible();

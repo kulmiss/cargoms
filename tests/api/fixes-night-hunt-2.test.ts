@@ -99,6 +99,46 @@ describe("money: the amount on the screen must still be right", () => {
     const text = (await receipt()).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
     expect(text).toContain(`Still to pay ${price.now - price.old} ETB`);
   });
+
+  it("the receipt says who paid, or who must pay", async () => {
+    const c = await login(PHONES.boleCounter);
+    const receipt = async (id: string) =>
+      (await (await fetch(`${BASE}/print/${id}?doc=receipt`, { headers: { cookie: `cms_session=${c}` } })).text())
+        .replace(/<[^>]+>/g, " ")
+        .replace(/\s+/g, " ");
+    const s = await mustSave(c, { payer: "RECEIVER" });
+    expect(await receipt(s.id)).toContain("Receiver pays at pickup NOT PAID");
+    const pay = await call(c, "POST", `/shipments/${s.id}/pay`, { paymentTypeId: (await payType("Cash")).id });
+    expect(pay.status).toBe(200);
+    const text = await receipt(s.id);
+    expect(text).toContain(`Paid by receiver ${pay.data.amount} ETB`);
+    expect(text).not.toContain("Receiver pays at pickup");
+    expect(await receipt((await mustSave(c)).id)).toMatch(/Paid by sender [\d,]+ ETB/);
+  });
+
+  it("the receipt shows the kg column only when a box has a weight", async () => {
+    const c = await login(PHONES.boleCounter);
+    const receipt = async (box: Record<string, unknown>) => {
+      const s = await mustSave(c, { box });
+      return (await fetch(`${BASE}/print/${s.id}?doc=receipt`, { headers: { cookie: `cms_session=${c}` } })).text();
+    };
+    expect(await receipt({ weightKg: null })).not.toContain(">kg</th>");
+    const html = await receipt({ weightKg: 2.5 });
+    expect(html).toContain(">kg</th>");
+    expect(html).toContain(">2.5</td>");
+  });
+
+  it("the receipt says the item number and its category, and not what is inside", async () => {
+    const c = await login(PHONES.boleCounter);
+    const s = await mustSave(c, { boxes: 2, box: { description: "Secret gift" } });
+    const html = await (
+      await fetch(`${BASE}/print/${s.id}?doc=receipt`, { headers: { cookie: `cms_session=${c}` } })
+    ).text();
+    const text = html.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, " ");
+    expect(text).toContain("Item 1 - Clothes");
+    expect(text).toContain("Item 2 - Clothes");
+    expect(html).not.toContain("Secret gift");
+  });
 });
 
 describe("messages", () => {

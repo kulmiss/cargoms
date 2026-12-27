@@ -50,6 +50,7 @@ export default async function PrintPage({
   const when = formatDate(s.createdAt, { timeZone: tz, calendar: st.calendar, time: true });
   const paid = s.payments.reduce((t, p) => t + toNum(p.amount), 0);
   const due = round2(toNum(s.total) - paid);
+  const hasWeight = s.boxes.some((bx) => toNum(bx.weightKg) > 0);
 
   const pageCss = size === "label" ? "@page { size: 100mm 150mm; margin: 4mm; }" : "@page { size: A4; margin: 12mm; }";
 
@@ -139,18 +140,19 @@ export default async function PrintPage({
             <table className="mt-2 w-full border-t border-black">
               <thead>
                 <tr className="text-left text-[10px]">
-                  <th>#</th>
                   <th>Item</th>
-                  <th>kg</th>
+                  {hasWeight && <th className="px-3">kg</th>}
                   <th className="text-right">Price</th>
                 </tr>
               </thead>
               <tbody>
                 {s.boxes.map((bx) => (
-                  <tr key={bx.id} className="border-t border-dotted border-gray-400">
-                    <td>{bx.number}</td>
-                    <td className="[overflow-wrap:anywhere]">{bx.description}</td>
-                    <td>{bx.weightKg ? toNum(bx.weightKg) : ""}</td>
+                  <tr key={bx.id} className="border-t border-dotted border-gray-400 align-top">
+                    {/* Never the extra text: it is only for workers. Old boxes have no tags. */}
+                    <td className="[overflow-wrap:anywhere]">
+                      {[`Item ${bx.number}`, bx.tagNames.join(", ")].filter(Boolean).join(" - ")}
+                    </td>
+                    {hasWeight && <td className="whitespace-nowrap px-3">{bx.weightKg ? toNum(bx.weightKg) : ""}</td>}
                     <td className="whitespace-nowrap text-right">{formatMoney(bx.price, s.currency)}</td>
                   </tr>
                 ))}
@@ -192,19 +194,19 @@ export default async function PrintPage({
                     ? s.returnOfId
                       ? "Trip back to the sender"
                       : "Free"
-                    : s.payer === "SENDER"
-                      ? "Paid by sender"
-                      : "Receiver pays at pickup"}
+                    : paid > 0
+                      ? s.payer === "SENDER"
+                        ? "Paid by sender"
+                        : "Paid by receiver"
+                      : s.payer === "SENDER"
+                        ? "Sender pays"
+                        : "Receiver pays at pickup"}
                 </span>
                 <span>
-                  {toNum(s.total) === 0
-                    ? "Nothing to pay"
-                    : paid > 0
-                      ? `Paid: ${formatMoney(paid, s.currency)}`
-                      : "NOT PAID"}
+                  {toNum(s.total) === 0 ? "Nothing to pay" : paid > 0 ? formatMoney(paid, s.currency) : "NOT PAID"}
                 </span>
               </div>
-              {/* The price went up after a part was paid. Before, only "Paid: ..." showed, like all of it was paid. */}
+              {/* The price went up after a part was paid. Before, only the paid money showed, like all of it was paid. */}
               {paid > 0 && due > 0 && (
                 <div className="flex justify-between font-bold">
                   <span>Still to pay</span>

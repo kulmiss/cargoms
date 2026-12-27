@@ -1,7 +1,9 @@
 import { z } from "zod";
 import type { Box } from "@prisma/client";
 import { toNum } from "@/lib/money";
-import { money, personName, photoUrl, MAX_TEXT } from "@/lib/limits";
+import { insideText, sameTags } from "@/lib/item-tag";
+import { activeTags } from "@/modules/shipments/tags";
+import { money, personName, photoUrl } from "@/lib/limits";
 import { route, body, fail } from "@/lib/api";
 import { db } from "@/lib/db";
 import { canSeeBranch, can } from "@/lib/auth";
@@ -44,7 +46,8 @@ const Schema = z.object({
     .array(
       z.object({
         id: z.string(),
-        description: z.string().trim().min(2).max(MAX_TEXT),
+        tagIds: BoxSchema.shape.tagIds.removeDefault().optional(), // not sent = they stay the same
+        description: BoxSchema.shape.description,
         declaredValue: money("The value"),
         photoUrl: photoUrl(),
         // These two change the price. Only a branch manager can change them (see changeBoxPrices).
@@ -68,6 +71,7 @@ const Schema = z.object({
         .array(
           z.object({
             id: z.string(),
+            tagIds: z.array(z.string()).optional(),
             description: z.string(),
             declaredValue: z.number(),
             photoUrl: z.string().nullable(),
@@ -102,7 +106,8 @@ function changedByOthers(
     const n = now.boxes.find((x) => x.id === b.id);
     if (
       n &&
-      (n.description !== b.description ||
+      ((b.tagIds !== undefined && !sameTags(n.tagIds, b.tagIds)) ||
+        n.description !== b.description ||
         toNum(n.declaredValue) !== b.declaredValue ||
         n.photoUrl !== b.photoUrl ||
         n.categoryId !== b.categoryId ||
@@ -133,6 +138,18 @@ export const PATCH = route({ perm: "shipments.edit" }, async ({ req, user, param
   // A changed "what is inside" is checked for forbidden items, the same as a new item.
   const forbidden = (await getSettings()).forbiddenItems;
   const newWarnings: string[] = [];
+  // The item tags of each changed box. A tag that is turned off now can stay on the box.
+  const tags = await activeTags();
+  const tagsFor = (b: { tagIds?: string[]; description: string }, old: Box) => {
+    const ids = [...new Set(b.tagIds ?? old.tagIds)];
+    const names = ids.map((id) => {
+      const saved = old.tagIds.indexOf(id);
+      return saved >= 0 ? old.tagNames[saved] : tags.find((t) => t.id === id)?.name;
+    });
+    const bad = names.includes(undefined) || (!ids.length && (old.tagIds.length > 0 || !b.description));
+    if (bad) fail(400, `Box ${old.number}: please pick what is inside.`, "tagIds");
+    return { tagIds: ids, tagNames: names as string[] };
+  };
   // Read before the transaction: inside it, only "tx" may use the database (see createShipment).
   const pricing = await readPricing(user, sh, data.boxes ?? [], data.payment);
   let priced: PriceChange | null = null;
@@ -202,7 +219,9 @@ export const PATCH = route({ perm: "shipments.edit" }, async ({ req, user, param
     for (const b of data.boxes ?? []) {
       const old = sh.boxes.find((x) => x.id === b.id);
       if (!old) continue;
+      const picked = tagsFor(b, old);
       if (
+        !sameTags(old.tagIds, picked.tagIds) ||
         old.description !== b.description ||
         Number(old.declaredValue) !== b.declaredValue ||
         (b.photoUrl !== undefined && b.photoUrl !== old.photoUrl)
@@ -210,6 +229,7 @@ export const PATCH = route({ perm: "shipments.edit" }, async ({ req, user, param
         await tx.box.update({
           where: { id: b.id },
           data: {
+            ...picked,
             description: b.description,
             declaredValue: b.declaredValue,
             photoUrl: b.photoUrl === undefined ? undefined : b.photoUrl,
@@ -217,8 +237,11 @@ export const PATCH = route({ perm: "shipments.edit" }, async ({ req, user, param
         });
         const hits = old.description !== b.description ? forbiddenHits(b.description, forbidden) : [];
         if (hits.length) newWarnings.push(`Box ${old.number} may be a forbidden item: ${hits.join(", ")}.`);
-        before[`box${old.number}`] = { description: old.description, declaredValue: Number(old.declaredValue) };
-        after[`box${old.number}`] = { description: b.description, declaredValue: b.declaredValue };
+        before[`box${old.number}`] = { inside: insideText(old), declaredValue: Number(old.declaredValue) };
+        after[`box${old.number}`] = {
+          inside: insideText({ ...picked, description: b.description }),
+          declaredValue: b.declaredValue,
+        };
       }
     }
     if (pricing) {

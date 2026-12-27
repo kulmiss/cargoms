@@ -21,7 +21,8 @@ async function fillNewShipment(page: Page, o: { senderPhone: string; receiverPho
   await names.nth(0).fill("Browser Sender");
   await phones.nth(1).fill(o.receiverPhone);
   await names.nth(1).fill("Browser Receiver");
-  await page.getByPlaceholder(/What is inside/).fill(o.inside);
+  await page.getByRole("checkbox", { name: "Other", exact: true }).check();
+  await page.getByPlaceholder(/More details/).fill(o.inside);
 }
 
 test("counter saves an item, paid by telebirr with a photo of the payment", async ({ browser }) => {

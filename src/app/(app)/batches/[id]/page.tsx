@@ -1,5 +1,6 @@
 "use client";
 import { BAD_NUMBER, typedNumber, formatMoney } from "@/lib/money";
+import { insideText } from "@/lib/item-tag";
 import { use, useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
@@ -64,7 +65,7 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
       ? shipments.flatMap((s) =>
           s.boxes
             .filter((x) => !x.branchInAt && !isLost(x))
-            .map((x) => ({ code: s.code, n: x.number, d: x.description, branch: s.destBranch.name })),
+            .map((x) => ({ code: s.code, n: x.number, d: insideText(x), branch: s.destBranch.name })),
         )
       : [];
 

@@ -27,6 +27,7 @@ Alert | One message of the bell.
 AlertRead | This person read this alert.
 Customer | A sender or receiver. The phone number is what makes them one person.
 Category | A kind of box, like "Small box" or "Documents". It says how the price is counted.
+ItemTag | An item tag: what is inside, like "Clothes". It is on the receipt and does not change the price.
 RoutePrice | The price of one category on one route in one money type.
 PaymentType | How people pay: Cash, telebirr, bank...
 PaymentType.countryId | Only for this country. Empty = everywhere
@@ -42,6 +43,9 @@ Shipment.batchId | The flight batch it is in now
 Shipment.lateAlertAt | When we said that it is late (one time only)
 Shipment.archived | Older than 2 years. Hidden from normal lists
 Box | One box of a shipment. The times show how far it is.
+Box.tagIds | The item tags that the worker picked. Empty on old boxes
+Box.tagNames | Their names at that moment, for the receipt
+Box.description | More details, only for workers. Can be empty
 Box.takenAt | Scan BRANCH_OUT
 Box.airportOutAt | Scan AIRPORT_OUT: given to the airline
 Box.airportInAt | Scan AIRPORT_IN: collected at the airport

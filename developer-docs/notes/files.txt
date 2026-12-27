@@ -124,6 +124,8 @@ src/app/api/v1/branches/route.ts | List branches, or add one
 src/app/api/v1/branches/[id]/route.ts | Change a branch, or turn it on and off
 src/app/api/v1/categories/route.ts | List categories (kinds of boxes), or add one
 src/app/api/v1/categories/[id]/route.ts | Change a category
+src/app/api/v1/item-tags/route.ts | List the item tags (what is inside a box), or add one
+src/app/api/v1/item-tags/[id]/route.ts | Change an item tag, or turn it off
 src/app/api/v1/cities/route.ts | List cities, or add one
 src/app/api/v1/cities/[id]/route.ts | Change a city
 src/app/api/v1/countries/route.ts | List countries, or add one
@@ -262,6 +264,7 @@ src/lib/limits.ts | Biggest money, longest text, and photo link checks
 src/lib/lines.ts | Do a few things at the same time, not all at once
 src/lib/login-guard.ts | Locks after wrong passwords
 src/lib/countries.ts | All countries, with phone code, money types and time zone
+src/lib/item-tag.ts | "Clothes, Shoes - red shirts": what is inside a box, for workers
 src/lib/late.ts | "3 days 4 hours late" in easy words
 src/lib/lost.ts | When is a box lost?
 src/lib/loyalty.ts | Loyalty math: levels, rewards and discount
@@ -356,6 +359,7 @@ src/modules/scan/camera.tsx | The phone camera that reads QR codes
 src/modules/scan/parse.ts | Reads a sticker, link or typed code
 src/modules/scan/service.ts | oneScan(): what one scan does
 src/modules/settings/ui/branding.tsx | Settings tab: company name, logo and color
+src/modules/settings/ui/item-tags.tsx | Settings tab: item tags
 src/modules/settings/ui/login.tsx | Settings tab: login safety
 src/modules/settings/ui/loyalty.tsx | Settings tab: loyalty
 src/modules/settings/ui/payments.tsx | Settings tab: payment types
@@ -368,6 +372,8 @@ src/modules/settings/ui/texts.tsx | Settings tab: message texts
 src/modules/settings/ui/twilio.tsx | Settings tab: Twilio keys
 src/modules/shipments/service.ts | Price, save, load and limit shipments. The heart of the system
 src/modules/shipments/schema.ts | Checks what the New shipment form sends
+src/modules/shipments/tags.ts | The item tags of each new box
+src/modules/shipments/tag-pick.tsx | The buttons to pick the item tags of a box
 src/modules/shipments/reprice.ts | Counts the price again after a change
 src/modules/shipments/counts.ts | How many items are in each step
 src/modules/shipments/find.ts | Search and filters of the shipments list

@@ -3,7 +3,8 @@
 import { Trash2, AlertTriangle } from "lucide-react";
 import { formatMoney } from "@/lib/money";
 import { Field, Input, Select } from "@/components/ui";
-import type { Category, Box } from "@/modules/shipments/new/shared";
+import type { Category, Tag, Box } from "@/modules/shipments/new/shared";
+import { TagPick } from "@/modules/shipments/tag-pick";
 import { PhotoPick } from "@/modules/shipments/new/photo-pick";
 
 export function BoxRow({
@@ -11,6 +12,7 @@ export function BoxRow({
   box,
   wrong,
   categories,
+  tags,
   line,
   currency,
   photos,
@@ -22,6 +24,8 @@ export function BoxRow({
   /** What the server said about this box. */
   wrong: string | null;
   categories: Category[];
+  /** Item tags. Empty = all are turned off: then the worker writes what is inside. */
+  tags: Tag[];
   line: { price: number | null; problem: string | null; cat: Category | undefined };
   currency: string;
   photos: boolean;
@@ -46,28 +50,40 @@ export function BoxRow({
           </button>
         )}
       </div>
-      <div className="grid gap-2 sm:grid-cols-[180px_minmax(0,1fr)]">
-        <Select
-          data-field={`boxes.${n - 1}.categoryId`}
-          aria-label={`Box ${n}: category`}
-          value={box.categoryId}
-          onChange={(e) => onChange({ categoryId: e.target.value })}
-        >
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-              {c.mode === "KG" ? " (per kg)" : ""}
-            </option>
-          ))}
-        </Select>
-        <Input
-          data-field={`boxes.${n - 1}.description`}
-          aria-label={`Box ${n}: what is inside`}
-          value={box.description}
-          onChange={(e) => onChange({ description: e.target.value })}
-          placeholder="What is inside? e.g. clothes, shoes"
-        />
-      </div>
+      <Select
+        className="sm:max-w-64"
+        data-field={`boxes.${n - 1}.categoryId`}
+        aria-label={`Box ${n}: category`}
+        value={box.categoryId}
+        onChange={(e) => onChange({ categoryId: e.target.value })}
+      >
+        {categories.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.name}
+            {c.mode === "KG" ? " (per kg)" : ""}
+          </option>
+        ))}
+      </Select>
+      {tags.length > 0 && (
+        <div className="mt-3">
+          <div className="label">What is inside? Press all that fit.</div>
+          <TagPick
+            tags={tags}
+            value={box.tagIds}
+            onChange={(tagIds) => onChange({ tagIds })}
+            name={`Box ${n}: what is inside`}
+            field={`boxes.${n - 1}.tagIds`}
+          />
+        </div>
+      )}
+      <Input
+        className="mt-3"
+        data-field={`boxes.${n - 1}.description`}
+        aria-label={tags.length > 0 ? `Box ${n}: more details` : `Box ${n}: what is inside`}
+        value={box.description}
+        onChange={(e) => onChange({ description: e.target.value })}
+        placeholder={tags.length > 0 ? "More details (only if needed)" : "What is inside? e.g. clothes, shoes"}
+      />
       <div className="mt-2 grid grid-cols-2 items-end gap-2 max-[400px]:grid-cols-1 sm:grid-cols-[1fr_1fr_auto] lg:max-xl:grid-cols-2">
         <Field label="Weight in kg">
           <Input

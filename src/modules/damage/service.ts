@@ -21,7 +21,7 @@ export const damageItemSelect = {
   originBranchId: true,
   destBranchId: true,
   batch: { select: { driverOutId: true, driverInId: true } },
-  boxes: { select: { id: true, number: true, description: true }, orderBy: { number: "asc" } },
+  boxes: { select: { id: true, number: true, tagNames: true, description: true }, orderBy: { number: "asc" } },
 } satisfies Prisma.ShipmentSelect;
 
 /**

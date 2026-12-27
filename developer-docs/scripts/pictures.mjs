@@ -188,6 +188,7 @@ const PICTURES = {
   roles: ["owner", "/roles"],
   settings: ["admin", "/settings"],
   "settings-loyalty": ["admin", "/settings?tab=loyalty"],
+  "settings-item-tags": ["admin", "/settings?tab=tags"],
   "settings-tax": ["admin", "/settings?tab=tax"],
   features: ["admin", "/features"],
   help: ["manager", "/help"],

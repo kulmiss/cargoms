@@ -17,7 +17,7 @@ The most used page. A counter worker saves an item while the customer waits. It 
 1. Pick the city, then the pickup branch. The last city of this worker is picked already.
 2. Type the phone of the sender. A known phone fills in the name. The loyalty star shows too.
 3. Type the receiver. The people this sender sent to before are one press away.
-4. Add the boxes: category, what is inside, weight if needed, value, photo.
+4. Add the boxes: price category, what is inside (one or more tags from a list), more details if needed, weight if needed, value, photo.
 5. Pick who pays. "Sender pays" asks for the payment type now.
 6. Press Save. The code and the print buttons show.
 
@@ -47,6 +47,7 @@ Read the server part line by line: [Save a shipment](/code/save-shipment).
 - A turned-off branch, city or country takes no new items.
 - "Sender pays" uses the money of the sending country. "Receiver pays" uses the money of the pickup country.
 - A price must exist for the route, the category and the money type. If not, the item cannot be saved.
+- Every box needs one or more **item tags** (what is inside). See [Settings](/features/settings). When the super admin turned all of them off, the worker writes it.
 - A forbidden word or a heavy box gives a **warning**. It does not stop the save.
 - A discount needs a reason.
 - VAT comes on top, after the discounts.
@@ -64,6 +65,7 @@ Read the server part line by line: [Save a shipment](/code/save-shipment).
 | --- | --- |
 | `src/modules/shipments/new/use-new-shipment.ts` | The brain of the form |
 | `src/modules/shipments/schema.ts` | The check of the form on the server (Zod) |
+| `src/modules/shipments/tags.ts` | `tagsOf`: checks the item tags of each box |
 | `src/modules/shipments/service.ts` | `createShipment`, `priceShipment` |
 | `src/app/api/v1/shipments/route.ts` | The API: list and save |
 | `src/app/api/v1/shipments/form-data/route.ts` | All the form needs, in one call |

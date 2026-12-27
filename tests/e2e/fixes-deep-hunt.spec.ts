@@ -21,7 +21,7 @@ test("F3 the owner changes a price while the new item form is open: the worker s
   await tel.nth(1).fill("0912345644");
   await page.getByLabel("Full name").nth(0).fill("Price Sender");
   await page.getByLabel("Full name").nth(1).fill("Price Receiver");
-  await page.getByPlaceholder(/What is inside/).fill("Clothes");
+  await page.getByRole("checkbox", { name: "Clothes", exact: true }).check();
   await page.getByLabel("Weight in kg").fill("2");
   await page.getByLabel("Value (what it is worth)").fill("100");
 

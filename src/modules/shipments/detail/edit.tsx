@@ -6,20 +6,24 @@ import { api, fetcher, errorText, photoGoing, PHOTO_WAIT } from "@/lib/client";
 import { usePhotoGoing } from "@/lib/use-photo-going";
 import { useApp } from "@/components/app-context";
 import { BAD_NUMBER, typedNumber, boxPrice, formatMoney, round2 } from "@/lib/money";
+import { sameTags } from "@/lib/item-tag";
 import { addVat } from "@/lib/tax";
 import { loyaltyDiscount } from "@/lib/loyalty";
 import { Alert, Button, Field, Input, Modal, Select, Textarea, useToast } from "@/components/ui";
+import { TagPick } from "@/modules/shipments/tag-pick";
 import { PhotoPick } from "@/modules/shipments/new/photo-pick";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as BranchesGet } from "@/app/api/v1/branches/route";
 import type { GET as RoutePricesGet } from "@/app/api/v1/prices/route-prices/route";
 import type { GET as PaymentTypesGet } from "@/app/api/v1/payment-types/route";
+import type { GET as ItemTagsGet } from "@/app/api/v1/item-tags/route";
 import type { PATCH as ShipmentsOnePatch } from "@/app/api/v1/shipments/[id]/route";
 import type { Shipment, OnFail } from "@/modules/shipments/detail/shared";
 
 type EditBox = {
   id: string;
   number: number;
+  tagIds: string[];
   description: string;
   declaredValue: number | string; // a number at first, then text while the person types
   photoUrl: string | null;
@@ -30,6 +34,7 @@ type EditBox = {
 const toEdit = (b: Shipment["boxes"][number]): EditBox => ({
   id: b.id,
   number: b.number,
+  tagIds: b.tagIds,
   description: b.description,
   declaredValue: b.declaredValue,
   photoUrl: b.photoUrl,
@@ -61,6 +66,7 @@ export function EditShipment({
     fetcher,
   );
   const { data: pt } = useSWR<ApiData<typeof PaymentTypesGet>>(canPrice ? "/payment-types" : null, fetcher);
+  const { data: it } = useSWR<ApiData<typeof ItemTagsGet>>("/item-tags", fetcher);
   const [receiver, setReceiver] = useState({ phone: s.receiver.phone, name: s.receiver.name });
   const [destBranchId, setDest] = useState(s.destBranchId);
   const [note, setNote] = useState(s.note);
@@ -69,6 +75,7 @@ export function EditShipment({
   const [proof, setProof] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
+  const tags = (it?.tags ?? []).filter((t) => t.active);
   const same = (br?.branches ?? []).filter((b) => b.cityId === s.toCityId && b.active);
   const setBox = (id: string, patch: Partial<EditBox>) =>
     setBoxes((all) => all.map((x) => (x.id === id ? { ...x, ...patch } : x)));
@@ -120,6 +127,7 @@ export function EditShipment({
   const touched = (b: EditBox) => {
     const old = s.boxes.find((x) => x.id === b.id)!;
     return (
+      !sameTags(b.tagIds, old.tagIds) ||
       b.description !== old.description ||
       (typedNumber(b.declaredValue) ?? 0) !== old.declaredValue ||
       b.photoUrl !== old.photoUrl ||
@@ -157,8 +165,9 @@ export function EditShipment({
             note: note === s.note ? undefined : s.note,
             boxes: s.boxes
               .filter((b) => mine.some((x) => x.id === b.id))
-              .map(({ id, description, declaredValue, photoUrl, categoryId, weightKg }) => ({
+              .map(({ id, tagIds, description, declaredValue, photoUrl, categoryId, weightKg }) => ({
                 id,
+                tagIds,
                 description,
                 declaredValue,
                 photoUrl,
@@ -168,6 +177,7 @@ export function EditShipment({
           },
           boxes: mine.map((b) => ({
             id: b.id,
+            tagIds: b.tagIds,
             description: b.description,
             declaredValue: typedNumber(b.declaredValue) ?? 0,
             photoUrl: b.photoUrl,
@@ -259,11 +269,27 @@ export function EditShipment({
               <span>Box {b.number}</span>
               {canPrice && lines[i].price != null && <span>{formatMoney(lines[i].price, s.currency)}</span>}
             </div>
+            <div className="mb-3">
+              <div className="label">What is inside? Press all that fit.</div>
+              {/* A saved tag that is turned off now still shows, so it can stay. */}
+              <TagPick
+                tags={[
+                  ...s.boxes[i].tagIds
+                    .map((id, n) => ({ id, name: s.boxes[i].tagNames[n] }))
+                    .filter((x) => !tags.some((t) => t.id === x.id)),
+                  ...tags,
+                ]}
+                value={b.tagIds}
+                onChange={(tagIds) => setBox(b.id, { tagIds })}
+                name={`Box ${b.number}: what is inside`}
+                field="tagIds"
+              />
+            </div>
             <div className="grid gap-2 sm:grid-cols-[1fr_120px]">
-              <Field label="What is inside">
+              <Field label="More details">
                 <Input
                   data-field="description"
-                  aria-label={`Box ${b.number}: what is inside`}
+                  aria-label={`Box ${b.number}: more details`}
                   value={b.description}
                   onChange={(e) => setBox(b.id, { description: e.target.value })}
                 />

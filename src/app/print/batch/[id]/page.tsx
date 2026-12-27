@@ -1,5 +1,6 @@
 import { redirect, notFound } from "next/navigation";
 import { getCurrentUser, can } from "@/lib/auth";
+import { insideText } from "@/lib/item-tag";
 import { db } from "@/lib/db";
 import { isLost } from "@/lib/lost";
 import { getSettings } from "@/lib/settings";
@@ -94,7 +95,7 @@ export default async function ManifestPage({ params }: { params: Promise<{ id: s
                   <td className="whitespace-nowrap font-mono max-sm:hidden print:table-cell">
                     {s.code}-{b.number}
                   </td>
-                  <td className="[overflow-wrap:anywhere]">{b.description}</td>
+                  <td className="[overflow-wrap:anywhere]">{insideText(b)}</td>
                   <td>{b.weightKg ? toNum(b.weightKg) : ""}</td>
                   <td>{j === 0 ? s.destBranch.name : ""}</td>
                   <td>☐</td>
