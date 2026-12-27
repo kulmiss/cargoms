@@ -43,7 +43,7 @@ flowchart LR
 | --- | --- | --- |
 | 1 | Scan each box when you take it at the branch (`BRANCH_OUT`) | Scan each box when you take it at the airport (`AIRPORT_IN`) |
 | 2 | Scan each box when you give it at the airport (`AIRPORT_OUT`) | Scan each box when you give it to the branch (`BRANCH_GIVEN`) |
-| 3 | Add the air waybill: number and photo | |
+| 3 | Add the air waybill (number and photo) and the flight number | Show the air waybill number at the airport |
 
 Problems on the way: broken box, lost box, "I am late". The branch gets an alert.
 

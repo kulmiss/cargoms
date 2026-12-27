@@ -243,6 +243,53 @@ describe("alerts for the driver", () => {
   });
 });
 
+describe("flight number from the driver", () => {
+  const waybill = (token: string, id: string, body: object) => call(token, "POST", `/trips/${id}/waybill`, body);
+  const flightOf = async (id: string) => (await testDb.batch.findUniqueOrThrow({ where: { id } })).flightNumber;
+
+  it("writes a missing number, alone or with the waybill; empty changes nothing", async () => {
+    const s = await trip(1);
+    await testDb.batch.update({ where: { id: s.batchId }, data: { flightNumber: "" } });
+    expect((await waybill(out, s.batchId, {})).status).toBe(400);
+    expect((await waybill(out, s.batchId, { flightNumber: " et 108 " })).status).toBe(200);
+    expect(await flightOf(s.batchId)).toBe("ET 108");
+    expect((await waybill(out, s.batchId, { awbNumber: "071-12345675", flightNumber: "" })).status).toBe(200);
+    expect(await testDb.batch.findUniqueOrThrow({ where: { id: s.batchId } })).toMatchObject({
+      flightNumber: "ET 108",
+      awbNumber: "071-12345675",
+    });
+    // Nobody typed another number before, so no alert.
+    expect(await alerts(await login(PHONES.boleManager), s.batch)).toHaveLength(0);
+  });
+
+  it("corrects a number: both branches see it, the manager and the next driver are told", async () => {
+    const s = await trip(1);
+    await scan(out, `${s.code}-1`, "AIRPORT_OUT"); // the batch is at the airport now
+    expect((await waybill(out, s.batchId, { flightNumber: "ET999" })).status).toBe(200);
+    const m = await login(PHONES.boleManager);
+    for (const t of [m, await login(PHONES.direManager)])
+      expect((await call(t, "GET", `/batches/${s.batchId}`)).data.batch.flightNumber).toBe("ET999");
+    const [told] = await alerts(m, s.batch);
+    expect(told.body).toContain("flight ET999, not ET100");
+    expect((await alerts(inn, s.batch))[0]).toMatchObject({ title: `Your trip changed: ${s.batch}` });
+    const log = await testDb.activityLog.findFirstOrThrow({
+      where: { entityId: s.batchId, action: "batch.waybill" },
+      orderBy: { at: "desc" },
+    });
+    expect(log.summary).toContain("flight ET999 (before: ET100)");
+  });
+
+  it("not for another driver, and not after the boxes arrived", async () => {
+    const s = await trip(2);
+    expect((await waybill(inn, s.batchId, { flightNumber: "ET1" })).status).toBe(403);
+    await scan(out, `${s.code}-1`, "AIRPORT_OUT");
+    await scan(out, `${s.code}-2`, "AIRPORT_OUT");
+    await scan(inn, `${s.code}-1`, "AIRPORT_IN");
+    expect((await waybill(out, s.batchId, { flightNumber: "ET1" })).status).toBe(400);
+    expect(await flightOf(s.batchId)).toBe("ET100");
+  });
+});
+
 describe("reports of the driver", () => {
   const report = (token: string, id: string, body: object, key: string = randomUUID()) =>
     call(token, "POST", `/trips/${id}/report`, body, { "x-form-key": key });

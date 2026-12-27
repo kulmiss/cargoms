@@ -10,7 +10,7 @@ All screens are in `mobile/driver/lib/screens`.
 | `mobile/driver/lib/screens/home.dart` | My trips, and the menu (Not sent yet, Help, Lock, Log out) |
 | `mobile/driver/lib/screens/trip.dart` | One trip: steps, call buttons, air waybill, all boxes |
 | `mobile/driver/lib/screens/scan.dart` | Camera, big answer, boxes that are missing, type a code |
-| `mobile/driver/lib/screens/forms.dart` | Air waybill, and a problem: broken box, lost box, I am late |
+| `mobile/driver/lib/screens/forms.dart` | Air waybill and flight number, and a problem: broken box, lost box, I am late |
 | `mobile/driver/lib/screens/waiting.dart` | What was not sent yet, and what the server did not take |
 | `mobile/driver/lib/screens/alerts.dart` | New trip, changed trip, cancelled trip |
 | `mobile/driver/lib/screens/help.dart` | Short help. The texts are in this file |

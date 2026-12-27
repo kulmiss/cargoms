@@ -626,3 +626,10 @@ The owner asked why the list of countries was short (13 countries), and chose: a
 - **Counted from the end of the normal time** of the route (3 days when the route has too little history). An item still gets the label only after 1.5 times the normal time (Settings), so the first number is never 0.
 - **`Shipment.normalEndAt`** is saved one time, by the late check (every 15 minutes). So the number does not jump when the normal time of a route changes. Until it is saved, the label says only "Late".
 - **All boxes lost:** the item is closed as cancelled, as before, but the label says "Lost".
+
+## Given to airline, and the flight number (27 Dec 2026)
+
+- **"Given to airline" asks clearly first:** it cannot be undone, customers see it, and items cannot change after it. If a driver has the trip, the window says that the button is not needed.
+- **The driver can write or correct the flight number** in the app and in "My trips", together with the air waybill or alone, also without internet. The real flight is often known only at the airport.
+- **The app sends the flight number only when the driver changed it.** So an old number on the phone never writes over a newer one of the manager. An empty field changes nothing.
+- **Who is told:** the driver at the other airport, and the sending manager if there was another number before. Both branches see the new number on the batch.

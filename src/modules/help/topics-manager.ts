@@ -30,7 +30,8 @@ export const MANAGER_TOPICS: HelpTopic[] = [
       { p: "The batch moves through 4 steps: At branch, At airport, Arrived, At pickup branch." },
       {
         list: [
-          'At airport: when the driver scans all boxes at the airport, or when you press "Given to airline". No flight number yet? Type it in the same window.',
+          'At airport: when the driver scans all boxes at the airport, or when you press "Given to airline". No flight number yet? Type it in the same window. Press this button only when the airline has the boxes: you can\'t undo it.',
+          "The driver can write or correct the flight number at the airport. You get an alert if it was another number.",
           "Arrived: when the driver collects the boxes at the other airport.",
           "At pickup branch: when all boxes are scanned in at the branches.",
         ],

@@ -217,6 +217,7 @@ function Waybill({ t, onChange }: { t: TripRow; onChange: () => void }) {
   const [edit, setEdit] = useState(false);
   const [num, setNum] = useState(t.awbNumber ?? "");
   const [photo, setPhoto] = useState<string | null>(t.awbPhotoUrl ?? null);
+  const [flight, setFlight] = useState(t.flightNumber);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const needed = t.scanned > 0 && !t.awbNumber;
@@ -225,6 +226,7 @@ function Waybill({ t, onChange }: { t: TripRow; onChange: () => void }) {
   const open = () => {
     setNum(t.awbNumber ?? "");
     setPhoto(t.awbPhotoUrl ?? null);
+    setFlight(t.flightNumber);
     setEdit(true);
   };
   if (!edit && t.awbNumber) {
@@ -255,8 +257,15 @@ function Waybill({ t, onChange }: { t: TripRow; onChange: () => void }) {
     if (photoGoing()) return toast.error(PHOTO_WAIT);
     setBusy(true);
     try {
-      await api(`/trips/${t.batchId}/waybill`, { body: { awbNumber: num, awbPhotoUrl: photo } });
-      toast.ok("Waybill saved.");
+      await api(`/trips/${t.batchId}/waybill`, {
+        body: {
+          // Only the flight number is known now: the waybill can come later.
+          ...(num.trim() || flight.trim() === t.flightNumber ? { awbNumber: num } : {}),
+          awbPhotoUrl: photo,
+          ...(flight.trim() !== t.flightNumber ? { flightNumber: flight } : {}),
+        },
+      });
+      toast.ok("Saved.");
       setEdit(false);
       onChange();
     } catch (e) {
@@ -273,6 +282,15 @@ function Waybill({ t, onChange }: { t: TripRow; onChange: () => void }) {
           onChange={(e) => setNum(e.target.value)}
           placeholder="071-12345675"
           inputMode="numeric"
+          className="font-mono"
+        />
+      </Field>
+      <Field label="Flight number" hint="Are the boxes on another flight? Write the right number.">
+        <Input
+          value={flight}
+          onChange={(e) => setFlight(e.target.value.toUpperCase())}
+          maxLength={20}
+          placeholder="ET 108"
           className="font-mono"
         />
       </Field>
