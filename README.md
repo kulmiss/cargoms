@@ -76,6 +76,8 @@ See [docs/API.md](docs/API.md).
 
 ### Rules
 
+
+Update test 1
 - Never put passwords or secret keys in this repository. Use `.env` (it is not uploaded).
 - All words in the system use very easy English.
 - The Activity Log cannot be changed or deleted (the database blocks it).
