@@ -40,6 +40,7 @@ services:
     environment:
       DATABASES: cargoms_test cargoms_demo
       COPY_TO_FOLDER: ./staging-backups/second-copy # the second copy is tested with a folder
+      LOOK_EVERY: "7200" # tests/api/backup-alerts.test.ts plays an old backup. The box must not repair it in the middle.
     volumes: !override
       - ./staging-backups:/backups
       - ./staging-backups/second-copy:/backup-copy

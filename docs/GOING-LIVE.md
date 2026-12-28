@@ -49,7 +49,8 @@ Background work (message retries, late alerts, Watchdog) runs by itself. Photos 
 
 **Backups:** a copy of the databases AND the photos is made every day in the `backups` folder on the server. Copies are kept 14 days. A backup on the same server is not enough if the server breaks, so also set up the **second copy** (below). Then it is sent to another place by itself every day.
 
-- If a backup does not work, the owner sees a red alert in the system ("The daily backup is not working"). `https://your-domain/api/health` also shows `"backup": "ok"`, `"failed"` or `"old"`.
+- The system looks every minute if the last good backup is 24 hours old. A computer that was off or asleep makes its backup soon after it wakes up. A backup that failed is tried again after 10 minutes, and then every 6 hours.
+- If a backup does not work, the super admin sees a red alert in the system ("The daily backup is not working"). `https://your-domain/api/health` also shows `"backup": "ok"`, `"failed"` or `"old"`.
 - A broken day never deletes good copies. Old copies are removed only after a new good copy is made.
 
 ### Password for the backup files

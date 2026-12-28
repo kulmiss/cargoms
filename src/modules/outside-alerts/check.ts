@@ -6,13 +6,13 @@
 import { statfs } from "fs/promises";
 import { db } from "@/lib/db";
 import { isOn } from "@/lib/features";
-import { addAlert } from "@/lib/alerts";
+import { addAlert, SUPER_ADMIN_ONLY } from "@/lib/alerts";
 import { backupStatus } from "@/lib/backup";
 import { getSettings, companyName } from "@/lib/settings";
 import { twilioReady } from "@/modules/messages/twilio";
 import { sendTelegram, telegramReady } from "./telegram";
 import { getTelegramConfig } from "./telegram-config";
-import { findProblems, type Facts } from "./problems";
+import { findProblems, hasWaited, type Facts } from "./problems";
 
 async function collectFacts(): Promise<Facts> {
   let dbOk = true;
@@ -68,8 +68,18 @@ const SAVED = "_openProblems"; // the row in Setting
 /**
  * The problems we know about. fixed = the text for "it works again". toldAt = when Telegram last took a message about
  * it. open = it is there now. told = this time it was told (so "fixed now" must be told too).
+ * Only for the backup: since and seen = see hasWaited. bell = this time it is in the bell already.
  */
-type Open = Record<string, { fixed: string; open: boolean; told: boolean; toldAt: number }>;
+type OpenProblem = {
+  fixed: string;
+  open: boolean;
+  told: boolean;
+  toldAt: number;
+  since?: number;
+  seen?: number;
+  bell?: boolean;
+};
+type Open = Record<string, OpenProblem>;
 
 /**
  * It is kept in the database, so after a restart of the app the "fixed now" message still comes. In the memory too,
@@ -119,20 +129,29 @@ async function checkNow(facts?: Facts) {
   const where = process.env.APP_URL ? `\n${process.env.APP_URL}/watchdog` : "";
   let sent = 0;
   for (const p of problems) {
-    if (f.dbOk)
-      await addAlert({
+    const old = open[p.key];
+    const o: OpenProblem = { fixed: p.fixed, open: true, told: !!old?.open && old.told, toldAt: old?.toldAt ?? 0 };
+    open[p.key] = o;
+    if (p.backup) {
+      const { ready, ...times } = hasWaited(old, now);
+      Object.assign(o, times, { open: !!old?.open, bell: !!old?.open && !!old.bell });
+      if (!ready) continue; // the backup box is most likely busy with it
+      o.open = true;
+    }
+    if (f.dbOk && !o.bell) {
+      const added = await addAlert({
         type: "health",
         level: "danger",
-        permission: "watchdog.view",
+        permission: p.backup ? SUPER_ADMIN_ONLY : "watchdog.view",
         key: `outside:${p.key}`,
-        onceHours: REPEAT_HOURS,
+        // The backup has its own memory (bell): one alert until it works again.
+        onceHours: p.backup ? 0 : REPEAT_HOURS,
         title: p.title,
         body: p.help,
         link: "/watchdog",
       });
-    const old = open[p.key];
-    const o = { fixed: p.fixed, open: true, told: !!old?.open && old.told, toldAt: old?.toldAt ?? 0 };
-    open[p.key] = o;
+      if (p.backup) o.bell = added;
+    }
     // The phone message has its own memory, not the one of the bell. Before, a problem that came back after
     // "fixed now" was not told for 6 hours, and also not when Telegram could not be reached the first time.
     if (phone && now - o.toldAt >= (o.told ? REPEAT_HOURS * 36e5 : QUIET_MS)) {
@@ -153,7 +172,7 @@ async function checkNow(facts?: Facts) {
       sent++;
     }
     if (now - o.toldAt >= QUIET_MS) delete open[key];
-    else open[key] = { ...o, open: false, told: false };
+    else open[key] = { fixed: o.fixed, open: false, told: false, toldAt: o.toldAt };
   }
   await saveOpen(f.dbOk, open, before);
   // Heartbeat: only when the app AND the database work. If it stops, the outside checker warns you.

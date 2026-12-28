@@ -1,5 +1,8 @@
 #!/bin/sh
 # Makes a copy (backup) of the databases and the uploaded photos every day. Keeps 14 days.
+# - It looks at the clock every minute: is the last good copy 24 hours old? Then it makes a new one. So a computer that
+#   was off or asleep gets its backup soon after it wakes up. (A long "sleep" stops counting while a computer sleeps.)
+# - A backup that failed is tried again after 10 minutes, and then every 6 hours. Not only the next day.
 # - A copy is first written as ".part". Only a finished, good copy gets its real name.
 # - Old copies are removed ONLY after a good new copy exists, so a broken day never deletes good copies.
 # - The result is written to last-backup.json. The app reads it and warns the owner if backups stop working.
@@ -25,6 +28,11 @@ DATABASES="${DATABASES:-cargoms cargoms_demo}"
 KEEP_DAYS="${KEEP_DAYS:-14}"
 COPY_DIR="${COPY_DIR:-/backup-copy}"
 COPY_KEEP_DAYS="${COPY_KEEP_DAYS:-30}"
+EVERY="${EVERY:-86400}"             # seconds between two good backups
+LOOK_EVERY="${LOOK_EVERY:-60}"      # how often it looks at the clock
+RETRY_FIRST="${RETRY_FIRST:-600}"   # after the first failed try
+RETRY_LATER="${RETRY_LATER:-21600}" # after each next failed try
+DB_WAIT="${DB_WAIT:-600}"           # how long it waits for a database that is still starting
 mkdir -p "$BACKUP_DIR"
 
 # Locks one file with the password: FILE becomes FILE.gpg, and the open FILE is removed.
@@ -93,6 +101,20 @@ copy_away() {
   if [ "$C_OK" = 1 ]; then echo ok; else echo failed; fi
 }
 
+# One value out of last-backup.json, like: last_status lastGoodAt
+last_status() { sed -n "s/.*\"$1\":\"\([^\"]*\)\".*/\1/p" "$BACKUP_DIR/last-backup.json" 2>/dev/null; }
+
+last_failed() { grep -q '"ok":false' "$BACKUP_DIR/last-backup.json" 2>/dev/null; }
+
+# The photo file of the last try, when it is there and not older than a day.
+photos_of_last_try() {
+  for N in $(last_status files); do
+    case "$N" in "photos-$1_"*) ;; *) continue ;; esac
+    [ -n "$(find "$BACKUP_DIR/$N" -mmin -1440 2>/dev/null)" ] && { echo "$N"; return 0; }
+  done
+  return 1
+}
+
 backup_once() {
   STAMP=$(date +%Y-%m-%d_%H%M)
   # Half files of a backup that was stopped in the middle (the server went off). They only fill the disk.
@@ -128,6 +150,13 @@ backup_once() {
   for DIR in $UPLOADS_DIRS; do
     [ -d "$DIR" ] || continue
     NAME="photos-$(basename "$DIR")_${STAMP}.tar.gz"
+    # Trying again after a failed backup: photos that were copied well a short time ago are not copied again.
+    # Else every new try fills the disk with the same photos.
+    if [ -n "$RETRY" ] && last_failed && HAVE=$(photos_of_last_try "$(basename "$DIR")"); then
+      FILES="$FILES $HAVE"
+      echo "Photos are copied already: $HAVE"
+      continue
+    fi
     if tar -czf "$BACKUP_DIR/$NAME.part" -C "$DIR" . ; then
       mv "$BACKUP_DIR/$NAME.part" "$BACKUP_DIR/$NAME"
       if NAME=$(finish "$NAME"); then
@@ -144,8 +173,8 @@ backup_once() {
     fi
   done
   NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-  LAST_GOOD=$(sed -n 's/.*"lastGoodAt":"\([^"]*\)".*/\1/p' "$BACKUP_DIR/last-backup.json" 2>/dev/null)
-  COPY_GOOD=$(sed -n 's/.*"copyGoodAt":"\([^"]*\)".*/\1/p' "$BACKUP_DIR/last-backup.json" 2>/dev/null)
+  LAST_GOOD=$(last_status lastGoodAt)
+  COPY_GOOD=$(last_status copyGoodAt)
   if [ "$OK" = 1 ]; then
     # Only now remove copies older than KEEP_DAYS.
     find "$BACKUP_DIR" -maxdepth 1 \( -name "*.dump" -o -name "photos-*.tar.gz" -o -name "*.dump.gpg" -o -name "photos-*.tar.gz.gpg" \) -mtime +"$KEEP_DAYS" -exec rm -f {} \;
@@ -159,10 +188,54 @@ backup_once() {
   echo "{\"ok\":$OKJ,\"at\":\"$NOW\",\"lastGoodAt\":\"${LAST_GOOD}\",\"files\":\"$(echo $FILES)\",\"locked\":$LOCKED,\"copy\":\"$COPY\",\"copyGoodAt\":\"${COPY_GOOD}\"}" > "$BACKUP_DIR/last-backup.json"
 }
 
-if [ "$ONCE" = "1" ]; then backup_once; exit 0; fi
+# Is it time? Yes when the last good backup is 24 hours old, when there is none, or when the last try failed.
+# A time in the future means that the clock of the computer was wrong: then it also makes a backup.
+is_due() {
+  last_failed && return 0
+  AT=$(last_status lastGoodAt)
+  GOOD=$( [ -n "$AT" ] && date -d "$AT" +%s 2>/dev/null || echo 0)
+  AGE=$(($(date +%s) - GOOD))
+  [ "$AGE" -ge "$EVERY" ] || [ "$AGE" -lt -3600 ]
+}
+
+# Only one backup at a time: the update button makes one too, and both could write the same file.
+# The second one waits (at most one hour). backup_alone if_due = after the wait, look again if it is still needed.
+backup_alone() {
+  (
+    command -v flock > /dev/null && flock -w 3600 9
+    [ "$1" = if_due ] && ! is_due && exit 0
+    backup_once
+  ) 9> "$BACKUP_DIR/.lock"
+}
+
+RETRY=""
+if [ "$ONCE" = "1" ]; then backup_alone; exit 0; fi
 # The button "Make a backup file" (one zip with everything) works next to the daily backup.
 [ -f /whole-backup.sh ] && { while true; do sh /whole-backup.sh; sleep 5; done & }
+
+TRIES=0      # failed tries, one after the other
+NEXT_TRY=0   # after a failed try: not before this time
+DB_SINCE=""  # since when the database does not answer
 while true; do
-  backup_once
-  sleep 86400
+  T=$(date +%s)
+  # (The second part: the clock was put back, so NEXT_TRY is much too far away.)
+  if is_due && { [ "$T" -ge "$NEXT_TRY" ] || [ $((NEXT_TRY - T)) -gt "$RETRY_LATER" ]; }; then
+    # When the computer starts, this box can be faster than the database. Then wait a little, else the backup fails.
+    if ! pg_isready -q -h "$DB_HOST" -U postgres && [ $((T - ${DB_SINCE:=$T})) -lt "$DB_WAIT" ]; then
+      [ "$DB_SINCE" = "$T" ] && echo "The database does not answer yet. The backup waits for it."
+    else
+      DB_SINCE=""
+      backup_alone if_due
+      if is_due; then
+        TRIES=$((TRIES + 1))
+        RETRY=1
+        [ "$TRIES" = 1 ] && WAIT="$RETRY_FIRST" || WAIT="$RETRY_LATER"
+        NEXT_TRY=$(($(date +%s) + WAIT))
+        echo "The backup did not work. It tries again in $((WAIT / 60)) minutes."
+      else
+        TRIES=0; RETRY=""; NEXT_TRY=0
+      fi
+    fi
+  fi
+  sleep "$LOOK_EVERY"
 done

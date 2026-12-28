@@ -27,9 +27,16 @@ docker/backup.sh from "backup_once() {" to "> \"$BACKUP_DIR/last-backup.json"
 - **The lock is tested.** `lock()` opens the locked file one time and compares it with the first one.
 - **A bad day deletes nothing.** Old copies are removed only after a good new one. If backups stop working for a month, the last good ones are still there.
 
+- **It looks at the clock, it does not sleep for a day.** A long `sleep` stops counting while a computer sleeps, so the backup came late.
+- **One at a time.** The update button makes a backup too. `backup_alone` lets the second one wait.
+
+```code-of
+docker/backup.sh from "TRIES=0" to "sleep \"$LOOK_EVERY"
+```
+
 ## How the app knows
 
-The box writes `last-backup.json`. The app reads this file (`backupStatus`). No good copy for more than 30 hours means "old". Then the owner gets an alert in the bell and on Telegram.
+The box writes `last-backup.json`. The app reads this file (`backupStatus`). No good copy for more than 30 hours means "old". When this stays for 30 minutes (`hasWaited`), the super admin gets one alert in the bell, and it goes to Telegram.
 
 ```json
 {"ok":true,"lastGoodAt":"2026-12-27T00:00:03Z","locked":true,"copy":"ok"}

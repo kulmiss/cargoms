@@ -2,6 +2,12 @@ import { db } from "./db";
 import type { CurrentUser } from "./auth";
 import type { Prisma } from "@prisma/client";
 
+/**
+ * Use this as "permission" for an alert that only the super admin sees. It is not a real right: nobody can get it on
+ * the Roles page, and the super admin sees every alert.
+ */
+export const SUPER_ADMIN_ONLY = "super_admin_only";
+
 type AlertInput = {
   type: string;
   title: string;

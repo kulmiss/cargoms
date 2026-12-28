@@ -5,7 +5,8 @@ The box `backup` makes a copy every day. How the script works, step by step: [Th
 | | |
 | --- | --- |
 | What | Both databases (real and demo) and all photos |
-| When | At the start of the box, then every 24 hours |
+| When | When the last good one is 24 hours old. It looks every minute, so also soon after a computer wakes up |
+| It failed | It tries again after 10 minutes, then every 6 hours |
 | Where | The folder `backups` on the server |
 | How long | 14 days. The second copy: 30 days |
 | Locked | Yes, when `BACKUP_PASSWORD` is set. File names end with `.gpg` |
