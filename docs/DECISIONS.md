@@ -714,6 +714,7 @@ All code was read again: server, pages, public website, driver app, scripts. Fix
 - **Not too early.** A backup problem must be there for 30 minutes while the computer is on. After a sleep it counts from the start.
 - **The backup looks at the clock every minute.** Before, it slept for 24 hours, and that stops counting while a computer sleeps. Starting the backup box does not make an extra backup any more when the last good one is newer than 24 hours.
 - **A failed backup is tried again** after 10 minutes, then every 6 hours. When the computer starts, the backup waits up to 10 minutes for the database. Before, one failed try meant no backup until the next day.
+- **`bash update.sh` never reads the keyboard.** By hand in a terminal it hung at "Testing the new version", also when the new version was good. The button was fine. The update test now runs it in a real terminal too.
 - **Going back after a power cut tries 3 times** to start the boxes. When the power went out while Docker was making a box again, the first start failed, and the system stayed closed.
 
 ## Emails for the team (28 Dec 2026)
