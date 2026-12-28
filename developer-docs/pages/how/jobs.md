@@ -24,6 +24,10 @@ src/modules/jobs.ts # runDue, runJobs, startJobs
 | `summary.daily` | 5 min | The day in one Telegram message, at the hour the owner picked | `src/modules/outside-alerts/daily-summary.ts` |
 | `health.check` | 5 min | Speed of the database, slow pages, errors. Cleans old rows | `src/modules/watchdog/jobs.ts` |
 | `backup.report` | 10 min | Tells about a new backup, sends the file | `src/modules/outside-alerts/backup-report.ts` |
+| `email.send` | 1 min | Sends the emails that wait | `src/modules/email/queue.ts` |
+| `email.reports` | 5 min | Makes the morning, weekly and monthly report when it is time | `src/modules/email/reports.ts` |
+| `email.version` | 1 hour | Tells the super admin about a new version | `src/modules/email/alerts.ts` |
+| `email.clean` | 1 day | Removes emails older than 60 days from the list | `src/modules/email/queue.ts` |
 | `late.check` | 15 min | Marks items that are slower than normal | `src/modules/watchdog/jobs.ts` |
 | `watchdog.check` | 15 min | Looks for strange things: many cancels, big discounts | `src/modules/watchdog/jobs.ts` |
 | `pickup.not_picked_up` | 30 min | Asks the owner about items that wait too long | `src/modules/pickup-jobs.ts` |

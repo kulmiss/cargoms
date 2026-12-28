@@ -160,6 +160,7 @@ The owner, the super admin and every worker whose role **sees all branches** log
 - [ ] Scan a test sticker with the real scanner or phone.
 - [ ] Do one full test item from saving to pick up. Then cancel it.
 - [ ] Phone alerts: set up Telegram and the outside checker, then press **Send a test alert** on the Watchdog page. See [ALERTS.md](ALERTS.md).
+- [ ] Emails: fill in Settings > Email, press **Send a test**, then type the addresses of the people. See [EMAIL.md](EMAIL.md).
 - [ ] Check that the daily backup files (database and photos) appear in `backups`, and that `last-backup.json` says `"ok":true`.
 - [ ] Practice one restore (see "Put a backup back").
 
@@ -176,7 +177,7 @@ bash scripts/staging/load.sh       # optional, about 6 minutes: 50, 100 and 200 
 
 It prints OK or FAIL for each check and saves the result in `staging-backups/results.txt`.
 The copy keeps running, so you can try it: open https://cargoms.localhost (all passwords: demo1234).
-Messages and Telegram alerts go to a fake server, so nobody gets a real SMS.
+Messages, Telegram alerts and emails go to a fake server, so nobody gets a real SMS or email.
 GitHub also runs this full test by itself for every change ("Full test" in the Actions tab).
 
 ## Test that everything works

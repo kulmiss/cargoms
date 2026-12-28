@@ -228,6 +228,7 @@ export const OWNER_TOPICS: HelpTopic[] = [
             "What can be inside a box, like Clothes or Shoes. The counter worker picks one or more for each box, and they show on the receipt. They do not change the price. Only the super admin sees it.",
           ],
           ["Telegram", "The Telegram bot that sends alerts and backups to a phone. Only the super admin sees it."],
+          ["Email", "The email account that sends reports and alerts. Only the super admin sees it."],
           [
             "Driver phone alerts",
             "The phone of a driver rings for a new, changed or cancelled trip, also when the driver app is closed. Only the super admin sees it.",
@@ -245,6 +246,7 @@ export const OWNER_TOPICS: HelpTopic[] = [
           "In message texts you can use these words: {code}, {branch}, {phone}, {company}, {link}. The system fills them in for each customer.",
           "Two payment types cannot have the same name.",
           "Pick up reminder: one message to the receiver when an item waits too long. 0 = off. Each message costs money.",
+          "Email of the accountant (in Rules): gets the money and VAT report on the first day of each month. No login is needed.",
           "Daily message: the numbers of the day on your phone, with Telegram. It is free. Telegram is a chat app.",
           "More on Telegram: a message when the daily backup worked, the locked backup file, and alerts about money given back, big discounts and locked accounts.",
         ],
@@ -327,6 +329,34 @@ export const OWNER_TOPICS: HelpTopic[] = [
         p: 'Did you make a mistake? Open "Go back" at the end of the list. You can go back to the last version, or start again with the first design.',
       },
       { p: "The cities, branches and tracking always come from the system." },
+    ],
+  },
+  {
+    id: "email-setup",
+    part: "role",
+    perm: [ONLY_SUPER_ADMIN],
+    title: "Set up the emails",
+    sub: "The account that sends reports and alerts to the team.",
+    page: { href: "/settings?tab=email", label: "Open Settings > Email" },
+    blocks: [
+      {
+        steps: [
+          "Pick who sends your emails. Gmail is a good start.",
+          "Type the email address and its password. For Gmail this is an App password (16 letters), not your normal password. You make it in your Google account, under 2-Step Verification.",
+          'Press "Save email account".',
+          'Type your own address under "Test it" and press "Send a test".',
+          'Type the email address of each owner and manager in "Workers".',
+        ],
+      },
+      {
+        list: [
+          "You get an email when the backup or the system has a problem, and when a new version is ready. The owner does not get these.",
+          'The list shows sent and failed emails. Press "Send again" on a failed one.',
+          "The password is locked, and never shown again.",
+          "You have your own domain name later? Change the account here. Nothing else is needed.",
+        ],
+      },
+      { warn: "Check each address well. The emails hold money numbers." },
     ],
   },
   {

@@ -11,8 +11,13 @@ type Data = ApiData<typeof GET>;
 
 export function MyEmails({ onClose }: { onClose: () => void }) {
   // Only read when the window opens: a new answer in the middle would throw away what the person typed.
-  const { data } = useSWR<Data>("/me/emails", fetcher, { revalidateOnFocus: false, dedupingInterval: 0 });
-  if (data) return <Form d={data} onClose={onClose} />;
+  // And wait for the new answer: the old one from the last time would bring back an address that was changed since.
+  const { data, isValidating } = useSWR<Data>("/me/emails", fetcher, {
+    revalidateOnFocus: false,
+    revalidateOnReconnect: false,
+    dedupingInterval: 0,
+  });
+  if (data && !isValidating) return <Form d={data} onClose={onClose} />;
   return (
     <Modal open onClose={onClose} title="My emails" cancel="Close">
       <Skeleton rows={4} />

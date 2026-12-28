@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { getEmailConfig } from "@/modules/email/config";
 import { makePage } from "@/modules/email/people";
 import { emailAddress, notOnDemo, onlySuperAdmin } from "@/modules/email/rules";
+import { sendWaiting } from "@/modules/email/queue";
 import { openMailer } from "@/modules/email/smtp";
 
 const Schema = z.object({ to: emailAddress.refine((v) => v !== "", "Please type an email address for the test.") });
@@ -34,6 +35,7 @@ export const POST = route({ perm: "settings.manage" }, async ({ req, user }) => 
   };
   const mailer = openMailer(c);
   const problem = await mailer.send(mail).finally(() => mailer.close());
+  if (!problem) sendWaiting();
   await db.emailLog.create({
     data: {
       ...mail,

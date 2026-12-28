@@ -53,12 +53,12 @@ export function dueReports(now: Date, timeZone: string, calendar: Settings["cale
 
 const sum = (r: Report, key: string) => r.rows.filter((x) => !x._total).reduce((t, x) => t + (Number(x[key]) || 0), 0);
 
-/** "12,000 ETB, 300 USD" */
+/** "12,000 ETB, 300 USD". The number and its currency stay on one line. */
 function moneyText(r: Report, key: string) {
   const m = new Map<string, number>();
   for (const x of r.rows)
     if (!x._total) m.set(String(x.currency), round2((m.get(String(x.currency)) ?? 0) + Number(x[key] ?? 0)));
-  return [...m].map(([c, n]) => formatMoney(n, c)).join(", ") || "0";
+  return [...m].map(([c, n]) => formatMoney(n, c).replace(/ /g, "\u00a0")).join(", ") || "0";
 }
 
 /** What waits now (not yesterday). */

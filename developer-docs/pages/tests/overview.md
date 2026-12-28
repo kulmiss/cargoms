@@ -36,6 +36,6 @@ Every file starts with a line that says what it checks. All files: [the list](/r
 
 ## Nothing real is sent
 
-The test app has a pretend Twilio, Telegram and Google (`tests/api/fake-twilio.ts`). A test can ask it: which messages came?
+The test app has a pretend Twilio, Telegram and Google (`tests/api/fake-twilio.ts`). A test can ask it: which messages came? `tests/api/fake-email.ts` plays the email company.
 
 Next: [Run the tests](/tests/run), [Write a test](/tests/write).

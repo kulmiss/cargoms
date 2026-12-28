@@ -10,6 +10,7 @@ import { addAlert, SUPER_ADMIN_ONLY } from "@/lib/alerts";
 import { backupStatus } from "@/lib/backup";
 import { getSettings, companyName } from "@/lib/settings";
 import { twilioReady } from "@/modules/messages/twilio";
+import { emailProblem, rememberAdmins } from "@/modules/email/alerts";
 import { sendTelegram, telegramReady } from "./telegram";
 import { getTelegramConfig } from "./telegram-config";
 import { findProblems, hasWaited, type Facts } from "./problems";
@@ -36,6 +37,7 @@ async function collectFacts(): Promise<Facts> {
   if (!dbOk) return f;
   // Read the Telegram bot on every good check, so it is known when the database stops (see telegram-config.ts).
   await getTelegramConfig();
+  await rememberAdmins();
   if ((await isOn("messages")) && (await twilioReady())) {
     const since = new Date(Date.now() - 30 * 60_000);
     const [sent, failed, stuck] = await Promise.all([
@@ -61,6 +63,7 @@ async function collectFacts(): Promise<Facts> {
 
 const g = globalThis as unknown as { __cmsProblems?: Open; __cmsUnsaved?: boolean; __cmsCheck?: Promise<unknown> };
 const REPEAT_HOURS = 6; // a problem that stays is sent again every 6 hours
+const EMAIL_REPEAT_HOURS = 24; // by email only one time a day
 /** A problem that comes, goes and comes again: at most one message in this time. */
 const QUIET_MS = 30 * 60_000;
 const SAVED = "_openProblems"; // the row in Setting
@@ -68,6 +71,7 @@ const SAVED = "_openProblems"; // the row in Setting
 /**
  * The problems we know about. fixed = the text for "it works again". toldAt = when Telegram last took a message about
  * it. open = it is there now. told = this time it was told (so "fixed now" must be told too).
+ * mailed and mailedAt = the same for the email, because one of the two can work while the other does not.
  * Only for the backup: since and seen = see hasWaited. bell = this time it is in the bell already.
  */
 type OpenProblem = {
@@ -78,6 +82,8 @@ type OpenProblem = {
   since?: number;
   seen?: number;
   bell?: boolean;
+  mailed?: boolean;
+  mailedAt?: number;
 };
 type Open = Record<string, OpenProblem>;
 
@@ -118,6 +124,13 @@ export function outsideCheck(facts?: Facts) {
   return run;
 }
 
+/** The email to the super admin. An email that cannot be made must not stop the other alerts. */
+const mail = (...p: Parameters<typeof emailProblem>) =>
+  emailProblem(...p).catch((e) => {
+    console.error("Email about a problem could not be made", e);
+    return false;
+  });
+
 async function checkNow(facts?: Facts) {
   const f = facts ?? (await collectFacts());
   const problems = findProblems(f);
@@ -130,7 +143,14 @@ async function checkNow(facts?: Facts) {
   let sent = 0;
   for (const p of problems) {
     const old = open[p.key];
-    const o: OpenProblem = { fixed: p.fixed, open: true, told: !!old?.open && old.told, toldAt: old?.toldAt ?? 0 };
+    const o: OpenProblem = {
+      fixed: p.fixed,
+      open: true,
+      told: !!old?.open && old.told,
+      toldAt: old?.toldAt ?? 0,
+      mailed: !!old?.open && !!old.mailed,
+      mailedAt: old?.mailedAt ?? 0,
+    };
     open[p.key] = o;
     if (p.backup) {
       const { ready, ...times } = hasWaited(old, now);
@@ -161,18 +181,23 @@ async function checkNow(facts?: Facts) {
         sent++;
       }
     }
+    const mailWait = o.mailed ? EMAIL_REPEAT_HOURS * 36e5 : QUIET_MS;
+    if (now - (o.mailedAt ?? 0) >= mailWait && (await mail(p, f.dbOk)))
+      Object.assign(o, { mailed: true, mailedAt: now });
   }
   // When the database is down we cannot see SMS or errors, so we do not say they are fixed.
   const cannotSee = f.dbOk ? [] : ["sms", "errors"];
   for (const [key, o] of Object.entries(open)) {
     if (problems.some((x) => x.key === key) || cannotSee.includes(key)) continue;
+    if (o.open && o.mailed && (await mail({ key, title: o.fixed, help: o.fixed, isFixed: true }, f.dbOk)))
+      o.mailed = false; // told now, also when Telegram has to try again
     if (o.open && o.told && phone) {
       const r = await sendTelegram(`✅ ${name}: fixed now\n${o.fixed}`);
       if (!r.sent) continue; // Telegram did not take it: try again at the next check
       sent++;
     }
-    if (now - o.toldAt >= QUIET_MS) delete open[key];
-    else open[key] = { fixed: o.fixed, open: false, told: false, toldAt: o.toldAt };
+    if (now - Math.max(o.toldAt, o.mailedAt ?? 0) >= QUIET_MS) delete open[key];
+    else open[key] = { fixed: o.fixed, open: false, told: false, toldAt: o.toldAt, mailedAt: o.mailedAt };
   }
   await saveOpen(f.dbOk, open, before);
   // Heartbeat: only when the app AND the database work. If it stops, the outside checker warns you.

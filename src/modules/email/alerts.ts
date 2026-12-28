@@ -128,20 +128,20 @@ export async function rememberAdmins() {
  * Something important does not work, or works again. Only for the super admin. dbOk = false: the list of emails is in
  * the database, so this one goes out straight away. Gives true when an email was sent or waits to be sent.
  */
-export async function emailProblem(p: Pick<Problem, "key" | "title" | "help"> & { fixed?: boolean }, dbOk: boolean) {
+export async function emailProblem(p: Pick<Problem, "key" | "title" | "help"> & { isFixed?: boolean }, dbOk: boolean) {
   if (!(await emailReady())) return false;
-  const subject = p.fixed ? `Fixed now: ${p.title}` : `Problem: ${p.title}`;
+  const subject = p.isFixed ? `Fixed now: ${p.title}` : `Problem: ${p.title}`;
   const parts: Part[] = [
-    { kind: "note", tone: p.fixed ? "ok" : "danger", text: p.help },
+    { kind: "note", tone: p.isFixed ? "ok" : "danger", text: p.help },
     ...buttonTo("Open Watchdog", "/watchdog"),
   ];
   if (dbOk)
     return (
       (await tellPeople(await peopleFor("system"), {
         kind: "system",
-        key: `system:${p.key}:${p.fixed ? "fixed" : "problem"}:${Date.now()}`,
+        key: `system:${p.key}:${p.isFixed ? "fixed" : "problem"}:${Date.now()}`,
         subject,
-        title: p.fixed ? "It works again" : p.title,
+        title: p.isFixed ? "It works again" : p.title,
         parts,
       })) > 0
     );

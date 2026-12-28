@@ -113,11 +113,12 @@ function partText(p: Part, calendar: Calendar): string {
   ].join("\n");
 }
 
+// table-layout:fixed = on a phone only a wide table moves sideways, not the whole email.
 export function makeEmail(e: EmailPage, calendar: Calendar = "gregorian"): { html: string; text: string } {
   const color = /^#[0-9a-fA-F]{6}$/.test(e.color) ? e.color : "#2563eb";
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(e.title)}</title></head><body style="margin:0;padding:0;background:#f1f5f9;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5f9;"><tr><td align="center" style="padding:16px 8px;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:680px;background:#ffffff;border-radius:12px;color:#0f172a;${FONT}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed;background:#f1f5f9;"><tr><td align="center" style="padding:16px 8px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed;max-width:680px;background:#ffffff;border-radius:12px;color:#0f172a;${FONT}">
 <tr><td style="background:${color};color:#ffffff;padding:14px 20px;border-radius:12px 12px 0 0;font-size:15px;font-weight:bold;">${esc(e.company)}</td></tr>
 <tr><td style="padding:20px;"><h1 style="margin:0 0 12px;font-size:20px;line-height:26px;">${esc(e.title)}</h1>
 ${e.parts.map((p) => partHtml(p, color, calendar)).join("\n")}

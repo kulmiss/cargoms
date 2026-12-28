@@ -186,6 +186,11 @@ src/app/api/v1/settings/tax/route.ts | TIN and VAT of each country
 src/app/api/v1/settings/twilio/route.ts | The Twilio keys (super admin only)
 src/app/api/v1/settings/telegram/route.ts | The Telegram bot (super admin only)
 src/app/api/v1/settings/telegram/chats/route.ts | Who wrote to the bot, to find a chat number
+src/app/api/v1/settings/email/route.ts | The email account (super admin only)
+src/app/api/v1/settings/email/test/route.ts | Send a test email, and say in easy words what is wrong
+src/app/api/v1/settings/email/log/route.ts | The sent and failed emails
+src/app/api/v1/settings/email/log/[id]/route.ts | Send a failed email again
+src/app/api/v1/me/emails/route.ts | "My emails": the own address and choices
 src/app/api/v1/settings/phone-alerts/route.ts | The Firebase key for driver phone alerts (super admin only)
 src/app/api/v1/shipments/route.ts | List shipments, or save a new one
 src/app/api/v1/shipments/form-data/route.ts | Everything the New shipment form needs at the start
@@ -337,6 +342,17 @@ src/modules/help/types.ts | The shape of a help topic
 src/modules/incoming/new-items.tsx | Sound and pop-up for new items on the way
 src/modules/lost/service.ts | Marks boxes as lost or not lost
 src/modules/lost/ui.tsx | The "Lost box" window
+src/modules/email/kinds.ts | The list of all emails, and which role gets each one
+src/modules/email/providers.ts | The quick choices: Gmail, Hostinger, Brevo, other
+src/modules/email/config.ts | The email account, with the locked password
+src/modules/email/smtp.ts | Talks to the email company. Turns its errors into easy words
+src/modules/email/look.ts | How an email looks
+src/modules/email/queue.ts | The list of waiting emails: send, try again, clean
+src/modules/email/people.ts | Who gets an email
+src/modules/email/reports.ts | Morning, weekly and monthly report
+src/modules/email/alerts.ts | Refund, money, system, new version and new login
+src/modules/email/rules.ts | What an email address must look like, and who may change the account
+src/modules/email/ui/my-emails.tsx | The window "My emails"
 src/modules/loyalty/service.ts | Counts shipments and rewards of a sender
 src/modules/messages/notify.ts | Which message goes to whom, at each step
 src/modules/messages/service.ts | The message queue: send, try again, status
@@ -376,6 +392,7 @@ src/modules/settings/ui/rules.tsx | Settings tab: rules
 src/modules/settings/ui/shared.ts | Shared save helper of the settings tabs
 src/modules/settings/ui/tax.tsx | Settings tab: TIN and VAT
 src/modules/settings/ui/telegram.tsx | Settings tab: Telegram
+src/modules/settings/ui/email.tsx | Settings tab: Email
 src/modules/settings/ui/texts.tsx | Settings tab: message texts
 src/modules/settings/ui/twilio.tsx | Settings tab: Twilio keys
 src/modules/settings/ui/image-pick.tsx | Upload or remove one picture (logo, login picture, landing page)
@@ -457,6 +474,7 @@ tests/helpers.ts | Helpers for unit tests
 tests/api/db.ts | The test database, for API tests
 tests/api/helpers.ts | Helpers for API tests: login, save an item, scan, full trip
 tests/api/fake-twilio.ts | A fake Twilio, Telegram and Google, so no real message is sent
+tests/api/fake-email.ts | A fake email server, so no real email is sent
 tests/api/types.ts | Types for API tests
 tests/e2e/fixtures.ts | The "test" of every browser test. Closes windows after each test
 tests/e2e/helpers.ts | Helpers for browser tests: log in, slow internet
@@ -513,6 +531,7 @@ stop.bat | Windows: stops CargoMS. The data is kept
 assets/fonts/OFL.txt | The license of the letters (fonts) for PDF files
 claude/cargo-overview.md | An old report about the project (14 Dec 2026). Only for history
 docs/ALERTS.md | Guide for the owner: alerts on the phone (Telegram, outside checker)
+docs/EMAIL.md | Guide for the owner: reports and alerts by email
 docs/API.md | Guide: how another program can use the API
 docs/DECISIONS.md | Every rule that the owner decided, with the date and the reason
 docs/GOING-LIVE.md | Guide: put CargoMS on a server, backups, restore

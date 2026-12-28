@@ -23,6 +23,7 @@ See **[docs/SETUP-WINDOWS.md](docs/SETUP-WINDOWS.md)**. In short: install Docker
 See **[docs/GOING-LIVE.md](docs/GOING-LIVE.md)** (server, domain, HTTPS, backups, checklist).
 WhatsApp and SMS: **[docs/MESSAGES.md](docs/MESSAGES.md)**.
 Phone alerts (Telegram) when something stops working: **[docs/ALERTS.md](docs/ALERTS.md)**.
+Reports and alerts by email: **[docs/EMAIL.md](docs/EMAIL.md)**.
 
 ## For developers
 

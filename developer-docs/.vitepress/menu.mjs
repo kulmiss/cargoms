@@ -75,6 +75,7 @@ export const menu = [
     ["Messages to customers", "messages"],
     ["Watchdog", "watchdog"],
     ["Alerts on Telegram", "telegram"],
+    ["Emails for the team", "email"],
     ["Activity log", "activity"],
   ]),
   group("7. Features: setup and the rest", "features", [

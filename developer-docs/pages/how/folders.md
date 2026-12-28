@@ -68,6 +68,7 @@ Two rules keep it clean:
 | `src/modules/damage` | Damage reports | [Damage](/features/damage) |
 | `src/modules/dashboard` | Home page | [Home](/features/home) |
 | `src/modules/drivers` | Pick a driver, tell a driver | [Drivers](/features/drivers) |
+| `src/modules/email` | Reports and alerts by email | [Emails](/features/email) |
 | `src/modules/help` | Texts of the Help page | [Help](/features/help) |
 | `src/modules/incoming` | Sound for new items | [Coming to my branch](/features/incoming) |
 | `src/modules/lost` | Lost boxes | [Lost boxes](/features/lost-boxes) |
