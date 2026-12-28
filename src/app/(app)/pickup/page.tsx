@@ -49,6 +49,11 @@ import type { GET as PickupGet } from "@/app/api/v1/pickup/route";
 import type { GET as ShipmentsOneGet } from "@/app/api/v1/shipments/[id]/route";
 import { many } from "@/lib/plural";
 
+/** Phone: "Ready" on every row says nothing new, this list has only ready items. */
+const onlyReady = (s: { status: string; notPickedUpAt: unknown }) => s.status === "READY" && !s.notPickedUpAt;
+/** Phone: nothing at the right of the name, so the name gets that room too. */
+const noBadge = (s: { status: string; notPickedUpAt: unknown; due: number }) => onlyReady(s) && s.due <= 0;
+
 export default function PickupPage() {
   const { date, waited } = useApp();
   const sp = useSearchParams();
@@ -215,25 +220,37 @@ export default function PickupPage() {
                 className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-left hover:bg-slate-50 max-sm:min-[20rem]:grid max-sm:min-[20rem]:grid-cols-[auto_minmax(0,1fr)_auto] max-sm:gap-x-2 max-sm:gap-y-0.5 max-sm:py-2.5 dark:hover:bg-slate-800/50"
               >
                 <span className="font-mono text-base font-semibold">{s.code}</span>
-                <span className="max-sm:truncate">{s.receiver.name}</span>
-                <span className="text-slate-500 max-sm:col-span-2 max-sm:row-start-2 max-sm:truncate max-sm:text-sm sm:contents">
+                {/* The name is what the worker looks for, so it is never cut. A very small phone gives it its own line. */}
+                <span
+                  className={clsx(
+                    "max-sm:[overflow-wrap:anywhere] max-[22.4rem]:col-span-3 max-[22.4rem]:row-start-2",
+                    noBadge(s) && "max-sm:col-span-2",
+                  )}
+                >
+                  {s.receiver.name}
+                </span>
+                <span className="text-slate-500 max-sm:col-span-2 max-sm:row-start-2 max-sm:truncate max-sm:text-sm max-[22.4rem]:row-start-3 max-[22.4rem]:whitespace-normal sm:contents">
                   <span className="text-sm">{s.receiver.phone}</span>
                   <span className="sm:hidden"> · </span>
-                  <span className="sm:text-xs">
+                  <span className="whitespace-nowrap sm:text-xs">
                     <span className="max-sm:hidden">from {s.originBranch.city.name} · </span>
                     {many(s._count.boxes, "box", "boxes")}
                   </span>
                 </span>
-                <span className="ml-auto flex flex-wrap justify-end gap-1">
+                <span
+                  className={clsx(
+                    "ml-auto flex flex-wrap justify-end gap-1 max-[22.4rem]:col-start-3 max-[22.4rem]:row-start-1",
+                    noBadge(s) && "max-sm:hidden",
+                  )}
+                >
                   {s.due > 0 && <Badge color="amber">To pay {formatMoney(s.due, s.currency)}</Badge>}
-                  {/* Phone: "Ready" on every row says nothing new, this list has only ready items. */}
-                  <span className={clsx("contents", s.status === "READY" && !s.notPickedUpAt && "max-sm:hidden")}>
+                  <span className={clsx("contents", onlyReady(s) && "max-sm:hidden")}>
                     <StatusBadge status={s.status} notPickedUp={!!s.notPickedUpAt} />
                   </span>
                 </span>
                 {s.readyAt && (
                   <span
-                    className="w-full text-xs text-slate-500 max-sm:col-start-3 max-sm:row-start-2 max-sm:w-auto max-sm:text-right dark:text-slate-400"
+                    className="w-full text-xs text-slate-500 max-sm:col-start-3 max-sm:row-start-2 max-sm:w-auto max-sm:text-right max-[22.4rem]:row-start-3 dark:text-slate-400"
                     title={date(s.readyAt, true)}
                   >
                     {waited(s.readyAt) > 0 ? (

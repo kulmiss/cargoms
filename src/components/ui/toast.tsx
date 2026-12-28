@@ -22,7 +22,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [list, setList] = useState<Toast[]>([]);
   const push = useCallback((kind: Toast["kind"], text: string) => {
     const id = Date.now() + Math.random();
-    setList((l) => [...l.slice(-3), { id, kind, text }]);
+    // It worked now, so an old error is not true any more. Before, the red one stayed next to "Saved.".
+    setList((l) => [...(kind === "ok" ? l.filter((t) => t.kind !== "error") : l).slice(-3), { id, kind, text }]);
     setTimeout(() => setList((l) => l.filter((t) => t.id !== id)), kind === "error" ? 6000 : 3500);
   }, []);
   return (

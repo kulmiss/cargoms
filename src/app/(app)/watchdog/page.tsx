@@ -136,7 +136,8 @@ export default function WatchdogPage() {
             )}
             {alerts.map((a) => {
               const inner = (
-                <div className="flex items-start gap-3 p-3">
+                // Phone: the time goes under the text, so the text has the whole line.
+                <div className="flex items-start gap-x-3 gap-y-1 p-3 max-sm:flex-wrap">
                   <AlertTriangle
                     className={clsx(
                       "mt-0.5 h-4 w-4 shrink-0",
@@ -150,7 +151,10 @@ export default function WatchdogPage() {
                     </div>
                     {a.body && <p className="mt-0.5 text-sm text-slate-500">{a.body}</p>}
                   </div>
-                  <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400" title={date(a.createdAt, true)}>
+                  <span
+                    className="shrink-0 text-xs text-slate-500 max-sm:w-full max-sm:pl-7 dark:text-slate-400"
+                    title={date(a.createdAt, true)}
+                  >
                     {when(a.createdAt)}
                   </span>
                 </div>

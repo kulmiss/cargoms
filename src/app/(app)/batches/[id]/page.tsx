@@ -249,10 +249,10 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
           </div>
         </div>
         {on("drivers") && (
-          <div className="mt-3 grid grid-cols-2 gap-3 border-t border-slate-100 pt-3 text-sm sm:grid-cols-4 dark:border-slate-800">
+          <div className="mt-3 grid grid-cols-2 gap-3 *:min-w-0 border-t border-slate-100 pt-3 text-sm sm:grid-cols-4 dark:border-slate-800">
             <div>
               <div className="text-xs text-slate-500">Driver to the airport</div>
-              <div className="font-medium">
+              <div className="font-medium [overflow-wrap:anywhere]">
                 {b.driverOutName ?? "—"}{" "}
                 {canManage && b.status === "AT_BRANCH" && (
                   <button onClick={() => setPick("OUT")} className={SMALL_LINK}>
@@ -268,7 +268,7 @@ export default function BatchPage({ params }: { params: Promise<{ id: string }> 
             </div>
             <div>
               <div className="text-xs text-slate-500">Driver from the airport</div>
-              <div className="font-medium">
+              <div className="font-medium [overflow-wrap:anywhere]">
                 {b.driverInName ?? "—"}{" "}
                 {data.canPickInDriver && b.status !== "DONE" && (
                   <button onClick={() => setPick("IN")} className={SMALL_LINK}>

@@ -58,17 +58,27 @@ export function ItemTags() {
           </Button>
         }
         columns={[
-          { key: "name", label: "Name", mobile: "title", canHide: false, text: (k) => k.name, render: (k) => k.name },
+          {
+            key: "name",
+            label: "Name",
+            mobile: "title",
+            canHide: false,
+            text: (k) => k.name,
+            render: (k) => <span className="[overflow-wrap:anywhere]">{k.name}</span>,
+          },
           {
             key: "on",
             label: "In use",
             render: (k) => (
-              <Toggle checked={k.active} label={`${k.name}: in use`} onChange={(v) => void turn(k.id, v)} />
+              <span className="inline-block align-middle">
+                <Toggle checked={k.active} label={`${k.name}: in use`} onChange={(v) => void turn(k.id, v)} />
+              </span>
             ),
           },
           {
             key: "change",
-            label: "Change",
+            label: "",
+            className: "text-right",
             render: (k) => (
               <Button
                 size="sm"

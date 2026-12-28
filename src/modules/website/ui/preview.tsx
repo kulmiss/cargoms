@@ -17,7 +17,7 @@ export function Preview({
   onPress,
 }: {
   part: string | null;
-  /** The order of the parts that show. When it changes, the preview goes to the open part again. */
+  /** The parts that show, in their order. When it changes (a part was moved, or it is new on the page), the preview goes to the open part again. */
   places: string;
   /** Goes up after each save: then the preview loads the new texts. */
   saves: number;

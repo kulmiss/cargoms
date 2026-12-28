@@ -357,15 +357,16 @@ export default function ShipmentsPage() {
               label: "Route",
               wide: true,
               render: (s) => (
-                <span>
+                // In the table: one very long name must not make this column (and so the rows) very thin and tall.
+                <span className="@min-[920px]:inline-block @min-[920px]:min-w-40">
                   {s.originBranch.name}
                   <ArrowRight className="mx-1 inline h-3 w-3 text-slate-400" aria-label="to" />
                   {s.destBranch.name}
                 </span>
               ),
             },
-            { key: "sender", label: "Sender", sort: true, render: (s) => s.sender.name },
-            { key: "receiver", label: "Receiver", sort: true, render: (s) => s.receiver.name },
+            { key: "sender", label: "Sender", sort: true, render: (s) => <PersonName name={s.sender.name} /> },
+            { key: "receiver", label: "Receiver", sort: true, render: (s) => <PersonName name={s.receiver.name} /> },
             { key: "boxes", label: "Boxes", render: (s) => s._count.boxes },
             {
               key: "total",
@@ -478,4 +479,9 @@ function AddToBatch({ ids, onClose, onDone }: { ids: string[]; onClose: () => vo
       </div>
     </Modal>
   );
+}
+
+/** In the table a very long word breaks, so the other columns keep their room. */
+function PersonName({ name }: { name: string }) {
+  return <span className="[overflow-wrap:anywhere] @min-[920px]:inline-block @min-[920px]:min-w-24">{name}</span>;
 }
