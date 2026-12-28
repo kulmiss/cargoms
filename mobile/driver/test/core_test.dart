@@ -1,5 +1,3 @@
-import 'package:http/http.dart' as http;
-
 import 'dart:async';
 import 'dart:io';
 
@@ -11,6 +9,7 @@ import 'package:cargoms_driver/core/pin.dart';
 import 'package:cargoms_driver/core/sticker.dart';
 import 'package:cargoms_driver/core/store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 
 import 'fake_server.dart';
 
@@ -399,7 +398,7 @@ void main() {
   test('a new alert rings once', () async {
     final k = Kit();
     final rang = <String>[];
-    k.app.onNewAlert = (a) => rang.add(a.title);
+    k.app.onNewAlert = (a) => rang.addAll(a.map((x) => x.title));
     k.server.alerts = [
       {
         'id': 'a1',
@@ -529,12 +528,179 @@ void main() {
       };
       final k = Kit();
       final rang = <String>[];
-      k.app.onNewAlert = (a) => rang.add(a.id);
+      k.app.onNewAlert = (a) => rang.addAll(a.map((x) => x.id));
       k.server.alerts = [alert('a1')];
       await k.home();
       k.server.alerts = [alert('a2'), alert('a1')];
       await k.app.readAlerts();
       expect(rang, ['a1', 'a2']);
     });
+  });
+
+  group('slow internet', () {
+    Json waybill(String number, {List<String> photos = const [], String trip = 'OUT1'}) => {
+      'type': 'waybill',
+      'tripId': trip,
+      'trip': 'B-$trip',
+      'number': number,
+      'photos': photos,
+    };
+    const late = {
+      'type': 'report',
+      'kind': 'LATE',
+      'tripId': 'OUT1',
+      'trip': 'B',
+      'note': 'late',
+      'photos': <String>[],
+    };
+
+    test('one after the other, very fast: each one is sent at once', () async {
+      final k = await (Kit()..server.trips = [tripOut()]).home();
+      for (var i = 0; i < 20; i++) {
+        final scan = {
+          'type': 'scan',
+          'text': 'ADD-10001-1',
+          'step': 'BRANCH_OUT',
+          'tripId': 'OUT1',
+          'trip': 'B',
+        };
+        expect(await k.app.outbox!.add(scan), isA<SentOk>(), reason: 'scan $i');
+        expect(await k.app.outbox!.add(late), isA<SentOk>(), reason: 'form $i');
+      }
+    });
+
+    test('a slow photo does not stop the scans or the list of trips', () async {
+      final k = await (Kit()..server.trips = [tripOut()]).home();
+      final photo = Completer<http.Response>();
+      k.server.answers['POST /uploads'] = (_) => photo.future;
+      final sent = k.app.outbox!.add(waybill('071-1', photos: [k.photo().path]));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      final r = await k.app.scan('OUT1:OUT', ScanStep.takeAtBranch, 'ADD-10001-1');
+      expect((r.mark, k.app.online), (ScanMark.ok, true));
+      // The branch adds a box now.
+      k.server.trips = [
+        tripOut(boxes: [box('ADD-10009', 1)]),
+      ];
+      final fresh = await k.app.scan('OUT1:OUT', ScanStep.takeAtBranch, 'ADD-10009-1');
+      expect(fresh.mark, ScanMark.ok);
+      photo.complete(FakeServer.json({'url': '/a.jpg'}));
+      expect(await sent, isA<SentOk>());
+    });
+
+    test('a photo that is too heavy does not stop the other forms', () async {
+      final k = await Kit().home();
+      k.server.answers['POST /uploads'] = (_) => throw TimeoutException('slow');
+      final heavy = k.app.outbox!.add(waybill('071-1', photos: [k.photo().path], trip: 'T1'));
+      expect(await k.app.outbox!.add(late), isA<SentOk>());
+      expect(((await heavy) as SentLater).offline, false);
+      expect(k.app.outbox!.waiting.single['number'], '071-1');
+    });
+
+    test('two waybills of one trip: the newer one never goes before the older one', () async {
+      final k = await Kit().home();
+      k.server.answers['POST /uploads'] = (_) => throw TimeoutException('slow');
+      final first = k.app.outbox!.add(waybill('071-1', photos: [k.photo().path]));
+      final second = k.app.outbox!.add(waybill('071-2'));
+      await first;
+      await second;
+      expect(k.server.count('POST /trips/OUT1/waybill'), 0);
+      k.server.answers.clear();
+      await k.app.outbox!.send();
+      expect(
+        [for (final b in k.server.bodies['POST /trips/OUT1/waybill']!) b['awbNumber']],
+        ['071-1', '071-2'],
+      );
+    });
+
+    test('scanning is turned off on the website: the forms still go', () async {
+      final k = await (Kit()..server.trips = [tripOut()]).home();
+      k.server.internet = false;
+      await k.app.scan('OUT1:OUT', ScanStep.takeAtBranch, 'ADD-10001-1');
+      await k.app.outbox!.add(waybill('071-1'));
+      k.server.internet = true;
+      k.server.answers['POST /scan/many'] = (_) => FakeServer.error(403, 'This feature is turned off.');
+      await k.app.refresh();
+      expect(k.server.count('POST /trips/OUT1/waybill'), 1);
+      expect(k.app.outbox!.waiting.single['type'], 'scan');
+    });
+
+    test('a saved waybill is seen at once, also when an older list comes after it', () async {
+      final k = await (Kit()..server.trips = [tripOut()]).home();
+      final list = Completer<http.Response>();
+      var asked = 0;
+      k.server.answers['GET /trips'] = (_) => asked++ == 0
+          ? list.future
+          : FakeServer.json({
+              'trips': [
+                {...tripOut(), 'awbNumber': '071-1'},
+              ],
+            });
+      final refresh = k.app.refresh();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(await k.app.outbox!.add(waybill('071-1')), isA<SentOk>());
+      expect(k.app.trip('OUT1:OUT')!.waybill, '071-1');
+      list.complete(
+        FakeServer.json({
+          'trips': [tripOut()],
+        }),
+      );
+      await refresh;
+      expect((k.app.trip('OUT1:OUT')!.waybill, asked), ('071-1', 2));
+    });
+
+    test('a broken box report was saved, but the answer was lost: it is not called "not saved"', () async {
+      final k = await Kit().home();
+      final post = <Object?>[];
+      k.server.answers['POST /damage'] = (body) {
+        post.add(body);
+        if (post.length == 1) throw const SocketException('lost');
+        return FakeServer.json({'ok': true});
+      };
+      await k.app.outbox!.add({...late, 'type': 'damage', 'box': 'ADD-10001-1'});
+      // The receiver took the item in the meantime.
+      k.server.answers['GET /damage/item'] = (_) => FakeServer.error(400, 'This item is picked up.');
+      await k.app.outbox!.send();
+      expect(k.app.outbox!.problems, isEmpty);
+      expect(k.app.outbox!.waiting, isEmpty);
+      expect(post[1], post[0]);
+    });
+  });
+
+  test('a photo that is on its way after log out never goes with the login of the next driver', () async {
+    final k = await Kit().home();
+    final photo = Completer<http.Response>();
+    k.server.answers['POST /uploads'] = (_) => photo.future;
+    final sent = k.app.outbox!.add({
+      ...{'type': 'waybill', 'tripId': 'OUT1', 'trip': 'B', 'number': '071-1'},
+      'photos': [k.photo().path],
+    });
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await k.app.logout();
+    k.app.api.token = 'token-u2'; // the next driver just typed the password
+    photo.complete(FakeServer.json({'url': '/a.jpg'}));
+    expect(await sent, isA<SentLater>());
+    expect(k.server.count('POST /trips/OUT1/waybill'), 0);
+  });
+
+  test('a web address that sends people on to another one: the last one is kept', () async {
+    final end = await HttpServer.bind('127.0.0.1', 0);
+    final start = await HttpServer.bind('127.0.0.1', 0);
+    end.listen((r) {
+      r.response
+        ..write('{"branding": {"name": "Blue Nile Cargo"}}')
+        ..close();
+    });
+    start.listen((r) => r.response.redirect(Uri.parse('http://127.0.0.1:${end.port}${r.uri.path}')));
+    final k = Kit();
+    final app = AppState(
+      store: k.app.store,
+      secrets: k.secrets,
+      api: Api(server: ''),
+    );
+    await app.setServer('http://127.0.0.1:${start.port}');
+    expect(app.api.server, 'http://127.0.0.1:${end.port}');
+    expect(app.lastServer, 'http://127.0.0.1:${end.port}');
+    await end.close(force: true);
+    await start.close(force: true);
   });
 }

@@ -674,3 +674,16 @@ All code was read again: server, pages, public website, driver app, scripts. Fix
 - **Days when the clocks change:** Ethiopia, Somalia and Kenya never change the clock. In other countries (Egypt, Europe), the first or last hour of such a day was counted on the wrong day in reports and money pages. `localDayStart` in `src/lib/dates.ts` is now the only place that knows when a day starts. The end of a day is the start of the next one, never "24 hours later".
 - **Activity log:** the reports of drivers could not be picked in the filter.
 - **Strange addresses:** the same word two times in the address broke the small sum on the tracking page, and the step after login. An unknown sort like `constructor` gave "Something went wrong". Now they work or say what is wrong.
+
+## Bug hunt in the driver app, 1.1.2 (28 Dec 2026)
+
+- **Slow internet:** scans and forms go to the server at the same time, each on its own way. Before, a slow photo held back the scans, the app said "No internet", and a box that was just added got "STOP". A form without photos goes before a form with photos.
+- **"Scanning" is off:** scans that wait on the phone stay there, but waybills and reports still go.
+- **Unfinished waybill form:** it keeps only what the driver changed. Before, it could write an old number over a newer number of the branch.
+- **Alerts:** the message goes away after 8 seconds. Flutter keeps a message with a button for ever, so `persist: false` is needed. Two alerts together are both shown. An alert that comes while the Alerts page is open is read.
+- **Broken box:** a report that was saved, but the answer got lost, is not called "not saved" any more.
+- **A saved waybill** is seen at once in the app.
+- **Login:** if the phone cannot keep the login, the driver sees why. If the web address sends people on to another address, the app uses the last one.
+- **Company color:** black or white letters, whichever is easier to read. The same rule as on the website. On a light color, buttons use a darker one.
+- **Scan page:** a trip without boxes does not say "All boxes are scanned". The screen of the phone stays on while the driver scans, for 3 minutes after the last sticker.
+- **Log out:** a form that is on its way stops, and never goes with the login of the next driver.

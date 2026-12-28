@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -51,6 +52,8 @@ class MainActivity : FlutterActivity() {
                 vibrate(500)
                 tone(ToneGenerator.TONE_CDMA_ABBR_ALERT, 500)
             }
+            "screenOn" -> window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            "screenNormal" -> window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             "alert" -> {
                 vibrate(400)
                 val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)

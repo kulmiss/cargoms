@@ -6,16 +6,21 @@ import 'package:http/http.dart' as http;
 
 /// Something went wrong with a call to CargoMS. The text is easy English and can be shown as it is.
 class ApiError implements Exception {
-  const ApiError(this.status, this.message, {this.field});
+  const ApiError(this.status, this.message, {this.field}) : slow = false;
 
   /// No internet, or the server did not answer.
-  const ApiError.offline([this.message = 'No internet. Please check your connection and try again.'])
-    : status = 0,
-      field = null;
+  const ApiError.offline([
+    this.message = 'No internet. Please check your connection and try again.',
+    this.slow = false,
+  ]) : status = 0,
+       field = null;
 
   final int status;
   final String message;
   final String? field;
+
+  /// There is internet, but the answer did not come in time. A smaller thing may still go through.
+  final bool slow;
 
   bool get offline => status == 0;
 
@@ -69,6 +74,20 @@ class Api {
     return answer['url'] as String;
   }
 
+  /// Some web addresses send people on to another one (example.com to www.example.com). A phone follows that when it
+  /// reads, but not when it sends, so a login would fail. This is the address at the end of the way.
+  Future<String> realServer() async {
+    final asked = url('/settings/public');
+    try {
+      final r = await _client.send(http.Request('GET', asked)).timeout(_wait);
+      await r.stream.drain<void>().timeout(_wait);
+      if (r case http.BaseResponseWithUrl(url: final end) when end.path == asked.path) return end.origin;
+    } catch (_) {
+      // Then the typed address is used.
+    }
+    return server;
+  }
+
   /// The company logo. Null when it cannot be loaded.
   Future<List<int>?> logo(String path) async {
     try {
@@ -88,7 +107,7 @@ class Api {
         'We cannot make a safe connection. Please check the date and time of this phone, then try again.',
       );
     } on TimeoutException {
-      throw const ApiError.offline('The internet is too slow now. Please try again.');
+      throw const ApiError.offline('The internet is too slow now. Please try again.', true);
     } on SocketException {
       throw const ApiError.offline();
     } on http.ClientException {

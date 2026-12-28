@@ -37,7 +37,7 @@ class _DriverAppState extends State<DriverApp> with WidgetsBindingObserver {
     _stage = app.stage;
     WidgetsBinding.instance.addObserver(this);
     app.addListener(_changed);
-    app.onNewAlert = _newAlert;
+    app.onNewAlert = _newAlerts;
     _timer = Timer.periodic(_askEvery, (_) {
       if (_awaySince == null && (app.stage == Stage.home || app.stage == Stage.off)) unawaited(app.refresh());
     });
@@ -74,20 +74,28 @@ class _DriverAppState extends State<DriverApp> with WidgetsBindingObserver {
     _nav.currentState?.popUntil((r) => r.isFirst);
   }
 
-  void _newAlert(TripAlert alert) {
+  void _newAlerts(List<TripAlert> alerts) {
     unawaited(phone.signal(Signal.alert));
+    final nav = _nav.currentState;
+    final one = alerts.first;
     _toast.currentState?.showSnackBar(
       SnackBar(
         duration: const Duration(seconds: 8),
-        content: Text('${alert.title}\n${alert.body}'),
+        // Without this, a message with a button stays for ever: it covers the page, and the next messages wait.
+        persist: false,
+        content: Text(
+          alerts.length == 1
+              ? '${one.title}\n${one.body}'
+              : ['${alerts.length} new alerts', for (final a in alerts.take(3)) a.title].join('\n'),
+        ),
         // Not on the PIN page: nobody may open a page without the PIN.
-        action: app.stage != Stage.home
+        action: app.stage != Stage.home || nav == null || AlertsScreen.isOpen(nav)
             ? null
             : SnackBarAction(
                 label: 'See',
                 onPressed: () {
-                  if (app.stage != Stage.home) return;
-                  _nav.currentState?.push(MaterialPageRoute<void>(builder: (_) => const AlertsScreen()));
+                  if (app.stage != Stage.home || AlertsScreen.isOpen(nav)) return;
+                  nav.push(AlertsScreen.route());
                 },
               ),
       ),
@@ -122,11 +130,13 @@ class _DriverAppState extends State<DriverApp> with WidgetsBindingObserver {
 /// The color of the company, big letters and big buttons.
 ThemeData theme(int? color) {
   final brand = Color(color ?? 0xFF2563EB);
-  final onBrand = brand.computeLuminance() > 0.4 ? Colors.black : Colors.white;
-  // A very light color cannot be read on white. Then the text uses a darker one.
+  // The letters that are easier to read on it. The same rule as on the website (textOn in src/lib/website.ts).
+  final light = brand.computeLuminance() > 0.179;
+  final onBrand = light ? Colors.black : Colors.white;
+  // A light color cannot be read on white. Then the text uses a darker one.
   final seed = ColorScheme.fromSeed(seedColor: brand);
   final colors = seed.copyWith(
-    primary: brand.computeLuminance() > 0.4 ? seed.primary : brand,
+    primary: light ? seed.primary : brand,
     onPrimary: Colors.white,
     surface: const Color(0xFFF8FAFC),
   );

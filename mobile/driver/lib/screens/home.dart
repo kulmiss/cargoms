@@ -34,7 +34,7 @@ class HomeScreen extends StatelessWidget {
             isLabelVisible: app.unread > 0,
             child: const Icon(Icons.notifications_outlined),
           ),
-          onPressed: () => open(context, const AlertsScreen()),
+          onPressed: () => Navigator.push(context, AlertsScreen.route()),
         ),
         _Menu(app),
       ],
