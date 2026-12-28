@@ -34,7 +34,8 @@ test("receipt: a long branch address does not make the QR code smaller", async (
     const p = await loginAs(browser, PHONES.boleCounter);
     await p.goto(`/print/${item.id}`);
     const qr = await box(p.locator(".h-20.w-20").first());
-    expect(qr.width).toBeGreaterThanOrEqual(80);
+    // 80, but Firefox measures 79.99997. With the bug it was about 46.
+    expect(qr.width).toBeGreaterThan(79);
     expect(Math.abs(qr.width - qr.height)).toBeLessThan(1);
   } finally {
     await testDb.branch.update({ where: { id: destBranch.id }, data: { address: destBranch.address } });
