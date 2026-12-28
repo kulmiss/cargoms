@@ -2,7 +2,9 @@
 import nodemailer, { type NodemailerError } from "nodemailer";
 import { getSettings } from "@/lib/settings";
 import { companyName } from "@/lib/company";
+import { makeIcon } from "@/lib/phone-app";
 import type { EmailConfig } from "./config";
+import { LOGO_ID } from "./look";
 
 export type Mail = {
   to: string;
@@ -27,6 +29,12 @@ function server(c: EmailConfig) {
   return { host: c.host, port: c.port, secure: c.port === 465, requireTLS: c.port !== 465 };
 }
 
+/** The logo of the company, small (some KB). It is shown at 36 points, and is sharp on a good phone. */
+const logoPicture = () =>
+  getSettings()
+    .then((s) => makeIcon(108, s.branding))
+    .catch(() => null);
+
 /** Opens a line to the email company. Close it when all emails are sent. */
 export function openMailer(c: EmailConfig) {
   const line = nodemailer.createTransport({
@@ -48,6 +56,7 @@ export function openMailer(c: EmailConfig) {
         (await getSettings()
           .then((s) => s.branding.name)
           .catch(() => companyName()));
+      const logo = m.html.includes(`cid:${LOGO_ID}`) ? await logoPicture() : null;
       try {
         await line.sendMail({
           from: { name, address: c.from },
@@ -55,12 +64,26 @@ export function openMailer(c: EmailConfig) {
           replyTo: c.replyTo || undefined,
           subject: m.subject,
           text: m.text,
-          html: m.html,
-          attachments: m.files?.map((f) => ({
-            filename: f.name,
-            contentType: f.type,
-            content: Buffer.from(f.data),
-          })),
+          // No picture (the database does not answer): the email goes without it.
+          html: logo ? m.html : m.html.replace(/<img src="cid:[^>]*>/g, ""),
+          attachments: [
+            ...(logo
+              ? [
+                  {
+                    filename: "logo.png",
+                    contentType: "image/png",
+                    content: logo,
+                    cid: LOGO_ID,
+                    contentDisposition: "inline" as const,
+                  },
+                ]
+              : []),
+            ...(m.files ?? []).map((f) => ({
+              filename: f.name,
+              contentType: f.type,
+              content: Buffer.from(f.data),
+            })),
+          ],
           headers: { "Auto-Submitted": "auto-generated" }, // so "I am on holiday" programs do not answer
         });
         return null;

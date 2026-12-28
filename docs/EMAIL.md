@@ -60,9 +60,12 @@ Check each address well. The emails hold money numbers. A new address gets a sho
 | A new version is ready | Within about 1 hour | Super admin only |
 | New login to your account from a new device | At once | The owner or super admin who logged in |
 
+- The report emails are short: first what needs you (in red), then the money, then one line for each branch. They compare with the day, week or month before.
+- An email shows 12 branches at most. The rest is in the files, or in the system under Reports.
+- The button "Open CargoMS" is only there when the system has a real web address. On `localhost` it is hidden, because the link would not open on a phone.
 - Counter workers and drivers get no emails.
 - Everybody can turn off the emails they do not want, in **My emails**. Backup, system and login emails are for safety, so they stay on.
-- The owner and the accountant get the tables as an **Excel file and a PDF file** too. A branch manager gets the tables in the email only, because this role may not download reports. If the role gets the right "Download reports", the files come too.
+- The owner and the accountant also get an **Excel file and a PDF file** with all the details. A branch manager gets the short report in the email only, because this role may not download reports. If the role gets the right "Download reports", the files come too.
 - With the Ethiopian calendar, the month is the Ethiopian month.
 
 ## Good to know

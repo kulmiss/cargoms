@@ -143,7 +143,8 @@ test("My trips: short cards, a tap opens one", async ({ browser }) => {
   const b = await trip(1);
   const p = await onPhone(browser, "0911000060");
   await p.goto("/trips");
-  const card = p.locator("div.card").filter({ hasText: b.code });
+  // The whole code: another trip can have a longer code that starts the same (B-ADD-0640 and B-ADD-064065).
+  const card = p.locator("div.card").filter({ hasText: new RegExp(`${b.code}(?!\\d)`) });
   const scan = card.getByRole("link", { name: "Scan boxes at the airport" });
   await expect(card).toContainText("0 of 1 box");
   await expect(scan).toBeHidden();

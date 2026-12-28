@@ -41,13 +41,13 @@ export const emailRefund = (requestId: string) =>
       title: `Give back ${amount}?`,
       parts: [
         {
-          kind: "list",
+          kind: "facts",
           list: [
-            `Item: ${r.shipment.code}`,
-            `Money to give back: ${amount}`,
-            `Branch: ${branch?.name ?? "-"}`,
-            `Asked by: ${r.askedByName}`,
-            `Reason: ${r.reason}`,
+            ["Item", r.shipment.code],
+            ["Money to give back", amount],
+            ["Branch", branch?.name ?? "-"],
+            ["Asked by", r.askedByName],
+            ["Reason", r.reason],
           ],
         },
         { kind: "text", text: "Please open the system and say yes or no." },
@@ -75,7 +75,7 @@ export const emailMoneyDiff = (p: {
       parts: [
         { kind: "text", text: `The money of ${day} was counted. It is not the same as in the system.` },
         { kind: "list", title: "The difference (minus = money is missing)", list: p.diffs },
-        { kind: "list", list: [`Counted by: ${p.by}`, ...(p.note ? [`Note: ${p.note}`] : [])] },
+        { kind: "facts", list: [["Counted by", p.by], ...(p.note ? [["Note", p.note] as [string, string]] : [])] },
         ...buttonTo("Open the money check", `/money-check?branchId=${p.branchId}&day=${p.day}`),
       ],
     });
@@ -226,11 +226,11 @@ export async function checkDevice(
         title: "Someone logged in to your account from a new device",
         parts: [
           {
-            kind: "list",
+            kind: "facts",
             list: [
-              `Device: ${app ? "Driver app on a phone" : deviceName(agent)}`,
-              `When: ${when} (Ethiopia time)`,
-              ...(ip ? [`Internet address: ${ip}`] : []),
+              ["Device", app ? "Driver app on a phone" : deviceName(agent)],
+              ["When", `${when} (Ethiopia time)`],
+              ...(ip ? [["Internet address", ip] as [string, string]] : []),
             ],
           },
           { kind: "text", text: "Was it you? Then you do not need to do anything." },

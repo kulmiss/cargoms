@@ -146,6 +146,9 @@ describe("Settings > Email", () => {
     expect(m.login).toBe(`sender@example.com:${SECRET.replace(/ /g, "")}`);
     expect(m.raw).toMatch(/^From: "?New name"? <sender@example.com>/m);
     expect(m.raw).toMatch(/^Reply-To: office@example.com/m);
+    // The logo is inside the email, and it is small.
+    expect(m.raw).toMatch(/^Content-Id: <company-logo>/im);
+    expect(m.raw.length).toBeLessThan(40_000);
     inbox.mode = "login";
     expect((await test()).data).toMatchObject({ ok: false, error: expect.stringContaining("App password") });
     inbox.mode = "down";

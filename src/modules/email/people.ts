@@ -65,12 +65,18 @@ export async function makePage(
   title: string,
   parts: Part[],
   foot: keyof typeof FOOT,
+  more: { over?: string; preview?: string } = {},
 ): Promise<Pick<Mail, "html" | "text">> {
   const s = await getSettings();
-  return makeEmail(
-    { company: s.branding.name, color: s.branding.brandColor, title, parts, foot: FOOT[foot] },
-    s.calendar,
-  );
+  return makeEmail({
+    company: s.branding.name,
+    color: s.branding.brandColor,
+    logo: true,
+    title,
+    parts,
+    foot: FOOT[foot],
+    ...more,
+  });
 }
 
 /** One email with the same words to each of these people. Gives how many are new. */

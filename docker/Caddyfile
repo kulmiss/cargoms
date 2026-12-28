@@ -17,6 +17,16 @@
 	}
 }
 
+# The app hangs up on a quiet line after 5 to 6 seconds. Caddy must let go first: a save that was sent on a line at the
+# moment the app hung up got "The system is starting again" (503), and nothing was saved.
+(to-app) {
+	reverse_proxy {args[0]} {
+		transport http {
+			keepalive 3s
+		}
+	}
+}
+
 # Real system
 {$DOMAIN} {
 	encode zstd gzip
@@ -25,7 +35,7 @@
 		max_size 8MB
 	}
 	import please-wait
-	reverse_proxy app:3000
+	import to-app app:3000
 }
 
 # Demo website (set DEMO_DOMAIN in .env, for example demo.yourcompany.com)
@@ -35,5 +45,5 @@
 		max_size 8MB
 	}
 	import please-wait
-	reverse_proxy demo:3000
+	import to-app demo:3000
 }
