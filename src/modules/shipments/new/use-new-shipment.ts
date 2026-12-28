@@ -96,7 +96,12 @@ export function useNewShipment() {
       setPacks(ok.map((l) => ({ key: keyRef.current++, itemId: l.itemId, qty: String(l.qty) })));
     }
     if (fd.categories.length)
-      setBoxes((bx) => bx.map((b) => (b.categoryId ? b : { ...b, categoryId: fd.categories[0].id })));
+      // Also when the category of a box was just turned off: the list then shows the first one, so the box must have it.
+      setBoxes((bx) =>
+        bx.map((b) =>
+          fd.categories.some((c) => c.id === b.categoryId) ? b : { ...b, categoryId: fd.categories[0].id },
+        ),
+      );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fd]);
 
@@ -371,6 +376,8 @@ export function useNewShipment() {
           void loadPrices();
           void loadForm(); // a category may be priced another way now (per box or per kg)
         }
+        // The category was just turned off: load the list again, so nobody picks it a second time.
+        if (e instanceof ClientError && e.field?.endsWith(".categoryId")) void loadForm();
         // The super admin just turned this item tag off: load the list again.
         if (e instanceof ClientError && e.field?.endsWith(".tagIds")) {
           const now = await loadForm();

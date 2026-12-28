@@ -675,6 +675,14 @@ All code was read again: server, pages, public website, driver app, scripts. Fix
 - **Activity log:** the reports of drivers could not be picked in the filter.
 - **Strange addresses:** the same word two times in the address broke the small sum on the tracking page, and the step after login. An unknown sort like `constructor` gave "Something went wrong". Now they work or say what is wrong.
 
+## Bug hunt, part 2 (27 Dec 2026)
+
+- **Profit per route counts only money that was kept** for returned and cancelled items, and for items with a refund. Before, a returned item that nobody paid stayed as income with its full price. It is now the same rule as in "VAT for each month".
+- **A trip back is not a new item.** When its pickup branch or phone is changed, only the person who gets the item back hears it, with the "returned" message. Before, people got the message "your item is saved".
+- **The phone that is saved already is always fine.** When the phone length of a country was changed, a wrong name on an older item could not be put right.
+- **A setting saved without a change** writes nothing in the Activity Log. The database does not keep the order inside a setting, so Loyalty always looked changed.
+- **A price category that was just turned off:** the open "New shipment" form loads its list again. The box gets the first category, and the worker checks the price. Before, the form still showed the old one, and it never worked.
+
 ## Bug hunt in the driver app, 1.1.2 (28 Dec 2026)
 
 - **Slow internet:** scans and forms go to the server at the same time, each on its own way. Before, a slow photo held back the scans, the app said "No internet", and a box that was just added got "STOP". A form without photos goes before a form with photos.
