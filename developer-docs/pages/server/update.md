@@ -5,19 +5,22 @@ cd cargoms
 bash update.sh
 ```
 
-That is all. It takes a few minutes.
+That is all. The super admin can also press **Update now** on the page "Update and backup". It does the same.
+How to turn the button on: `docs/UPDATE-AND-BACKUP.md`.
 
 ```mermaid
 flowchart LR
-  A[1. Make a backup] -->|did not work| X[Stop.<br/>Nothing changed]
-  A --> B[2. git pull]
-  B --> C[3. Build and restart]
-  C --> D[4. Wait for the app]
-  D --> E[Updated and working]
-  D -->|3 minutes, no answer| Y[Shows which log to read]
+  A[1. Get the code] --> B[2. Full backup]
+  B -->|did not work| X[Stop.<br/>Nothing changed]
+  B --> C[3. Build.<br/>People still work]
+  C --> D[4. Close and copy<br/>the database]
+  D --> E[5. Start the new version]
+  E --> F[6. Test]
+  F -->|works| G[Open again]
+  F -->|does not work| Y[Old code and old<br/>database come back]
 ```
 
-The code is short. Read it one time: `update.sh`.
+Read it one time: `update.sh`. Test it with `bash scripts/staging/update-test.sh`.
 
 ## Before you update
 
@@ -35,25 +38,13 @@ Workers do not need to do anything. If a page looks strange after an update, loa
 
 ## It went wrong
 
-**The app does not answer.** Read the log:
+**The new version does not start.** You do nothing: the old code and the old database come back by themselves. Why it did not start is in `control/own/failed-app.log`.
 
-```sh
-docker compose -f docker-compose.yml -f docker-compose.server.yml logs --tail 100 app
-```
+**It was cut off** (the power went out). The helper puts the old version back when the server starts. Without the helper: `bash update.sh --recover`.
 
-**You must go back, and there was no database change:**
+**You find a mistake later,** when workers have saved new things already. Then a small fix forward is best. The copy from before the update is in `backups/before-update`, but everything that the workers did after it would be lost. So talk to the owner first.
 
-```sh
-git log --oneline -5
-git checkout <the change before>
-docker compose -f docker-compose.yml -f docker-compose.server.yml up -d --build
-```
-
-Later: `git checkout main`, and then `bash update.sh` with the fix.
-
-**You must go back, and there was a database change:** the old code may not understand the new tables. Often the best way is a small fix forward. If not, go back to the old code **and** put the backup back that `update.sh` made at the start. Everything the workers did after it is lost, so talk to the owner first.
-
-**`git pull` says no** ("not possible to fast-forward"): somebody changed files on the server by hand. Look at `git status`. Never change code on the server.
+**"The code on this computer was changed by hand":** somebody changed files on the server by hand. Look at `git status`. Never change code on the server.
 
 ## On a Windows laptop
 

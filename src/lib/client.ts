@@ -1,5 +1,6 @@
 "use client";
 // Small helpers for talking to our API from the browser.
+import { UPDATING_HEADER } from "@/lib/updating-words";
 
 export class ClientError extends Error {
   constructor(
@@ -29,6 +30,10 @@ export function onlyChanged<T extends object>(now: T, start: T): Partial<T> {
   ) as Partial<T>;
 }
 
+/** Called when an answer says that the system is being updated (see components/updating.tsx). */
+let updating: (() => void) | null = null;
+export const onUpdating = (fn: (() => void) | null) => (updating = fn);
+
 const NO_ANSWER = "No connection. Check your internet, then try again.";
 
 export const apiAddress = (path: string) => (path.startsWith("/api") ? path : `/api/v1${path}`);
@@ -57,6 +62,7 @@ export async function api<T = unknown>(
   }).catch(() => {
     throw new ClientError(0, NO_ANSWER);
   });
+  if (res.headers.get(UPDATING_HEADER)) updating?.();
   const inApp = typeof window !== "undefined" && !location.pathname.startsWith("/login");
   if (res.status === 401 && inApp && !path.startsWith("/auth/login") && !loggedOut?.()) {
     location.href = "/login?next=" + encodeURIComponent(location.pathname + location.search);

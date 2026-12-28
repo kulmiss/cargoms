@@ -27,6 +27,7 @@ import {
   Boxes,
   Banknote,
   PanelsTopLeft,
+  DatabaseBackup,
 } from "lucide-react";
 import { ONLY_SUPER_ADMIN } from "@/lib/permissions";
 
@@ -121,6 +122,7 @@ export const NAV: NavGroup[] = [
       { href: "/roles", label: "Roles", icon: KeyRound, perm: "roles.manage" },
       { href: "/settings", label: "Settings", icon: Settings, perm: ["settings.manage", "tax.manage"] },
       { href: "/website", label: "Landing page", icon: PanelsTopLeft, perm: ONLY_SUPER_ADMIN },
+      { href: "/system", label: "Update and backup", icon: DatabaseBackup, perm: ONLY_SUPER_ADMIN },
       { href: "/features", label: "Feature Switches", icon: ToggleRight, perm: "features.manage" },
     ],
   },

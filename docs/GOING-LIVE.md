@@ -36,7 +36,7 @@ Background work (message retries, late alerts, Watchdog) runs by itself. Photos 
    ```
 6. Open `https://your-domain`. HTTPS (the lock) is made by itself in about 1 minute.
 
-**Update later:** run `bash update.sh` in the cargoms folder. It makes a backup first, gets the newest code, restarts, and checks that the app answers.
+**Update later:** run `bash update.sh` in the cargoms folder. It makes a backup first, gets the newest code, starts it and tests it. If something goes wrong, the old version comes back by itself. Or use the button "Update now": see [UPDATE-AND-BACKUP.md](UPDATE-AND-BACKUP.md).
 
 **Make the server safe (do this once, right after you make the server):**
 - Turn on the firewall (the wall that blocks other doors). Only 3 doors stay open: 22 (your login to the server), 80 and 443 (the website):

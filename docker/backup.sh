@@ -160,6 +160,8 @@ backup_once() {
 }
 
 if [ "$ONCE" = "1" ]; then backup_once; exit 0; fi
+# The button "Make a backup file" (one zip with everything) works next to the daily backup.
+[ -f /whole-backup.sh ] && { while true; do sh /whole-backup.sh; sleep 5; done & }
 while true; do
   backup_once
   sleep 86400

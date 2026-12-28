@@ -33,3 +33,15 @@ jobs:
           path: |
             staging-backups/results.txt
             test-results/
+
+  update:
+    # The buttons "Update now" and "Make a backup file", with real Docker boxes: a good update, a broken one,
+    # a power cut, and putting a backup file back on an empty system. See scripts/staging/update-test.sh.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: 7-Zip, to open the backup file like a person does
+        run: sudo apt-get update && sudo apt-get install -y p7zip-full
+      - name: Test updates and the backup file
+        run: bash scripts/staging/update-test.sh

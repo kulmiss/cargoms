@@ -1,6 +1,8 @@
 // Background jobs. They run inside the app every minute (no extra service needed).
 // If you host on a service without long-running servers, call /api/v1/cron instead.
 
+import { isClosed } from "@/lib/updating";
+
 type Job = { name: string; everyMin: number; run: () => Promise<unknown> };
 
 const g = globalThis as unknown as {
@@ -25,6 +27,8 @@ export async function jobList(): Promise<Job[]> {
 }
 
 export async function runDue(force = false) {
+  // During an update nothing is sent: if the old database comes back, the same message would go out a second time.
+  if (await isClosed()) return { skipped: "the system is being updated" };
   // One run at a time. A slow run (for example many messages to send) must not overlap the next minute's run,
   // or the same job runs twice at once.
   if (force) return runJobs(true); // tests and the cron address: run now

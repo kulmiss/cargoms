@@ -13,3 +13,8 @@ next-env.d.ts
 test-results/
 playwright-report/
 /staging-backups/
+# The "Update" button and its helper talk to each other here (see docs/UPDATE-AND-BACKUP.md)
+/control/**
+!/control/in/
+!/control/out/
+!/control/*/.gitkeep

@@ -30,6 +30,10 @@ export FCM_API_URL="http://127.0.0.1:4010"
 # backup that was already told on Telegram, so the other tests get no "backup" messages.
 export BACKUP_DIR="${TMPDIR:-/tmp}/cargoms-test-backups"
 mkdir -p "$BACKUP_DIR"
+# The folders of the page "Update and backup". The tests play the update helper and the backup box (tests/api/system.test.ts).
+export CONTROL_DIR="${TMPDIR:-/tmp}/cargoms-test-control" WHOLE_BACKUP_DIR="${TMPDIR:-/tmp}/cargoms-test-whole-backup"
+mkdir -p "$CONTROL_DIR/in" "$CONTROL_DIR/out" "$WHOLE_BACKUP_DIR/ask" "$WHOLE_BACKUP_DIR/out"
+rm -f "$CONTROL_DIR/out/closed"
 NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 echo "{\"ok\":true,\"at\":\"$NOW\",\"lastGoodAt\":\"$NOW\",\"files\":\"\",\"locked\":false,\"copy\":\"off\",\"copyGoodAt\":\"\"}" > "$BACKUP_DIR/last-backup.json"
 echo "INSERT INTO \"Setting\" (key, value, \"updatedAt\") VALUES ('_backupReport', '{\"at\":\"$NOW\",\"message\":true,\"file\":true,\"tries\":1}', now());" | npx prisma db execute --stdin --url "$DATABASE_URL" >/dev/null

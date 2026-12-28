@@ -1,2 +1,4 @@
 # Windows reads .bat files right only with Windows line ends, also when git runs in Ubuntu (WSL).
 *.bat text eol=crlf
+# Linux reads .sh files right only with Linux line ends, also when git runs on Windows.
+*.sh text eol=lf
