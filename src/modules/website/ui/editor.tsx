@@ -15,6 +15,13 @@ import { useDraft, type Website } from "./use-draft";
 
 const isFixed = (key: string): key is PartKey => Object.hasOwn(PARTS, key);
 
+/** A new own part, or "What people say" with no words yet, is not on the page. */
+const hasText = (key: string, site: Website["draft"]) => {
+  if (key === "reviews") return site.reviews.some((r) => r.text.trim());
+  const own = site.own.find((o) => o.id === key);
+  return !own || !!(own.title.trim() || own.text.trim() || own.image);
+};
+
 export function WebsiteEditor({ start }: { start: Website }) {
   const { site, change, changed, canGoBack, saving, problem, saves, save, publish, goBack } = useDraft(start);
   const [open, setOpen] = useState<string | null>("colors");
@@ -58,7 +65,7 @@ export function WebsiteEditor({ start }: { start: Website }) {
     }
   };
   const box = (key: string, name: string, children: ReactNode) => (
-    <section key={key} id={`part-${key}`} className="card scroll-mt-20 overflow-hidden">
+    <section key={key} id={`part-${key}`} className="card scroll-mt-32 overflow-hidden">
       <h2>
         <button
           type="button"
@@ -92,32 +99,32 @@ export function WebsiteEditor({ start }: { start: Website }) {
       <PageHeader
         title="Landing page"
         sub="Change the page that customers see first. They see your changes only after you press Publish."
-        actions={
-          <>
-            <p role="status" className="text-sm text-slate-500">
-              {problem
-                ? "Not saved"
-                : saving
-                  ? "Saving..."
-                  : changed
-                    ? "Saved. Customers do not see it yet."
-                    : "Customers see this page now."}
-            </p>
-            <LinkButton
-              href="/welcome"
-              target="_blank"
-              file
-              variant="secondary"
-              icon={<ExternalLink className="h-4 w-4" />}
-            >
-              Open the website
-            </LinkButton>
-            <Button loading={busy} disabled={!!problem || (!changed && !saving)} onClick={onPublish}>
-              Publish
-            </Button>
-          </>
-        }
       />
+      {/* Stays on the screen: the parts are a long list, and before you had to go all the way up to press Publish. */}
+      <div className="sticky top-[var(--head)] z-20 -mx-1 mb-4 flex items-center gap-2 bg-slate-100 px-1 py-2 dark:bg-slate-950">
+        <p role="status" className="mr-auto min-w-0 text-sm text-slate-500">
+          {problem
+            ? "Not saved"
+            : saving
+              ? "Saving..."
+              : changed
+                ? "Saved. Customers do not see it yet."
+                : "Customers see this page now."}
+        </p>
+        <LinkButton
+          href="/welcome"
+          target="_blank"
+          file
+          variant="secondary"
+          className="shrink-0"
+          icon={<ExternalLink className="h-4 w-4" />}
+        >
+          <span className="max-sm:sr-only">Open the website</span>
+        </LinkButton>
+        <Button className="shrink-0" loading={busy} disabled={!!problem || (!changed && !saving)} onClick={onPublish}>
+          Publish
+        </Button>
+      </div>
       {problem && (
         <Alert kind="danger" className="mb-4">
           Your last change is not saved. {problem}{" "}
@@ -142,7 +149,7 @@ export function WebsiteEditor({ start }: { start: Website }) {
           </button>
         ))}
       </div>
-      <div className="grid items-start gap-4 xl:grid-cols-[26rem_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[26rem_minmax(0,1fr)]">
         <div className={clsx("space-y-3", look && "max-xl:hidden")}>
           {box("colors", "Colors", <Colors site={site} change={change} />)}
           {["top", ...order].map((key) =>
@@ -207,10 +214,15 @@ export function WebsiteEditor({ start }: { start: Website }) {
             .
           </p>
         </div>
-        <div className={clsx("h-[calc(100dvh-13rem)] min-h-96 xl:sticky xl:top-19", !look && "max-xl:hidden")}>
+        <div
+          className={clsx(
+            "h-[calc(100dvh-13rem)] min-h-96 xl:sticky xl:top-[calc(var(--head)+4rem)]",
+            !look && "max-xl:hidden",
+          )}
+        >
           <Preview
             part={open}
-            places={order.filter((p) => !site.hidden.includes(p)).join()}
+            places={order.filter((p) => !site.hidden.includes(p) && hasText(p, site)).join()}
             saves={saves}
             onPress={show}
           />

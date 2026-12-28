@@ -13,7 +13,7 @@ export function Branding({ s, onSaved }: { s: Settings["settings"]; onSaved: () 
   const photoGoes = usePhotoGoing();
   const { busy, save } = useSave(onSaved);
   return (
-    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,42rem)_minmax(0,24rem)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,42rem)_minmax(0,24rem)]">
       <div className="card max-w-2xl space-y-4 p-5">
         <Field label="Company name">
           <Input

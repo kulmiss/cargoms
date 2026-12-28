@@ -257,7 +257,7 @@ export default function MoneyCheckPage() {
               return (
                 <div key={w.userId} className="card">
                   <div className="flex items-center gap-2 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
-                    <span className="grid h-6 w-6 place-items-center rounded-full bg-brand-100 text-xs font-bold text-brand">
+                    <span className="grid h-6 w-6 place-items-center rounded-full bg-brand-100 text-xs font-bold text-brand-600 dark:bg-slate-700 dark:text-white">
                       {i + 1}
                     </span>
                     <span className="font-semibold">{w.userName}</span>

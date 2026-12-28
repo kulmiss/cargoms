@@ -305,6 +305,10 @@
       justify-content: center;
       padding-block: 56px;
     }
+    /* A very long word breaks here. Without this, the title grew as wide as the word and left the screen. */
+    .hero > div > * {
+      max-width: 100%;
+    }
     .ground {
       position: absolute;
       z-index: -2;
@@ -863,6 +867,9 @@
       font-size: clamp(18px, 2vw, 24px);
       line-height: 1.2;
     }
+    .trip b {
+      overflow-wrap: anywhere;
+    }
     .trip b + b {
       text-align: right;
     }
@@ -1253,6 +1260,19 @@
       }
       .sign {
         font-size: 27px;
+      }
+      .trip p {
+        gap: 12px;
+        font-size: 16px;
+      }
+      /* The two city codes of the sticker must fit next to each other. */
+      .stick .ro {
+        gap: 8px;
+        font-size: 32px;
+      }
+      .stick .ro .ic {
+        width: 28px;
+        height: 28px;
       }
     }
     @media (max-width: 300px) {

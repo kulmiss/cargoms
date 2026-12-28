@@ -53,8 +53,8 @@ export function StatusBadge({
   );
 }
 
-/** Phone: name and phone number on the left, Call and WhatsApp on the right. */
-export const PERSON = "max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-2";
+/** Phone: name and phone number on the left, Call and WhatsApp on the right. Very small phone: under each other. */
+export const PERSON = "max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-2 max-[22.4rem]:flex-wrap";
 
 /** After a save that did not work: load the shipment again. */
 export type OnFail = () => Promise<Shipment | undefined>;

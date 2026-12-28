@@ -64,11 +64,11 @@ describe("R7-4 the small sum on the tracking page cannot be used again", () => {
     const first = captchaOf(await get("ZZZ-00010"));
     expect(first).not.toBeNull();
     const ok = await get("ZZZ-00011", `?ct=${encodeURIComponent(first!.token)}&ca=${first!.answer}`);
-    expect(ok).toMatch(/can not find this code/);
+    expect(ok).toMatch(/cannot find this code/);
     // Five more wrong codes: the sum is asked again. The OLD answer must not work again.
     for (let i = 0; i < 5; i++) await get(`ZZZ-0002${i}`);
     const again = await get("ZZZ-00030", `?ct=${encodeURIComponent(first!.token)}&ca=${first!.answer}`);
-    expect(again).not.toMatch(/can not find this code/);
+    expect(again).not.toMatch(/cannot find this code/);
     expect(captchaOf(again)).not.toBeNull();
   });
 
@@ -84,7 +84,7 @@ describe("R7-4 the small sum on the tracking page cannot be used again", () => {
     // Even the right answer does not help now.
     const c = captchaOf(await get("ZZZ-01010"));
     const html = await get("ZZZ-01010", c ? `?ct=${encodeURIComponent(c.token)}&ca=${c.answer}` : "");
-    expect(html).not.toMatch(/can not find this code/);
+    expect(html).not.toMatch(/cannot find this code/);
     expect(html).toMatch(/wait/i);
   });
 });

@@ -119,7 +119,7 @@ export default async function TrackCode({
   if (!t) {
     return (
       <Note code={code}>
-        <h1>We can not find this code</h1>
+        <h1>We cannot find this code</h1>
         <p className="lead">
           Please check <b>{code}</b> on your receipt. Fix it in the box above and press Track.
         </p>

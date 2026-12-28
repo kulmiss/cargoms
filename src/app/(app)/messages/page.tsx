@@ -39,6 +39,8 @@ const KIND: Record<string, string> = {
   REMINDER: "Reminder → receiver",
   TEST: "Test",
 };
+/** 1955 → "1,955", like the numbers on the other pages. */
+const count = (n: number) => n.toLocaleString("en-US");
 const via = (channel: string | null) => (channel === "WHATSAPP" ? "WhatsApp" : channel === "SMS" ? "SMS" : "—");
 const STATUS: Record<string, { label: string; color: BadgeColor }> = {
   SENT: { label: "Sent", color: "green" },
@@ -97,9 +99,9 @@ export default function MessagesPage() {
       )}
       {stats && (
         <div className="mb-4 grid grid-cols-2 gap-3 max-[13rem]:grid-cols-1 lg:grid-cols-5">
-          <Stat label="This month: WhatsApp" value={now?.whatsapp ?? 0} />
-          <Stat label="This month: SMS" value={now?.sms ?? 0} />
-          <Stat label="This month: failed" value={now?.failed ?? 0} />
+          <Stat label="This month: WhatsApp" value={count(now?.whatsapp ?? 0)} />
+          <Stat label="This month: SMS" value={count(now?.sms ?? 0)} />
+          <Stat label="This month: failed" value={count(now?.failed ?? 0)} />
           <Stat label="This month: cost" value={`$${(now?.cost ?? 0).toFixed(2)}`} sub="US dollars (Twilio price)" />
           <div className="card p-4 text-sm">
             <div className="text-xs font-medium text-slate-500">Twilio</div>
@@ -139,10 +141,10 @@ export default function MessagesPage() {
               {stats.months.map((m) => (
                 <tr key={m.month}>
                   <td className="td whitespace-nowrap font-medium">{dayText(m.month)}</td>
-                  <td className="td">{m.whatsapp}</td>
-                  <td className="td">{m.sms}</td>
-                  <td className="td">{m.failed}</td>
-                  <td className="td">{m.off}</td>
+                  <td className="td">{count(m.whatsapp)}</td>
+                  <td className="td">{count(m.sms)}</td>
+                  <td className="td">{count(m.failed)}</td>
+                  <td className="td">{count(m.off)}</td>
                   <td className="td">${m.cost.toFixed(2)}</td>
                 </tr>
               ))}

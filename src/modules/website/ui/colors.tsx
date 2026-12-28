@@ -32,6 +32,12 @@ export function Colors({ site, change }: Props) {
   );
 }
 
+/** "#FFEE00" or "ffee00" → "#ffee00". Something else → "". */
+const readColor = (typed: string) => {
+  const code = typed.trim().replace(/^#/, "").toLowerCase();
+  return /^[0-9a-f]{6}$/.test(code) ? `#${code}` : "";
+};
+
 function ColorPick({
   label,
   hint,
@@ -47,7 +53,7 @@ function ColorPick({
 }) {
   // What the person types. null = nobody is typing, so the box shows the color.
   const [typed, setTyped] = useState<string | null>(null);
-  const good = (c: string) => /^#[0-9a-f]{6}$/i.test(c);
+  const color = typed === null ? value : readColor(typed);
   return (
     <fieldset>
       <legend className="label">{label}</legend>
@@ -58,7 +64,10 @@ function ColorPick({
             <button
               key={c.color}
               type="button"
-              onClick={() => onChange(c.color)}
+              onClick={() => {
+                setTyped(null);
+                onChange(c.color);
+              }}
               aria-pressed={on}
               aria-label={c.name}
               title={c.name}
@@ -76,7 +85,10 @@ function ColorPick({
           type="color"
           aria-label={`${label}: pick any color`}
           value={value}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => {
+            setTyped(null);
+            onChange(e.target.value);
+          }}
           className="h-10 w-14 cursor-pointer rounded border border-slate-300 bg-transparent dark:border-slate-700"
         />
         <Input
@@ -84,14 +96,21 @@ function ColorPick({
           className="w-28"
           maxLength={7}
           value={typed ?? value}
-          aria-invalid={typed !== null && !good(typed)}
+          aria-invalid={!color}
           onChange={(e) => {
             setTyped(e.target.value);
-            if (good(e.target.value)) onChange(e.target.value.toLowerCase());
+            const c = readColor(e.target.value);
+            if (c) onChange(c);
           }}
-          onBlur={() => setTyped(null)}
+          // A wrong code stays, with the reason under it. Before, it went away and nobody knew why.
+          onBlur={() => color && setTyped(null)}
         />
       </div>
+      {!color && (
+        <p role="alert" className="mt-1.5 text-xs text-red-600 dark:text-red-400">
+          Type a color like #ffee00, or pick one. Now the old color is still used.
+        </p>
+      )}
       <p className="mt-1.5 text-xs text-slate-500">{hint}</p>
     </fieldset>
   );

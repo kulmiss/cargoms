@@ -52,7 +52,7 @@ test("a wrong code gives a clear answer", async ({ page }) => {
   await page.goto("/track");
   await page.getByLabel("Tracking code").fill("ADD-00001");
   await page.getByRole("button", { name: "Track", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "We can not find this code" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "We cannot find this code" })).toBeVisible();
 });
 
 test("branches: press a city on Home, search, and pick another city @phone", async ({ page }) => {

@@ -324,9 +324,9 @@ function Smart({ qs }: { qs: string }) {
           <div className="space-y-2">
             {data.routes.map((r) => (
               <div key={r.route} className="text-sm">
-                <div className="flex justify-between">
-                  <span>{r.route}</span>
-                  <span className="tabular-nums text-slate-500">{many(r.count, "item")}</span>
+                <div className="flex justify-between gap-3">
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{r.route}</span>
+                  <span className="shrink-0 tabular-nums text-slate-500">{many(r.count, "item")}</span>
                 </div>
                 <div className="mt-1 h-2 rounded-full bg-slate-100 dark:bg-slate-800">
                   <div className="h-2 rounded-full bg-brand" style={{ width: `${(r.count / maxRoute) * 100}%` }} />
@@ -343,16 +343,18 @@ function Smart({ qs }: { qs: string }) {
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {data.slow.map((s, i: number) => (
                 <tr key={s.branch}>
-                  <td className="py-1.5">{s.branch}</td>
+                  <td className="py-1.5 [overflow-wrap:anywhere]">{s.branch}</td>
                   <td
                     className={clsx(
-                      "py-1.5 text-right tabular-nums",
+                      "whitespace-nowrap py-1.5 pl-3 text-right tabular-nums",
                       i === 0 && "font-semibold text-amber-700 dark:text-amber-500",
                     )}
                   >
                     {s.hours < 48 ? many(Math.round(s.hours), "hour") : many(Math.round(s.hours / 24), "day")}
                   </td>
-                  <td className="py-1.5 text-right text-xs text-slate-500">{many(s.count, "item")}</td>
+                  <td className="whitespace-nowrap py-1.5 pl-3 text-right text-xs text-slate-500">
+                    {many(s.count, "item")}
+                  </td>
                 </tr>
               ))}
             </tbody>

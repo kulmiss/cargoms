@@ -24,9 +24,9 @@ describe("R28-4 a robot that answers every sum still has to stop", () => {
     const ip = ipNo();
     // As if this address already typed 29 wrong codes this hour (the sums were answered right each time).
     await testDb.guessCount.create({ data: { key: `trackhour:${ip}`, n: 29 } });
-    expect(await get(ip, "ZZZ-28100")).toMatch(/can not find this code/); // number 30
+    expect(await get(ip, "ZZZ-28100")).toMatch(/cannot find this code/); // number 30
     const html = await get(ip, "ZZZ-28101");
-    expect(html).not.toMatch(/can not find this code/);
+    expect(html).not.toMatch(/cannot find this code/);
     expect(html).toMatch(/Please wait 15 minutes/);
   });
 });
@@ -49,7 +49,7 @@ describe("R28-5 nobody can make their own answer to the sum", () => {
       "postgresql://postgres:postgres@db:5432/cargoms",
     ]) {
       const html = await get(ip, "ZZZ-28210", `?ct=${encodeURIComponent(forge(url))}&ca=4`);
-      expect(html).not.toMatch(/can not find this code/);
+      expect(html).not.toMatch(/cannot find this code/);
     }
   });
 });

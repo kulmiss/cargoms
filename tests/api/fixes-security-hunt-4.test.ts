@@ -79,7 +79,7 @@ describe("S4-4 guessing tracking codes", () => {
     const pages = await Promise.all(codes.map((c) => fetch(`${BASE}/t/${c}`, { headers: from }).then((r) => r.text())));
     // The internet can change the order, so the right code can be one of the first 5. What always counts:
     // only 5 wrong codes are looked up, and after that the right code is not shown.
-    expect(pages.filter((p) => p.includes("We can not find this code")).length).toBeLessThanOrEqual(5);
+    expect(pages.filter((p) => p.includes("We cannot find this code")).length).toBeLessThanOrEqual(5);
     expect(await fetch(`${BASE}/t/${s.code}`, { headers: from }).then((r) => r.text())).not.toContain(
       "Saved at the branch",
     );

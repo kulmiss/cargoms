@@ -106,8 +106,8 @@ export default async function PrintPage({
               </div>
             </div>
             <div className="mt-2 flex items-center gap-3">
-              <Qr text={tracking ? trackLink(s.code) : s.code} className="h-20 w-20" />
-              <div>
+              <Qr text={tracking ? trackLink(s.code) : s.code} className="h-20 w-20 shrink-0" />
+              <div className="min-w-0 [overflow-wrap:anywhere]">
                 <div className="text-[10px]">{tracking ? "Tracking and pickup code" : "Pickup code"}</div>
                 <div className="font-mono text-2xl font-bold tracking-wider">{s.code}</div>
                 <div className="text-[10px]">
