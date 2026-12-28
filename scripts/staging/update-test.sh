@@ -105,7 +105,8 @@ check "The new version runs" bash -c "[ \"\$(git rev-parse HEAD)\" = $V3 ] && cu
 check "The database change is there" test "$(sql 'SELECT id FROM "UpdateTest"')" = 7
 check "The data is still there" data_ok
 check "Nobody could save while the system was closed" test -n "$SAW"
-check "The system is open again" bash -c "[ ! -e control/out/closed ] && curl -s --noproxy '*' -X POST -H 'content-type: application/json' -d '{}' -o /dev/null -w '%{http_code}' http://localhost:3000/api/v1/auth/login | grep -q 400"
+# The app looks at the file "closed" one time each second (src/lib/updating.ts), so it may need a moment to see that it is gone.
+check "The system is open again" bash -c "[ ! -e control/out/closed ] && for i in 1 2 3 4 5; do curl -s --noproxy '*' -X POST -H 'content-type: application/json' -d '{}' -o /dev/null -w '%{http_code}' http://localhost:3000/api/v1/auth/login | grep -q 400 && exit 0; sleep 1; done; exit 1"
 
 echo; echo "== 3. A broken version that deletes data =="
 mkdir -p "$DEV/prisma/migrations/20991231000001_test_bad"
