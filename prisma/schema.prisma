@@ -95,6 +95,9 @@ model User {
   backupCodes  String[] // sha256 of one-time backup codes
   loginTickets LoginTicket[]
   prefs        Json          @default("{}") // last city/branch picked, menu style...
+  email        String? // for reports and alerts by email. Not for the login
+  emailOff     String[]      @default([]) // the emails this person does not want (keys of src/modules/email/kinds.ts)
+  devices      KnownDevice[]
   createdAt    DateTime      @default(now())
   sessions     Session[]
 
@@ -114,6 +117,18 @@ model Session {
   pushId  String? // the address of this phone at Google, for alerts when the app is closed. It ends with the login.
 
   @@index([userId])
+}
+
+// The browsers where an owner or super admin logged in before. A login from another one sends an email.
+model KnownDevice {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String // sha256 of the cookie "cms_device" (or of the phone name, for the driver app)
+  createdAt DateTime @default(now())
+  lastAt    DateTime @default(now())
+
+  @@unique([userId, tokenHash])
 }
 
 // Password was right, but the authenticator code is still needed (5 minutes).
@@ -635,6 +650,42 @@ model MessageLog {
   @@index([shipmentId])
   @@index([branchId, createdAt]) // speed: the messages of one branch
   @@index([providerId]) // speed: Twilio tells us about each message 2 to 4 times
+}
+
+// ---------- Emails to the team (reports and alerts) ----------
+
+model EmailLog {
+  id        String      @id @default(cuid())
+  key       String?     @unique // the same report or alert goes to the same person only one time
+  kind      String // see src/modules/email/kinds.ts, and TEST, ADDRESS
+  to        String
+  userId    String?
+  subject   String
+  html      String
+  text      String
+  status    String      @default("WAITING") // WAITING, SENDING, SENT, FAILED
+  tries     Int         @default(0)
+  nextTryAt DateTime    @default(now())
+  sendingAt DateTime?
+  sentAt    DateTime?
+  error     String?
+  createdAt DateTime    @default(now())
+  files     EmailFile[]
+
+  @@index([status, nextTryAt])
+  @@index([createdAt])
+}
+
+// The Excel and PDF file of a report. Deleted as soon as the email is sent.
+model EmailFile {
+  id      String   @id @default(cuid())
+  emailId String
+  email   EmailLog @relation(fields: [emailId], references: [id], onDelete: Cascade)
+  name    String
+  type    String
+  data    Bytes
+
+  @@index([emailId])
 }
 
 // ---------- Watchdog ----------

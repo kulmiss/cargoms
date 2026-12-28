@@ -16,6 +16,7 @@ import { LoginSafety } from "@/modules/settings/ui/login";
 import { Decorations } from "@/modules/settings/ui/decorations";
 import { TwilioKeys } from "@/modules/settings/ui/twilio";
 import { TelegramBot } from "@/modules/settings/ui/telegram";
+import { EmailAccount } from "@/modules/settings/ui/email";
 import { PhoneAlerts } from "@/modules/settings/ui/phone-alerts";
 import { ItemTags } from "@/modules/settings/ui/item-tags";
 import { Tax } from "@/modules/settings/ui/tax";
@@ -32,6 +33,7 @@ type Tab =
   | "decorations"
   | "twilio"
   | "telegram"
+  | "email"
   | "phones";
 
 export default function SettingsPage() {
@@ -61,6 +63,7 @@ export default function SettingsPage() {
           { key: "decorations", label: "Decorations" },
           { key: "twilio", label: "Messages (Twilio)" },
           { key: "telegram", label: "Telegram" },
+          { key: "email", label: "Email" },
           { key: "phones", label: "Driver phone alerts" },
         ] as const)
       : []),
@@ -106,6 +109,7 @@ export default function SettingsPage() {
           {tab === "decorations" && user.isSuperAdmin && <Decorations s={data.settings} onSaved={onSaved} />}
           {tab === "twilio" && user.isSuperAdmin && <TwilioKeys onSaved={guard.saved} />}
           {tab === "telegram" && user.isSuperAdmin && <TelegramBot onSaved={onSaved} />}
+          {tab === "email" && user.isSuperAdmin && <EmailAccount onSaved={onSaved} />}
           {tab === "phones" && user.isSuperAdmin && <PhoneAlerts onSaved={guard.saved} />}
         </div>
       )}

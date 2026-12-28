@@ -7,6 +7,7 @@ import { itemNames } from "@/modules/shipments/service";
 import { rowsWithItem } from "@/modules/shipments/find";
 import { can, canSeeBranch } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
+import { emailRefund } from "@/modules/email/alerts";
 import { addAlert } from "@/lib/alerts";
 import { toNum, round2 } from "@/lib/money";
 
@@ -134,5 +135,6 @@ export const POST = route({ perm: "requests.ask", feature: "requests", once: tru
     link: `/requests?answer=${r.id}`,
     permission: "requests.decide",
   });
+  if (d.type === "REFUND") emailRefund(r.id);
   return { request: r };
 });

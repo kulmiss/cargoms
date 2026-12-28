@@ -5,6 +5,7 @@ import { dayKey, formatDayKey, moveDay, tzOffsetMinutes } from "@/lib/dates";
 import { isOn } from "@/lib/features";
 import { many } from "@/lib/plural";
 import { getSettings } from "@/lib/settings";
+import { emailMoneyOpen } from "@/modules/email/alerts";
 import { sendTelegram, telegramReady } from "@/modules/outside-alerts/telegram";
 
 const MONEY_DAYS = 7; // older days are in "Past checks"
@@ -103,5 +104,6 @@ export async function moneyCheckAlerts(now = new Date()) {
   });
   if (settings.watchOnTelegram && (await telegramReady()))
     await sendTelegram(`🔔 ${settings.branding.name}: ${title}\n${text}`);
+  emailMoneyOpen(late, dayKey(now, "UTC"));
   return `${late.length} not confirmed`;
 }

@@ -6,6 +6,9 @@ import { isOurFile } from "@/lib/storage";
 import { getSettings, saveSetting, DEFAULT_SETTINGS, type SettingKey } from "@/lib/settings";
 import { telegramReady } from "@/modules/outside-alerts/telegram";
 import { backupStatus } from "@/lib/backup";
+import { emailReady } from "@/modules/email/config";
+import { emailAddress } from "@/modules/email/rules";
+import { emailAccountant } from "@/modules/email/alerts";
 import { waitingDays } from "@/modules/reminders";
 import { logActivity } from "@/lib/activity";
 import { LOYALTY_COLOR_KEYS, LOYALTY_LIMITS as LL, loyaltyProblem, sortLevels, type LoyaltyColor } from "@/lib/loyalty";
@@ -18,6 +21,7 @@ export const GET = route({ perm: "settings.manage" }, async () => ({
   /** For the pick up reminder: how many days each item waits that got no reminder yet. */
   waitingDays: await waitingDays(),
   telegramReady: await telegramReady(),
+  emailReady: await emailReady(),
   // The backup files have a password. null = no backup box here.
   backupLocked: await backupStatus().then((b) => (b.state === "unknown" ? null : b.locked)),
 }));
@@ -97,6 +101,7 @@ const Schema = z.object({
     .optional(),
   backupOnTelegram: z.object({ message: z.boolean(), file: z.boolean() }).optional(),
   watchOnTelegram: z.boolean().optional(),
+  accountantEmail: emailAddress.optional(),
   idleLogoutMinutes: z
     .number({ error: "Auto logout: please type a number of minutes. Type 0 for never." })
     .int("Auto logout: please type a whole number of minutes.")
@@ -207,6 +212,7 @@ export const PATCH = route({ perm: "settings.manage" }, async ({ req, user }) =>
       after: v,
       branchId: null,
     });
+    if (key === "accountantEmail" && v) emailAccountant(v as string);
   }
   return { settings: await getSettings() };
 });

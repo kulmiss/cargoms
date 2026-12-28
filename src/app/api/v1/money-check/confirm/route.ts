@@ -3,6 +3,7 @@ import { route, body, fail } from "@/lib/api";
 import { logActivity } from "@/lib/activity";
 import { formatDayKey } from "@/lib/dates";
 import { getSettings } from "@/lib/settings";
+import { emailMoneyDiff } from "@/modules/email/alerts";
 import { addAlert } from "@/lib/alerts";
 import {
   buildDay,
@@ -85,6 +86,14 @@ export const POST = route({ perm: "moneycheck.do", feature: "money_check" }, asy
       body: `${formatDayKey(data.day, (await getSettings()).calendar)}: ${diffs.join(", ")}. ${confirmed.note}`.trim(),
       link: `/money-check?branchId=${b.id}&day=${data.day}`,
       permission: "watchdog.view",
+    });
+    emailMoneyDiff({
+      branchId: b.id,
+      branchName: b.name,
+      day: data.day,
+      diffs,
+      note: confirmed.note,
+      by: user.name,
     });
   }
   return { ok: true, hasDiff: diffs.length > 0 };

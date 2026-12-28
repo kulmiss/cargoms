@@ -6,6 +6,8 @@ import { ONLINE_MINUTES } from "@/lib/device";
 import { logActivity } from "@/lib/activity";
 import { searchDigits } from "@/lib/phone";
 import { checkWorker } from "@/modules/workers/service";
+import { emailAddress } from "@/modules/email/rules";
+import { emailAddressChanged } from "@/modules/email/alerts";
 import { checkNewPassword } from "@/lib/password-rules";
 import { lockMinutesLeft } from "@/lib/login-guard";
 import { getSettings } from "@/lib/settings";
@@ -82,6 +84,7 @@ const Schema = z.object({
     .max(72, "The password is too long (72 letters max)."),
   roleId: z.string().min(1, "Please pick a role."),
   branchId: z.string().nullable().optional(),
+  email: emailAddress.optional(),
 });
 
 export const POST = route({ perm: "users.manage" }, async ({ req, user }) => {
@@ -97,9 +100,11 @@ export const POST = route({ perm: "users.manage" }, async ({ req, user }) => {
       passwordHash: await hashPassword(data.password),
       roleId: data.roleId,
       branchId: role!.allBranches ? data.branchId || null : data.branchId!,
+      email: data.email || null,
     },
     select: userSelect,
   });
+  emailAddressChanged(u.id, null);
   await logActivity({
     user,
     action: "user.create",

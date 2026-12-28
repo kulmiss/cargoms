@@ -25,6 +25,8 @@ const LOGGED_IN = [
   "v1/auth/me GET",
   "v1/auth/password POST",
   "v1/me/prefs PATCH",
+  "v1/me/emails GET", // only the own address and choices; roles that get no emails are refused
+  "v1/me/emails PUT",
   "v1/search GET", // checks the rights for each kind of result
   "v1/uploads POST", // checks the rights for each folder
   "v1/branches GET", // lists that every form needs

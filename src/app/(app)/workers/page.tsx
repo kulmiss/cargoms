@@ -25,7 +25,8 @@ import {
   Confirm,
 } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
-import { needsTwoStepRole } from "@/lib/permissions";
+import { kindsFor } from "@/modules/email/kinds";
+import { needsTwoStepRole, usablePermissions } from "@/lib/permissions";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as BranchesGet } from "@/app/api/v1/branches/route";
 import type { GET as RolesGet } from "@/app/api/v1/roles/route";
@@ -202,11 +203,13 @@ function WorkerForm({
     password: "",
     roleId: worker?.roleId ?? "",
     branchId: worker?.branchId ?? "",
+    email: worker?.email ?? "",
   });
   const [start] = useState(f);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const role = roles.find((r) => r.id === f.roleId);
+  const gets = role ? kindsFor({ ...role, permissions: usablePermissions(role) }) : [];
   const save = async () => {
     setBusy(true);
     try {
@@ -289,6 +292,26 @@ function WorkerForm({
             ))}
           </Select>
         </Field>
+        {/* Counter workers and drivers get no emails, so they are not asked. An address that is there can be taken away. */}
+        {(gets.length > 0 || start.email) && (
+          <Field
+            label="Email address (you can leave it empty)"
+            hint={
+              gets.length
+                ? `Gets by email: ${gets.map((k) => k.label).join(", ")}. Check the address well: the emails hold money numbers.`
+                : "This role gets no emails."
+            }
+          >
+            <Input
+              data-field="email"
+              type="email"
+              value={f.email}
+              onChange={(e) => setF({ ...f, email: e.target.value })}
+              placeholder="name@company.com"
+              autoComplete="off"
+            />
+          </Field>
+        )}
       </div>
     </Modal>
   );
@@ -343,6 +366,12 @@ function WorkerPanel({ id, onClose, onChanged }: { id: string; onClose: () => vo
               <dt className="text-xs text-slate-500">Last login</dt>
               <dd>{u.lastLoginAt ? date(u.lastLoginAt, true) : "Never"}</dd>
             </div>
+            {u.email && (
+              <div className="min-w-0">
+                <dt className="text-xs text-slate-500">Email</dt>
+                <dd className="break-words">{u.email}</dd>
+              </div>
+            )}
             {needsTwoStepRole(u.role) && (
               <div>
                 <dt className="text-xs text-slate-500">Authenticator app</dt>
