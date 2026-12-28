@@ -734,3 +734,7 @@ All code was read again: server, pages, public website, driver app, scripts. Fix
 - **Opens fast.** Nothing is loaded from the internet. The logo is a small picture inside the email, and the chart is made of table cells, not a picture.
 - **Compare with before.** Each number says if it is more or less than the day, week or month before, in words and not only with a color. Less is orange. Red is only for what waits for you.
 - **Two currencies are never added.** The main one is big, the others are under it.
+
+## Saves that failed after a quiet moment (28 Dec 2026)
+
+- **Caddy lets go of a quiet line to the app after 3 seconds.** The app hangs up after 5 to 6 seconds. When Caddy sent a save at that same moment, the person saw "The system is starting again" and nothing was saved. The test with many logins at the same moment found it. It only happens on a server with Caddy, not on `localhost:3000`.
