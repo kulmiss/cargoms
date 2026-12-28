@@ -706,3 +706,11 @@ All code was read again: server, pages, public website, driver app, scripts. Fix
 - **The zip file holds the secret keys too** (the project owner decided this). So its password is a must (12 letters or more, AES-256), the login password is asked before the download, and the file is deleted from the server after 24 hours.
 - **Rule for database changes:** a new version adds things. It does not delete old data in the same update.
 - **A practice copy** (`restore-everything.sh --practice`) has no keys for messages, so it can never write to customers.
+
+## Late backup and backup alerts (28 Dec 2026)
+
+- **Only the super admin sees backup alerts** in the bell and on the Watchdog page (the project owner decided this). Old ones are hidden from the owner too. Telegram goes to everybody in the Telegram list, as before.
+- **One problem, one alert.** Before, the health check and the phone alerts both made the backup alert and "Many errors in the system". Now only the phone alerts do. A backup alert stays one alert until the backup works again.
+- **Not too early.** A backup problem must be there for 30 minutes while the computer is on. After a sleep it counts from the start.
+- **The backup looks at the clock every minute.** Before, it slept for 24 hours, and that stops counting while a computer sleeps. Starting the backup box does not make an extra backup any more when the last good one is newer than 24 hours.
+- **A failed backup is tried again** after 10 minutes, then every 6 hours. When the computer starts, the backup waits up to 10 minutes for the database. Before, one failed try meant no backup until the next day.

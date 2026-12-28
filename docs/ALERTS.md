@@ -20,7 +20,7 @@ It takes about 15 minutes. You need: a phone with Telegram, and the super admin 
 |---|---|---|
 | ⚠️ The database is not answering | Workers can not save or find items. | Tell your IT person now. Often `docker compose restart db` fixes it. |
 | ⚠️ SMS and WhatsApp are not working | Messages fail, none were sent in 30 minutes. | Open your Twilio account. Check that it has money and is turned on. |
-| ⚠️ The daily backup is not working | No good backup for more than 30 hours. | Tell your IT person. See "Backups" in GOING-LIVE.md. |
+| ⚠️ The daily backup is not working | The last backup failed, or there was no good one for more than 30 hours. | See "Backups" in GOING-LIVE.md. Look at `docker compose logs --tail 50 backup`. |
 | ⚠️ The second backup copy is not working | The backup was not sent to the second place (cloud or folder) for more than 30 hours. | Tell your IT person. Check the `BACKUP_` values in `.env`, or that the USB disk is there. |
 | ⚠️ The server disk is almost full | Less than 10% (or 2 GB) is free. | Tell your IT person to free space or buy a bigger disk. |
 | ⚠️ Many errors in the system | Workers may see "Something went wrong". | Open Watchdog > System health. Tell your IT person. |
@@ -29,6 +29,11 @@ It takes about 15 minutes. You need: a phone with Telegram, and the super admin 
 
 A problem that stays is sent again every 6 hours, so your phone is not flooded.
 The same alerts also show in the bell and on the **Watchdog** page in the app.
+
+**The two backup alerts are a little different:**
+- In the app, only the **super admin** sees them. Each problem is in the bell one time, until it works again.
+- They come only when the problem is there for 30 minutes. After a computer wakes up, the system first makes a new backup.
+- On Telegram, everybody in your Telegram list gets them.
 
 You can also get (turn them on or off in **Settings > Rules**):
 
@@ -135,5 +140,5 @@ database work. Please check their free plan rules, because they may change.
   All are optional. Without them, alerts only show in the bell and on the Watchdog page.
 - The heartbeat is a plain GET request, sent only when the app AND the database work.
 - Repeats: a problem is sent again after 6 hours if it is still there (saved as a bell alert with key
-  `outside:<name>`, so a restart does not send it again).
+  `outside:<name>`, so a restart does not send it again). The backup alerts: see `hasWaited` in `problems.ts`.
 - Test without a real Telegram: `scripts/test-server.sh` and the staging copy point Telegram to a fake server.

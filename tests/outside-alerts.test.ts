@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { findProblems, type Facts } from "../src/modules/outside-alerts/problems";
+import { findProblems, hasWaited, type Facts } from "../src/modules/outside-alerts/problems";
 
 const good: Facts = {
   dbOk: true,
@@ -48,5 +48,31 @@ describe("phone alerts: what is a problem", () => {
     })) {
       expect((p.title + p.help).length).toBeLessThan(220);
     }
+  });
+});
+
+describe("a backup alert does not come too early", () => {
+  const MIN = 60_000;
+  /** Checks every 2 minutes, from one minute to another. Gives the last answer. */
+  const checks = (from: number, to: number, old?: ReturnType<typeof hasWaited>) => {
+    for (let m = from; m <= to; m += 2) old = hasWaited(old, m * MIN);
+    return old!;
+  };
+  it("only after 30 minutes", () => {
+    expect(checks(1000, 1000).ready).toBe(false);
+    expect(checks(1000, 1028).ready).toBe(false);
+    expect(checks(1000, 1030).ready).toBe(true);
+  });
+  it("the computer was asleep: it counts from the start", () => {
+    const before = checks(1000, 1040);
+    expect(checks(1600, 1600, before).ready).toBe(false);
+    expect(checks(1600, 1630, before).ready).toBe(true);
+  });
+  it("a short restart of the app does not start it again", () => {
+    expect(checks(1025, 1031, checks(1000, 1020)).ready).toBe(true);
+  });
+  it("only the backup problems wait", () => {
+    const all = findProblems({ ...good, dbOk: false, backup: "old", backupCopy: "old", errors: 9 });
+    expect(all.filter((p) => p.backup).map((p) => p.key)).toEqual(["backup", "backup-copy"]);
   });
 });
