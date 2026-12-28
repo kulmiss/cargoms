@@ -1,9 +1,9 @@
 // Emails: who gets what, when a report is due, how an email looks, and the easy words for errors. No database.
 import { describe, expect, it } from "vitest";
 import { EMAIL_KINDS, kindsFor } from "@/modules/email/kinds";
-import { buttonTo, makeEmail, reportTable } from "@/modules/email/look";
+import { buttonTo, LOGO_ID, makeEmail, type Part } from "@/modules/email/look";
 import { providerOf } from "@/modules/email/providers";
-import { dueReports } from "@/modules/email/reports";
+import { changeText, dueReports, linesPart } from "@/modules/email/reports";
 import { mailProblem } from "@/modules/email/smtp";
 import { READY_ROLES } from "@/lib/permissions";
 
@@ -70,19 +70,42 @@ describe("when a report is due", () => {
 });
 
 describe("the look of an email", () => {
+  const page = (parts: Part[]) => ({ company: "C", color: "#2563eb", title: "T", parts, foot: "F" });
   it("what people type can not become a part of the page", () => {
-    const e = makeEmail({
-      company: "A & B <x>",
-      color: "red;}",
-      title: '<script>alert("1")</script>',
-      parts: [
-        { kind: "list", title: "<b>", list: ["<img src=x onerror=1>"] },
-        { kind: "table", title: "T", columns: [{ key: "a", label: "<i>" }], rows: [{ a: "<a href='x'>" }] },
-      ],
-      foot: "<u>",
-    });
-    expect(e.html).not.toMatch(/<script|<img|<b>|<i>|<u>|<a |red;/);
-    expect(e.text).toContain("<img src=x onerror=1>"); // plain text: shown as it is, never run
+    const x = "<img src=x onerror=1><b>";
+    const parts: Part[] = [
+      { kind: "text", text: x },
+      { kind: "note", text: x, tone: "warn" },
+      { kind: "hero", label: x, value: x, change: { tone: "bad", text: x }, more: [{ value: x }] },
+      { kind: "stats", list: [{ label: x, value: x, change: { tone: "good", text: x } }] },
+      { kind: "todo", title: x, list: [{ count: 1, label: x, sub: x }] },
+      { kind: "bars", title: x, list: [{ label: x, value: 1, on: true }] },
+      { kind: "lines", title: x, list: [{ name: x, sub: x, values: [x] }], total: [x], more: x },
+      { kind: "facts", title: x, list: [[x, x]] },
+      { kind: "list", title: x, list: [x] },
+      { kind: "button", label: x, url: 'https://a.example/"><b>' },
+    ];
+    const e = makeEmail({ company: x, color: "red;}", title: x, over: x, preview: x, parts, foot: x });
+    expect(e.html).not.toMatch(/<img|<b>|red;/);
+    expect(e.html).not.toContain('example/"');
+    expect(e.text).toContain(x); // plain text: shown as it is, never run
+  });
+  it("nothing is loaded from the internet: the logo travels inside the email", () => {
+    const e = makeEmail({ ...page([]), logo: true });
+    expect(e.html.match(/src="[^"]*"/g)).toEqual([`src="cid:${LOGO_ID}"`]);
+    expect(e.html).not.toMatch(/https?:|url\(|<script|<link/);
+  });
+  it("days without money do not break the bars", () => {
+    const list = ["Mon", "Tue"].map((label) => ({ label, value: 0, on: label === "Tue" }));
+    expect(makeEmail(page([{ kind: "bars", title: "Money", list }])).html).not.toMatch(/NaN|Infinity/);
+  });
+  it("more or less than before is said in words too, not only with a color", () => {
+    const c = (now: number, before: number, how: "count" | "percent") => changeText(now, before, "the day before", how);
+    expect(c(110, 100, "percent")).toMatchObject({ tone: "good", text: expect.stringContaining("10% more") });
+    expect(c(60, 100, "percent")).toMatchObject({ tone: "bad", text: expect.stringContaining("40% less") });
+    expect(c(5, 0, "percent")!.text).not.toMatch(/Infinity|NaN|%/); // nothing before: no percent
+    expect(c(7, 28, "count")).toMatchObject({ tone: "bad", text: expect.stringContaining("21 less") });
+    expect(c(7, 7, "count")).toMatchObject({ tone: "same" });
   });
   it("no button when the system has no real web address", () => {
     for (const base of ["", "http://localhost:3000", "http://127.0.0.1"])
@@ -91,11 +114,14 @@ describe("the look of an email", () => {
       { kind: "button", label: "Open", url: "https://cargo.example/x" },
     ]);
   });
-  it("a long table is cut, and says how many more there are. The total stays", () => {
-    const rows = [...Array.from({ length: 55 }, (_, i) => ({ a: `row ${i}` })), { a: "", _total: true }];
-    const t = reportTable({ type: "items", title: "T", columns: [{ key: "a", label: "A" }], rows } as never, true);
-    expect(t).toMatchObject({ more: "15 more in the file." });
-    expect((t as { rows: unknown[] }).rows).toHaveLength(41);
+  it("200 branches: the email shows 12, says how many more, keeps the total, and stays small", () => {
+    const list = Array.from({ length: 200 }, (_, i) => ({ name: `Branch ${i}`, sub: "1 sent", values: ["1,000 ETB"] }));
+    const part = linesPart("Branches", list, true, ["200,000 ETB"]) as Extract<Part, { kind: "lines" }>;
+    expect(part.list).toHaveLength(12);
+    expect(part.more).toContain("188 more");
+    const { html } = makeEmail(page([part]));
+    expect(html).toContain("200,000");
+    expect(html.length).toBeLessThan(15_000); // Gmail cuts an email at 102 KB
   });
 });
 

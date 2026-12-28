@@ -42,6 +42,8 @@ To add an email: add it to this list, then call `tellPeople(await peopleFor("you
 - **A wrong password** pauses all sending for 15 minutes. A new password, or a good test, starts it again.
 - **During an update** nothing is sent.
 - Names and notes from people go through `esc()`. Nothing they type can become a part of the page.
+- **Keep it small.** An email is made from the parts in `look.ts` (`hero`, `stats`, `todo`, `bars`, `lines`, `facts`...). A list shows 12 lines at most (`linesPart`). Long tables go in the Excel and PDF files. Gmail cuts an email at 102 KB.
+- **No pictures from the internet.** The logo goes inside the email: `smtp.ts` adds it when the page has `cid:company-logo`.
 - No button in the email when `APP_URL` is `localhost`: the link would not open on a phone.
 
 ## When a report is due

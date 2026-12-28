@@ -725,3 +725,11 @@ All code was read again: server, pages, public website, driver app, scripts. Fix
 - **A report follows the rights of the person.** A branch manager may not download reports, so the email has the tables but no files.
 - **The computer can be off at 7:00.** Then the report comes later, but not when it is too old to be useful.
 - **Problems by email repeat one time a day,** not every 6 hours like on Telegram.
+
+## A better look for the emails (28 Dec 2026)
+
+- **What needs you comes first,** in red: questions, late items, items not picked up, damage. Then the money, a chart of 7 days, and one line for each branch. The project owner chose this.
+- **Short.** The payment types are only in the Excel and PDF files. An email shows 12 lines of a list at most, so it stays small with 200 branches too. Gmail cuts an email that is bigger than 102 KB. Ours are about 10 to 20 KB.
+- **Opens fast.** Nothing is loaded from the internet. The logo is a small picture inside the email, and the chart is made of table cells, not a picture.
+- **Compare with before.** Each number says if it is more or less than the day, week or month before, in words and not only with a color. Less is orange. Red is only for what waits for you.
+- **Two currencies are never added.** The main one is big, the others are under it.
