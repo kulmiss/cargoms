@@ -252,6 +252,7 @@ test("count all supplies in one window", async ({ browser }) => {
   await inputs.nth(1).fill("1234");
   await box.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Saved. 2 supplies counted.")).toBeVisible();
-  await expect(page.getByRole("row").filter({ hasText: "4321" })).toBeVisible();
-  await expect(page.getByRole("row").filter({ hasText: "1234" })).toBeVisible();
+  // Only the number, not the whole row: other tests make supplies with random numbers in the name.
+  await expect(page.getByRole("cell", { name: /^4321\b/ })).toBeVisible();
+  await expect(page.getByRole("cell", { name: /^1234\b/ })).toBeVisible();
 });
