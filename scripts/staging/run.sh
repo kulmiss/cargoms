@@ -119,6 +119,7 @@ if [ -z "${SKIP_SUITES:-}" ]; then
   export TEST_BASE_URL="$BASE" TEST_DATABASE_URL="postgresql://postgres:$DB_PASSWORD@localhost:5433/cargoms_test"
   export DATABASE_URL="$TEST_DATABASE_URL" FAKE_TWILIO_HOST=0.0.0.0 TEST_IGNORE_HTTPS_ERRORS=1
   export TEST_BACKUP_DIR="$PWD/staging-backups" # tests/api/telegram-backup.test.ts writes its test backups here
+  export TEST_CONTROL_DIR="$PWD/control" TEST_REAL_BACKUP_BOX=1 # tests/api/system.test.ts: the backup box here is the real one
   say ""; say "-- 2. All API tests through HTTPS --"
   npx vitest run --config vitest.api.config.mts 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | tee /tmp/staging-api.log | tail -5 # sed: no colors (GitHub adds them)
   if grep -Eq "Tests +[0-9]+ passed" /tmp/staging-api.log && ! grep -Eq "Tests .*failed" /tmp/staging-api.log; then PASS=$((PASS + 1)); say "OK    API tests: $(grep -E '^ +Tests' /tmp/staging-api.log | tr -s ' ')"

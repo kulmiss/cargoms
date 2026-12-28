@@ -1,3 +1,22 @@
+# When the app does not answer (it starts again, or it is being updated), people see this and not an empty error page.
+# The page asks again by itself every 10 seconds.
+(please-wait) {
+	handle_errors 502 503 504 {
+		header Cache-Control no-store
+		header Retry-After 10
+		header x-updating 1
+		@api path /api/*
+		handle @api {
+			header Content-Type application/json
+			respond `{"error":"The system is starting again. Nothing was saved. Please wait a few minutes and try again."}` 503
+		}
+		handle {
+			header Content-Type "text/html; charset=utf-8"
+			respond `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="refresh" content="10"><title>Please wait</title></head><body style="font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;margin:0;padding:16px;text-align:center;color:#0f172a;background:#f8fafc"><main><h1 style="font-size:22px">Please wait a moment</h1><p>The system is being updated or is starting again.</p><p>This page opens again by itself in a few minutes.</p></main></body></html>` 503
+		}
+	}
+}
+
 # Real system
 {$DOMAIN} {
 	encode zstd gzip
@@ -5,6 +24,7 @@
 	request_body {
 		max_size 8MB
 	}
+	import please-wait
 	reverse_proxy app:3000
 }
 
@@ -14,5 +34,6 @@
 	request_body {
 		max_size 8MB
 	}
+	import please-wait
 	reverse_proxy demo:3000
 }

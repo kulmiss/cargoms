@@ -29,6 +29,10 @@ cat backups/last-backup.json
 
 `"ok":true` is good.
 
+## One file with everything
+
+The super admin can press **Make a backup file** on the page "Update and backup": one locked zip file with the database, photos, code, keys and Excel lists. `restore-everything.sh` puts it back on an empty server. See `docs/UPDATE-AND-BACKUP.md`.
+
 ## Put a backup back
 
 ::: danger This replaces the whole database

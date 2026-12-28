@@ -329,4 +329,37 @@ export const OWNER_TOPICS: HelpTopic[] = [
       { p: "The cities, branches and tracking always come from the system." },
     ],
   },
+  {
+    id: "update-and-backup",
+    part: "role",
+    perm: [ONLY_SUPER_ADMIN],
+    title: "Update and backup",
+    sub: "Get the new version, and keep a copy of everything.",
+    page: { href: "/system", label: "Open Update and backup" },
+    blocks: [
+      {
+        steps: [
+          'Press "Look for a new version". You see what is new.',
+          'Press "Update now" and type your login password.',
+          "The system makes a backup and builds the new version. Everybody can keep working.",
+          'Then it closes for 1 to 3 minutes. Workers see "Updating, please wait". A half-filled form stays on the screen.',
+          "The new version is tested, and the system opens again.",
+        ],
+      },
+      {
+        p: "If something goes wrong, the old version and the old data come back by themselves. Nothing is lost.",
+      },
+      {
+        p: '"Make a backup file" makes one zip file with everything: the database, photos, code, secret keys and Excel lists.',
+      },
+      {
+        list: [
+          "Choose a password for the file, and write it on paper. If it is lost, nobody can open the file.",
+          "Keep the file in a safe place. It holds all customers and all keys. Do not send it to anybody.",
+          "To open it on Windows, use the free program 7-Zip.",
+          "The file is deleted from the server after 24 hours, so download it soon.",
+        ],
+      },
+    ],
+  },
 ];

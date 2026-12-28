@@ -695,3 +695,14 @@ All code was read again: server, pages, public website, driver app, scripts. Fix
 - **Company color:** black or white letters, whichever is easier to read. The same rule as on the website. On a light color, buttons use a darker one.
 - **Scan page:** a trip without boxes does not say "All boxes are scanned". The screen of the phone stays on while the driver scans, for 3 minutes after the last sticker.
 - **Log out:** a form that is on its way stops, and never goes with the login of the next driver.
+
+## Update and backup buttons (28 Dec 2026)
+
+- **The owner of the project wanted** to update the system without losing data, with a button, and to download a full backup as a zip file. Only the super admin sees and uses both.
+- **One press updates the code and the database.** Order: new code, full backup, build (people still work), close, copy the database, start, test, open.
+- **Going back is automatic.** The new version does not start: the old code and the old database come back. Nobody could save while it was closed, so nothing is lost.
+- **The app gets no power over Docker.** It leaves a note, and a helper on the server (`update-helper.sh`) does the update. The helper knows only "check" and "update", and only takes code from GitHub.
+- **No upload of an update file.** A stolen login could then put any code on the server.
+- **The zip file holds the secret keys too** (the project owner decided this). So its password is a must (12 letters or more, AES-256), the login password is asked before the download, and the file is deleted from the server after 24 hours.
+- **Rule for database changes:** a new version adds things. It does not delete old data in the same update.
+- **A practice copy** (`restore-everything.sh --practice`) has no keys for messages, so it can never write to customers.

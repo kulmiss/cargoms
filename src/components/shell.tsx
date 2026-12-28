@@ -38,6 +38,7 @@ import { useCanOpen, usePageRule } from "./can-open";
 import { useEsc, useStillPage } from "./layers";
 import { leaveTo } from "./leave-guard";
 import { LoadProblemProvider } from "./load-problem";
+import { UpdatingScreen } from "./updating";
 import { IdleLogout, LoginAgain, logOut } from "./login-again";
 
 export function AppShell({ value, early, children }: { value: AppData; early: boolean; children: ReactNode }) {
@@ -177,6 +178,7 @@ function Frame({ children }: { children: ReactNode }) {
       <BottomBar onMenu={() => setMobileOpen(true)} menuOpen={mobileOpen} />
       <QuickSearch open={searchOpen} onClose={() => setSearchOpen(false)} />
       <LoginAgain />
+      <UpdatingScreen />
       <IdleLogout minutes={app.idleLogoutMinutes} />
     </div>
   );

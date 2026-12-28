@@ -30,7 +30,11 @@ services:
       - "host.docker.internal:host-gateway"
     volumes: !override
       - uploads:/app/uploads
+      - secrets:/app/secrets
       - ./staging-backups:/backups:ro
+      - ./control/in:/control/in
+      - ./control/out:/control/out:ro
+      - whole-backup:/whole-backup
   backup:
     environment:
       DATABASES: cargoms_test cargoms_demo
@@ -42,6 +46,10 @@ services:
       - ./docker/restore.sh:/restore.sh:ro
       - uploads:/uploads
       - uploads-demo:/uploads-demo
+      - ./docker/whole-backup.sh:/whole-backup.sh:ro
+      - ./:/project:ro
+      - secrets:/secrets:ro
+      - whole-backup:/whole-backup
   caddy:
     # Only this computer can open the copy. It also leaves 127.0.0.2:443 free: GitHub's own network program uses it on
     # some test computers, and then Caddy could not start ("address already in use").

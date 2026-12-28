@@ -44,11 +44,17 @@ services:
       APP_URL: ${APP_URL:-http://localhost:3000}
       DEMO_MODE: "false"
       UPLOAD_DIR: /app/uploads
+      CONTROL_DIR: /control # the "Update now" button (docs/UPDATE-AND-BACKUP.md)
+      WHOLE_BACKUP_DIR: /whole-backup # the "Make a backup file" button
       BACKUP_DIR: /backups # the app reads last-backup.json and warns the owner if backups stop
     volumes:
       - uploads:/app/uploads
       - secrets:/app/secrets # SETTINGS_KEY made by docker/start.sh when .env has none
       - ./backups:/backups:ro
+      # The app may leave a note for the update helper, and read its answer. It has no power over Docker or the server.
+      - ./control/in:/control/in
+      - ./control/out:/control/out:ro
+      - whole-backup:/whole-backup
     ports:
       - "3000:3000"
     # "docker compose ps" shows "unhealthy" when the app or the database does not answer.
@@ -120,6 +126,11 @@ services:
       - ./docker/restore.sh:/restore.sh:ro
       - uploads:/uploads # photos are backed up too (and put back by restore.sh)
       - uploads-demo:/uploads-demo
+      # For the button "Make a backup file": the code, the .env file and the settings key go into the zip too.
+      - ./docker/whole-backup.sh:/whole-backup.sh:ro
+      - ./:/project:ro
+      - secrets:/secrets:ro
+      - whole-backup:/whole-backup
     entrypoint: ["sh", "/backup.sh"]
 
 volumes:
@@ -128,3 +139,4 @@ volumes:
   uploads-demo:
   secrets:
   secrets-demo:
+  whole-backup:

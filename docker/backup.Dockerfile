@@ -11,3 +11,6 @@ ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
 RUN mkdir -p /root/.config/rclone && touch /root/.config/rclone/rclone.conf
 # gpg locks the backup files with a password (BACKUP_PASSWORD). The postgres image has it already; this makes sure.
 RUN command -v gpg >/dev/null || (apt-get update && apt-get install -y --no-install-recommends gnupg && rm -rf /var/lib/apt/lists/*)
+# 7zip makes the zip file of the button "Make a backup file", with a real password lock (AES-256).
+# git only reads which version of the code is running.
+RUN apt-get update && apt-get install -y --no-install-recommends 7zip git && rm -rf /var/lib/apt/lists/*
