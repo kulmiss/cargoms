@@ -135,6 +135,16 @@ stuck() {
   echo "The system stays closed, so nobody saves on wrong data. The copies are in backups/ and backups/$DUMPS/."
   exit 1
 }
+# Starts boxes, and tries 3 times. A power cut can leave a half-made box. Docker first cleans it up, and says
+# "removal is already in progress". The next try works.
+start_boxes() {
+  local n
+  for n in 1 2 3; do
+    "${C[@]}" up -d --no-build "$@" && return 0
+    sleep 3
+  done
+  return 1
+}
 go_back() { # go_back "why"
   local why="$1" stage f
   stage="$(sed -n 's/^stage=//p' "$JOURNAL")"
@@ -144,7 +154,7 @@ go_back() { # go_back "why"
   back_images
   if [ "$stage" = started ]; then
     "${C[@]}" stop app demo > /dev/null 2>&1
-    "${C[@]}" up -d --no-build db || stuck "$why The database does not start. Please call your IT person."
+    start_boxes db || stuck "$why The database does not start. Please call your IT person."
     for _ in $(seq 1 60); do "${C[@]}" exec -T db pg_isready -U postgres -q && break; sleep 1; done
     [ -n "$(dump_names)" ] || stuck "$why The copy of the database is not there. Please call your IT person."
     for f in $(dump_names); do
@@ -153,8 +163,8 @@ go_back() { # go_back "why"
     done
   fi
   if [ "$stage" != open ]; then
-    "${C[@]}" up -d --no-build || stuck "$why The old version does not start. Please call your IT person."
-    "${C[@]}" up -d --no-build --force-recreate --no-deps "${WITH_FILES[@]}" > /dev/null 2>&1
+    start_boxes || stuck "$why The old version does not start. Please call your IT person."
+    start_boxes --force-recreate --no-deps "${WITH_FILES[@]}" > /dev/null 2>&1
     wait_for_app || stuck "$why The old version does not answer. Please call your IT person."
   fi
   open_system
