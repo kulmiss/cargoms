@@ -15,7 +15,7 @@ import { forbiddenHits } from "@/lib/rules";
 import { getLoyalty } from "@/modules/loyalty/service";
 import { levelFor } from "@/lib/loyalty";
 import { addAlert } from "@/lib/alerts";
-import { notifyReceiverSaved, notifySaved } from "@/modules/messages/notify";
+import { notifyReceiverSaved, notifyReturn, notifySaved } from "@/modules/messages/notify";
 import { BoxSchema } from "@/modules/shipments/schema";
 import { changeBoxPrices, readPricing, type PriceChange } from "@/modules/shipments/reprice";
 
@@ -180,9 +180,12 @@ export const PATCH = route({ perm: "shipments.edit" }, async ({ req, user, param
         `A coworker just changed this: ${other.join(", ")}. Nothing was saved yet. Please look at the form, then press Save again.`,
       );
     if (data.receiver) {
+      // The phone that is saved already is always fine. The rule for phones of that country may be newer than the item.
       const phone =
-        normalizePhone(data.receiver.phone, sh.destBranch.city.country) ??
-        normalizePhone(data.receiver.phone, sh.originBranch.city.country);
+        data.receiver.phone === sh.receiver.phone
+          ? sh.receiver.phone
+          : (normalizePhone(data.receiver.phone, sh.destBranch.city.country) ??
+            normalizePhone(data.receiver.phone, sh.originBranch.city.country));
       if (!phone) fail(400, "The receiver phone is not right.");
       const oldName = sh.receiverName || sh.receiver.name;
       if (phone !== sh.receiver.phone || data.receiver.name !== oldName) {
@@ -196,7 +199,7 @@ export const PATCH = route({ perm: "shipments.edit" }, async ({ req, user, param
           where: { id: sh.id },
           data: { receiverId: c.id, receiverName: data.receiver.name },
         });
-        newPhone = c.phone !== sh.receiver.phone && c.phone !== sh.sender.phone;
+        newPhone = c.phone !== sh.receiver.phone;
         before.receiver = { name: oldName, phone: sh.receiver.phone };
         after.receiver = { name: data.receiver.name, phone: c.phone };
       }
@@ -270,9 +273,14 @@ export const PATCH = route({ perm: "shipments.edit" }, async ({ req, user, param
       after,
       branchId: sh.originBranchId,
     });
+  const fresh = await loadShipment(sh.id);
   // The first messages said another pickup branch: both people get the right one. Before, nobody was told.
-  if (newBranch) void notifySaved(sh.id).catch((e) => console.error("notify new branch", e));
-  else if (newPhone) void notifyReceiverSaved(sh.id).catch((e) => console.error("notify new receiver", e));
+  // A trip back is not a new item: only the person who gets it back hears that it comes back, and where.
+  if (sh.returnOfId) {
+    if (newBranch || newPhone) void notifyReturn(sh.id).catch((e) => console.error("notify trip back", e));
+  } else if (newBranch) void notifySaved(sh.id).catch((e) => console.error("notify new branch", e));
+  else if (newPhone && fresh!.receiver.phone !== sh.sender.phone)
+    void notifyReceiverSaved(sh.id).catch((e) => console.error("notify new receiver", e));
   const p = priced as PriceChange | null;
   if (p?.refund)
     await addAlert({
@@ -283,7 +291,6 @@ export const PATCH = route({ perm: "shipments.edit" }, async ({ req, user, param
       link: `/requests?answer=${p.refundId}`,
       permission: "requests.decide",
     });
-  const fresh = await loadShipment(sh.id);
   return {
     shipment: publicShipment(fresh!),
     canEdit: can(user, "shipments.edit"),

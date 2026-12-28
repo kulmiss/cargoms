@@ -39,6 +39,7 @@ flowchart LR
 - A report of a feature that is off is not in the list.
 - A trip back is not a new item.
 - VAT is not income in the Profit report.
+- A returned or cancelled item, or an item with a refund, counts only the money that was kept. The Profit and VAT reports use the same SQL for this (`KEPT_PART`).
 - Excel has real dates and numbers. With the Ethiopian calendar the dates are text, because Excel does not know this calendar.
 - PDF has fonts for Amharic and Arabic letters. Other alphabets show "?".
 - Big files rest between rows (`breathe`), so other people do not wait.
