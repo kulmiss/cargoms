@@ -85,6 +85,19 @@ async function updatePart() {
   };
 }
 
+/** The version that waits to be installed (for the email to the super admin). null = nothing new. */
+export async function newVersion() {
+  const { newest, current, news } = await updatePart();
+  if (!newest || !current || newest === current) return null;
+  return {
+    id: newest,
+    news: news
+      .map((n) => n.text)
+      .filter(Boolean)
+      .slice(0, 10),
+  };
+}
+
 const FILE = /^full-backup_[\d_-]+\.zip$/;
 
 async function backupPart() {

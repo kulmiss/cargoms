@@ -5,6 +5,8 @@ import { canSeeBranch, forgetSessions } from "@/lib/auth";
 import { logActivity, diff } from "@/lib/activity";
 import { freeLostTrips } from "@/modules/drivers/service";
 import { checkWorker, checkTarget } from "@/modules/workers/service";
+import { emailAddress } from "@/modules/email/rules";
+import { emailAddressChanged } from "@/modules/email/alerts";
 import { needsTwoStepRole } from "@/lib/permissions";
 
 const Schema = z.object({
@@ -13,6 +15,7 @@ const Schema = z.object({
   roleId: z.string().optional(),
   branchId: z.string().nullable().optional(),
   active: z.boolean().optional(),
+  email: emailAddress.optional(),
 });
 
 export const GET = route({ perm: "users.view" }, async ({ user, params }) => {
@@ -26,6 +29,7 @@ export const GET = route({ perm: "users.view" }, async ({ user, params }) => {
       lockedAt: true,
       lastLoginAt: true,
       totpOnAt: true,
+      email: true,
       roleId: true,
       branchId: true,
       role: true,
@@ -64,8 +68,10 @@ export const PATCH = route({ perm: "users.manage" }, async ({ req, user, params 
       roleId: data.roleId,
       branchId: data.branchId,
       active: data.active,
+      email: data.email === undefined ? undefined : data.email || null,
     },
   });
+  emailAddressChanged(u.id, before.email);
   // A worker who leaves is logged out everywhere. Their history stays.
   if (data.active === false) await db.session.deleteMany({ where: { userId: u.id } });
   // A new strong role (owner, or any role that sees all branches) needs the second login code: log in again with it.

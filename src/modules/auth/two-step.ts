@@ -10,6 +10,7 @@ import { getSettings } from "@/lib/settings";
 import { logActivity } from "@/lib/activity";
 import { totpStepFor } from "@/lib/totp";
 import { needsTwoStepRole, usablePermissions } from "@/lib/permissions";
+import { checkDevice } from "@/modules/email/alerts";
 import { DRIVER_APP_OFF, isOn } from "@/lib/features";
 import type { Role, User } from "@prisma/client";
 
@@ -125,6 +126,7 @@ export async function finishLogin(u: LoginUser, req: Request, ip: string, how: s
   // The app keeps the token itself. It needs no cookie.
   if (!app) await setCookie(token);
   await logActivity({ user: u, action: "login", entity: "user", entityId: u.id, summary: how, ip });
+  await checkDevice(u, req, ip, app);
   return token;
 }
 

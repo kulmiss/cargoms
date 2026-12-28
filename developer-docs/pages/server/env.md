@@ -34,7 +34,7 @@ openssl rand -hex 32
 
 ## Settings page or .env?
 
-Twilio, Telegram and Firebase keys can be typed on the Settings page by the super admin. This is better: no restart, and they are locked in the database. The lines in `.env` count only when the Settings page has nothing.
+Twilio, Telegram, Firebase and email keys can be typed on the Settings page by the super admin. This is better: no restart, and they are locked in the database. The lines in `.env` count only when the Settings page has nothing.
 
 ## After a change
 
@@ -50,7 +50,7 @@ Only `docker compose restart` is **not** enough. It does not read `.env` again.
 
 | | |
 | --- | --- |
-| `SETTINGS_KEY` is lost or changed | The app runs. But the saved Twilio, Telegram and Firebase keys cannot be opened. Type them again |
+| `SETTINGS_KEY` is lost or changed | The app runs. But the saved Twilio, Telegram, Firebase and email keys cannot be opened. Type them again |
 | `DB_PASSWORD` is lost | Write a new one and run the start command. Your data stays |
 | `BACKUP_PASSWORD` is lost | Old backups cannot be opened by anybody. Set a new one now, for the next backups |
 

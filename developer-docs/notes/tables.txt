@@ -15,6 +15,13 @@ User.lockedAt | Locked since. The lock ends by itself after the time in Settings
 Session | One login on one device.
 Session.tokenHash | The login token, scrambled (SHA-256). The real token is only in the browser or phone
 Session.lastSeenAt | Last real use. Auto logout looks at this
+User.email | Where reports and alerts go. Empty = no emails
+User.emailOff | The emails this person turned off. New kinds of emails are on
+KnownDevice | A browser or phone where an owner or super admin logged in before. A new one = an email
+KnownDevice.tokenHash | The cookie of the browser, scrambled. The real one is only in the browser
+EmailLog | The emails that wait, were sent, or failed. Kept for 60 days
+EmailLog.key | The same key is never sent two times
+EmailFile | The Excel and PDF files of an email that waits. Deleted when it is sent
 LoginTicket | Step 1 of the login is done, step 2 (the code) is still open.
 PasswordResetCode | A code sent by SMS to set a new password.
 Setting | One row for each saved setting. Names that start with "_" are notes of background jobs.

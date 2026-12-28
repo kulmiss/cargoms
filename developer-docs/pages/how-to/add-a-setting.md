@@ -30,7 +30,7 @@ Look at the settings next to it and write yours the same way.
 | `src/modules/settings/ui/payments.tsx` | Payment types |
 | `src/modules/settings/ui/login.tsx` | Login safety |
 | `src/modules/settings/ui/decorations.tsx` | Decorations. Only the super admin sees it |
-| `src/modules/settings/ui/twilio.tsx`, `src/modules/settings/ui/telegram.tsx`, `src/modules/settings/ui/phone-alerts.tsx` | Keys. Only the super admin sees them |
+| `src/modules/settings/ui/twilio.tsx`, `src/modules/settings/ui/telegram.tsx`, `src/modules/settings/ui/phone-alerts.tsx`, `src/modules/settings/ui/email.tsx` | Keys. Only the super admin sees them |
 
 For a number use `numberOrEmpty()` from `src/modules/settings/ui/shared.ts`. An empty box must not become 0.
 

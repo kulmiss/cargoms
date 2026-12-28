@@ -3,7 +3,7 @@
 # Differences (only for testing):
 #  - its own name "cargoms-staging", so it has its own data and never touches the real data
 #  - the database is "cargoms_test", filled with demo data, on port 5433
-#  - SMS, WhatsApp and Telegram alerts go to a FAKE server on the test computer (no real messages, no cost)
+#  - SMS, WhatsApp, Telegram alerts and emails go to a FAKE server on the test computer (no real messages, no cost)
 #  - Caddy uses its own test certificate (docker/Caddyfile.staging)
 # Do not start it by hand. Use:  bash scripts/staging/run.sh
 services:
@@ -26,6 +26,7 @@ services:
       TELEGRAM_CHAT_ID: "111,222"
       TELEGRAM_API_URL: http://host.docker.internal:4010
       FCM_API_URL: http://host.docker.internal:4010
+      SMTP_TEST_ADDRESS: host.docker.internal:4011
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes: !override

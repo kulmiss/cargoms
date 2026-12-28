@@ -26,6 +26,8 @@ export SETTINGS_KEY="test-settings-key-for-tests-only-0123456789"   # locks secr
 export TELEGRAM_BOT_TOKEN="test-bot" TELEGRAM_CHAT_ID="111,222" TELEGRAM_API_URL="http://127.0.0.1:4010"
 # Google (alerts on the phones of drivers) is played by the same fake server.
 export FCM_API_URL="http://127.0.0.1:4010"
+# Emails go to a fake email server (tests/api/fake-email.ts).
+export SMTP_TEST_ADDRESS="127.0.0.1:4011"
 # A backup folder for the tests (tests/api/telegram-backup.test.ts writes its own files here). It starts with a good
 # backup that was already told on Telegram, so the other tests get no "backup" messages.
 export BACKUP_DIR="${TMPDIR:-/tmp}/cargoms-test-backups"

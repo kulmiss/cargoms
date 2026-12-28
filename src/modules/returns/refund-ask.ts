@@ -2,6 +2,7 @@
 import type { Prisma } from "@prisma/client";
 import type { CurrentUser } from "@/lib/auth";
 import { addAlert } from "@/lib/alerts";
+import { emailRefund } from "@/modules/email/alerts";
 import { isOn } from "@/lib/features";
 import { round2, toNum } from "@/lib/money";
 
@@ -52,4 +53,5 @@ export async function tellRefundAsked(code: string, what: string, refundId: stri
     link: requestsOn ? `/requests?answer=${refundId}` : "/features",
     permission: "requests.decide",
   });
+  emailRefund(refundId);
 }

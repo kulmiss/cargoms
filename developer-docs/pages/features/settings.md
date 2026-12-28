@@ -4,7 +4,7 @@
 | --- | --- |
 | Page | `/settings` |
 | Rights | `settings.manage`, `tax.manage`. Some tabs are only for the super admin |
-| API | `/settings`, `/settings/tax`, `/settings/twilio`, `/settings/telegram`, `/settings/phone-alerts`, `/payment-types`, `/item-tags` |
+| API | `/settings`, `/settings/tax`, `/settings/twilio`, `/settings/telegram`, `/settings/phone-alerts`, `/settings/email`, `/payment-types`, `/item-tags` |
 | Table | `Setting`: one row for each key, the value is JSON |
 
 <Picture src="settings.webp" text="Settings: branding." />
@@ -24,6 +24,7 @@
 | Decorations | [Holiday decorations](/features/decorations) | Super admin |
 | Messages (Twilio) | Keys of Twilio | Super admin |
 | Telegram | The bot and the people | Super admin |
+| Email | [The email account, a test, the list of sent emails](/features/email) | Super admin |
 | Driver phone alerts | Key of Firebase | Super admin |
 
 <Picture src="settings-item-tags.webp" text="Settings: item tags." />

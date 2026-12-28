@@ -15,6 +15,7 @@ export function Rules({ s, info, onSaved }: { s: Settings["settings"]; info: Set
     backupMessage: boolean;
     backupFile: boolean;
     watchOnTelegram: boolean;
+    accountantEmail: string;
     idleLogoutMinutes: number | string;
     calendar: string;
     lateFactor: number | string;
@@ -28,6 +29,7 @@ export function Rules({ s, info, onSaved }: { s: Settings["settings"]; info: Set
     backupMessage: s.backupOnTelegram.message,
     backupFile: s.backupOnTelegram.file,
     watchOnTelegram: s.watchOnTelegram,
+    accountantEmail: s.accountantEmail,
     idleLogoutMinutes: s.idleLogoutMinutes,
     calendar: s.calendar,
     lateFactor: s.lateFactor,
@@ -185,6 +187,26 @@ export function Rules({ s, info, onSaved }: { s: Settings["settings"]; info: Set
           </Alert>
         )}
       </div>
+      <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+        <Field
+          label="Email of the accountant"
+          hint="Gets the money and VAT report on the first day of each month, with Excel and PDF. No login is needed. Leave it empty for nobody."
+        >
+          <Input
+            data-field="accountantEmail"
+            type="email"
+            value={f.accountantEmail}
+            onChange={(e) => setF({ ...f, accountantEmail: e.target.value })}
+            placeholder="name@company.com"
+            autoComplete="off"
+          />
+        </Field>
+        {f.accountantEmail.trim() && !info.emailReady && (
+          <Alert kind="warn" className="mt-3">
+            Emails are not set up yet, so nothing can be sent. The super admin can do it in Settings &gt; Email.
+          </Alert>
+        )}
+      </div>
       <Field
         label="Forbidden items"
         hint="One per line. Workers see a warning if the item text matches. They are not blocked."
@@ -207,6 +229,7 @@ export function Rules({ s, info, onSaved }: { s: Settings["settings"]; info: Set
               dailySummary: { on: f.summaryOn, hour: f.summaryHour },
               backupOnTelegram: { message: f.backupMessage, file: f.backupFile },
               watchOnTelegram: f.watchOnTelegram,
+              accountantEmail: f.accountantEmail,
               idleLogoutMinutes: numberOrEmpty(f.idleLogoutMinutes),
               calendar: f.calendar,
               lateFactor: numberOrEmpty(f.lateFactor),

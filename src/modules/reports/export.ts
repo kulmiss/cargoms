@@ -57,7 +57,8 @@ const fileName = (r: Report, ext: string) =>
 // Speed: a file with thousands of rows takes a second to make. Every few rows we let the app answer other people.
 const ROWS_AT_ONCE = 20;
 
-export async function reportToXlsx(r: Report, company: string, calendar: Calendar = "gregorian") {
+/** One Excel file, with one page (tab) for each report. */
+export async function reportsXlsx(reports: Report[], company: string, calendar: Calendar) {
   const chunks: Buffer[] = [];
   const out = new PassThrough();
   out.on("data", (c: Buffer) => chunks.push(c));
@@ -65,6 +66,13 @@ export async function reportToXlsx(r: Report, company: string, calendar: Calenda
   // This writer packs row by row. The normal one makes the whole file in one go, and everybody waits.
   const wb = new ExcelJS.stream.xlsx.WorkbookWriter({ stream: out, useStyles: true, useSharedStrings: true });
   wb.creator = company;
+  for (const r of reports) await addSheet(wb, r, company, calendar);
+  await wb.commit();
+  await ended;
+  return Buffer.concat(chunks);
+}
+
+async function addSheet(wb: ExcelJS.stream.xlsx.WorkbookWriter, r: Report, company: string, calendar: Calendar) {
   const ws = wb.addWorksheet(r.title.slice(0, 30), {
     views: [{ state: "frozen", ySplit: 5 }],
     // On paper: all columns on one page (before, the last ones, like Total, came out on another page).
@@ -121,9 +129,10 @@ export async function reportToXlsx(r: Report, company: string, calendar: Calenda
     if (n % ROWS_AT_ONCE === 0) await breathe();
   }
   ws.commit();
-  await wb.commit();
-  await ended;
-  return new Response(new Uint8Array(Buffer.concat(chunks)), {
+}
+
+export async function reportToXlsx(r: Report, company: string, calendar: Calendar = "gregorian") {
+  return new Response(new Uint8Array(await reportsXlsx([r], company, calendar)), {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       "Content-Disposition": `attachment; filename="${fileName(r, "xlsx")}"`,
@@ -131,12 +140,21 @@ export async function reportToXlsx(r: Report, company: string, calendar: Calenda
   });
 }
 
-export async function reportToPdf(r: Report, company: string, calendar: Calendar = "gregorian") {
-  const doc = new PDFDocument({ size: "A4", layout: r.columns.length > 6 ? "landscape" : "portrait", margin: 36 });
+/** One PDF file. Each report starts on a new page. */
+export async function reportsPdf(reports: Report[], company: string, calendar: Calendar) {
+  const doc = new PDFDocument({ autoFirstPage: false });
   const chunks: Buffer[] = [];
   doc.on("data", (c: Buffer) => chunks.push(c));
   const done = new Promise<Buffer>((ok) => doc.on("end", () => ok(Buffer.concat(chunks))));
+  for (const r of reports) await addPages(doc, r, company, calendar);
+  doc.end();
+  return done;
+}
 
+async function addPages(doc: PDFKit.PDFDocument, r: Report, company: string, calendar: Calendar) {
+  const page = { size: "A4", layout: r.columns.length > 6 ? "landscape" : "portrait", margin: 36 } as const;
+  doc.addPage(page);
+  doc.fillColor("#000000");
   const has = {
     am: existsSync(AM_FONT(false)) && existsSync(AM_FONT(true)),
     ar: existsSync(AR_FONT(false)) && existsSync(AR_FONT(true)),
@@ -238,7 +256,7 @@ export async function reportToPdf(r: Report, company: string, calendar: Calendar
   for (const [idx, row] of r.rows.entries()) {
     if (idx && idx % ROWS_AT_ONCE === 0) await breathe();
     if (doc.y + rowH > doc.page.height - 40) {
-      doc.addPage();
+      doc.addPage(page);
       header();
     }
     const y = doc.y;
@@ -268,9 +286,10 @@ export async function reportToPdf(r: Report, company: string, calendar: Calendar
     .text(`Made on ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC`, 36, doc.page.height - 30, {
       lineBreak: false,
     });
-  doc.end();
-  const buf = await done;
-  return new Response(new Uint8Array(buf), {
+}
+
+export async function reportToPdf(r: Report, company: string, calendar: Calendar = "gregorian") {
+  return new Response(new Uint8Array(await reportsPdf([r], company, calendar)), {
     headers: {
       "Content-Type": "application/pdf",
       "Content-Disposition": `attachment; filename="${fileName(r, "pdf")}"`,

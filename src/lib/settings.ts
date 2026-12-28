@@ -36,6 +36,8 @@ export const DEFAULT_SETTINGS = {
   backupOnTelegram: { message: true, file: true },
   // Also send these Watchdog alerts to Telegram: money given back, big discounts, locked accounts.
   watchOnTelegram: true,
+  // The accountant gets the monthly money and VAT report by email, and needs no login. Empty = nobody.
+  accountantEmail: "",
   idleLogoutMinutes: 30,
   // Login safety. Only the super admin can change it (Settings > Login safety).
   loginLimits: { wrongPasswords: 5, lockMinutes: 60 },

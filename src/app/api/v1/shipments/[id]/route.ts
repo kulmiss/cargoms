@@ -14,6 +14,7 @@ import { getSettings } from "@/lib/settings";
 import { forbiddenHits } from "@/lib/rules";
 import { getLoyalty } from "@/modules/loyalty/service";
 import { levelFor } from "@/lib/loyalty";
+import { emailRefund } from "@/modules/email/alerts";
 import { addAlert } from "@/lib/alerts";
 import { notifyReceiverSaved, notifyReturn, notifySaved } from "@/modules/messages/notify";
 import { BoxSchema } from "@/modules/shipments/schema";
@@ -282,7 +283,7 @@ export const PATCH = route({ perm: "shipments.edit" }, async ({ req, user, param
   else if (newPhone && fresh!.receiver.phone !== sh.sender.phone)
     void notifyReceiverSaved(sh.id).catch((e) => console.error("notify new receiver", e));
   const p = priced as PriceChange | null;
-  if (p?.refund)
+  if (p?.refund) {
     await addAlert({
       type: "refund",
       level: "warn",
@@ -291,6 +292,8 @@ export const PATCH = route({ perm: "shipments.edit" }, async ({ req, user, param
       link: `/requests?answer=${p.refundId}`,
       permission: "requests.decide",
     });
+    if (p.refundId) emailRefund(p.refundId);
+  }
   return {
     shipment: publicShipment(fresh!),
     canEdit: can(user, "shipments.edit"),

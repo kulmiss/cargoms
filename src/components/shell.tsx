@@ -10,6 +10,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   LogOut,
+  Mail,
   Menu,
   Moon,
   PanelLeft,
@@ -27,6 +28,8 @@ import { NAV } from "./nav";
 import { BottomBar } from "./bottom-bar";
 import { PhoneMenu } from "./phone-menu";
 import { IncomingWatcher } from "@/modules/incoming/new-items";
+import { kindsFor } from "@/modules/email/kinds";
+import { MyEmails } from "@/modules/email/ui/my-emails";
 import { api, fetcher, errorText } from "@/lib/client";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as AlertsGet } from "@/app/api/v1/alerts/route";
@@ -533,6 +536,8 @@ function UserMenu() {
   const { user } = useApp();
   const [open, setOpen] = useState(false);
   const [pw, setPw] = useState(false);
+  const [emails, setEmails] = useState(false);
+  const getsEmails = kindsFor(user).length > 0;
   useEsc(open, () => setOpen(false));
   const logout = () => logOut("/login");
   return (
@@ -571,6 +576,17 @@ function UserMenu() {
             >
               <KeyRound className="h-4 w-4" /> Change my password
             </button>
+            {getsEmails && (
+              <button
+                onClick={() => {
+                  setEmails(true);
+                  setOpen(false);
+                }}
+                className="flex w-full items-center gap-2 rounded px-3 py-2 text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <Mail className="h-4 w-4" /> My emails
+              </button>
+            )}
             <button
               onClick={logout}
               className="flex w-full items-center gap-2 rounded px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-950"
@@ -581,6 +597,7 @@ function UserMenu() {
         </>
       )}
       <ChangePassword open={pw} onClose={() => setPw(false)} />
+      {emails && <MyEmails onClose={() => setEmails(false)} />}
     </div>
   );
 }

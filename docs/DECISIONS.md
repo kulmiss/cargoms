@@ -715,3 +715,13 @@ All code was read again: server, pages, public website, driver app, scripts. Fix
 - **The backup looks at the clock every minute.** Before, it slept for 24 hours, and that stops counting while a computer sleeps. Starting the backup box does not make an extra backup any more when the last good one is newer than 24 hours.
 - **A failed backup is tried again** after 10 minutes, then every 6 hours. When the computer starts, the backup waits up to 10 minutes for the database. Before, one failed try meant no backup until the next day.
 - **Going back after a power cut tries 3 times** to start the boxes. When the power went out while Docker was making a box again, the first start failed, and the system stayed closed.
+
+## Emails for the team (28 Dec 2026)
+
+- **Who gets what** (the project owner decided this): the super admin gets only backup, system and new version emails. The owner gets reports, refunds and money problems, but nothing about the backup or the system. A branch manager gets the morning report and the money check of the own branch. The accountant gets the monthly report and has no login. Counter workers and drivers get nothing. Emails to customers: maybe later.
+- **The email account is typed on the Settings page,** not in a file. There is no domain name yet, so it starts with Gmail and can be changed later without new code.
+- **Only the super admin sees the email account.** The password is locked in the database, like the Twilio and Telegram keys. A new address or server needs the password again, so a saved password never goes to another company.
+- **Emails wait in a list** (table `EmailLog`). They are not lost without internet, and nothing goes out twice. A wrong password stops all sending for 15 minutes, so Gmail does not lock the account.
+- **A report follows the rights of the person.** A branch manager may not download reports, so the email has the tables but no files.
+- **The computer can be off at 7:00.** Then the report comes later, but not when it is too old to be useful.
+- **Problems by email repeat one time a day,** not every 6 hours like on Telegram.
