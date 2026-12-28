@@ -113,7 +113,9 @@ mkdir -p "$DEV/prisma/migrations/20991231000001_test_bad"
 echo 'DELETE FROM "Setting"; DROP TABLE "UpdateTest";' > "$DEV/prisma/migrations/20991231000001_test_bad/migration.sql"
 sed -i 's/^echo "CargoMS: base setup..."/echo "broken on purpose"; exit 1/' "$DEV/docker/start.sh"
 V4="$(push 4 'Broken')"
-bash update.sh > "$DIR/update-3.log" 2>&1; CODE=$?
+# In a real terminal ("script" makes one), like a person who types it. There it once hung, and with the button it did not.
+# (The "tail" is a keyboard where nobody types.)
+script -qec "bash update.sh" /dev/null > "$DIR/update-3.log" 2>&1 < <(tail -f /dev/null --pid=$$); CODE=$?
 check "It says that it did not work" bash -c "[ $CODE != 0 ] && grep -q '^state=failed' control/out/status"
 check "The new version had really started and changed the database" grep -q 'Putting cargoms_.* back into the database cargoms' "$DIR/update-3.log"
 check "The old code is back and works" bash -c "[ \"\$(git rev-parse HEAD)\" = $V3 ] && curl -sf --noproxy '*' http://localhost:3000/api/health && [ ! -e control/out/closed ]"

@@ -21,6 +21,9 @@
 set -uo pipefail
 cd "$(dirname "$0")" || exit 1
 export GIT_TERMINAL_PROMPT=0 # never wait for a password that nobody can type
+# Nothing here reads the keyboard. Without this line, an update by hand in a terminal hangs at "Testing the new version":
+# "timeout" runs docker in the background, and Linux stops a background program that reads the keyboard.
+exec < /dev/null
 
 BRANCH="${UPDATE_BRANCH:-main}"
 WAIT="${UPDATE_WAIT:-900}"     # seconds the new version may take to start (big database changes need time)
