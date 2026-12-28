@@ -112,7 +112,9 @@ class _ScanScreenState extends State<ScanScreen> {
                     all.length,
                   ),
                   const SizedBox(height: 14),
-                  if (missing.isEmpty)
+                  if (all.isEmpty)
+                    const Note('There are no boxes to scan here now.')
+                  else if (missing.isEmpty)
                     BigButton('All boxes are scanned. Finish', onPressed: () async => Navigator.pop(context)),
                   if (missing.isEmpty) const SizedBox(height: 14),
                   // Also when all are scanned: a lost box can come back.

@@ -6,6 +6,8 @@ import '../core/app_state.dart';
 import '../core/pin.dart';
 import 'widgets.dart';
 
+const _strange = 'Something went wrong. Please try again.';
+
 /// Only when the app file was made without an address.
 class ServerScreen extends StatefulWidget {
   const ServerScreen({super.key});
@@ -36,6 +38,9 @@ class _ServerScreenState extends State<ServerScreen> {
       await AppScope.read(context).setServer(_address.text);
     } on ApiError catch (e) {
       if (mounted) setState(() => _error = e.message);
+    } catch (e) {
+      debugPrint('Address: $e');
+      if (mounted) setState(() => _error = _strange);
     }
   }
 
@@ -98,6 +103,9 @@ class _LoginScreenState extends State<LoginScreen> {
       await job();
     } on ApiError catch (e) {
       if (mounted) setState(() => _error = e.message);
+    } catch (e) {
+      debugPrint('Login: $e');
+      if (mounted) setState(() => _error = _strange);
     } finally {
       _running = false;
     }

@@ -51,6 +51,9 @@ mixin _Draft<T extends StatefulWidget> on State<T> {
 
   String get draftKey;
 
+  /// The text that this form keeps.
+  String get written => note.text;
+
   /// What this form keeps next to the text, the box and the photos.
   Json get extra => {};
 
@@ -84,14 +87,14 @@ mixin _Draft<T extends StatefulWidget> on State<T> {
       draftKey,
       _empty && !camera
           ? null
-          : {'note': note.text, 'box': box, 'photos': photos, ...extra, if (camera) 'camera': true},
+          : {'note': written, 'box': box, 'photos': photos, ...extra, if (camera) 'camera': true},
     );
   }
 
   Future<void> addPhoto() async {
     if (sending) return;
     keep(camera: true); // the phone may close the app now
-    final text = note.text;
+    final text = written;
     final more = extra;
     String? path;
     try {
@@ -154,13 +157,7 @@ mixin _Draft<T extends StatefulWidget> on State<T> {
     final toast = ScaffoldMessenger.of(context);
     Navigator.pop(context);
     toast.showSnackBar(
-      SnackBar(
-        content: Text(
-          sent is SentOk
-              ? 'Sent to the branch.'
-              : 'Saved on this phone. It will be sent when you have internet.',
-        ),
-      ),
+      SnackBar(content: Text(sent is SentOk ? 'Sent to the branch.' : (sent as SentLater).text)),
     );
     await app.refresh();
   }
@@ -247,6 +244,10 @@ class _WaybillScreenState extends State<WaybillScreen> with _Draft {
 
   @override
   Json get extra => {'flight': ?_newFlight};
+
+  /// Only a number that the driver changed. The branch may write a newer one before this form is finished.
+  @override
+  String get written => _sameNumber ? '' : note.text;
 
   bool get _sameNumber => note.text.trim().isEmpty || note.text.trim() == _before;
 

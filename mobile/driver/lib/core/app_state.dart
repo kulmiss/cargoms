@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import 'api.dart';
 import 'models.dart';
@@ -51,8 +52,8 @@ class AppState extends ChangeNotifier {
   /// Shown on the login page: why the driver must log in again.
   String? loginNote;
 
-  /// A new alert came while the app is open.
-  void Function(TripAlert alert)? onNewAlert;
+  /// New alerts came while the app is open. The newest is the first.
+  void Function(List<TripAlert> alerts)? onNewAlert;
 
   /// Runs each time the driver opens the app, for the phone alerts. (A logout ends them on the server.)
   Future<void> Function()? onLogin;
@@ -63,7 +64,10 @@ class AppState extends ChangeNotifier {
   String get lastPhone => _device['phone'] as String? ?? '';
 
   Json _device = {};
-  int _scansSaved = 0;
+  int _saves = 0;
+
+  /// The last scan got no fast answer. Then the next one does not wait long: the driver has boxes in the hand.
+  bool _slow = false;
 
   void _go(Stage s) {
     stage = s;
@@ -124,7 +128,8 @@ class AppState extends ChangeNotifier {
         'CargoMS is not at this address. Please ask your manager for the right address.',
       );
     }
-    _keepDevice({'server': address});
+    api.server = cleanServer(await api.realServer()) ?? address;
+    _keepDevice({'server': api.server});
     _go(Stage.login);
   }
 
@@ -190,8 +195,17 @@ class AppState extends ChangeNotifier {
       api.token = null;
       rethrow;
     }
-    await secrets.write('token', token);
-    await pin.forget();
+    try {
+      await secrets.write('token', token);
+      await pin.forget();
+    } on PlatformException catch (e) {
+      debugPrint('Login not kept: $e');
+      api.token = null;
+      throw const ApiError(
+        400,
+        'This phone could not save your login. Please turn the phone off and on, then try again.',
+      );
+    }
     loginNote = null;
     _keepDevice({'me': now});
     _open(Me(now));
@@ -203,8 +217,7 @@ class AppState extends ChangeNotifier {
   void _open(Me who) {
     me = who;
     outbox?.dispose();
-    outbox = Outbox(api: api, store: store, userId: who.id, onScanSaved: _scanSaved)
-      ..addListener(notifyListeners);
+    outbox = Outbox(api: api, store: store, userId: who.id, onSaved: _saved)..addListener(notifyListeners);
     final saved = store.read('trips_${who.id}.json');
     trips = _readTrips(saved is Json ? saved['trips'] : null);
     freshAt = saved is Json ? DateTime.tryParse(saved['at'] as String? ?? '') : null;
@@ -289,7 +302,10 @@ class AppState extends ChangeNotifier {
     busy = true;
     notifyListeners();
     try {
-      await outbox!.send();
+      final forms = outbox!.send();
+      await outbox!.sendScans();
+      // Photos can take minutes. The trips do not wait for them.
+      await forms.timeout(const Duration(seconds: 2), onTimeout: () {});
       final now = await api.get('/auth/me');
       if (me != who || api.token != token) return;
       me = Me(now);
@@ -304,16 +320,17 @@ class AppState extends ChangeNotifier {
       if (stage == Stage.off) stage = Stage.home;
       Json list;
       int before;
-      // A scan was saved while the list was on the way: that list may be old. Ask again.
+      // Something was saved while the list was on the way: that list may be old. Ask again.
       do {
-        before = _scansSaved;
+        before = _saves;
         list = await api.get('/trips?boxes=1');
-      } while (before != _scansSaved);
+      } while (before != _saves);
       if (api.token != token) return;
       trips = _readTrips(list['trips']);
       freshAt = DateTime.now();
       _saveTrips();
       online = true;
+      _slow = false;
       trouble = null;
       await _loadAlerts();
     } on ApiError catch (e) {
@@ -347,13 +364,27 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  void _scanSaved(Json scan) {
-    _scansSaved++;
+  /// The server has it now. The list on the phone knows it too, before the next list comes.
+  void _saved(Json item) {
+    _saves++;
     online = true;
-    for (final b in _boxesOf(scan)) {
-      b.mark(ScanStep.of(scan['step'] as String));
+    if (item['type'] == 'scan') {
+      _slow = false;
+      for (final b in _boxesOf(item)) {
+        b.mark(ScanStep.of(item['step'] as String));
+      }
+    } else if (item['type'] == 'waybill') {
+      for (final t in trips.where((t) => t.id == item['tripId'])) {
+        _putWaybill(t, item);
+      }
     }
     _saveTrips();
+  }
+
+  static void _putWaybill(Trip t, Json form) {
+    if (form['number'] != '') t.json['awbNumber'] = form['number'];
+    if (form['flight'] != null) t.json['flightNumber'] = form['flight'];
+    if ((form['photos'] as List).isNotEmpty) t.json['awbPhotoUrl'] = 'phone';
   }
 
   Iterable<Box> _boxesOf(Json scan) => trips
@@ -375,9 +406,7 @@ class AppState extends ChangeNotifier {
     final copy = Trip(jsonDecode(jsonEncode(t.json)) as Json);
     for (final x in mine) {
       if (x['type'] == 'waybill') {
-        if (x['number'] != '') copy.json['awbNumber'] = x['number'];
-        if (x['flight'] != null) copy.json['flightNumber'] = x['flight'];
-        if ((x['photos'] as List).isNotEmpty) copy.json['awbPhotoUrl'] = 'phone';
+        _putWaybill(copy, x);
       } else if (x['type'] == 'scan') {
         for (final b in copy.allBoxes.where((b) => b.label == x['text'])) {
           b.mark(ScanStep.of(x['step'] as String));
@@ -447,7 +476,7 @@ class AppState extends ChangeNotifier {
       'step': step.server,
       'tripId': t.id,
       'trip': t.code,
-    }, patience: online ? const Duration(seconds: 6) : const Duration(milliseconds: 600));
+    }, patience: online && !_slow ? const Duration(seconds: 6) : const Duration(milliseconds: 600));
     switch (sent) {
       case SentOk(:final message):
         return (mark: ScanMark.ok, title: box.label, text: message);
@@ -457,14 +486,11 @@ class AppState extends ChangeNotifier {
         if (p != null) outbox!.clearProblem(p);
         unawaited(refresh());
         return (mark: ScanMark.no, title: box.label, text: error);
-      case SentLater():
-        online = false;
+      case SentLater(:final offline, :final text):
+        _slow = true;
+        if (offline) online = false;
         notifyListeners();
-        return (
-          mark: ScanMark.later,
-          title: box.label,
-          text: 'Saved on this phone. It will be sent when you have internet.',
-        );
+        return (mark: ScanMark.later, title: box.label, text: text);
     }
   }
 
@@ -489,7 +515,7 @@ class AppState extends ChangeNotifier {
       _keepDevice({
         'seenAlerts': [for (final a in fresh) a.id],
       });
-      onNewAlert?.call(news.first);
+      onNewAlert?.call(news);
     }
   }
 
@@ -536,7 +562,7 @@ class AppState extends ChangeNotifier {
       }
       paths = [];
       d['photos'] = photos;
-      final empty = photos.isEmpty && (d['note'] as String? ?? '').trim().isEmpty;
+      final empty = photos.isEmpty && d['flight'] == null && (d['note'] as String? ?? '').trim().isEmpty;
       saveDraft(key, empty ? null : d);
     }
     notifyListeners();

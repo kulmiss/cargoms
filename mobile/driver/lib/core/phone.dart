@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,6 +26,17 @@ class PhoneTools {
     }
   }
 
+  /// The screen does not go dark. Made in MainActivity.kt.
+  Future<void> keepScreenOn(bool on) async {
+    try {
+      await _signals.invokeMethod<void>(on ? 'screenOn' : 'screenNormal');
+    } on PlatformException catch (e) {
+      debugPrint('Screen: $e');
+    } on MissingPluginException catch (e) {
+      debugPrint('Screen: $e');
+    }
+  }
+
   final _picker = ImagePicker();
 
   /// Takes one photo. Small enough for slow internet, big enough to read a paper. Null = the driver went back.
@@ -44,6 +57,26 @@ class PhoneTools {
   Widget scanner(void Function(String text) onCode) => CameraScanner(onCode: onCode);
 }
 
+/// The screen stays on while the driver scans. Nobody touches it then, so the phone would turn it off.
+/// After [rest] without a sticker the phone does as always, so a forgotten phone still goes dark and locks.
+class ScreenOn {
+  static const rest = Duration(minutes: 3);
+  Timer? _timer;
+
+  void used() {
+    if (_timer == null) unawaited(phone.keepScreenOn(true));
+    _timer?.cancel();
+    _timer = Timer(rest, stop);
+  }
+
+  void stop() {
+    if (_timer == null) return;
+    _timer!.cancel();
+    _timer = null;
+    unawaited(phone.keepScreenOn(false));
+  }
+}
+
 class CameraScanner extends StatefulWidget {
   const CameraScanner({required this.onCode, super.key});
 
@@ -55,6 +88,13 @@ class CameraScanner extends StatefulWidget {
 
 class _CameraScannerState extends State<CameraScanner> {
   final _camera = MobileScannerController(formats: const [BarcodeFormat.qrCode]);
+  final _screen = ScreenOn();
+
+  @override
+  void initState() {
+    super.initState();
+    _screen.used();
+  }
 
   Future<void> _again() async {
     if (_camera.value.isStarting) return;
@@ -67,6 +107,7 @@ class _CameraScannerState extends State<CameraScanner> {
 
   @override
   void dispose() {
+    _screen.stop();
     _camera.dispose();
     super.dispose();
   }
@@ -78,6 +119,7 @@ class _CameraScannerState extends State<CameraScanner> {
       MobileScanner(
         controller: _camera,
         onDetect: (found) {
+          _screen.used();
           for (final code in found.barcodes) {
             final text = code.rawValue;
             if (text != null) return widget.onCode(text);

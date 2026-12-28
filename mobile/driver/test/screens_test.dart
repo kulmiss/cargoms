@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:cargoms_driver/app.dart';
+import 'package:cargoms_driver/core/api.dart';
 import 'package:cargoms_driver/core/app_state.dart';
 import 'package:cargoms_driver/core/models.dart';
 import 'package:cargoms_driver/core/phone.dart';
 import 'package:cargoms_driver/screens/home.dart';
 import 'package:cargoms_driver/screens/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
@@ -240,9 +242,9 @@ void main() {
     final k = await openHome(t);
     k.app.lock();
     await settle(t);
-    k.app.onNewAlert!(
+    k.app.onNewAlert!([
       TripAlert({'id': 'a1', 'title': 'New trip: B-1', 'createdAt': '2026-12-27T06:00:00.000Z'}),
-    );
+    ]);
     await settle(t);
     expect(find.textContaining('New trip: B-1'), findsOneWidget);
     expect(pretend.signals, [Signal.alert]);
@@ -471,16 +473,128 @@ void main() {
     await close(t);
   });
 
+  Json alert(String id, String title) => {
+    'id': id,
+    'type': 'trip',
+    'title': title,
+    'body': 'Take 3 boxes.',
+    'read': false,
+    'createdAt': '2026-12-27T06:00:00.000Z',
+  };
+
+  testWidgets('alerts: a message goes away by itself, and two together are both shown', (t) async {
+    final k = await openHome(t);
+    k.server.alerts = [alert('a1', 'New trip: B-1'), alert('a2', 'Trip cancelled: B-2')];
+    await t.runAsync(k.app.refresh);
+    await settle(t);
+    expect(find.text('2 new alerts\nNew trip: B-1\nTrip cancelled: B-2'), findsOneWidget);
+    expect(find.text('See'), findsOneWidget);
+    for (var i = 0; i < 12; i++) {
+      await t.pump(const Duration(seconds: 1));
+    }
+    expect(find.textContaining('2 new alerts'), findsNothing);
+    await close(t);
+  });
+
+  testWidgets('an alert that comes while the Alerts page is open is read too', (t) async {
+    final k = await openHome(t);
+    await tap(t, find.byIcon(Icons.notifications_outlined));
+    k.server.alerts = [alert('a1', 'New trip: B-1')];
+    await t.runAsync(k.app.refresh);
+    await settle(t);
+    expect(find.textContaining('new'), findsWidgets);
+    expect(k.app.unread, 0);
+    expect(k.server.count('POST /alerts'), 1);
+    expect(pretend.signals, [Signal.alert]); // it still rings
+    expect(find.text('See'), findsNothing); // the page is open already
+    await close(t);
+  });
+
+  testWidgets('an unfinished form does not write an old waybill number over a newer one', (t) async {
+    final k = await openHome(
+      t,
+      trips: [
+        {...tripOut(), 'awbNumber': '071-1111', 'awbPhotoUrl': '/x'},
+      ],
+    );
+    await tap(t, find.byType(TripCard));
+    await tap(t, find.text('Change waybill or flight'));
+    await t.enterText(find.byType(TextField).at(1), 'ET999');
+    await tap(t, find.byType(BackButton));
+    k.server.trips = [
+      {...tripOut(), 'awbNumber': '071-2222', 'awbPhotoUrl': '/x'},
+    ];
+    await t.runAsync(k.app.refresh);
+    await settle(t);
+    await tap(t, find.text('Change waybill or flight'));
+    expect(find.text('071-2222'), findsOneWidget);
+    expect(find.text('ET999'), findsOneWidget);
+    await tap(t, find.text('Save'));
+    expect(k.server.bodies['POST /trips/OUT1/waybill'], [
+      {'flightNumber': 'ET999'},
+    ]);
+    await close(t);
+  });
+
+  testWidgets('a trip without boxes does not say that all are scanned', (t) async {
+    await openHome(t, trips: [tripOut(boxes: [])]);
+    await tap(t, find.byType(TripCard));
+    await tap(t, find.text('Scan boxes').first);
+    expect(find.textContaining('All boxes are scanned'), findsNothing);
+    expect(find.text('There are no boxes to scan here now.'), findsOneWidget);
+    await close(t);
+  });
+
+  testWidgets('the phone cannot keep the login: the driver sees why', (t) async {
+    final k = Kit(secrets: _FullSecrets());
+    await t.pumpWidget(DriverApp(k.app));
+    await t.runAsync(k.app.start);
+    await settle(t);
+    await t.enterText(find.byType(TextField).at(0), '0911000060');
+    await t.enterText(find.byType(TextField).at(1), 'right');
+    await tap(t, find.widgetWithText(FilledButton, 'Log in'));
+    expect(find.textContaining('could not save your login'), findsOneWidget);
+    expect(k.app.stage, Stage.login);
+    await close(t);
+  });
+
+  testWidgets('the screen stays on while the driver scans, but not for ever', (t) async {
+    phone = PhoneTools();
+    final calls = <String>[];
+    const channel = MethodChannel('cargoms/signal');
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (c) async {
+      calls.add(c.method);
+      return null;
+    });
+    addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+    final screen = ScreenOn()..used();
+    await t.pump(const Duration(minutes: 2));
+    screen.used(); // one more sticker
+    await t.pump(const Duration(minutes: 2));
+    expect(calls, ['screenOn']);
+    await t.pump(const Duration(minutes: 2));
+    expect(calls, ['screenOn', 'screenNormal']);
+    screen
+      ..used()
+      ..stop()
+      ..stop();
+    await t.pump();
+    expect(calls.skip(2), ['screenOn', 'screenNormal']);
+  });
+
   test('company color: white or black letters, always easy to read', () {
-    for (final c in [0xFF0f766e, 0xFFfde047, 0xFFffffff, 0xFF000000, 0xFF2563eb]) {
+    for (final c in [
+      ...[0xFF0f766e, 0xFFfde047, 0xFFffffff, 0xFF000000, 0xFF2563eb],
+      ...[0xFFf97316, 0xFF0ea5e9, 0xFFef4444, 0xFF16a34a, 0xFFec4899, 0xFFd97706],
+    ]) {
       final s = theme(c);
       double contrast(Color a, Color b) {
         final (x, y) = (a.computeLuminance() + 0.05, b.computeLuminance() + 0.05);
         return x > y ? x / y : y / x;
       }
 
-      expect(contrast(s.appBarTheme.backgroundColor!, s.appBarTheme.foregroundColor!), greaterThan(3));
-      expect(contrast(s.colorScheme.primary, s.colorScheme.onPrimary), greaterThan(3), reason: '$c');
+      expect(contrast(s.appBarTheme.backgroundColor!, s.appBarTheme.foregroundColor!), greaterThan(4.5));
+      expect(contrast(s.colorScheme.primary, s.colorScheme.onPrimary), greaterThan(4.5), reason: '$c');
     }
   });
 
@@ -490,4 +604,9 @@ void main() {
     expect(ago(DateTime.now().subtract(const Duration(hours: 30))), '1 day ago');
     expect(boxes(1), '1 box');
   });
+}
+
+class _FullSecrets extends MemorySecrets {
+  @override
+  Future<void> write(String key, String value) async => throw PlatformException(code: 'keystore');
 }

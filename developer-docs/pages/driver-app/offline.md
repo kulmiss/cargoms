@@ -46,10 +46,15 @@ mobile/driver/lib/core/outbox.dart from "Future<Sent> add(" to "_listeners.remov
 ### 2. The order
 
 ```code-of
-mobile/driver/lib/core/outbox.dart from "Future<void> _sendAll()" to "await _sendScans(scans);"
+mobile/driver/lib/core/outbox.dart from "Future<void> sendScans()" to "return ready.where(light)"
 ```
 
-Scans go first and together, up to 100 in one call. Then the forms, one by one, because photos are slow.
+There are two ways to the server, and they work at the same time:
+
+- **Scans** go together, up to 100 in one call. They never wait for a photo.
+- **Forms** go one by one. A form without photos goes first, so "I am late" does not wait for a heavy photo. Two waybills of one trip keep their order, so the newest number stays.
+
+If Scanning is turned off on the website, only the scans wait. The forms still go.
 
 ### 3. What the server answers
 
@@ -58,6 +63,7 @@ Scans go first and together, up to 100 in one call. Then the forms, one by one, 
 | Saved | Delete it from the phone |
 | No, with a reason | Move it to `problems`. The driver reads it |
 | No internet, too busy, server error | Keep it. Try later |
+| A photo is too heavy for slow internet | Keep it, and go on with the next form |
 | Login ended (401) | Keep **everything**. The driver logs in again, then it goes |
 | App turned off (403) | Keep everything |
 
@@ -68,6 +74,7 @@ What if the server saved it, but the answer got lost? Then the app sends it agai
 - **Scans:** the server sees that this box was scanned already and says "ok, already". Nothing changes.
 - **Forms:** each has a form key. The server sends the first answer again. See [Never save two times](/code/save-once).
 - **Photos:** the address of a sent photo is kept, so it is not sent again.
+- **A broken box:** the number of the item is kept with the form. So the same form goes again, also when the item was picked up since then.
 
 ## The right time
 
@@ -83,7 +90,7 @@ mobile/driver/lib/core/store.dart from "Object? read(String name)" to "fresh.ren
 
 ## Two drivers, one phone
 
-Each driver has an own list (`outbox_<id>.json`). Driver B never sends the scans of driver A. When A logs in again, they go. If B logs in while a form of A is on its way, `_check()` stops it. It waits for A.
+Each driver has an own list (`outbox_<id>.json`). Driver B never sends the scans of driver A. When A logs in again, they go. If B logs in while a form of A is on its way, `_check()` stops it. It waits for A. After a log out nothing more is sent.
 
 ## Half-filled forms
 

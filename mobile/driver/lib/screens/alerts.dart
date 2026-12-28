@@ -6,22 +6,50 @@ import 'widgets.dart';
 class AlertsScreen extends StatefulWidget {
   const AlertsScreen({super.key});
 
+  static const _name = 'alerts';
+
+  static Route<void> route() => MaterialPageRoute<void>(
+    settings: const RouteSettings(name: _name),
+    builder: (_) => const AlertsScreen(),
+  );
+
+  /// True = this page is on top now.
+  static bool isOpen(NavigatorState nav) {
+    Route<dynamic>? top;
+    nav.popUntil((r) {
+      top = r;
+      return true;
+    });
+    return top?.settings.name == _name;
+  }
+
   @override
   State<AlertsScreen> createState() => _AlertsScreenState();
 }
 
 class _AlertsScreenState extends State<AlertsScreen> {
-  late final Set<String> _new;
+  final _new = <String>{};
+  bool _reading = false;
 
+  /// At the start, and each time an alert comes while this page is open: the driver sees it, so it is read.
   @override
-  void initState() {
-    super.initState();
-    final app = AppScope.read(context);
-    _new = {
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final app = AppScope.of(context);
+    if (app.unread == 0) return;
+    _new.addAll([
       for (final a in app.alerts)
         if (!a.read) a.id,
-    };
-    WidgetsBinding.instance.addPostFrameCallback((_) => app.readAlerts());
+    ]);
+    if (_reading) return;
+    _reading = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        await app.readAlerts();
+      } finally {
+        _reading = false;
+      }
+    });
   }
 
   @override

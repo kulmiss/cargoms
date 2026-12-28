@@ -27,6 +27,8 @@ All screens are in `mobile/driver/lib/screens`.
 
 Every answer shakes the phone and makes a sound: short for good, long for red. The driver may not look at the screen. The sounds are made in `mobile/driver/android/app/src/main/kotlin/com/cargoms/driver/MainActivity.kt`, because the alert sound of Flutter is silent on Android. In Dart you call `phone.signal(Signal.no)`. A silent phone stays silent, but it still shakes.
 
+The screen stays on while the driver scans (`ScreenOn` in `mobile/driver/lib/core/phone.dart`). After 3 minutes without a sticker the phone does as always, so a forgotten phone still goes dark.
+
 The camera sees the same sticker many times in one second. The app counts it one time: the same code in 3 seconds is ignored.
 
 Before the server is asked, `scan()` in `mobile/driver/lib/core/app_state.dart` looks at the list on the phone. So a wrong box is red also without internet. A box that is not on the list may be new, so with internet the app gets the newest list first.
