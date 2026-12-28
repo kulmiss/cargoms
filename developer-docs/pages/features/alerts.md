@@ -33,6 +33,7 @@ await addAlert({
 | `branchId` | People of this branch, and people who see all branches |
 | `branchId: null` | Only people who see all branches |
 | `permission` | And they must have this right |
+| `permission: SUPER_ADMIN_ONLY` | Only the super admin |
 
 ```code-of
 src/lib/alerts.ts # alertWhere

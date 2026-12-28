@@ -6,7 +6,6 @@ import { SESSION_DAYS } from "@/lib/auth";
 import { isOn } from "@/lib/features";
 import { getSettings } from "@/lib/settings";
 import { addAlert } from "@/lib/alerts";
-import { backupStatus } from "@/lib/backup";
 import { dayKey } from "@/lib/dates";
 import { logActivity } from "@/lib/activity";
 import { takeStats } from "@/lib/health";
@@ -304,49 +303,8 @@ export async function healthCheck() {
       body: `It took ${dbMs} ms to answer.`,
       link: "/watchdog",
     });
-  if (errors >= 5)
-    await addAlert({
-      type: "health",
-      level: "danger",
-      permission: "watchdog.view",
-      key: "health:errors",
-      onceHours: 1,
-      title: "Many errors in the system",
-      body: `${errors} errors in the last 5 minutes.`,
-      link: "/watchdog",
-    });
-  // Backups: warn when the daily copy did not work, or no good copy for 30 hours.
-  const bk = await backupStatus();
-  if (bk.state === "failed" || bk.state === "old") {
-    await addAlert({
-      type: "health",
-      level: "danger",
-      permission: "watchdog.view",
-      key: "health:backup",
-      onceHours: 6,
-      title: "The daily backup is not working",
-      body: bk.lastGoodAt
-        ? `The last good backup was ${bk.hoursAgo} hours ago. Please tell your IT person.`
-        : "No good backup was found. Please tell your IT person.",
-      link: "/watchdog",
-    });
-  }
-  // The second copy (outside the server): warn when it did not work, or no good copy for 30 hours.
-  if (bk.copy === "failed" || bk.copy === "old") {
-    await addAlert({
-      type: "health",
-      level: "danger",
-      permission: "watchdog.view",
-      key: "health:backup-copy",
-      onceHours: 6,
-      title: "The second backup copy is not working",
-      body:
-        bk.copyHoursAgo != null
-          ? `The backup was not sent to the second place. The last good copy there was ${bk.copyHoursAgo} hours ago. Please tell your IT person.`
-          : "The backup was never sent to the second place. Please tell your IT person.",
-      link: "/watchdog",
-    });
-  }
+  // Many errors, and a backup that does not work: outside-alerts/check.ts makes these alerts (bell and Telegram).
+  // Before, they were made here too, so each problem was two times in the bell.
   // keep 30 days
   if (Math.random() < 0.05) {
     const old = new Date(Date.now() - 30 * 864e5);
