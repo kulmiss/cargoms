@@ -33,9 +33,6 @@ export function SiteNav({ links }: { links: { href: string; label: string }[] })
             {l.label}
           </Link>
         ))}
-        <Link href="/login" className="staff">
-          Staff log in
-        </Link>
       </nav>
     </div>
   );

@@ -62,5 +62,6 @@ The super admin opens **Landing page** in the menu (`/website`). Nobody else can
 ## Rules
 
 - No prices on the website. The owner wants this.
+- No link to the staff login on the website. The owner wants this. Staff open `/login`.
 - "What people say" shows only real words, typed on the Landing page screen. Do not invent reviews.
 - When a switch is off, its links and buttons are gone too.

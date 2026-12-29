@@ -747,3 +747,4 @@ All code was read again: server, pages, public website, driver app, scripts. Fix
 - **Shorter on phones.** Questions open when you press them, without JavaScript. Cities and forbidden items are small boxes. A phone shows one example message, not two.
 - **Track** shows with two drawings where the code is. **Help** shows the phone number of one branch in each city, 5 at most. The dots on the map have the colors of the website.
 - **Soft movement** only on buttons and cards, and not for people who turned movement off.
+- **No staff login link on the website** (top, phone menu and bottom). The project owner wanted this. Staff open `/login`, or the staff app on their phone.
