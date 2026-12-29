@@ -19,6 +19,11 @@ export const PARTS = {
       ),
       button: { label: "Button", text: "Track my box", max: 24 },
       hint: title("Your code is on your receipt.", "Small text under the code box"),
+      send: {
+        ...title("Want to send a box?", "Line for new customers"),
+        hint: "This line and its text show only when tracking and the page with all branches are on.",
+      },
+      sendtext: title("Bring it to a branch near you.", "Text under this line"),
     },
   },
   tracking: {

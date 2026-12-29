@@ -95,6 +95,12 @@ test("the super admin hides, moves and adds a part, and goes back to the last ve
   await expect.poll(parts).toEqual(["top", "tracking", "cities", "how", "why", "cannot", "help", "end"]);
   await sa.getByRole("switch", { name: "Customers see this part" }).click();
   await expect.poll(parts).toEqual(["top", "tracking", "how", "why", "cannot", "help", "end"]);
+  // White and gray still take turns.
+  const gray = () =>
+    preview(sa)
+      .locator(".band.grey")
+      .evaluateAll((l) => l.map((x) => x.getAttribute("data-part")));
+  await expect.poll(gray).toEqual(["why", "help"]);
 
   await sa.getByRole("button", { name: "Add your own part" }).click();
   await sa.getByLabel("Title").fill("New office in Juba");

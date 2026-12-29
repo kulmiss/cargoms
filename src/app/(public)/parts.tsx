@@ -9,6 +9,7 @@ import {
   MessageSquareText,
   Pill,
   Plane,
+  Plus,
   QrCode,
   Swords,
   X,
@@ -136,14 +137,22 @@ export function Sign({ code }: { code: string }) {
   return (
     <span className="sign" aria-hidden>
       {code}
-      <ArrowRight className="ic" />
     </span>
+  );
+}
+
+/** The QR code (the square pattern) of an example item. */
+export function Qr({ code }: { code: string }) {
+  const { size, path } = qrPath(code);
+  return (
+    <svg viewBox={`0 0 ${size} ${size}`} aria-hidden shapeRendering="crispEdges">
+      <path transform="translate(1 1)" d={path} />
+    </svg>
   );
 }
 
 /** The sticker that goes on a box. */
 export function Sticker({ name, ex }: { name: string; ex: ReturnType<typeof exampleItem> }) {
-  const qr = qrPath(ex.code);
   return (
     <div className="stick">
       <div>
@@ -156,9 +165,7 @@ export function Sticker({ name, ex }: { name: string; ex: ReturnType<typeof exam
         {ex.to.code}
       </div>
       <div className="q">
-        <svg viewBox={`0 0 ${qr.size} ${qr.size}`} aria-hidden shapeRendering="crispEdges">
-          <path transform="translate(1 1)" d={qr.path} />
-        </svg>
+        <Qr code={ex.code} />
         <p>
           Pick up at
           <b>{ex.to.branch}</b>
@@ -187,17 +194,21 @@ export function HowSteps({ data: { t } }: { data: PublicData }) {
   );
 }
 
+/** Questions that open when you press them. The first one is open, so people see how it works. It needs no JavaScript. */
 export function Questions({ data: { questions } }: { data: PublicData }) {
   if (!questions.length) return null;
   return (
-    <dl className="faq">
+    <div className="faq">
       {questions.map((x, i) => (
-        <div key={i}>
-          <dt>{x.q}</dt>
-          <dd>{x.a}</dd>
-        </div>
+        <details key={i} open={i === 0}>
+          <summary>
+            {x.q}
+            <Plus className="ic" aria-hidden />
+          </summary>
+          <p>{x.a}</p>
+        </details>
       ))}
-    </dl>
+    </div>
   );
 }
 

@@ -69,3 +69,38 @@ test("branches: press a city on Home, search, and pick another city @phone", asy
   await page.getByRole("button", { name: "Addis Ababa" }).click();
   await expect(page.locator("article")).toHaveCount(await inCity("ADD"));
 });
+
+test("Home: a new customer finds a branch at the top, and questions open and close @phone", async ({ page }) => {
+  await page.goto("/");
+  const first = page.getByText("It depends on what you send");
+  const second = page.getByText("Your code and your ID card.");
+  await expect(first).toBeVisible();
+  await expect(second).toBeHidden();
+  await page.getByText("What do I need for pickup?").click();
+  await expect(second).toBeVisible();
+  // Also with the keyboard.
+  await page.keyboard.press("Enter");
+  await expect(second).toBeHidden();
+
+  const top = page.locator('[data-part="top"]');
+  await expect(top.getByText("Want to send a box?")).toBeVisible();
+  await top.getByRole("link", { name: "Find a branch" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Find a branch" })).toBeVisible();
+});
+
+test("Help shows phone numbers that can be called, one for each city @phone", async ({ page }) => {
+  await page.goto("/contact");
+  const phones = page.locator('main a[href^="tel:"]');
+  const cities = await testDb.city.count({ where: { active: true, branches: { some: { active: true } } } });
+  await expect(phones).toHaveCount(Math.min(cities, 5));
+  await expect(phones.first()).toHaveAttribute("href", /^tel:\+\d+$/);
+  await page.getByRole("link", { name: "See all branches" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Find a branch" })).toBeVisible();
+});
+
+test("Track shows where the code is, and an example code @phone", async ({ page }) => {
+  await page.goto("/track");
+  await expect(page.getByRole("heading", { name: "Look at your receipt" })).toBeVisible();
+  await expect(page.locator(".paper mark")).toHaveText(/^[A-Z]{3}-\d{5}$/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});

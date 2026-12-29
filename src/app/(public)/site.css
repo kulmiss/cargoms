@@ -133,7 +133,7 @@
       flex: 1;
     }
     .band {
-      padding: clamp(56px, 7vw, 104px) max(5vw, 16px);
+      padding: clamp(42px, 6.4vw, 92px) max(5vw, 16px);
     }
     .band > *,
     header > div {
@@ -206,6 +206,29 @@
       flex-wrap: wrap;
       gap: 10px;
       margin-top: 26px;
+    }
+
+    /* Soft movement. Not for people who turned movement off on their phone or computer. */
+    @media (prefers-reduced-motion: no-preference) {
+      .btn,
+      .town,
+      nav a,
+      .pills button,
+      .faq path {
+        transition: 0.2s;
+        transition-property: background-color, box-shadow, scale, translate;
+      }
+      .btn:active,
+      a.town:active {
+        translate: 0 2px;
+      }
+    }
+    /* The top bar stays on the screen. Without this it covers what the Tab key goes to. */
+    a,
+    button,
+    input,
+    summary {
+      scroll-margin: 96px 0 24px;
     }
 
     /* The top bar */
@@ -336,6 +359,24 @@
     .hint {
       margin-top: 12px;
       font-size: 15px;
+    }
+    /* The line for people who want to send a box */
+    .new {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 18px;
+      width: 100%;
+      margin-top: 26px;
+      padding-top: 24px;
+      border-top: 2px solid color-mix(in srgb, var(--on-sun) 22%, var(--sun));
+      font-size: 16px;
+    }
+    .new b {
+      display: block;
+      font-size: 19px;
+      line-height: 1.3;
     }
     /* Holiday decoration (Settings > Decorations). Gold is hard to see on yellow, so it is dark here. */
     header,
@@ -658,59 +699,67 @@
       color: #c9c6bd;
     }
 
-    /* Cities: airport signs */
+    /* Cities: a card with an airport sign */
     .sign {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      padding: 15px 16px;
-      border: 5px solid var(--ink);
-      border-radius: 8px;
+      justify-content: center;
+      min-width: 76px;
+      padding: 12px 8px;
+      border: 3px solid var(--ink);
+      border-radius: 6px;
       background: var(--sun);
       color: var(--on-sun);
-      font-size: clamp(32px, 3.4vw, 46px);
+      font-size: 24px;
       font-weight: 900;
       line-height: 1;
-    }
-    .sign .ic {
-      width: 28px;
-      height: 28px;
-      stroke-width: 3.4;
-    }
-    .sign.all {
-      background: var(--brand);
-      border-color: var(--brand);
-      color: var(--on-brand);
-      font-size: clamp(22px, 2.3vw, 30px);
-      font-weight: 800;
-      height: calc(clamp(32px, 3.4vw, 46px) + 40px);
     }
     .towns {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 34px 20px;
-      margin-top: 40px;
+      gap: 12px;
+      margin-top: 36px;
     }
-    .towns a {
-      display: block;
+    .town {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      align-content: center;
+      gap: 0 14px;
+      height: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      background: #fff;
+      color: var(--ink);
+      box-shadow: inset 0 0 0 2px var(--rule);
       text-decoration: none;
-      border-radius: 8px;
+      line-height: 1.35;
     }
-    .towns a:hover b {
-      text-decoration: underline;
-      text-decoration-thickness: 2px;
-      text-underline-offset: 4px;
+    a.town:hover {
+      box-shadow: inset 0 0 0 2px var(--ink);
     }
-    .towns b {
-      display: block;
-      margin-top: 12px;
-      font-size: 20px;
-      line-height: 1.3;
+    .town > :first-child {
+      grid-row: span 2;
+      align-self: center;
     }
-    .towns b + span {
+    .town b {
+      align-self: end;
+      font-size: 18px;
+      overflow-wrap: anywhere;
+    }
+    .town b + span {
       color: var(--soft);
-      font-size: 16px;
+      font-size: 15px;
+    }
+    .town.all {
+      background: var(--ink);
+      color: #fff;
+      box-shadow: none;
+    }
+    .town.all:hover {
+      background: #3a3a3a;
+    }
+    .town.all b + span {
+      color: #c9c6bd;
     }
 
     .why {
@@ -719,15 +768,16 @@
       gap: 32px;
       margin-top: 40px;
     }
-    .why li {
-      border-top: 4px solid;
-      padding-top: 20px;
-    }
     .why .ic {
-      width: 34px;
-      height: 34px;
+      box-sizing: content-box;
+      width: 28px;
+      height: 28px;
       display: block;
-      margin-bottom: 14px;
+      margin-bottom: 18px;
+      padding: 13px;
+      border-radius: 10px;
+      background: var(--sun);
+      color: var(--on-sun);
     }
     .why p {
       margin-top: 4px;
@@ -751,27 +801,41 @@
     }
 
     /* What you can't send */
+    .no {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
     .no li {
       display: flex;
       align-items: center;
-      gap: 18px;
-      padding: 17px 0;
-      border-bottom: 2px solid var(--rule);
-      font-size: 20px;
+      gap: 12px;
+      padding: 18px;
+      border-radius: 10px;
+      background: var(--grey);
+      font-size: 18px;
       font-weight: 600;
+      line-height: 1.3;
       overflow-wrap: anywhere;
     }
-    .no li:first-child {
-      border-top: 2px solid var(--rule);
+    .no li:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+    /* On a gray part, gray boxes are white. */
+    .grey .no li,
+    .grey .msgs li {
+      background: #fff;
     }
     .no .ic:last-child {
+      width: 20px;
+      height: 20px;
       margin-left: auto;
       color: var(--no);
       stroke-width: 3.4;
     }
     .kg {
       margin-top: 28px;
-      font-size: clamp(72px, 9vw, 124px);
+      font-size: clamp(56px, 7vw, 96px);
       font-weight: 900;
       letter-spacing: -0.045em;
       white-space: nowrap;
@@ -781,22 +845,44 @@
     }
 
     .faq {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
-      gap: 30px clamp(28px, 5vw, 72px);
-      margin-top: 40px;
+      border-top: 2px solid var(--rule);
     }
-    .split .faq {
-      margin-top: 0;
+    .faq details {
+      border-bottom: 2px solid var(--rule);
     }
-    .faq dt {
+    .faq summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 60px;
+      padding: 10px 0;
       font-size: 19px;
       font-weight: 700;
       line-height: 1.3;
+      list-style: none;
+      cursor: pointer;
+      overflow-wrap: anywhere;
     }
-    .faq dd {
-      margin-top: 5px;
+    .faq summary::-webkit-details-marker {
+      display: none;
+    }
+    .faq summary:hover {
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 4px;
+    }
+    /* Open: the plus loses its standing line and becomes a minus. */
+    .faq .ic path {
+      transform-origin: center;
+    }
+    .faq [open] .ic path:last-child {
+      scale: 1 0;
+    }
+    .faq p {
+      padding: 0 40px 20px 0;
       color: var(--soft);
+      overflow-wrap: anywhere;
     }
 
     /* The last part: the black bars at the start of a runway */
@@ -898,16 +984,102 @@
     .pick .acts {
       margin-top: 0;
     }
-    .hints {
+    /* Track: two ways to find the code, each with a small drawing */
+    .ways {
       display: grid;
-      gap: 14px;
-      margin-top: 18px;
-      font-size: 18px;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
     }
-    .hints li {
-      display: flex;
-      gap: 14px;
+    .ways .scr {
+      display: grid;
+      grid-template-columns: 1fr 190px;
       align-items: center;
+    }
+    .ways .scr > * {
+      border: 0;
+    }
+    .ways h2 {
+      font-size: 26px;
+    }
+    .ways p {
+      margin-top: 8px;
+      color: var(--soft);
+    }
+    .ways .pic {
+      display: grid;
+      place-items: center;
+      height: 100%;
+      min-height: 200px;
+      padding: 16px;
+      background: var(--grey);
+    }
+    .pic svg {
+      width: 116px;
+      padding: 8px;
+      border-radius: 6px;
+      background: #fff;
+      box-shadow: 0 0 0 3px var(--ink);
+    }
+    .paper {
+      width: 100%;
+      max-width: 144px;
+      padding: 14px 14px 18px;
+      border-radius: 3px;
+      background: #fff;
+      box-shadow: 0 0 0 1px var(--rule);
+      font-size: 13px;
+    }
+    .paper i {
+      display: block;
+      height: 5px;
+      margin: 7px 0;
+      border-radius: 3px;
+      background: var(--rule);
+    }
+    .paper i:nth-of-type(even) {
+      width: 60%;
+    }
+    .paper mark {
+      display: block;
+      padding: 3px 4px;
+      border-radius: 3px;
+      background: var(--sun);
+      color: var(--on-sun);
+      font-size: 14px;
+      font-weight: 800;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    /* Help: the phone numbers */
+    .phones {
+      margin-top: 24px;
+      border-top: 2px solid var(--rule);
+    }
+    .phones a {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      min-height: 60px;
+      padding: 8px 0;
+      border-bottom: 2px solid var(--rule);
+      font-size: 15px;
+      line-height: 1.35;
+      text-decoration: none;
+      overflow-wrap: anywhere;
+    }
+    .phones a:hover > b {
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 4px;
+    }
+    .phones b {
+      display: block;
+      font-size: 17px;
+    }
+    .phones a > b {
+      flex: none;
     }
     .sum {
       display: flex;
@@ -987,6 +1159,13 @@
       border-radius: 12px;
       overflow: hidden;
       background: var(--grey);
+    }
+    /* The dots on the map have the colors of the website. On the staff pages they are blue. */
+    .side .leaflet-interactive {
+      stroke: var(--ink);
+      stroke-width: 3;
+      fill: var(--sun);
+      fill-opacity: 1;
     }
     .br {
       display: grid;
@@ -1101,7 +1280,8 @@
       .towns {
         grid-template-columns: 1fr 1fr;
       }
-      .says {
+      .says,
+      .ways {
         grid-template-columns: minmax(0, 1fr);
       }
     }
@@ -1173,6 +1353,12 @@
         flex-direction: column;
         gap: 0;
       }
+      /* The example on Home has short dates, so they fit next to the step name. */
+      .dark .tl li {
+        flex-direction: row;
+        gap: 14px;
+        padding-bottom: 16px;
+      }
       .code .btn {
         padding: 0 16px;
       }
@@ -1186,32 +1372,95 @@
       }
       .why li {
         display: grid;
-        grid-template-columns: 34px 1fr;
+        grid-template-columns: 50px 1fr;
         column-gap: 16px;
       }
       .why .ic {
+        width: 24px;
+        height: 24px;
         margin: 0;
         grid-row: span 2;
       }
       .towns {
-        gap: 24px 14px;
+        gap: 10px;
       }
-      .sign {
-        padding: 13px 11px;
-        border-width: 4px;
+      .towns,
+      .why {
+        margin-top: 24px;
       }
-      .sign .ic {
-        width: 22px;
-        height: 22px;
+      .town {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
       }
-      .sign.all {
-        height: 66px;
+      .town > :first-child {
+        align-self: flex-start;
+        margin-bottom: auto;
       }
-      .towns b {
+      .town b {
+        align-self: auto;
+        margin-top: 10px;
+      }
+      .town .sign {
+        min-width: 68px;
+        padding: 8px;
+        font-size: 22px;
+      }
+      .new .btn {
+        width: 100%;
+      }
+      .no {
+        gap: 10px;
+      }
+      .no li {
+        gap: 9px;
+        padding: 14px 12px;
+        font-size: 16px;
+      }
+      .no .ic {
+        width: 20px;
+        height: 20px;
+      }
+      .faq summary {
+        min-height: 56px;
+        gap: 10px;
         font-size: 18px;
       }
+      .ways h2 {
+        font-size: 22px;
+      }
+      .ways .scr {
+        grid-template-columns: 1fr 150px;
+      }
+      .kg {
+        margin-top: 20px;
+      }
+      .kg + .lead {
+        margin-top: 8px;
+      }
+      /* One message is enough to show how it works. */
+      .msgs li:not(:last-child) {
+        display: none;
+      }
       .steps li {
-        padding-left: 66px;
+        padding: 6px 0 16px 58px;
+      }
+      .steps li::before {
+        width: 42px;
+        height: 42px;
+        font-size: 19px;
+      }
+      .steps li:not(:last-child)::after {
+        left: 19px;
+        top: 41px;
+      }
+      .airport {
+        height: 62vw;
+        margin-top: 64px;
+      }
+      .plane {
+        width: 100vw;
+        top: -13vw;
       }
       .br {
         grid-template-columns: 92px 1fr;
@@ -1227,11 +1476,14 @@
         grid-template-columns: auto auto;
         gap: 0 28px;
       }
+      .stick {
+        margin-top: 24px;
+      }
       .stick > div {
-        padding-inline: 16px;
+        padding: 10px 16px;
       }
       .stick .q svg {
-        width: 96px;
+        width: 72px;
       }
       .facts {
         gap: 14px;
@@ -1258,8 +1510,24 @@
       .code input::placeholder {
         font-size: 13px;
       }
-      .sign {
-        font-size: 27px;
+      .no {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .ways .scr {
+        grid-template-columns: 1fr 112px;
+      }
+      .ways .pic {
+        padding: 10px;
+      }
+      .pic svg {
+        width: 88px;
+      }
+      .paper {
+        padding: 10px 8px;
+      }
+      .paper mark {
+        padding-inline: 0;
+        font-size: 12px;
       }
       .trip p {
         gap: 12px;
