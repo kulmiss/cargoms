@@ -10,7 +10,7 @@ import { useApp } from "@/components/app-context";
 import { formatMoney } from "@/lib/money";
 import { SHIPMENT_STATUS } from "@/lib/status";
 import { lateText } from "@/lib/late";
-import { Badge, Button, SearchBox, clsx, OldRows } from "@/components/ui";
+import { Badge, Button, SearchBox, Skeleton, clsx, OldRows } from "@/components/ui";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as ShipmentsGet } from "@/app/api/v1/shipments/route";
 import { many } from "@/lib/plural";
@@ -101,7 +101,9 @@ function BoardColumn({
   const [take, setTake] = useState(STEP);
   const info = SHIPMENT_STATUS[status];
   const qs = new URLSearchParams({ ...filters, status, take: String(take) });
-  const { data, loading } = useList<ApiData<typeof ShipmentsGet>>(`/shipments?${qs}`, { refreshInterval: 60_000 });
+  const { data, error, loading } = useList<ApiData<typeof ShipmentsGet>>(`/shipments?${qs}`, {
+    refreshInterval: 60_000,
+  });
   return (
     <section
       className="flex w-[82vw] max-w-[300px] shrink-0 snap-start flex-col rounded-xl border border-slate-200 bg-slate-50 sm:w-[290px] dark:border-slate-800 dark:bg-slate-900/60"
@@ -115,7 +117,10 @@ function BoardColumn({
         </span>
       </header>
       <OldRows on={loading} className="space-y-2.5 p-2.5">
-        {!data ? (
+        {!data && error ? (
+          // Before, the gray bars stayed for ever and nobody knew why.
+          <Skeleton />
+        ) : !data ? (
           Array.from({ length: 3 }).map((_, i) => (
             <div key={i} className="h-36 animate-pulse rounded-lg bg-slate-200/70 dark:bg-slate-800" />
           ))

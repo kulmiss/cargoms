@@ -102,7 +102,8 @@ export function LinesEditor({
   );
 }
 
+/** "ready" is false while the list loads or when it did not load. That is not the same as an empty list. */
 export function useActiveItems() {
   const { data } = useSWR<ApiData<typeof SuppliesItemsGet>>("/supplies/items", fetcher);
-  return (data?.items ?? []).filter((i) => i.active);
+  return { items: (data?.items ?? []).filter((i) => i.active), ready: !!data };
 }

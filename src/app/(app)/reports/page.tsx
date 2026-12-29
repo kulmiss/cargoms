@@ -56,7 +56,7 @@ export default function ReportsPage() {
   const from = custom ? ownFrom : moveDay(today, 1 - Number(range));
   const to = custom ? ownTo : today;
   const [branchId, setBranchId] = useAddress("branchId", "");
-  const { data: types } = useSWR<ApiData<typeof ReportsGet>>("/reports", fetcher);
+  const { data: types, error: typesError } = useSWR<ApiData<typeof ReportsGet>>("/reports", fetcher);
   const { data: br } = useSWR<ApiData<typeof BranchesGet>>(user.allBranches ? "/branches" : null, fetcher);
 
   // This list shows how things are now, so the dates do nothing.
@@ -149,6 +149,12 @@ export default function ReportsPage() {
       <div className="hidden sm:block">
         <Tabs wrap tabs={tabs} value={tab} onChange={setTab} />
       </div>
+      {/* The names of the reports did not load. Before, only "Smart report" was there and nothing said why. */}
+      {!types && typesError && tab === "smart" && (
+        <div className="card mb-4">
+          <Skeleton rows={1} />
+        </div>
+      )}
       {tab === "smart" ? <Smart qs={qs} /> : <Table type={tab} qs={qs} canExport={can("reports.export")} />}
     </div>
   );

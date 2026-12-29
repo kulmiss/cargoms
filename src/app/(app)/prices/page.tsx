@@ -92,7 +92,12 @@ export default function PricesPage() {
           </>
         }
       />
-      {cities.length < 2 ? (
+      {/* Not loaded is not "no cities". Before, no internet said "First add at least 2 cities". */}
+      {!cityData ? (
+        <div className="card">
+          <Skeleton rows={8} />
+        </div>
+      ) : cities.length < 2 ? (
         <AddFirst text="First add at least 2 cities." link="Open Cities" href="/places?tab=cities" />
       ) : (
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_320px]">
@@ -158,7 +163,8 @@ export default function PricesPage() {
           <div className="card p-4">
             <h2 className="mb-2 text-sm font-semibold">Routes with prices</h2>
             <div className="max-h-[60vh] space-y-1 overflow-y-auto">
-              {[...has.entries()].length === 0 && <p className="text-sm text-slate-500">No prices yet.</p>}
+              {!overview && <Skeleton rows={4} />}
+              {overview && !has.size && <p className="text-sm text-slate-500">No prices yet.</p>}
               {[...has.entries()].map(([k, n]) => {
                 const [f, t] = k.split(">");
                 const fc = cities.find((c) => c.id === f),

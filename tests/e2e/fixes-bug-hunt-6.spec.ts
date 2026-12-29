@@ -162,3 +162,33 @@ test("one failed search or filter does not say 'This did not load' in the next w
   net.letGo();
   await expect(page.getByRole("dialog").getByText("Test Sender")).toBeVisible();
 });
+
+test("no internet is not 'nothing there': prices, board, reports and supplies say that they did not load", async ({
+  browser,
+}) => {
+  const page = await loginAs(browser, "0911000001");
+  const stop = (address: RegExp) => page.route(address, (r) => r.abort());
+
+  await stop(/\/api\/v1\/cities$/);
+  await page.goto("/prices");
+  await expect(page.getByText("This did not load").first()).toBeVisible();
+  await expect(page.getByText("First add at least 2 cities")).toHaveCount(0);
+  await page.unroute(/\/api\/v1\/cities$/);
+  await page.getByRole("button", { name: "Try again" }).first().click();
+  await expect(page.getByRole("combobox", { name: "From city" })).toBeVisible();
+
+  await stop(/\/api\/v1\/shipments\?/);
+  await page.goto("/shipments?view=board");
+  await expect(page.getByRole("region", { name: "Saved" }).getByText("This did not load")).toBeVisible();
+
+  await stop(/\/api\/v1\/reports$/);
+  await page.goto("/reports");
+  await expect(page.getByText("This did not load")).toBeVisible();
+
+  await stop(/\/api\/v1\/supplies\/items$/);
+  await page.goto("/supplies");
+  await page.getByRole("button", { name: "Send supplies to a branch" }).click();
+  const give = page.getByRole("dialog", { name: "Send supplies to a branch" });
+  await expect(give.getByText("This did not load")).toBeVisible();
+  await expect(give.getByText("The supply list is empty")).toHaveCount(0);
+});
