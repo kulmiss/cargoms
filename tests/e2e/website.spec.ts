@@ -23,6 +23,8 @@ test("every page opens from the menu, and nothing is wider than the screen @phon
     await page.getByRole("navigation", { name: "Main menu" }).locator(`a[href="${path}"]`).click();
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
     await expect(page.locator('#site-nav a[aria-current="page"]')).toHaveAttribute("href", path);
+    // Customers do not see the staff login. Staff open /login themselves.
+    await expect(page.locator('a[href^="/login"]')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   }
   expect(errors).toEqual([]);

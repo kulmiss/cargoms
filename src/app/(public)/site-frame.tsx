@@ -8,7 +8,10 @@ import { ForceLight } from "./force-light";
 import { SiteNav } from "./site-nav";
 import "./site.css";
 
-/** The top bar, the end and the colors of every public page. Also used by the preview of the super admin. */
+/**
+ * The top bar, the end and the colors of every public page. Also used by the preview of the super admin.
+ * There is no link to the staff login: staff open /login themselves.
+ */
 export function SiteFrame({ data, children }: { data: PublicData; children: React.ReactNode }) {
   const { settings, name, track, list } = data;
   const links = [
@@ -52,13 +55,11 @@ export function SiteFrame({ data, children }: { data: PublicData; children: Reac
             <p>{settings.branding.slogan}</p>
           </div>
           <ul>
-            {[...links, { href: "/contact", label: "Help and contact" }, { href: "/login", label: "Staff log in" }].map(
-              (l) => (
-                <li key={l.href}>
-                  <Link href={l.href}>{l.label}</Link>
-                </li>
-              ),
-            )}
+            {[...links, { href: "/contact", label: "Help and contact" }].map((l) => (
+              <li key={l.href}>
+                <Link href={l.href}>{l.label}</Link>
+              </li>
+            ))}
           </ul>
         </div>
         <small>
