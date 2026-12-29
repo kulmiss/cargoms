@@ -25,3 +25,6 @@ export const STEPS = ["SAVED", "IN_BATCH", "AT_AIRPORT", "ARRIVED", "READY", "PI
 /** Statuses where the item is still moving (not finished). */
 export const OPEN_STATUSES = ["SAVED", "IN_BATCH", "AT_AIRPORT", "ARRIVED", "READY"] as const;
 export const ON_THE_WAY = ["AT_AIRPORT", "ARRIVED"] as const;
+
+/** Nobody has to pay for these any more: the item was cancelled, or it goes back. The "Not paid only" list skips them. */
+export const NO_MORE_TO_PAY = ["CANCELLED", "RETURNED"];

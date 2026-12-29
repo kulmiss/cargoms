@@ -50,6 +50,7 @@ const ACTIONS = [
   ["message", "Messages"],
   ["alert", "Test alerts"],
   ["report", "Reports"],
+  ["system", "Updates and backups"],
 ];
 
 export default function ActivityPage() {

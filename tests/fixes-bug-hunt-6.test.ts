@@ -6,6 +6,7 @@ import { tmpdir } from "os";
 import { join } from "path";
 import { api } from "@/lib/client";
 import { changeText } from "@/modules/email/reports";
+import { JOB_NAMES } from "@/modules/watchdog/job-names";
 
 describe("an answer that is cut off by bad internet", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -133,5 +134,14 @@ exit 0`,
   });
   it("the very first start: there is nothing to copy, so it goes on", () => {
     expect(run(false).text).not.toContain("backup did not work");
+  });
+});
+
+describe("Watchdog page", () => {
+  it("every background job has an easy name", () => {
+    const code = ["src/modules/jobs.ts", "src/modules/jobs-extra.ts"].map((f) => readFileSync(f, "utf8")).join("\n");
+    const jobs = [...code.matchAll(/name: "([a-z]+\.[a-z_]+)"/g)].map((m) => m[1]);
+    expect(jobs.length).toBeGreaterThan(10);
+    expect(jobs.filter((j) => !JOB_NAMES[j])).toEqual([]);
   });
 });

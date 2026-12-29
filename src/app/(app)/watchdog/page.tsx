@@ -32,6 +32,7 @@ import {
   type BadgeColor,
 } from "@/components/ui";
 import { many } from "@/lib/plural";
+import { JOB_NAMES } from "@/modules/watchdog/job-names";
 
 const TYPES: Record<string, { label: string; color: BadgeColor }> = {
   watchdog: { label: "Strange activity", color: "amber" },
@@ -40,20 +41,6 @@ const TYPES: Record<string, { label: string; color: BadgeColor }> = {
   health: { label: "System", color: "red" },
   late: { label: "Late items", color: "amber" },
   refund: { label: "Refund", color: "blue" },
-};
-
-const JOB_NAMES: Record<string, string> = {
-  "messages.retry": "Send messages again",
-  "pickup.not_picked_up": "Find items not picked up",
-  "pickup.reminder": "Remind receivers to pick up",
-  "summary.daily": "Send the daily summary to Telegram",
-  "money.check": "Find money that is not confirmed",
-  "late.check": "Find late items",
-  "watchdog.check": "Look for strange activity",
-  "health.check": "Check system health",
-  "archive.old": "Move old items to archive",
-  "outside.alerts": "Send phone alerts (Telegram)",
-  "backup.report": "Send the backup to Telegram",
 };
 
 /** "6 minutes", "5 hours", "3 days". Before, a new start showed "0.1 hours". */
