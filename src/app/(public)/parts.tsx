@@ -9,6 +9,7 @@ import {
   MessageSquareText,
   Pill,
   Plane,
+  Plus,
   QrCode,
   Swords,
   X,
@@ -136,7 +137,6 @@ export function Sign({ code }: { code: string }) {
   return (
     <span className="sign" aria-hidden>
       {code}
-      <ArrowRight className="ic" />
     </span>
   );
 }
@@ -187,17 +187,21 @@ export function HowSteps({ data: { t } }: { data: PublicData }) {
   );
 }
 
+/** Questions that open when you press them. The first one is open, so people see how it works. It needs no JavaScript. */
 export function Questions({ data: { questions } }: { data: PublicData }) {
   if (!questions.length) return null;
   return (
-    <dl className="faq">
+    <div className="faq">
       {questions.map((x, i) => (
-        <div key={i}>
-          <dt>{x.q}</dt>
-          <dd>{x.a}</dd>
-        </div>
+        <details key={i} open={i === 0}>
+          <summary>
+            {x.q}
+            <Plus className="ic" aria-hidden />
+          </summary>
+          <p>{x.a}</p>
+        </details>
       ))}
-    </dl>
+    </div>
   );
 }
 

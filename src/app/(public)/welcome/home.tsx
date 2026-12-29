@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { decorationNow } from "@/lib/decorations";
@@ -14,17 +15,26 @@ export function Home({ data }: { data: PublicData }) {
   return (
     <>
       <Top data={data} />
-      {data.parts.map((key) => {
-        const own = data.own.find((o) => o.id === key);
-        if (own) return <Own key={key} part={own} />;
-        const View = VIEWS[key as MovePart];
-        return <View key={key} data={data} />;
-      })}
+      {middle(data)}
     </>
   );
 }
 
-type Part = { data: PublicData };
+/** All parts under the top. White and gray take turns, also when the super admin hides, moves or adds a part. */
+function middle(data: PublicData) {
+  let band = "band";
+  return data.parts.map((key) => {
+    const own = data.own.find((o) => o.id === key);
+    // Called as functions, not as tags: an empty part gives null, and then the next part keeps the color.
+    const view = own ? Own({ part: own, band }) : VIEWS[key as MovePart]({ data, band });
+    // These two have their own color.
+    if (view && key !== "how" && key !== "end") band = band === "band" ? "band grey" : "band";
+    return <Fragment key={key}>{view}</Fragment>;
+  });
+}
+
+/** band = the class of the part: white or gray. */
+type Part = { data: PublicData; band: string };
 
 const VIEWS: Record<MovePart, (p: Part) => React.ReactNode> = {
   tracking: Tracking,
@@ -38,7 +48,7 @@ const VIEWS: Record<MovePart, (p: Part) => React.ReactNode> = {
 };
 
 /** A part that the super admin made: a title, a text and a picture. An empty part does not show. */
-function Own({ part: { id, title, text, image } }: { part: OwnPart }) {
+function Own({ part: { id, title, text, image }, band }: { part: OwnPart; band: string }) {
   if (!title && !text && !image) return null;
   const words = (
     <div>
@@ -47,7 +57,7 @@ function Own({ part: { id, title, text, image } }: { part: OwnPart }) {
     </div>
   );
   return (
-    <section className="band" data-part={id}>
+    <section className={band} data-part={id}>
       {image ? (
         <div className={title || text ? "split" : undefined}>
           {(title || text) && words}
@@ -60,7 +70,7 @@ function Own({ part: { id, title, text, image } }: { part: OwnPart }) {
   );
 }
 
-function Top({ data }: Part) {
+function Top({ data }: { data: PublicData }) {
   const { settings, track, list, t } = data;
   const event = decorationNow(settings.decoration);
   return (
@@ -74,6 +84,17 @@ function Top({ data }: Part) {
           <>
             <CodeForm id="home-code" button={t("top.button")} />
             <p className="hint">{t("top.hint")}</p>
+            {list && (
+              <div className="new">
+                <p>
+                  <b>{t("top.send")}</b>
+                  {t("top.sendtext")}
+                </p>
+                <Go href="/branches" line>
+                  Find a branch
+                </Go>
+              </div>
+            )}
           </>
         ) : (
           <div className="acts">
@@ -86,7 +107,7 @@ function Top({ data }: Part) {
   );
 }
 
-function Tracking({ data: { settings, name, track, messages, branches, t } }: Part) {
+function Tracking({ data: { settings, name, track, messages, branches, t }, band }: Part) {
   if (!track) return null;
   const ex = exampleItem(branches);
   const words = {
@@ -96,7 +117,7 @@ function Tracking({ data: { settings, name, track, messages, branches, t } }: Pa
     link: `${(process.env.APP_URL ?? "").replace(/^https?:\/\//, "").replace(/\/$/, "")}/t/${ex.code}`,
   };
   return (
-    <section className="band" data-part="tracking">
+    <section className={band} data-part="tracking">
       <div className="split top">
         <div>
           <h2>{t("tracking.title")}</h2>
@@ -160,10 +181,10 @@ function How({ data }: Part) {
   );
 }
 
-function Cities({ data: { list, branches, cities, t } }: Part) {
+function Cities({ data: { list, branches, cities, t }, band }: Part) {
   if (!cities.length) return null;
   return (
-    <section className="band" data-part="cities">
+    <section className={band} data-part="cities">
       <div>
         <h2>{t("cities.title")}</h2>
         <p className="lead">
@@ -183,22 +204,19 @@ function Cities({ data: { list, branches, cities, t } }: Part) {
             return (
               <li key={c.code}>
                 {list ? (
-                  <Link href={`/branches?city=${encodeURIComponent(c.code)}`} prefetch={false}>
+                  <Link className="town" href={`/branches?city=${encodeURIComponent(c.code)}`} prefetch={false}>
                     {card}
                   </Link>
                 ) : (
-                  card
+                  <div className="town">{card}</div>
                 )}
               </li>
             );
           })}
           {list && (
             <li>
-              <Link href="/branches">
-                <span className="sign all">
-                  See all
-                  <ArrowRight className="ic" aria-hidden />
-                </span>
+              <Link className="town all" href="/branches">
+                <ArrowRight className="ic" aria-hidden />
                 <b>{branches.length === 1 ? "Our branch" : `All ${branches.length} branches`}</b>
                 <span>With address and phone number</span>
               </Link>
@@ -210,9 +228,9 @@ function Cities({ data: { list, branches, cities, t } }: Part) {
   );
 }
 
-function WhyUs({ data }: Part) {
+function WhyUs({ data, band }: Part) {
   return (
-    <section className="band sun" data-part="why">
+    <section className={band} data-part="why">
       <div>
         <h2>{data.t("why.title")}</h2>
         <Why data={data} />
@@ -222,10 +240,10 @@ function WhyUs({ data }: Part) {
 }
 
 // Real customer words, typed by the super admin. No words, no section.
-function Reviews({ data: { reviews, t } }: Part) {
+function Reviews({ data: { reviews, t }, band }: Part) {
   if (!reviews.length) return null;
   return (
-    <section className="band grey" data-part="reviews">
+    <section className={band} data-part="reviews">
       <div>
         <h2>{t("reviews.title")}</h2>
         <div className="says">
@@ -241,10 +259,10 @@ function Reviews({ data: { reviews, t } }: Part) {
   );
 }
 
-function NotAllowed({ data: { settings: s, t } }: Part) {
+function NotAllowed({ data: { settings: s, t }, band }: Part) {
   if (!s.forbiddenItems.length && !(s.maxWeightKg > 0)) return null;
   return (
-    <section className="band" data-part="cannot">
+    <section className={band} data-part="cannot">
       <div className="split top">
         <div>
           <h2>{t("cannot.title")}</h2>
@@ -262,17 +280,19 @@ function NotAllowed({ data: { settings: s, t } }: Part) {
   );
 }
 
-function Help({ data }: Part) {
+function Help({ data, band }: Part) {
   return (
-    <section className="band grey" data-part="help">
-      <div>
-        <h2>{data.t("help.title")}</h2>
-        <p className="lead">{data.t("help.text")}</p>
-        {data.list && (
-          <div className="acts">
-            <Go href="/branches">Find a phone number</Go>
-          </div>
-        )}
+    <section className={band} data-part="help">
+      <div className="split top">
+        <div>
+          <h2>{data.t("help.title")}</h2>
+          <p className="lead">{data.t("help.text")}</p>
+          {data.list && (
+            <div className="acts">
+              <Go href="/branches">Find a phone number</Go>
+            </div>
+          )}
+        </div>
         <Questions data={data} />
       </div>
     </section>

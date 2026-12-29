@@ -69,3 +69,21 @@ test("branches: press a city on Home, search, and pick another city @phone", asy
   await page.getByRole("button", { name: "Addis Ababa" }).click();
   await expect(page.locator("article")).toHaveCount(await inCity("ADD"));
 });
+
+test("Home: a new customer finds a branch at the top, and questions open and close @phone", async ({ page }) => {
+  await page.goto("/");
+  const first = page.getByText("It depends on what you send");
+  const second = page.getByText("Your code and your ID card.");
+  await expect(first).toBeVisible();
+  await expect(second).toBeHidden();
+  await page.getByText("What do I need for pickup?").click();
+  await expect(second).toBeVisible();
+  // Also with the keyboard.
+  await page.keyboard.press("Enter");
+  await expect(second).toBeHidden();
+
+  const top = page.locator('[data-part="top"]');
+  await expect(top.getByText("Want to send a box?")).toBeVisible();
+  await top.getByRole("link", { name: "Find a branch" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Find a branch" })).toBeVisible();
+});
