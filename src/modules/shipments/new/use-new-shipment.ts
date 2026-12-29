@@ -295,6 +295,7 @@ export function useNewShipment() {
 
   // A ref changes at once (state waits for the next screen update). So two fast key presses save only once.
   const saving = useRef(false);
+  const savedAt = useRef(0);
   const once = useFormKey();
   const save = useCallback(
     async (print = false) => {
@@ -363,6 +364,7 @@ export function useNewShipment() {
             payment: payer === "SENDER" ? { paymentTypeId, proofUrl } : undefined,
           },
         });
+        savedAt.current = Date.now();
         setDone({ id: r.shipment.id, code: r.shipment.code, warnings: r.warnings, print });
         setLoy(null);
         toast.ok(`Saved. Code ${r.shipment.code}`);
@@ -429,7 +431,9 @@ export function useNewShipment() {
       if (done) {
         if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
           e.preventDefault();
-          reset();
+          // The key is still down, or it was pressed again because the internet was slow. Before, the new code went
+          // away before anybody saw it, and nothing was printed.
+          if (!e.repeat && Date.now() - savedAt.current > 700) reset();
         }
         return;
       }

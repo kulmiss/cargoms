@@ -1,7 +1,7 @@
 // Bugs found in the bug hunt of 30 Dec 2026 (see docs/DECISIONS.md): slow or broken internet, and old papers.
 import { expect, test, type Page } from "@playwright/test";
 import { PHONES, call, login, mustSave } from "../api/helpers";
-import { loginAs } from "./helpers";
+import { loginAs, uniquePhone } from "./helpers";
 
 /** Slow internet: this address waits until the returned function is called. "came" = the question is on its way. */
 async function hold(page: Page, address: RegExp, method: string) {
@@ -106,4 +106,59 @@ test("a cancelled item: the receipt says it, and nobody has to pay", async ({ br
   await expect(page.getByText("CANCELLED", { exact: true })).toBeVisible();
   await expect(page.getByText("Nothing to pay")).toBeVisible();
   await expect(page.getByText("NOT PAID")).toHaveCount(0);
+});
+
+test("Ctrl+Enter is held down while the item is saved: the code stays on the screen", async ({ browser }) => {
+  const page = await loginAs(browser, "0911000011");
+  await page.goto("/shipments/new");
+  await page.getByRole("radio", { name: "Dire Dawa (DIR)" }).check();
+  await page.getByRole("combobox", { name: "Pickup branch" }).selectOption({ index: 1 });
+  const phones = page.getByRole("textbox", { name: /^Phone/ });
+  const names = page.getByRole("textbox", { name: "Full name" });
+  await phones.nth(0).fill(uniquePhone("0918"));
+  await names.nth(0).fill("Held Sender");
+  await phones.nth(1).fill(uniquePhone("0919"));
+  await names.nth(1).fill("Held Receiver");
+  await page.getByRole("checkbox", { name: "Other", exact: true }).check();
+  await expect(page.getByText(/[1-9]\d* ETB/).first()).toBeVisible(); // the price is here
+  const saved = page.waitForResponse((r) => r.url().endsWith("/api/v1/shipments") && r.request().method() === "POST");
+  await page.evaluate(() => {
+    let first = true;
+    const key = () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, repeat: !first }));
+      first = false;
+    };
+    key();
+    setInterval(key, 40);
+  });
+  await saved;
+  await page.waitForTimeout(1500);
+  await expect(page.getByRole("heading", { name: "Shipment saved" })).toBeVisible();
+});
+
+test("one failed search or filter does not say 'This did not load' in the next window", async ({ browser }) => {
+  const s = await mustSave(await login(PHONES.boleCounter), {});
+  const page = await loginAs(browser, "0911000010");
+  await page.goto("/shipments");
+  const row = page.getByRole("row", { name: new RegExp(s.code) });
+  await expect(row).toBeVisible();
+  // The internet is away for a moment: the search on top, and the search of the list.
+  await page.route(/\/api\/v1\/(search|shipments)\?/, (r) => r.abort());
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByPlaceholder(/Page, code/).fill(s.code);
+  await expect(page.getByText(/No connection/).first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  const box = page.getByPlaceholder("Code, phone or name");
+  await box.fill(s.code.slice(0, 5));
+  await expect(page.getByText("This did not load")).toBeVisible();
+  await page.unroute(/\/api\/v1\/(search|shipments)\?/);
+  await box.fill(s.code);
+  await expect(row).toBeVisible();
+  const net = await hold(page, new RegExp(`/api/v1/shipments/${s.id}`), "GET");
+  await row.click();
+  await net.came;
+  await page.waitForTimeout(300);
+  await expect(page.getByText("This did not load")).toHaveCount(0);
+  net.letGo();
+  await expect(page.getByRole("dialog").getByText("Test Sender")).toBeVisible();
 });

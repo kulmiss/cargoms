@@ -277,7 +277,7 @@ export const COUNTER_TOPICS: HelpTopic[] = [
           "Step 1: look at the ID card. The name and photo must match the person. Tick the box.",
           "Step 2: who picks up? The receiver, or someone else.",
           "Step 3 (only if money is still to pay): take the money. Take a photo of the proof if needed.",
-          'Press "Done, give the item". Give all the boxes.',
+          'Press "Done — give the item". Give all the boxes.',
         ],
       },
       {

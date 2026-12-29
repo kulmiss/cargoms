@@ -233,7 +233,7 @@ export const GENERAL_TOPICS: HelpTopic[] = [
           "On your phone, get a free authenticator app (for example Google Authenticator or Microsoft Authenticator).",
           "Log in with your phone number and password.",
           "In the app, add a new account and scan the picture on the screen.",
-          'Type the 6-digit code that the app shows. Press "Continue".',
+          'Type the 6-digit code that the app shows. Press "Turn on".',
           'You see 10 backup codes. Write them on paper and keep them safe. Each one works only once. Press "I saved them. Continue".',
         ],
       },
