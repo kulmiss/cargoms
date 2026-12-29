@@ -95,15 +95,29 @@ export async function resolveRange(user: CurrentUser, input: ReportInput) {
   return { from: a, to: b, start, end, branchId, tz };
 }
 
+/**
+ * The name of a branch in a report. Two cities can both have a branch "Main". Then the city is behind the name.
+ * Before, nobody could see which "Main" it was, and the email report put the money of both together.
+ */
+function branchNames(branches: { id: string; name: string; city: { name: string } }[]) {
+  const low = (s: string) => s.trim().toLowerCase();
+  return (id: string) => {
+    const b = branches.find((x) => x.id === id);
+    if (!b) return "-";
+    const twin = branches.some((x) => x.id !== b.id && low(x.name) === low(b.name));
+    return twin ? `${b.name} (${b.city.name})` : b.name;
+  };
+}
+
 export async function buildReport(user: CurrentUser, input: ReportInput): Promise<Report> {
   const r = await resolveRange(user, input);
   const meta = REPORT_TYPES.find((t) => t.key === input.type);
   if (!meta) throw new Error("bad type");
   const branches = await db.branch.findMany({
-    select: { id: true, name: true, cityId: true },
+    select: { id: true, name: true, cityId: true, city: { select: { name: true } } },
     orderBy: { name: "asc" },
   });
-  const bName = (id: string) => branches.find((b) => b.id === id)?.name ?? "-";
+  const bName = branchNames(branches);
   const base = {
     type: meta.key,
     title: meta.label,
@@ -735,8 +749,9 @@ export async function smartReport(user: CurrentUser, input: ReportInput) {
   const r = await resolveRange(user, input);
   const [cities, branches] = await Promise.all([
     db.city.findMany({ select: { id: true, name: true } }),
-    db.branch.findMany({ select: { id: true, name: true } }),
+    db.branch.findMany({ select: { id: true, name: true, city: { select: { name: true } } } }),
   ]);
+  const bName = branchNames(branches);
   const cName = (id: string) => cities.find((c) => c.id === id)?.name ?? "-";
   const bf = r.branchId
     ? Prisma.sql`AND ("originBranchId" = ${r.branchId} OR "destBranchId" = ${r.branchId})`
@@ -769,21 +784,20 @@ export async function smartReport(user: CurrentUser, input: ReportInput) {
     tips.push(
       `The busiest route is ${cName(routes[0].f)} → ${cName(routes[0].t)} with ${many(Number(routes[0].n), "item")}.`,
     );
-  if (dayVals.some((v) => v > 0))
+  // Only with every day of the week in it, and a real difference. Before, "Today" said that another day is the quietest.
+  if (r.to >= moveDay(r.from, 6) && dayVals[best] > dayVals[quiet])
     tips.push(`${dayNames[best]} is the busiest day. ${dayNames[quiet]} is the quietest day.`);
   if (hourVals.some((v) => v > 0))
     tips.push(`Most items are saved around ${String(busyHour).padStart(2, "0")}:00. Have enough workers at that time.`);
   if (slow[0])
-    tips.push(
-      `Items to ${branches.find((b) => b.id === slow[0].b)?.name} take the longest: about ${fmtHours(slow[0].hours)} from saving to ready.`,
-    );
+    tips.push(`Items to ${bName(slow[0].b)} take the longest: about ${fmtHours(slow[0].hours)} from saving to ready.`);
   return {
     from: r.from,
     to: r.to,
     tips,
     routes: routes.map((x) => ({ route: `${cName(x.f)} → ${cName(x.t)}`, count: Number(x.n) })),
     slow: slow.map((x) => ({
-      branch: branches.find((b) => b.id === x.b)?.name ?? "-",
+      branch: bName(x.b),
       hours: round2(x.hours),
       count: Number(x.n),
     })),

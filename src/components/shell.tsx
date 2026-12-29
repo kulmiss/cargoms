@@ -767,6 +767,7 @@ function QuickSearch({ open, onClose }: { open: boolean; onClose: () => void }) 
             value={q}
             onChange={(e) => {
               setQ(e.target.value);
+              setSel(0); // other words, other list: Enter opens the first one again
               setEnterWaiting(false);
             }}
             onKeyDown={(e) => {

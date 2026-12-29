@@ -85,7 +85,7 @@ export function GiveModal({
               <option value="">— Pick branch —</option>
               {(br?.branches ?? []).map((b) => (
                 <option key={b.id} value={b.id}>
-                  {b.name}
+                  {b.name}, {b.city.name}
                 </option>
               ))}
             </Select>

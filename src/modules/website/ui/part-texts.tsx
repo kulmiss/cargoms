@@ -17,8 +17,9 @@ import {
   wrongWord,
   wrongWordText,
 } from "@/lib/website";
+import type { Change } from "./use-draft";
 
-type Props = { site: WebsiteSettings; change: (patch: Partial<WebsiteSettings>) => void };
+type Props = { site: WebsiteSettings; change: (patch: Change) => void };
 
 function TextBox({
   label,
@@ -159,7 +160,8 @@ export function QuestionList({ site, change }: Props) {
 export function OwnBoxes({ id, site, change }: Props & { id: string }) {
   const own = site.own.find((o) => o.id === id);
   if (!own) return null;
-  const set = (patch: Partial<OwnPart>) => change({ own: site.own.map((o) => (o.id === id ? { ...o, ...patch } : o)) });
+  const set = (patch: Partial<OwnPart>) =>
+    change((now) => ({ own: now.own.map((o) => (o.id === id ? { ...o, ...patch } : o)) }));
   return (
     <>
       <ImagePick

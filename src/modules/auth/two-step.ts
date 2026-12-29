@@ -167,11 +167,11 @@ const hashBackup = (code: string) => hashToken("backup:" + cleanBackup(code));
 export async function useBackupCode(u: LoginUser, code: string) {
   const h = hashBackup(code);
   if (!cleanBackup(code) || !u.backupCodes.includes(h)) return false;
-  const r = await db.user.updateMany({
-    where: { id: u.id, backupCodes: { has: h } },
-    data: { backupCodes: { set: u.backupCodes.filter((x) => x !== h) } },
-  });
-  return r.count === 1;
+  // Only this code is taken out of the list of NOW. Before, the whole list was written back: two codes used at the
+  // same moment gave each other back, so a used code worked again.
+  const count = await db.$executeRaw`
+    UPDATE "User" SET "backupCodes" = array_remove("backupCodes", ${h}) WHERE id = ${u.id} AND ${h} = ANY("backupCodes")`;
+  return count === 1;
 }
 
 /** 10 new backup codes like "K7Q2-M9XD". Only their hashes are saved. */

@@ -157,7 +157,10 @@ backup_once() {
       echo "Photos are copied already: $HAVE"
       continue
     fi
-    if tar -czf "$BACKUP_DIR/$NAME.part" -C "$DIR" . ; then
+    # 1 = only a warning: somebody added a photo while the photos were copied. The file is good, and the new photo
+    # comes in the next backup. Before, the whole backup counted as failed (and an update stopped). 2 = a real problem.
+    tar -czf "$BACKUP_DIR/$NAME.part" -C "$DIR" .
+    if [ $? -le 1 ]; then
       mv "$BACKUP_DIR/$NAME.part" "$BACKUP_DIR/$NAME"
       if NAME=$(finish "$NAME"); then
         FILES="$FILES $NAME"

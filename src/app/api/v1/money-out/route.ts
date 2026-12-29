@@ -104,7 +104,17 @@ export const POST = route({ perm: "moneyout.add", feature: "money_out" }, async 
   });
   const row = await db.moneyOut.findUniqueOrThrow({
     where: { formKey: `${user.id}:${d.formKey}` },
-    select: { id: true, branchId: true, kind: true, what: true, amount: true, currency: true },
+    select: {
+      id: true,
+      branchId: true,
+      kind: true,
+      what: true,
+      amount: true,
+      currency: true,
+      paymentTypeId: true,
+      note: true,
+      photoUrl: true,
+    },
   });
   // The first press was saved, but its answer was lost. Then the worker changed the form and pressed again: that
   // change is not saved, so never say "Saved".
@@ -113,7 +123,10 @@ export const POST = route({ perm: "moneyout.add", feature: "money_out" }, async 
     row.kind === d.kind &&
     row.what === what &&
     toNum(row.amount) === amount &&
-    row.currency === d.currency;
+    row.currency === d.currency &&
+    row.paymentTypeId === type!.id &&
+    row.note === d.note &&
+    row.photoUrl === (d.photoUrl ?? null);
   if (!made.count && !same)
     fail(
       409,

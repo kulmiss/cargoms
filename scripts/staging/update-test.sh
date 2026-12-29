@@ -9,6 +9,7 @@
 #   1. a version that can not be built: the system stays open and nothing changes
 #   2. a good version with a database change: the data stays, and the change is there
 #   3. a broken version that DELETES data and then does not start: the old code and all data come back
+#   3b. the same, but the system was switched off before the update
 #   4. the power goes out in the middle of an update: the helper brings the old version back
 #   5. nobody can save while the system is closed
 #   6. the helper takes only known words from the website, never a command
@@ -122,6 +123,16 @@ check "The new version had really started and changed the database" grep -q 'Put
 check "The old code is back and works" bash -c "[ \"\$(git rev-parse HEAD)\" = $V3 ] && curl -sf --noproxy '*' http://localhost:3000/api/health && [ ! -e control/out/closed ]"
 check "All data is back" bash -c "[ '$(sql 'SELECT id FROM "UpdateTest"')' = 7 ]"
 check "Our own setting is back" data_ok
+
+echo; echo "== 3b. The same broken version, but now the system was switched off first (stop.bat) =="
+# stop.bat removes the boxes, but not the data. The update must see that there is data, and copy it first.
+sql 'UPDATE "UpdateTest" SET id = 8' > /dev/null
+docker compose down > /dev/null 2>&1
+bash update.sh > "$DIR/update-3b.log" 2>&1; CODE=$?
+check "It made a full backup first" grep -q 'Making a full backup' "$DIR/update-3b.log"
+check "It says that it did not work, and the old code works" bash -c "[ $CODE != 0 ] && [ \"\$(git rev-parse HEAD)\" = $V3 ] && curl -sf --noproxy '*' http://localhost:3000/api/health"
+check "The newest data is back, not an older copy" test "$(sql 'SELECT id FROM "UpdateTest"')" = 8
+check "Our own setting is still there" data_ok
 
 echo; echo "== 4. The power goes out in the middle =="
 kill "$HELPER"; wait "$HELPER" 2> /dev/null

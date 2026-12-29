@@ -78,7 +78,7 @@ export function changeText(now: number, before: number, name: string, how: "coun
   if (how === "count") return { tone, text: `${sign} ${Math.abs(diff).toLocaleString("en-US")} ${word}` };
   // From nothing, or from almost nothing, a percent says nothing ("4,000% more").
   const percent = Math.round((Math.abs(diff) / Math.abs(before)) * 100);
-  if (before <= 0 || percent > 500) return { tone, text: `${sign} More than ${name}` };
+  if (before <= 0 || percent > 500) return { tone, text: `${sign} ${diff > 0 ? "More" : "Less"} than ${name}` };
   return { tone, text: `${sign} ${percent < 1 ? "A little" : `${percent}%`} ${word} than ${name}` };
 }
 
@@ -442,6 +442,7 @@ export async function emailReports(now = new Date()) {
   // People who see the same thing get the same report: it is made one time.
   const made = new Map<string, MadeReport>();
   let n = 0;
+  let failed = 0;
   for (const j of jobs) {
     if (done.has(keyOf(j))) continue;
     const same = [
@@ -450,9 +451,22 @@ export async function emailReports(now = new Date()) {
       j.user.allBranches ? "all" : j.user.branchId,
       j.user.permissions.includes("reports.export"),
       j.user.permissions.includes("requests.decide"),
+      j.user.permissions.includes("damage.decide"),
+      j.user.timeZone,
+      j.user.currencies.join(),
     ].join("|");
-    const mail = made.get(same) ?? (await makeReport(j.due, j.user, j.outside));
-    made.set(same, mail);
+    let mail = made.get(same);
+    if (!mail) {
+      try {
+        mail = await makeReport(j.due, j.user, j.outside);
+      } catch (e) {
+        // Before, one report that could not be made stopped the reports of everybody after it.
+        console.error(`Report by email (${j.due.kind})`, e);
+        failed++;
+        continue;
+      }
+      made.set(same, mail);
+    }
     if (
       await queueEmail({
         kind: j.due.kind,
@@ -464,5 +478,5 @@ export async function emailReports(now = new Date()) {
     )
       n++;
   }
-  return n ? `${many(n, "report")} made` : "nothing new";
+  return `${n ? `${many(n, "report")} made` : "nothing new"}${failed ? `, ${failed} could not be made` : ""}`;
 }

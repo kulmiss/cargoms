@@ -1,6 +1,6 @@
 "use client";
 // Pick one picture for the look of the company: the logo, the login picture, the top of the landing page.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Upload, X } from "lucide-react";
 import { upload, errorText } from "@/lib/client";
 import { Button, Field, useToast } from "@/components/ui";
@@ -18,6 +18,12 @@ export function ImagePick({
 }) {
   const [busy, setBusy] = useState(false);
   const toast = useToast();
+  // An upload takes some seconds, and people go on typing. The newest onChange knows what they typed.
+  // Before, the old one put back the texts from the moment that the upload began.
+  const newest = useRef(onChange);
+  useEffect(() => {
+    newest.current = onChange;
+  });
   return (
     <Field label={label} hint={hint}>
       <div className="flex items-center gap-3">
@@ -40,7 +46,8 @@ export function ImagePick({
               if (!f) return;
               setBusy(true);
               try {
-                onChange(await upload(f, "branding"));
+                const url = await upload(f, "branding");
+                newest.current(url);
               } catch (err) {
                 toast.error(errorText(err));
               } finally {
