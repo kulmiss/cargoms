@@ -984,16 +984,102 @@
     .pick .acts {
       margin-top: 0;
     }
-    .hints {
+    /* Track: two ways to find the code, each with a small drawing */
+    .ways {
       display: grid;
-      gap: 14px;
-      margin-top: 18px;
-      font-size: 18px;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
     }
-    .hints li {
-      display: flex;
-      gap: 14px;
+    .ways .scr {
+      display: grid;
+      grid-template-columns: 1fr 190px;
       align-items: center;
+    }
+    .ways .scr > * {
+      border: 0;
+    }
+    .ways h2 {
+      font-size: 26px;
+    }
+    .ways p {
+      margin-top: 8px;
+      color: var(--soft);
+    }
+    .ways .pic {
+      display: grid;
+      place-items: center;
+      height: 100%;
+      min-height: 200px;
+      padding: 16px;
+      background: var(--grey);
+    }
+    .pic svg {
+      width: 116px;
+      padding: 8px;
+      border-radius: 6px;
+      background: #fff;
+      box-shadow: 0 0 0 3px var(--ink);
+    }
+    .paper {
+      width: 100%;
+      max-width: 144px;
+      padding: 14px 14px 18px;
+      border-radius: 3px;
+      background: #fff;
+      box-shadow: 0 0 0 1px var(--rule);
+      font-size: 13px;
+    }
+    .paper i {
+      display: block;
+      height: 5px;
+      margin: 7px 0;
+      border-radius: 3px;
+      background: var(--rule);
+    }
+    .paper i:nth-of-type(even) {
+      width: 60%;
+    }
+    .paper mark {
+      display: block;
+      padding: 3px 4px;
+      border-radius: 3px;
+      background: var(--sun);
+      color: var(--on-sun);
+      font-size: 14px;
+      font-weight: 800;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    /* Help: the phone numbers */
+    .phones {
+      margin-top: 24px;
+      border-top: 2px solid var(--rule);
+    }
+    .phones a {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      min-height: 60px;
+      padding: 8px 0;
+      border-bottom: 2px solid var(--rule);
+      font-size: 15px;
+      line-height: 1.35;
+      text-decoration: none;
+      overflow-wrap: anywhere;
+    }
+    .phones a:hover > b {
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 4px;
+    }
+    .phones b {
+      display: block;
+      font-size: 17px;
+    }
+    .phones a > b {
+      flex: none;
     }
     .sum {
       display: flex;
@@ -1073,6 +1159,13 @@
       border-radius: 12px;
       overflow: hidden;
       background: var(--grey);
+    }
+    /* The dots on the map have the colors of the website. On the staff pages they are blue. */
+    .side .leaflet-interactive {
+      stroke: var(--ink);
+      stroke-width: 3;
+      fill: var(--sun);
+      fill-opacity: 1;
     }
     .br {
       display: grid;
@@ -1187,7 +1280,8 @@
       .towns {
         grid-template-columns: 1fr 1fr;
       }
-      .says {
+      .says,
+      .ways {
         grid-template-columns: minmax(0, 1fr);
       }
     }
@@ -1332,6 +1426,12 @@
         gap: 10px;
         font-size: 18px;
       }
+      .ways h2 {
+        font-size: 22px;
+      }
+      .ways .scr {
+        grid-template-columns: 1fr 150px;
+      }
       .kg {
         margin-top: 20px;
       }
@@ -1412,6 +1512,22 @@
       }
       .no {
         grid-template-columns: minmax(0, 1fr);
+      }
+      .ways .scr {
+        grid-template-columns: 1fr 112px;
+      }
+      .ways .pic {
+        padding: 10px;
+      }
+      .pic svg {
+        width: 88px;
+      }
+      .paper {
+        padding: 10px 8px;
+      }
+      .paper mark {
+        padding-inline: 0;
+        font-size: 12px;
       }
       .trip p {
         gap: 12px;

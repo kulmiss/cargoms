@@ -21,6 +21,8 @@ Everybody can open it, without a login.
 - Everything comes from the system: name, logo, branches, forbidden items. `publicData()` in `src/app/(public)/data.ts` reads it.
 - The look is yellow and black, like an airport. It is in `src/app/(public)/site.css`. The drawings (the plane from above, the trip of an item) are in `src/app/(public)/airport.tsx`. Each city is a sign with its 3 letters, so a new city needs no drawing.
 - The colors, the texts and the top picture are the setting `website`. The super admin changes them on the [Landing page screen](#the-landing-page-screen). `websiteColors` in `src/lib/website.ts` gives them to the pages, and picks black or white text, so the text is easy to read on every color. The staff pages keep the brand color.
+- On Home, white and gray parts take turns. `middle` in `src/app/(public)/welcome/home.tsx` gives each part its color, so it is also right when a part is hidden, moved or added.
+- The questions are plain `<details>` boxes: they open without JavaScript.
 - The letters of the titles are in `src/app/(public)/fonts/archivo-wide.woff2`: the Archivo font with only one width, so it is small.
 - It is always light. The staff pages have light and dark.
 

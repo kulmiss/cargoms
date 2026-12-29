@@ -738,3 +738,12 @@ All code was read again: server, pages, public website, driver app, scripts. Fix
 ## Saves that failed after a quiet moment (28 Dec 2026)
 
 - **Caddy lets go of a quiet line to the app after 3 seconds.** The app hangs up after 5 to 6 seconds. When Caddy sent a save at that same moment, the person saw "The system is starting again" and nothing was saved. The test with many logins at the same moment found it. It only happens on a server with Caddy, not on `localhost:3000`.
+
+## A better look for the customer website (29 Dec 2026)
+
+- The project owner kept yellow and black, and wanted all public pages better. There are no real photos yet, so the plane drawing stays.
+- **The top of Home helps two kinds of people:** people with a code, and people who want to send a box ("Find a branch"). The super admin can change the texts.
+- **Less yellow:** only at the top and the end of a page. So the buttons are easier to see. White and gray parts take turns by themselves, also when parts are hidden, moved or added.
+- **Shorter on phones.** Questions open when you press them, without JavaScript. Cities and forbidden items are small boxes. A phone shows one example message, not two.
+- **Track** shows with two drawings where the code is. **Help** shows the phone number of one branch in each city, 5 at most. The dots on the map have the colors of the website.
+- **Soft movement** only on buttons and cards, and not for people who turned movement off.

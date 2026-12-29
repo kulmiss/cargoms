@@ -141,9 +141,18 @@ export function Sign({ code }: { code: string }) {
   );
 }
 
+/** The QR code (the square pattern) of an example item. */
+export function Qr({ code }: { code: string }) {
+  const { size, path } = qrPath(code);
+  return (
+    <svg viewBox={`0 0 ${size} ${size}`} aria-hidden shapeRendering="crispEdges">
+      <path transform="translate(1 1)" d={path} />
+    </svg>
+  );
+}
+
 /** The sticker that goes on a box. */
 export function Sticker({ name, ex }: { name: string; ex: ReturnType<typeof exampleItem> }) {
-  const qr = qrPath(ex.code);
   return (
     <div className="stick">
       <div>
@@ -156,9 +165,7 @@ export function Sticker({ name, ex }: { name: string; ex: ReturnType<typeof exam
         {ex.to.code}
       </div>
       <div className="q">
-        <svg viewBox={`0 0 ${qr.size} ${qr.size}`} aria-hidden shapeRendering="crispEdges">
-          <path transform="translate(1 1)" d={qr.path} />
-        </svg>
+        <Qr code={ex.code} />
         <p>
           Pick up at
           <b>{ex.to.branch}</b>

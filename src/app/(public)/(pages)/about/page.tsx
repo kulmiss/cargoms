@@ -38,7 +38,7 @@ export default async function About() {
           </ul>
         </section>
       )}
-      <section className="band sun">
+      <section className="band grey">
         <div>
           <h2>How we take care of your box</h2>
           <Why data={data} />
