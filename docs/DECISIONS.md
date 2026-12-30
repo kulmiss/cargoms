@@ -761,3 +761,4 @@ All code was read again: server, pages, public website, driver app, scripts. Fix
 - **Money out: the same form sent again with another payment type, note or photo is refused** with clear words, like it already was for another amount. Before, it said "Saved", but the change was lost.
 - **A backup code for the login works one time,** also when it is sent two times at the same moment.
 - **Tested on special days:** New Year's Eve, 29 February, the end of a month at midnight and the Ethiopian New Year. Nothing was wrong.
+- **`minimatch` is fixed at 11.0.28** (in `overrides` in `package.json`). A safety hole in the older versions was made public that week. It is only used inside the Excel download. It can go when `glob` brings a safe version by itself.

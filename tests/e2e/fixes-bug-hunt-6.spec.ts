@@ -192,3 +192,14 @@ test("no internet is not 'nothing there': prices, board, reports and supplies sa
   await expect(give.getByText("This did not load")).toBeVisible();
   await expect(give.getByText("The supply list is empty")).toHaveCount(0);
 });
+
+test("a long report table can be moved with the keyboard", async ({ browser }) => {
+  const page = await loginAs(browser, "0911000001");
+  await page.setViewportSize({ width: 1280, height: 500 });
+  await page.goto("/reports?tab=money");
+  const box = page.locator("div.overflow-auto", { has: page.getByRole("table") });
+  await expect(box).toHaveAttribute("tabindex", "0");
+  await box.focus();
+  await page.keyboard.press("End");
+  await expect.poll(() => box.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+});

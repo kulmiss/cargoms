@@ -204,11 +204,11 @@ export function WebsiteEditor({ start }: { start: Website }) {
           )}
           <p className="px-1 text-sm text-slate-500">
             The name, the logo and the slogan are in{" "}
-            <Link href="/settings" className="text-brand hover:underline">
+            <Link href="/settings" className="text-brand underline">
               Settings
             </Link>
             . The cities come from{" "}
-            <Link href="/places" className="text-brand hover:underline">
+            <Link href="/places" className="text-brand underline">
               Branches
             </Link>
             .
