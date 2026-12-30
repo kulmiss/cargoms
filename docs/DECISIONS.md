@@ -776,3 +776,5 @@ All code was read again: server, pages, public website, driver app, scripts. Fix
 - **"Change all prices": when a price changed in the meantime, the new prices show again** and can be saved. Before, the button stayed gray.
 - **"Copy from route" starts with the way back.** The same route, or a route with no prices, is refused. Before, it said "12 prices copied" and nothing changed.
 - **Only the sending branch sees "Change" and "Cancel shipment".** Before, the pickup branch saw them too, and after Save the answer was "Shipment not found".
+- **A long note in a report PDF goes on the next line.** Before, its end was cut off, for example in the VAT report.
+- **When a coworker answered a question first, the list is loaded again** (refunds, damage, supplies). Before, the question stayed in the list and could be pressed again.

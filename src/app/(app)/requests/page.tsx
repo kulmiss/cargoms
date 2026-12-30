@@ -219,6 +219,7 @@ export default function RequestsPage() {
         <AnswerModal
           r={answer}
           onClose={() => setAnswer(null)}
+          onOld={() => void mutate()}
           onDone={() => {
             setAnswer(null);
             mutate();
@@ -230,7 +231,17 @@ export default function RequestsPage() {
   );
 }
 
-function AnswerModal({ r, onClose, onDone }: { r: OwnerRequest; onClose: () => void; onDone: () => void }) {
+function AnswerModal({
+  r,
+  onClose,
+  onDone,
+  onOld,
+}: {
+  r: OwnerRequest;
+  onClose: () => void;
+  onDone: () => void;
+  onOld: () => void;
+}) {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(""); // the answer that is being saved
   const toast = useToast();
@@ -242,6 +253,7 @@ function AnswerModal({ r, onClose, onDone }: { r: OwnerRequest; onClose: () => v
       onDone();
     } catch (e) {
       toast.error(errorText(e));
+      onOld(); // a coworker may have answered it already: show the list as it is now
     } finally {
       setBusy("");
     }

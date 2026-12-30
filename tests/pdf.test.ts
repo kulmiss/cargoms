@@ -77,6 +77,17 @@ describe("UI hunt 6: files look like the screen", () => {
     for (const font of [/NotoSansArabic/, /NotoSansEthiopic/, /Helvetica/]) expect(font.test(s)).toBe(true);
   });
 
+  it("a long note under the title goes on the next line, and is not cut off", async () => {
+    const note =
+      "VAT of the items saved in each month, in the sending country. Whole months are always counted. Money given back, and cancelled or returned items nobody paid, are taken away.";
+    const pdf = await pdfOf({ ...report([{ receiver: "Abebe", total: 1 }]), note });
+    const words = [...streams(pdf).matchAll(/<([0-9a-f]+)>/gi)]
+      .map((m) => Buffer.from(m[1], "hex").toString("latin1"))
+      .join("");
+    expect(words).toContain("are taken away.");
+    expect(words).not.toContain("...");
+  });
+
   it("nothing is never -0", () => {
     expect(Object.is(round2(-0), 0)).toBe(true);
   });
