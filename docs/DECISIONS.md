@@ -758,6 +758,6 @@ All code was read again: server, pages, public website, driver app, scripts. Fix
 - **A file that changes while the backup reads it is not a failed backup.** The program that packs the files (tar) only gives a warning then.
 - **One report that fails does not stop the other emails.** It is skipped, and the others go out.
 - **The receipt of a cancelled item says CANCELLED** and "Nothing to pay". Before, it said NOT PAID.
-- **Money out: the same form sent again with another amount is refused** with clear words. Before, it said "Saved", but the first amount stayed.
+- **Money out: the same form sent again with another payment type, note or photo is refused** with clear words, like it already was for another amount. Before, it said "Saved", but the change was lost.
 - **A backup code for the login works one time,** also when it is sent two times at the same moment.
 - **Tested on special days:** New Year's Eve, 29 February, the end of a month at midnight and the Ethiopian New Year. Nothing was wrong.
