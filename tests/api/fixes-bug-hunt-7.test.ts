@@ -1,7 +1,7 @@
 // Bugs found in the second part of the bug hunt of 30 Dec 2026 (see docs/DECISIONS.md). Twilio and Telegram are FAKE.
 import { createHmac } from "crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { BASE, PHONES, call, login, mustSave, payType, randomPhone, shipment } from "./helpers";
+import { BASE, PHONES, branch, call, login, mustSave, payType, randomPhone, shipment } from "./helpers";
 import { testDb } from "./db";
 import { fake, startFakeTwilio, stopFakeTwilio } from "./fake-twilio";
 
@@ -135,4 +135,14 @@ describe("receipt and roles", () => {
     expect((await testDb.user.findUniqueOrThrow({ where: { id: me.id } })).roleId).toBe(me.roleId);
     expect((await change(me.roleId)).status).toBe(200); // the form sends the same role again
   });
+});
+
+it("copy prices: the same route, or a route with no prices, is not called copied", async () => {
+  const owner = await login(PHONES.owner);
+  const a = (await branch("Bole")).cityId;
+  const b = (await branch("Dire Dawa Center")).cityId;
+  const copy = (sourceFrom: string, sourceTo: string) =>
+    call(owner, "POST", "/prices/copy", { fromCityId: a, toCityId: b, sourceFrom, sourceTo });
+  expect((await copy(a, b)).status).toBe(400);
+  expect((await copy(a, a)).status).toBe(400); // no prices there
 });

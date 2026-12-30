@@ -773,3 +773,5 @@ All code was read again: server, pages, public website, driver app, scripts. Fix
 - **A full mailbox is not "too many emails for now".** The super admin now reads what is really wrong, and the email is not sent 5 more times.
 - **The receipt names each way of paying once** (Paid with: Cash). Money that was given back does not count. Before, it could say "Cash, Cash".
 - **The super admin cannot take the super admin role from themselves.** Another super admin can do it. Before, one wrong pick could leave the company with no super admin.
+- **"Change all prices": when a price changed in the meantime, the new prices show again** and can be saved. Before, the button stayed gray.
+- **"Copy from route" starts with the way back.** The same route, or a route with no prices, is refused. Before, it said "12 prices copied" and nothing changed.

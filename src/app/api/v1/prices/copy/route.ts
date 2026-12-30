@@ -18,6 +18,9 @@ export const POST = route({ perm: "prices.manage" }, async ({ req, user }) => {
   // Same rule as when prices are typed: we only send between two different cities.
   if (d.fromCityId === d.toCityId) fail(400, "From and to city must be different.");
   const src = await db.routePrice.findMany({ where: { fromCityId: d.sourceFrom, toCityId: d.sourceTo } });
+  if (!src.length) fail(400, "This route has no prices. Please pick another route.");
+  if (d.sourceFrom === d.fromCityId && d.sourceTo === d.toCityId && !d.alsoBack)
+    fail(400, "This is the same route. Please pick another route.");
   const targets = [[d.fromCityId, d.toCityId], ...(d.alsoBack ? [[d.toCityId, d.fromCityId]] : [])];
   await db.$transaction(async (tx) => {
     for (const [f, t] of targets) {
