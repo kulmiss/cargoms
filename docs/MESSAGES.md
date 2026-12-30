@@ -12,7 +12,7 @@ How sending works:
 
 1. We try **WhatsApp** first.
 2. If WhatsApp fails, we send an **SMS**.
-3. If both fail, we try again after 2, 10 and 30 minutes.
+3. If both fail, we try again after 2, 10 and 30 minutes. A wrong phone number is not tried again.
 4. If it still fails, the branch gets an alert in the bell. Workers can press **Resend**.
 
 The system works without messages. If Twilio is not set up, or the "WhatsApp and SMS" feature is OFF, messages are saved as "Not sent".

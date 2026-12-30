@@ -245,6 +245,7 @@ export default function DamagePage() {
           r={answer}
           onPhoto={setPhoto}
           onClose={() => setAnswer(null)}
+          onOld={() => void mutate()}
           onDone={() => {
             setAnswer(null);
             mutate();
@@ -263,11 +264,13 @@ function DecideModal({
   r,
   onClose,
   onDone,
+  onOld,
   onPhoto,
 }: {
   r: Report;
   onClose: () => void;
   onDone: () => void;
+  onOld: () => void;
   onPhoto: (u: string) => void;
 }) {
   // A lost box cannot be fixed.
@@ -292,6 +295,7 @@ function DecideModal({
       onDone();
     } catch (e) {
       toast.error(errorText(e));
+      onOld(); // a coworker may have answered it already: show the list as it is now
     } finally {
       setBusy(false);
     }

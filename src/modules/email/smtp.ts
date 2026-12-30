@@ -103,6 +103,16 @@ type ErrorParts = { code?: string; responseCode?: number; response?: string; mes
 export function mailProblem(e: ErrorParts, gmail = false): MailProblem {
   const said = (e.response ?? e.message ?? "").replace(/\s+/g, " ").slice(0, 200);
   const n = e.responseCode ?? 0;
+  // These two are about one person or one email. Before, the words "quota" and "limit" in them were read as
+  // "too many emails for now", so the super admin was told the wrong thing, and it was tried 5 more times.
+  const what = n >= 500 ? "address" : "later";
+  if (/\b[45]\.2\.2\b|out of storage|(mailbox|inbox|account)[^.]* (is )?(full|over quota)/i.test(said))
+    return {
+      what,
+      text: "The mailbox of this person is full. Ask the person to delete old emails, or use another address.",
+    };
+  if (/\b5\.3\.4\b|size limit|message (is )?too (big|large)|maximum (message )?size/i.test(said))
+    return { what, text: "This email is too big for the email company." };
   if (/5\.4\.5|limit|quota|too many/i.test(said))
     return { what: "later", text: "The email company says: too many emails for now. We try again later." };
   if (e.code === "EAUTH" || e.code === "ENOAUTH" || n === 535 || n === 534)

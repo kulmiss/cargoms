@@ -1,7 +1,7 @@
 // Sends alerts to the owner's phone with Telegram (a free chat app).
 // The bot token and the chat numbers come from Settings > Telegram, or from the .env file (see telegram-config.ts).
 // TELEGRAM_API_URL is only for tests (a fake Telegram). Leave it empty in real use.
-import { getTelegramConfig } from "./telegram-config";
+import { getTelegramConfig, groupMoved } from "./telegram-config";
 
 const NOT_SET_UP = "Telegram is not set up yet. The super admin can do it in Settings > Telegram.";
 
@@ -19,17 +19,26 @@ export async function sendTelegram(text: string): Promise<{ ok: boolean; sent: n
   const base = apiBase();
   const errors: string[] = [];
   for (const chat of chats) {
-    try {
-      const res = await fetch(`${base}/bot${token}/sendMessage`, {
+    const send = (to: string | number) =>
+      fetch(`${base}/bot${token}/sendMessage`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ chat_id: chat, text: text.slice(0, 4000), disable_web_page_preview: true }),
+        body: JSON.stringify({ chat_id: to, text: text.slice(0, 4000), disable_web_page_preview: true }),
         signal: AbortSignal.timeout(10_000),
       });
-      if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { description?: string };
-        errors.push(`${chat}: ${data.description ?? `error ${res.status}`}`);
+    type Refused = { description?: string; parameters?: { migrate_to_chat_id?: number } };
+    try {
+      let res = await send(chat);
+      let data: Refused = res.ok ? {} : await res.json().catch(() => ({}));
+      // A small group became a big one (Telegram does this by itself, for example when it gets a new admin).
+      // Then it has a new number, and Telegram tells it here. Before, this group got no alerts any more.
+      const moved = data.parameters?.migrate_to_chat_id;
+      if (moved) {
+        res = await send(moved);
+        data = res.ok ? {} : await res.json().catch(() => ({}));
+        if (res.ok) await groupMoved(chat, String(moved));
       }
+      if (!res.ok) errors.push(`${chat}: ${data.description ?? `error ${res.status}`}`);
     } catch (e) {
       errors.push(
         `${chat}: ${e instanceof Error && e.name === "TimeoutError" ? "Telegram did not answer" : "no internet connection to Telegram"}`,
@@ -87,7 +96,8 @@ export async function checkToken(token: string): Promise<"ok" | "wrong" | "unkno
 export async function findChats(
   token: string,
 ): Promise<{ ok: true; chats: FoundChat[] } | { ok: false; error: string }> {
-  const r = await ask(token, "getUpdates");
+  // Telegram gives 100 at most, the OLDEST first. -100 = the newest 100. Before, in a busy group a new person was not found.
+  const r = await ask(token, "getUpdates?offset=-100");
   if (!r.ok)
     return {
       ok: false,

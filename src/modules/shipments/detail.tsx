@@ -130,9 +130,12 @@ export function ShipmentPanel({
     onChanged?.();
     return (await mutate())?.shipment;
   };
-  const editable = s && (s.status === "SAVED" || s.status === "IN_BATCH");
-  const due = s ? Math.max(0, s.total - s.paidAmount) : 0;
   const { user } = useApp();
+  const atOrigin = !!s && (user.allBranches || user.branchId === s.originBranchId);
+  // Only the sending branch can change or cancel. Before, the pickup branch saw these buttons too, and at the end
+  // the answer was "Shipment not found".
+  const editable = s && atOrigin && (s.status === "SAVED" || s.status === "IN_BATCH");
+  const due = s ? Math.max(0, s.total - s.paidAmount) : 0;
   // Same rule as the server: a branch takes money only in its own country's money type.
   const payBranch =
     s &&
@@ -268,7 +271,7 @@ export function ShipmentPanel({
                   Cancel shipment
                 </Button>
               )}
-              {can("shipments.create") && !s.returnOfId && (user.allBranches || user.branchId === s.originBranchId) && (
+              {can("shipments.create") && !s.returnOfId && atOrigin && (
                 <LinkButton
                   href={`/shipments/new?copy=${s.id}`}
                   variant="secondary"

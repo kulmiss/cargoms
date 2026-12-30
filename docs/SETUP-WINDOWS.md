@@ -72,9 +72,9 @@ The 3 files also work when the `cargoms` folder is inside Ubuntu (WSL, the small
 | start.bat says "Something went wrong" | Open Docker Desktop and wait until it is running. Try again. |
 | The page does not open | Wait one more minute, then refresh the page. |
 | "Port is already allocated" | Another program uses port 3000 or 5432. Close it, or restart the laptop. |
-| I forgot the super admin password | Change `SUPERADMIN_PASSWORD` only works for a new database. Ask the developer for help. |
+| I forgot the super admin password | If SMS is set up: press **Forgot password?** on the login page. If not, ask the developer. (Changing `SUPERADMIN_PASSWORD` in `.env` does not help: it is only used the first time.) |
 
 ## Messages (WhatsApp and SMS)
 
 Messages need a Twilio account (paid by the company). Without it, CargoMS still works. It just does not send messages.
-To turn messages on, put the Twilio keys in `.env` (see the lines that start with `TWILIO_`), then run **start.bat** again.
+To turn messages on: log in as the super admin, open **Settings > Messages (Twilio)** and type the keys there. All steps: [MESSAGES.md](MESSAGES.md).

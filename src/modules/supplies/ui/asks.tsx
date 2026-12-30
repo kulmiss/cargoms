@@ -167,6 +167,7 @@ function NoModal({ ask, onClose, onDone }: { ask: Ask; onClose: () => void; onDo
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const toast = useToast();
+  const mutate = useRefresh();
   const save = async () => {
     setBusy(true);
     try {
@@ -175,6 +176,7 @@ function NoModal({ ask, onClose, onDone }: { ask: Ask; onClose: () => void; onDo
       onDone();
     } catch (e) {
       toast.error(errorText(e));
+      void mutate(); // a coworker may have answered it already: show the list as it is now
     } finally {
       setBusy(false);
     }

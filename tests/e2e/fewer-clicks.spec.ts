@@ -119,6 +119,32 @@ test("change all prices: the owner sees the new prices first", async ({ browser 
   await expect(page.getByRole("button", { name: /^Change \d+ price/ })).toBeEnabled();
 });
 
+test("change all prices: a price changed in the meantime, so the new prices show again", async ({ browser }) => {
+  const token = await login(PHONES.owner);
+  const route = (await call(token, "GET", "/prices")).data.routes[0];
+  const url = `/prices?from=${route.fromCityId}&to=${route.toCityId}`;
+  const [categoryId, byMoney] = Object.entries<Record<string, number>>((await call(token, "GET", url)).data.prices)[0];
+  const [currency, old] = Object.entries(byMoney)[0];
+  const put = (amount: number) =>
+    call(token, "PUT", "/prices", {
+      fromCityId: route.fromCityId,
+      toCityId: route.toCityId,
+      items: [{ categoryId, currency, amount }],
+    });
+  const page = await loginAs(browser, "0911000001");
+  await page.goto("/prices");
+  await page.getByRole("button", { name: "Change all prices" }).click();
+  await page.getByRole("textbox", { name: /By how many/ }).fill("10");
+  const save = page.getByRole("button", { name: /^Change \d+ price/ });
+  await expect(save).toBeEnabled();
+  await put(old + 1);
+  await save.click();
+  await expect(page.getByText("The prices changed since you looked")).toBeVisible();
+  await expect(page.getByRole("table", { name: "Examples" })).toBeVisible();
+  await expect(save).toBeEnabled();
+  await put(old);
+});
+
 test("an item that goes back: both codes show, and the public page links to the new code", async ({ browser }) => {
   const s = await readyItem();
   const rq = await call(await login(PHONES.direManager), "POST", "/requests", {

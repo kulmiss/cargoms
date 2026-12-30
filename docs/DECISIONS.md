@@ -762,3 +762,22 @@ All code was read again: server, pages, public website, driver app, scripts. Fix
 - **A backup code for the login works one time,** also when it is sent two times at the same moment.
 - **Tested on special days:** New Year's Eve, 29 February, the end of a month at midnight and the Ethiopian New Year. Nothing was wrong.
 - **`minimatch` is fixed at 11.0.28** (in `overrides` in `package.json`). A safety hole in the older versions was made public that week. It is only used inside the Excel download. It can go when `glob` brings a safe version by itself.
+
+## Bug hunt 7 (30 Dec 2026)
+
+- **A failed message is tried again 3 times,** after 2, 10 and 30 minutes, as the help page says. Before, the last try never came. A wrong phone number is not tried again, and the branch is told at once.
+- **Twilio can say "not delivered" before our own "sent" is saved.** Then we look 2 more times. Before, this answer was lost, and the message looked sent.
+- **A Telegram group can get a new number** (Telegram does this when a small group becomes a big one). The new number comes with the answer of Telegram, and we keep it. Before, this group got no alerts any more.
+- **"Find who wrote to the bot" looks at the newest 100 messages.** Before, it saw the oldest 100, so a new person was not found in a busy group.
+- **A practice copy of a backup has no keys for the photos in the cloud,** so it can not write there. Photos that are only in the cloud may not show in it.
+- **A full mailbox is not "too many emails for now".** The super admin now reads what is really wrong, and the email is not sent 5 more times.
+- **The receipt names each way of paying once** (Paid with: Cash). Money that was given back does not count. Before, it could say "Cash, Cash".
+- **The super admin cannot take the super admin role from themselves.** Another super admin can do it. Before, one wrong pick could leave the company with no super admin.
+- **"Change all prices": when a price changed in the meantime, the new prices show again** and can be saved. Before, the button stayed gray.
+- **"Copy from route" starts with the way back.** The same route, or a route with no prices, is refused. Before, it said "12 prices copied" and nothing changed.
+- **Only the sending branch sees "Change" and "Cancel shipment".** Before, the pickup branch saw them too, and after Save the answer was "Shipment not found".
+- **A long note in a report PDF goes on the next line.** Before, its end was cut off, for example in the VAT report.
+- **When a coworker answered a question first, the list is loaded again** (refunds, damage, supplies). Before, the question stayed in the list and could be pressed again.
+- **The refund window says when the customer already picked up the item.** The money can still go back (for example, it came late), but the owner knows it before saying yes.
+- **When the owner says "Return it" for an item that nobody picked up, an open "Return" question of the same item is closed too.** Before, it waited for ever, and "Yes" gave an error.
+- **How this was found:** a test where many workers did random things to the same items at the same moment (many thousand actions), and after each round money, boxes, steps, loyalty and batches were compared.

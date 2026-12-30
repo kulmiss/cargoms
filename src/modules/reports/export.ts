@@ -215,7 +215,8 @@ async function addPages(doc: PDFKit.PDFDocument, r: Report, company: string, cal
   write(`${company} - ${r.title}`, true);
   doc.fontSize(10).fillColor("#475569");
   write(range(r, calendar), false);
-  write(r.note, false);
+  // On more lines when it is long. Before, the end was cut off ("Money given back, and canc..."). Always English.
+  doc.font("Helvetica").text(r.note, 36, doc.y, { width: W });
   if (r.warning) {
     doc.fillColor("#b45309").font("Helvetica-Bold").text(r.warning, 36, doc.y, { width: W });
     doc.fillColor("#475569");

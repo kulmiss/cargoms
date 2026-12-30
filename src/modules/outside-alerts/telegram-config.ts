@@ -76,6 +76,20 @@ export async function saveTelegramConfig(input: { token: string; chats: string[]
   await getTelegramConfig();
 }
 
+/** Telegram gave a group a new number. Keep it. (In the .env file we cannot: there it is asked again each time.) */
+export async function groupMoved(from: string, to: string) {
+  try {
+    const row = await db.setting.findUnique({ where: { key: ROW_KEY } });
+    const saved = row?.value as Saved | undefined;
+    if (!saved?.chats?.includes(from)) return;
+    const chats = [...new Set(saved.chats.map((c) => (c === from ? to : c)))];
+    await db.setting.update({ where: { key: ROW_KEY }, data: { value: { ...saved, chats } } });
+    store.__cargomsTelegram = null;
+  } catch (e) {
+    console.error("The new number of a Telegram group could not be saved", e); // the message itself went out
+  }
+}
+
 /** Forget what was typed in Settings. The .env file is used again (or nothing, when it is empty there too). */
 export async function removeTelegramConfig() {
   await db.setting.deleteMany({ where: { key: ROW_KEY } });

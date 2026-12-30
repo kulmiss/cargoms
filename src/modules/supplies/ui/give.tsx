@@ -51,6 +51,7 @@ export function GiveModal({
       onClose();
     } catch (e) {
       toast.error(errorText(e));
+      void mutate(); // a coworker may have sent it already: show the list as it is now
     } finally {
       setBusy(false);
     }

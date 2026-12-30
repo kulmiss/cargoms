@@ -451,8 +451,9 @@ function CopyRoute({
   onClose: () => void;
   onDone: () => void;
 }) {
-  const [sf, setSf] = useState(cities[0]?.id);
-  const [st, setSt] = useState(cities[1]?.id);
+  // Start with the way back. Before, it could start with the same route: "12 prices copied", and nothing changed.
+  const [sf, setSf] = useState(to);
+  const [st, setSt] = useState(from);
   const [back, setBack] = useState(false);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
@@ -530,6 +531,9 @@ function ChangeAll({
   const [error, setError] = useState<string | null>(null);
   type Check = Extract<ApiData<typeof ChangeAllPost>, { stamp: string }>;
   const [check, setCheck] = useState<{ for: string; r: Check } | null>(null);
+  // Why the last save did not work. The new prices are then looked up again and show under it. Before, they never
+  // came, and the button stayed gray until something else was changed.
+  const [notSaved, setNotSaved] = useState<{ for: string; text: string; n: number } | null>(null);
   const toast = useToast();
   const n = typedNumber(percent) ?? 0;
   const body = {
@@ -557,7 +561,7 @@ function ChangeAll({
       live = false;
       clearTimeout(t);
     };
-  }, [key, ok]);
+  }, [key, ok, notSaved?.n]);
   const now = ok && check?.for === key ? check.r : null;
   const save = async () => {
     if (!now) return;
@@ -568,7 +572,7 @@ function ChangeAll({
       onDone();
     } catch (e) {
       setCheck(null);
-      setError(errorText(e));
+      setNotSaved((x) => ({ for: key, text: errorText(e), n: (x?.n ?? 0) + 1 }));
     } finally {
       setBusy(false);
     }
@@ -634,6 +638,7 @@ function ChangeAll({
             </Select>
           </Field>
         </div>
+        {notSaved?.for === key && !error && <Alert kind="danger">{notSaved.text}</Alert>}
         {error && <Alert kind="danger">{error}</Alert>}
         {ok && !error && !now && <Skeleton rows={3} />}
         {now && !now.count && <Alert>No price changes with these choices.</Alert>}

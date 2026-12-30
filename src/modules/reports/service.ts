@@ -404,7 +404,7 @@ export async function buildReport(user: CurrentUser, input: ReportInput): Promis
     }));
     return {
       ...base,
-      note: `${meta.note} After ${s.notPickedUpDays} days. This list is for now: the dates above are not used.`,
+      note: `${meta.note} After ${s.notPickedUpDays} days. This list is for now: the dates above are not used.${list.length === 5000 ? " Only the oldest 5,000 are shown." : ""}`,
       noDates: true,
       columns: [
         { key: "code", label: "Code" },

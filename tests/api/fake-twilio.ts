@@ -29,10 +29,17 @@ export const fake = {
   wrongTokens: [] as string[],
   /** Chats that Telegram cannot reach (the person blocked the bot). */
   wrongChats: [] as string[],
+  /** Groups that got a new number: old number -> new number. */
+  movedGroups: {} as Record<string, number>,
   /** The bot token of the last Telegram message. */
   lastBot: "",
   /** Files sent to the fake Telegram (the backup file). */
   files: [] as { chat: string; name: string; caption: string; body: string }[],
+};
+/** Like the real one: 100 at most, the oldest first. offset=-100 = the newest 100. */
+const newest = (url: string) => {
+  const offset = Number(new URL(url, "http://x").searchParams.get("offset"));
+  return (offset < 0 ? fake.updates.slice(offset) : fake.updates).slice(0, 100);
 };
 let server: http.Server | null = null;
 
@@ -58,14 +65,14 @@ export function startFakeTwilio(port = 4010) {
           return res.writeHead(200).end("{}");
         }
         // The same fake also plays Telegram (phone alerts for the owner).
-        const [, bot, method] = req.url?.match(/^\/bot([^/]+)\/(\w+)$/) ?? [];
+        const [, bot, method] = req.url?.match(/^\/bot([^/]+)\/(\w+)(?:\?.*)?$/) ?? [];
         if (bot) fake.lastBot = bot;
         if (method === "getMe" || method === "getUpdates") {
           if (fake.mode === "down") return req.socket.destroy();
           res.setHeader("content-type", "application/json");
           if (fake.wrongTokens.includes(bot))
             return res.writeHead(401).end(JSON.stringify({ ok: false, error_code: 401, description: "Unauthorized" }));
-          const result = method === "getMe" ? { id: 1, is_bot: true } : fake.updates;
+          const result = method === "getMe" ? { id: 1, is_bot: true } : newest(req.url!);
           return res.writeHead(200).end(JSON.stringify({ ok: true, result }));
         }
         if (req.url?.endsWith("/sendMessage")) {
@@ -73,6 +80,16 @@ export function startFakeTwilio(port = 4010) {
           const j = JSON.parse(raw || "{}");
           if (fake.wrongChats.includes(String(j.chat_id)))
             return res.writeHead(403).end(JSON.stringify({ ok: false, error_code: 403, description: "Forbidden" }));
+          const moved = fake.movedGroups[String(j.chat_id)];
+          if (moved)
+            return res.writeHead(400).end(
+              JSON.stringify({
+                ok: false,
+                error_code: 400,
+                description: "Bad Request: group chat was upgraded to a supergroup chat",
+                parameters: { migrate_to_chat_id: moved },
+              }),
+            );
           fake.telegram.push({ chat: String(j.chat_id), text: String(j.text) });
           res.setHeader("content-type", "application/json");
           return res.writeHead(200).end(JSON.stringify({ ok: true, result: { message_id: fake.telegram.length } }));

@@ -51,6 +51,11 @@ export default async function PrintPage({
   const when = formatDate(s.createdAt, { timeZone: tz, calendar: st.calendar, time: true });
   const paid = s.payments.reduce((t, p) => t + toNum(p.amount), 0);
   const due = round2(toNum(s.total) - paid);
+  // How it was paid: each way once, and not a way whose money was all given back.
+  // Before, an item with a price that changed said "Paid with: Cash, Cash", also when all of the money went back.
+  const ways = new Map<string, number>();
+  for (const p of s.payments) ways.set(p.paymentType.name, (ways.get(p.paymentType.name) ?? 0) + toNum(p.amount));
+  const paidWith = [...ways].filter(([, sum]) => round2(sum) > 0).map(([name]) => name);
   // Before, the paper of a cancelled item looked like a good receipt, and said "NOT PAID" when the money was given back.
   const cancelled = s.status === "CANCELLED";
   const nothingToPay = toNum(s.total) === 0 || (NO_MORE_TO_PAY.includes(s.status) && paid <= 0);
@@ -222,9 +227,7 @@ export default async function PrintPage({
                   <span>{formatMoney(due, s.currency)}</span>
                 </div>
               )}
-              {s.payments[0] && (
-                <div className="text-[10px]">Paid with: {s.payments.map((p) => p.paymentType.name).join(", ")}</div>
-              )}
+              {paidWith.length > 0 && <div className="text-[10px]">Paid with: {paidWith.join(", ")}</div>}
             </div>
             <div className="mt-2 border-t border-black pt-1 text-[10px]">
               {!cancelled && <p>The receiver must bring this code and an ID card to pick up.</p>}

@@ -55,10 +55,11 @@ set_env() { # set_env NAME VALUE : the last line with a name counts, so the old 
 if [ -n "$PRACTICE" ]; then
   # Only a copy: it opens on this computer. All keys for messages are taken out, so no customer gets a message
   # from it. The keys that were typed in Settings can not be opened either, because SETTINGS_KEY is a new one.
-  # And it does not write into the real second backup place.
-  set_env APP_URL "http://localhost:3000"; set_env TRUST_PROXY "false"
+  # And it does not write into the real second backup place, or into the real photo place in the cloud.
+  set_env APP_URL "http://localhost:3000"; set_env TRUST_PROXY "false"; set_env STORAGE "local"
   for K in DOMAIN DEMO_DOMAIN SETTINGS_KEY TWILIO_ACCOUNT_SID TWILIO_AUTH_TOKEN TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID \
-    HEARTBEAT_URL CRON_SECRET BACKUP_COPY_DIR BACKUP_S3_BUCKET; do set_env "$K" ""; done
+    HEARTBEAT_URL CRON_SECRET BACKUP_COPY_DIR BACKUP_S3_BUCKET \
+    S3_ENDPOINT S3_BUCKET S3_ACCESS_KEY S3_SECRET_KEY; do set_env "$K" ""; done
 fi
 C="docker compose -f docker-compose.yml"
 grep -Eq '^DOMAIN="?[A-Za-z0-9]' .env && C="$C -f docker-compose.server.yml"

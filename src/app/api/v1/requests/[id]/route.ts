@@ -9,7 +9,7 @@ import { giveMoneyBack } from "@/modules/payments/service";
 import { atAirportIfAllOut } from "@/modules/batches/service";
 import { tellItemsLeft } from "@/modules/drivers/service";
 import { loadShipment } from "@/modules/shipments/service";
-import { closeNotPickedUp } from "@/modules/returns/not-picked-up";
+import { closeNotPickedUp, closeReturnAsk } from "@/modules/returns/not-picked-up";
 import { makeReturnTrip, tellReturnTrip, type ReturnTrip } from "@/modules/returns/service";
 
 const Schema = z.object({
@@ -105,6 +105,8 @@ export const POST = route({ perm: "requests.decide", feature: "requests" }, asyn
         },
       });
       await closeNotPickedUp(tx, { shipmentId: rq.shipmentId }, "The item goes back to the sender.");
+      // The branch may have asked "Return it?" too. Before, that question waited for ever, and "Yes" gave an error.
+      await closeReturnAsk(tx, rq.shipmentId, "The item goes back to the sender.", "YES");
       if (atSender) leftBatch = now.batchId;
       if (now.status === "READY") trip = await makeReturnTrip(tx, full!, user);
     }
