@@ -1,7 +1,7 @@
 // Bugs found in the second part of the bug hunt of 30 Dec 2026 (see docs/DECISIONS.md). Twilio and Telegram are FAKE.
 import { createHmac } from "crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { BASE, PHONES, branch, call, login, mustSave, payType, randomPhone, shipment } from "./helpers";
+import { BASE, PHONES, branch, call, login, mustSave, payType, randomPhone, readyItem, shipment } from "./helpers";
 import { testDb } from "./db";
 import { fake, startFakeTwilio, stopFakeTwilio } from "./fake-twilio";
 
@@ -145,4 +145,25 @@ it("copy prices: the same route, or a route with no prices, is not called copied
     call(owner, "POST", "/prices/copy", { fromCityId: a, toCityId: b, sourceFrom, sourceTo });
   expect((await copy(a, b)).status).toBe(400);
   expect((await copy(a, a)).status).toBe(400); // no prices there
+});
+
+it('"Return it" for an item that nobody picked up also closes the "Return" question of the branch', async () => {
+  const s = await readyItem();
+  const m = await login(PHONES.direManager);
+  const ask = await call(m, "POST", "/requests", { type: "RETURN", shipmentId: s.id, reason: "Nobody came" });
+  expect(ask.status).toBe(200);
+  const q = await testDb.ownerRequest.create({
+    data: {
+      type: "NOT_PICKED_UP",
+      shipmentId: s.id,
+      branchId: ask.data.request.branchId,
+      reason: "Not picked up after 14 days.",
+      askedById: "system",
+      askedByName: "System",
+    },
+  });
+  const yes = await call(await login(PHONES.owner), "POST", `/requests/${q.id}`, { answer: "YES", decision: "RETURN" });
+  expect(yes.status).toBe(200);
+  const after = await testDb.ownerRequest.findUniqueOrThrow({ where: { id: ask.data.request.id } });
+  expect(after).toMatchObject({ status: "YES", answeredBy: "System" });
 });

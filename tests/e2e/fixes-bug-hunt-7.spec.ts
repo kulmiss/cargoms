@@ -1,7 +1,7 @@
 // Screens fixed in the bug hunt of 30 Dec 2026 (see docs/DECISIONS.md).
 import { test, expect } from "@playwright/test";
 import { loginAs } from "./helpers";
-import { PHONES, call, login, mustSave } from "../api/helpers";
+import { PHONES, call, login, mustSave, readyItem } from "../api/helpers";
 import { testDb } from "../api/db";
 
 test.skip(({ isMobile }) => isMobile, "The same code on a phone. One time is enough.");
@@ -40,4 +40,20 @@ test("a refund that a coworker answered first goes out of the list", async ({ br
   await expect(page.getByText("This was already answered.")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(row).toHaveCount(0);
+});
+
+test("the refund window says that the customer already has the item", async ({ browser }) => {
+  const s = await readyItem();
+  const m = await login(PHONES.boleManager);
+  const ask = await call(m, "POST", "/requests", { type: "REFUND", shipmentId: s.id, reason: "It came late" });
+  const page = await loginAs(browser, PHONES.owner);
+  const box = page.getByRole("dialog", { name: `Refund: ${s.code}` });
+  const words = box.getByText("The customer already picked up this item.");
+  await page.goto(`/requests?answer=${ask.data.request.id}`);
+  await expect(box.getByText("It came late")).toBeVisible();
+  await expect(words).toHaveCount(0);
+  const given = { idChecked: true, who: "receiver" };
+  expect((await call(await login(PHONES.direCounter), "POST", `/shipments/${s.id}/pickup`, given)).status).toBe(200);
+  await page.goto(`/requests?answer=${ask.data.request.id}`);
+  await expect(words).toBeVisible();
 });

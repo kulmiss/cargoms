@@ -300,6 +300,11 @@ function AnswerModal({
           minus in their money check.
         </p>
       )}
+      {r.type === "REFUND" && r.shipment.status === "PICKED_UP" && (
+        <p className="mt-2 text-sm font-medium text-amber-700 dark:text-amber-300">
+          The customer already picked up this item.
+        </p>
+      )}
       <Field label="Note to the branch (optional)" className="mt-3">
         <Textarea data-field="note" value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>

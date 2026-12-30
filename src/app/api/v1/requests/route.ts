@@ -88,12 +88,14 @@ const Schema = z.object({
   reason: z.string().trim().min(3, "Please write the reason.").max(500, "The reason is too long (500 letters max)."),
 });
 
+const FINISHED: string[] = ["PICKED_UP", "CANCELLED", "RETURNED"];
+
 export const POST = route({ perm: "requests.ask", feature: "requests", once: true }, async ({ req, user }) => {
   const d = await body(req, Schema);
   const s = await db.shipment.findUnique({ where: { id: d.shipmentId }, include: { payments: true } });
   if (!s || !(canSeeBranch(user, s.originBranchId) || canSeeBranch(user, s.destBranchId)))
     fail(404, "Shipment not found.");
-  if (["PICKED_UP", "CANCELLED", "RETURNED"].includes(s!.status))
+  if (FINISHED.includes(s!.status))
     fail(400, "This item is picked up, cancelled or returned. You cannot ask about it now.");
   if (d.type === "RETURN" && s!.returnOfId)
     fail(400, "This item is already on its trip back to the sender. You cannot return it again.");
@@ -105,6 +107,13 @@ export const POST = route({ perm: "requests.ask", feature: "requests", once: tru
   const r = await db.$transaction(async (tx) => {
     // Lock the item, then look: two workers who ask at the same moment make one question, not two.
     await tx.$executeRaw`SELECT id FROM "Shipment" WHERE id = ${s!.id} FOR UPDATE`;
+    // A coworker may have finished the item a moment ago. Then nobody could answer this question.
+    const now = await tx.shipment.findUniqueOrThrow({
+      where: { id: s!.id },
+      select: { status: true, decision: true },
+    });
+    if (FINISHED.includes(now.status) || (d.type === "RETURN" && now.decision === "RETURN"))
+      fail(409, "This item was just changed by someone else. Please open it again.");
     if (await tx.ownerRequest.findFirst({ where: { shipmentId: s!.id, type: d.type, status: "WAITING" } }))
       fail(400, "There is already a question waiting for an answer about this.");
     return tx.ownerRequest.create({

@@ -778,3 +778,6 @@ All code was read again: server, pages, public website, driver app, scripts. Fix
 - **Only the sending branch sees "Change" and "Cancel shipment".** Before, the pickup branch saw them too, and after Save the answer was "Shipment not found".
 - **A long note in a report PDF goes on the next line.** Before, its end was cut off, for example in the VAT report.
 - **When a coworker answered a question first, the list is loaded again** (refunds, damage, supplies). Before, the question stayed in the list and could be pressed again.
+- **The refund window says when the customer already picked up the item.** The money can still go back (for example, it came late), but the owner knows it before saying yes.
+- **When the owner says "Return it" for an item that nobody picked up, an open "Return" question of the same item is closed too.** Before, it waited for ever, and "Yes" gave an error.
+- **How this was found:** a test where many workers did random things to the same items at the same moment (many thousand actions), and after each round money, boxes, steps, loyalty and batches were compared.
