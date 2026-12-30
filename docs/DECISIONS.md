@@ -771,3 +771,5 @@ All code was read again: server, pages, public website, driver app, scripts. Fix
 - **"Find who wrote to the bot" looks at the newest 100 messages.** Before, it saw the oldest 100, so a new person was not found in a busy group.
 - **A practice copy of a backup has no keys for the photos in the cloud,** so it can not write there. Photos that are only in the cloud may not show in it.
 - **A full mailbox is not "too many emails for now".** The super admin now reads what is really wrong, and the email is not sent 5 more times.
+- **The receipt names each way of paying once** (Paid with: Cash). Money that was given back does not count. Before, it could say "Cash, Cash".
+- **The super admin cannot take the super admin role from themselves.** Another super admin can do it. Before, one wrong pick could leave the company with no super admin.

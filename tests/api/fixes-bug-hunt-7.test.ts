@@ -1,7 +1,7 @@
 // Bugs found in the second part of the bug hunt of 30 Dec 2026 (see docs/DECISIONS.md). Twilio and Telegram are FAKE.
 import { createHmac } from "crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { BASE, PHONES, call, login, randomPhone } from "./helpers";
+import { BASE, PHONES, call, login, mustSave, payType, randomPhone, shipment } from "./helpers";
 import { testDb } from "./db";
 import { fake, startFakeTwilio, stopFakeTwilio } from "./fake-twilio";
 
@@ -104,5 +104,35 @@ describe("Telegram", () => {
     }));
     const r = await call(admin, "POST", "/settings/telegram/chats", { token: TOKEN });
     expect(r.data.chats.map((c: { name: string }) => c.name)).toEqual(["Ali", "New person"]);
+  });
+});
+
+describe("receipt and roles", () => {
+  it("the receipt names each way of paying once, and not the money that went back", async () => {
+    const c = await login(PHONES.boleCounter);
+    const s = await mustSave(c, { payer: "RECEIVER" });
+    const cash = await payType("Cash");
+    expect((await call(c, "POST", `/shipments/${s.id}/pay`, { paymentTypeId: cash.id })).status).toBe(200);
+    const receipt = async () =>
+      (await fetch(`${BASE}/print/${s.id}?doc=receipt`, { headers: { cookie: `cms_session=${c}` } })).text();
+    // More money the same way, like after a new price.
+    const first = await testDb.payment.findFirstOrThrow({ where: { shipmentId: s.id } });
+    const { id: _id, at: _at, ...copy } = first;
+    await testDb.payment.create({ data: { ...copy, amount: 50 } });
+    const text = (await receipt()).replace(/<!--.*?-->/g, "").replace(/<[^>]+>/g, "|");
+    expect(text).toContain("Paid with: Cash|");
+    // All of it went back.
+    const { paidAmount } = await shipment(s.id);
+    await testDb.payment.create({ data: { ...copy, amount: -paidAmount } });
+    expect(await receipt()).not.toContain("Paid with");
+  });
+
+  it("the super admin cannot take the super admin role from themselves", async () => {
+    const me = await testDb.user.findUniqueOrThrow({ where: { phone: PHONES.superAdmin } });
+    const owner = await testDb.role.findFirstOrThrow({ where: { key: "owner" } });
+    const change = (roleId: string) => call(admin, "PATCH", `/users/${me.id}`, { roleId });
+    expect(await change(owner.id)).toMatchObject({ status: 400, data: { field: "roleId" } });
+    expect((await testDb.user.findUniqueOrThrow({ where: { id: me.id } })).roleId).toBe(me.roleId);
+    expect((await change(me.roleId)).status).toBe(200); // the form sends the same role again
   });
 });

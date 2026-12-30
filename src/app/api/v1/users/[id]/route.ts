@@ -52,6 +52,9 @@ export const PATCH = route({ perm: "users.manage" }, async ({ req, user, params 
   if (data.branchId !== undefined && !canSeeBranch(user, data.branchId))
     fail(403, "You can only move workers inside your own branch.");
   if (before.id === user.id && data.active === false) fail(400, "You cannot turn off your own account.");
+  // Before, one wrong pick in the form could leave the company with no super admin, and nobody could undo it.
+  if (before.id === user.id && before.role.isSuperAdmin && data.roleId && data.roleId !== before.roleId)
+    fail(400, "You cannot take the super admin role from yourself. Another super admin can do it.", "roleId");
   const merged = {
     phone: data.phone,
     roleId: data.roleId ?? before.roleId,
