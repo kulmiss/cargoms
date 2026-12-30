@@ -748,3 +748,16 @@ All code was read again: server, pages, public website, driver app, scripts. Fix
 - **Track** shows with two drawings where the code is. **Help** shows the phone number of one branch in each city, 5 at most. The dots on the map have the colors of the website.
 - **Soft movement** only on buttons and cards, and not for people who turned movement off.
 - **No staff login link on the website** (top, phone menu and bottom). The project owner wanted this. Staff open `/login`, or the staff app on their phone.
+
+## Bug hunt 6 (30 Dec 2026)
+
+- **"Nothing here" is not the same as "it did not load".** With bad internet, Prices said "First add at least 2 cities" and supplies said "The supply list is empty". The shipment board showed gray bars for ever. Now each one says "This did not load" with a "Try again" button. New pages must do the same: check that the answer came before you say that a list is empty.
+- **Log out needs the internet.** Without it, the page looked logged out, but the login still worked. Now the person stays on the page and is told that they are still logged in.
+- **What a person types while something is being saved stays.** This was wrong on the money check, the rules, the tax page, the logo and the website editor. The rules page also sends only the rules that changed, so two people do not wipe the work of each other.
+- **An update always makes a backup first,** also when the system was stopped with `stop.bat`. It starts the database, waits for it, and only then makes the backup. Going back after a first install does not try to put back a backup that is not there.
+- **A file that changes while the backup reads it is not a failed backup.** The program that packs the files (tar) only gives a warning then.
+- **One report that fails does not stop the other emails.** It is skipped, and the others go out.
+- **The receipt of a cancelled item says CANCELLED** and "Nothing to pay". Before, it said NOT PAID.
+- **Money out: the same form sent again with another amount is refused** with clear words. Before, it said "Saved", but the first amount stayed.
+- **A backup code for the login works one time,** also when it is sent two times at the same moment.
+- **Tested on special days:** New Year's Eve, 29 February, the end of a month at midnight and the Ethiopian New Year. Nothing was wrong.
