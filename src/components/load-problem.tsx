@@ -18,6 +18,9 @@ import { apiAddress, errorStatus, errorText } from "@/lib/client";
 
 type Problem = { text: string; retry: () => void } | null;
 const BACKGROUND = ["/alerts?count=1", "/incoming/ids"];
+/** The search window has its own words. Its problem is not a problem of the page behind it. */
+const isSearch = (key: string) => key.startsWith("/search?");
+const address = (key: string) => key.split("?")[0];
 const Ctx = createContext<Problem>(null);
 export const useLoadProblem = () => useContext(Ctx);
 
@@ -68,14 +71,16 @@ export function LoadProblemProvider({ early, children }: { early: boolean; child
         // "Not allowed" is not a load problem: the page has its own words. The bell and the sound check run in the
         // background on every page, so they must not change what a page shows.
         const status = errorStatus(e);
-        if (leaving.current || status === 401 || status === 403 || BACKGROUND.includes(key)) return;
+        if (leaving.current || status === 401 || status === 403) return;
+        if (BACKGROUND.includes(key) || isSearch(key)) return;
         setBad((b) => ({ ...b, [key]: { text: errorText(e), path: now.current } }));
       },
       onSuccess: (_: unknown, key: string) =>
         setBad((b) => {
-          if (!(key in b)) return b;
-          const { [key]: _gone, ...rest } = b;
-          return rest;
+          // Also the same list with other filters. Nobody waits for that one any more, but its problem stayed: each
+          // window that opened later said "This did not load" while it was loading.
+          const rest = Object.entries(b).filter(([k]) => address(k) !== address(key));
+          return rest.length === Object.keys(b).length ? b : Object.fromEntries(rest);
         }),
     }),
     [early],

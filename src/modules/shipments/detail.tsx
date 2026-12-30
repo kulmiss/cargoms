@@ -23,7 +23,7 @@ import { ContactButtons } from "@/components/contact-buttons";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { formatMoney } from "@/lib/money";
-import { SHIPMENT_STATUS, STEPS } from "@/lib/status";
+import { NO_MORE_TO_PAY, SHIPMENT_STATUS, STEPS } from "@/lib/status";
 import { Alert, Badge, Button, LinkButton, Field, Modal, SidePanel, Skeleton, clsx } from "@/components/ui";
 import { LoyaltyBadge } from "@/components/loyalty-badge";
 import { ReportDamage, DamageOnShipment, DAMAGE_CLOSED } from "@/modules/damage/ui";
@@ -222,7 +222,7 @@ export function ShipmentPanel({
               can("payments.take") &&
               payHere &&
               s.decision !== "RETURN" &&
-              !["CANCELLED", "RETURNED"].includes(s.status) && (
+              !NO_MORE_TO_PAY.includes(s.status) && (
                 <Button size="sm" icon={<Wallet className="h-4 w-4" />} onClick={() => setPay(true)}>
                   Take payment
                 </Button>
@@ -488,7 +488,9 @@ export function ShipmentPanel({
             </div>
             <div className="mt-1 flex justify-between">
               <span className="text-slate-500">{s.payer === "SENDER" ? "Sender pays" : "Receiver pays"}</span>
-              {due > 0 ? (
+              {due > 0 && NO_MORE_TO_PAY.includes(s.status) ? (
+                <Badge>Nothing to pay</Badge>
+              ) : due > 0 ? (
                 <Badge color="amber">
                   Still to pay: {formatMoney(due, s.currency)}
                   {!payHere && can("payments.take")

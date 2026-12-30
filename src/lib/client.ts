@@ -36,6 +36,16 @@ export const onUpdating = (fn: (() => void) | null) => (updating = fn);
 
 const NO_ANSWER = "No connection. Check your internet, then try again.";
 
+/** The answer as data. No text at all is an empty answer. undefined = this is not an answer of our API. */
+function readJson(text: string) {
+  if (!text) return {};
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
 export const apiAddress = (path: string) => (path.startsWith("/api") ? path : `/api/v1${path}`);
 
 export async function api<T = unknown>(
@@ -67,12 +77,19 @@ export async function api<T = unknown>(
   if (res.status === 401 && inApp && !path.startsWith("/auth/login") && !loggedOut?.()) {
     location.href = "/login?next=" + encodeURIComponent(location.pathname + location.search);
   }
-  const data = await res.json().catch(() => ({}));
+  // The internet can stop in the middle of the answer. Before, half an answer counted as an empty good one: a list page
+  // crashed ("Something went wrong"), and a save said "Saved" without its number.
+  const text = await res.text().catch(() => {
+    throw new ClientError(0, NO_ANSWER);
+  });
+  const data = readJson(text);
+  // A good answer that is not from our system: for example the login page of a hotel Wi-Fi.
+  if (res.ok && data === undefined) throw new ClientError(0, NO_ANSWER);
   if (!res.ok) {
-    const marked = data.field && opts.method !== "GET" && markField(String(data.field));
+    const marked = data?.field && opts.method !== "GET" && markField(String(data.field));
     throw new ClientError(
       res.status,
-      data.error ?? "Something went wrong. Please try again.",
+      data?.error ?? "Something went wrong. Please try again.",
       marked ? String(data.field) : undefined,
     );
   }

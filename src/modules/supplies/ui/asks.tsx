@@ -14,6 +14,7 @@ import {
   Field,
   Modal,
   Select,
+  Skeleton,
   Textarea,
   useToast,
   type BadgeColor,
@@ -205,7 +206,7 @@ function NoModal({ ask, onClose, onDone }: { ask: Ask; onClose: () => void; onDo
 // ---------- Give and ask (a list of supplies and numbers) ----------
 
 export function AskModal({ onClose }: { onClose: () => void }) {
-  const items = useActiveItems();
+  const { items, ready } = useActiveItems();
   const [lines, setLines] = useState<{ itemId: string; qty: string }[]>([]);
   const [note, setNote] = useState("");
   const once = useFormKey();
@@ -250,7 +251,9 @@ export function AskModal({ onClose }: { onClose: () => void }) {
         </>
       }
     >
-      {!items.length ? (
+      {!ready ? (
+        <Skeleton rows={3} />
+      ) : !items.length ? (
         <Alert kind="warn">The supply list is not ready yet.</Alert>
       ) : (
         <div className="space-y-3">

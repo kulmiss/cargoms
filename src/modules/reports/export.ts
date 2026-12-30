@@ -87,10 +87,10 @@ async function addSheet(wb: ExcelJS.stream.xlsx.WorkbookWriter, r: Report, compa
   // A row cannot change after it is written, so the columns come first.
   r.columns.forEach((c, i) => {
     const col = ws.getColumn(i + 1);
-    col.width = Math.max(
-      12,
-      c.label.length + 4,
-      ...r.rows.slice(0, 200).map((row) => String(row[c.key] ?? "").length + 2),
+    // Not wider than 60: one long note made a column as wide as three screens. Over 255, Excel calls the file broken.
+    col.width = Math.min(
+      60,
+      Math.max(12, c.label.length + 4, ...r.rows.slice(0, 200).map((row) => String(row[c.key] ?? "").length + 2)),
     );
     if (c.type === "money") col.numFmt = "#,##0.00";
   });

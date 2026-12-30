@@ -10,7 +10,7 @@ import { PackagePlus, Package, ArrowRight, List, Columns3, Plane } from "lucide-
 import { api, fetcher, errorText } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { formatMoney } from "@/lib/money";
-import { SHIPMENT_STATUS } from "@/lib/status";
+import { NO_MORE_TO_PAY, SHIPMENT_STATUS } from "@/lib/status";
 import { isAllLost } from "@/lib/lost";
 import {
   Badge,
@@ -341,7 +341,12 @@ export default function ShipmentsPage() {
                 {s.receiver.name}
               </>
             ),
-            note: s.paid ? when(s.createdAt) : <span className="text-amber-700 dark:text-amber-500">not paid</span>,
+            note:
+              s.paid || NO_MORE_TO_PAY.includes(s.status) ? (
+                when(s.createdAt)
+              ) : (
+                <span className="text-amber-700 dark:text-amber-500">not paid</span>
+              ),
           })}
           columns={[
             {
@@ -374,7 +379,8 @@ export default function ShipmentsPage() {
               sort: true,
               render: (s) => (
                 <span className="whitespace-nowrap font-medium">
-                  {formatMoney(s.total, s.currency)} {!s.paid && <Badge color="amber">not paid</Badge>}
+                  {formatMoney(s.total, s.currency)}{" "}
+                  {!s.paid && !NO_MORE_TO_PAY.includes(s.status) && <Badge color="amber">not paid</Badge>}
                 </span>
               ),
             },

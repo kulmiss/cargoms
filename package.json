@@ -71,7 +71,10 @@
   "overrides": {
     "effect": "3.22.6",
     "deepmerge-ts": "8.0.2",
-    "glob": "14.0.9",
+    "glob": {
+      ".": "14.0.9",
+      "minimatch": "11.0.28"
+    },
     "unzipper": "0.12.5",
     "uuid": "11.1.1"
   }

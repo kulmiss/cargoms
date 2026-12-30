@@ -3,7 +3,7 @@
 import { useState } from "react";
 import useSWR from "swr";
 import { Boxes, Plus } from "lucide-react";
-import { api, fetcher, errorText } from "@/lib/client";
+import { api, fetcher, errorText, onlyChanged } from "@/lib/client";
 import { Badge, Button, Checkbox, Empty, Field, Input, Modal, clsx, useToast } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
 import type { ApiData } from "@/lib/api-types";
@@ -104,8 +104,17 @@ function ItemModal({ item, onClose, onDone }: { item: Partial<SupplyItem>; onClo
         toast.error("Please pick how it goes down: per shipment or by hand.");
         return;
       }
+      if (!lowAt) {
+        toast.error("Please type the alert number. Type 0 for no alert.");
+        return;
+      }
       const body = { name, unit, kind, lowAt: Number(lowAt), active };
-      if (item.id) await api(`/supplies/items/${item.id}`, { method: "PATCH", body });
+      // Only what this person changed, so a change that a coworker made at the same time stays.
+      if (item.id)
+        await api(`/supplies/items/${item.id}`, {
+          method: "PATCH",
+          body: onlyChanged<Partial<typeof body>>(body, item),
+        });
       else await api("/supplies/items", { body });
       toast.ok("Saved.");
       onDone();

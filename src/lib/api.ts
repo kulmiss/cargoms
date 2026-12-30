@@ -40,7 +40,8 @@ export function route<T>(opts: Opts, h: (c: Ctx) => Promise<T>): Handler<T> {
     let status = 200;
     try {
       if (crossSite(req)) fail(403, "This request came from another website. Please open the system and try again.");
-      const params = (await ctx?.params) ?? {};
+      // An address like /shipments/%00: the database cannot read a zero byte.
+      const params = noZeroBytes((await ctx?.params) ?? {}) as Record<string, string>;
       const user = await getCurrentUser();
       if (!opts.public && !user) fail(401, "Please log in again.");
       if (user?.app && !opts.public && !opts.appOff && !(await isOn("driver_app"))) fail(403, DRIVER_APP_OFF);
@@ -171,10 +172,11 @@ export async function body<T>(req: Request, schema: ZodType<T>): Promise<T> {
 /**
  * Takes the zero byte (\u0000) out of every text and name in a form. The database cannot store it:
  * before, one zero byte in any text box (a bad scanner or a copy and paste can type one) gave "Something went wrong".
+ * Half an emoji (a text that was cut in the middle of one) cannot be stored too: it becomes "\ufffd".
  * The address values are cleaned the same way (see query()).
  */
 export function noZeroBytes(v: unknown): unknown {
-  if (typeof v === "string") return v.includes("\u0000") ? v.replace(/\u0000/g, "") : v;
+  if (typeof v === "string") return (v.includes("\u0000") ? v.replace(/\u0000/g, "") : v).toWellFormed();
   if (Array.isArray(v)) return v.map(noZeroBytes);
   if (v && typeof v === "object")
     return Object.fromEntries(Object.entries(v).map(([k, x]) => [noZeroBytes(k) as string, noZeroBytes(x)]));
@@ -195,6 +197,7 @@ export function dayParam(value: string | null, endOfDay = false, timeZone = "Afr
   const ok =
     /^\d{4}-\d{2}-\d{2}$/.test(value) &&
     !isNaN(new Date(value).getTime()) &&
+    value >= "2000" && // the database cannot read the year 0
     new Date(value).toISOString().slice(0, 10) === value;
   if (!ok) fail(400, "Bad date. Please use a real day, like 2026-12-15.");
   return endOfDay ? new Date(localDayStart(moveDay(value, 1), timeZone).getTime() - 1) : localDayStart(value, timeZone);

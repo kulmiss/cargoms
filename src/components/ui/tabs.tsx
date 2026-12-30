@@ -143,11 +143,13 @@ export function SideScroll({
   const box = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState(false);
   const [wide, setWide] = useState(false);
+  const [tall, setTall] = useState(false);
   const look = () => {
     const el = box.current;
     if (!el) return;
     setWide(el.scrollWidth - el.clientWidth > 8);
     setMore(el.scrollWidth - el.clientWidth - el.scrollLeft > 8);
+    setTall(el.scrollHeight - el.clientHeight > 8);
   };
   useEffect(() => {
     look();
@@ -170,7 +172,13 @@ export function SideScroll({
           Slide to see more <ArrowRight className="h-3.5 w-3.5" aria-hidden />
         </div>
       )}
-      <div ref={box} onScroll={look} tabIndex={wide ? 0 : undefined} className={clsx("overflow-auto", className)}>
+      {/* The keyboard can stop here, so the arrow keys move the table. Before, not when it was only long (reports). */}
+      <div
+        ref={box}
+        onScroll={look}
+        tabIndex={wide || tall ? 0 : undefined}
+        className={clsx("overflow-auto", className)}
+      >
         {children}
       </div>
     </div>

@@ -7,7 +7,7 @@ const Schema = z.object({
   name: z.string().trim().min(2).max(60, "The name is too long (60 letters max).").optional(),
   mode: z.enum(["ITEM", "KG", "FIXED"]).optional(),
   active: z.boolean().optional(),
-  sort: z.number().int().optional(),
+  sort: z.number().int().min(-1_000_000).max(1_000_000).optional(),
 });
 
 export const PATCH = route({ perm: "prices.manage" }, async ({ req, user, params }) => {

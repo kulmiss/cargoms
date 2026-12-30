@@ -149,13 +149,15 @@ start_boxes() {
   return 1
 }
 go_back() { # go_back "why"
-  local why="$1" stage f
+  local why="$1" stage first f
   stage="$(sed -n 's/^stage=//p' "$JOURNAL")"
+  first="$(sed -n 's/^first=//p' "$JOURNAL")"
   status working back "$why Going back to the old version..."
   # --keep: files that someone changed on this computer stay as they are
   git reset --quiet --keep "$OLD" || stuck "$why The old code could not come back. Please call your IT person."
   back_images
-  if [ "$stage" = started ]; then
+  # The very first start has no copy of a database. A copy in that folder is then from an older time: never use it.
+  if [ "$stage" = started ] && [ -z "$first" ]; then
     "${C[@]}" stop app demo > /dev/null 2>&1
     start_boxes db || stuck "$why The database does not start. Please call your IT person."
     for _ in $(seq 1 60); do "${C[@]}" exec -T db pg_isready -U postgres -q && break; sleep 1; done
@@ -211,11 +213,23 @@ git merge-base --is-ancestor "$OLD" "$TO" || no check "The code on this computer
 FREE_GB=$(($(df -Pk . | awk 'NR==2 {print $4}') / 1048576))
 [ "$FREE_GB" -ge "$MIN_GB" ] || no check "The disk is almost full (${FREE_GB} GB free). An update needs ${MIN_GB} GB."
 
+# Is there a database? Not only the box is looked at: "stop.bat" removes the box, but the data stays (in a "volume").
+# Before, an update after stop.bat took this for the very first start, and made no backup at all.
+has_data() {
+  local name
+  [ -n "$("${C[@]}" ps -aq db 2>/dev/null)" ] && return 0
+  name="$("${C[@]}" config 2>/dev/null | sed -n 's/^name: *//p' | head -1 | tr -d "\"'")"
+  # When we can not find out: do the safe thing, a backup.
+  [ -n "$name" ] || return 0
+  docker volume inspect "${name}_dbdata" > /dev/null 2>&1
+}
 FIRST=1 # the very first start: there is no database yet, so there is nothing to copy
-[ -n "$("${C[@]}" ps -aq db 2>/dev/null)" ] && FIRST=""
+has_data && FIRST=""
 if [ -z "$FIRST" ]; then
   status working backup "Making a full backup. You can keep working."
   "${C[@]}" up -d --no-build --no-recreate db > /dev/null 2>&1
+  # A database that was off needs a moment to start.
+  for _ in $(seq 1 60); do "${C[@]}" exec -T db pg_isready -U postgres -q > /dev/null 2>&1 && break; sleep 1; done
   rm -f "$OWN/backup-log"
   if ! "${C[@]}" run --rm --no-deps -T --entrypoint sh -e ONCE=1 backup /backup.sh < /dev/null > "$OWN/backup-log" 2>&1 \
     || grep -q 'BACKUP FAILED' "$OWN/backup-log" || ! grep -q 'Backup done' "$OWN/backup-log" \
@@ -232,7 +246,7 @@ for I in cargoms-app cargoms-backup; do
   # The version before the last one is not needed any more. (Docker refuses if something still uses it.)
   [ -n "$OLDER" ] && [ "$OLDER" != "$(docker image inspect -f '{{.Id}}' "$I:before-update" 2>/dev/null)" ] && docker rmi "$OLDER" > /dev/null 2>&1
 done
-journal() { printf 'stage=%s\nold=%s\nnew=%s\nid=%s\n' "$1" "$OLD" "$TO" "$ID" > "$JOURNAL.part" && mv "$JOURNAL.part" "$JOURNAL" && sync "$JOURNAL"; }
+journal() { printf 'stage=%s\nold=%s\nnew=%s\nid=%s\nfirst=%s\n' "$1" "$OLD" "$TO" "$ID" "$FIRST" > "$JOURNAL.part" && mv "$JOURNAL.part" "$JOURNAL" && sync "$JOURNAL"; }
 journal open
 git merge --quiet --ff-only "$TO" 9>&- || go_back "The new code could not be put in place. Files were changed by hand on this computer."
 "${C[@]}" config --quiet || go_back "The new version has a mistake in its Docker settings."

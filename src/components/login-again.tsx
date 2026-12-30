@@ -2,7 +2,7 @@
 // The login can end while a form is half filled. Before, Save went to the login page and everything typed was lost.
 import { useEffect, useState } from "react";
 import { useSWRConfig } from "swr";
-import { api, errorText, onLoggedOut } from "@/lib/client";
+import { api, errorStatus, errorText, onLoggedOut } from "@/lib/client";
 import { useApp } from "./app-context";
 import { anythingTyped } from "./layers";
 import { leaveNow } from "./leave-guard";
@@ -30,6 +30,25 @@ export async function logOut(to: string) {
   await api("/auth/logout", { method: "POST" }).catch(() => {});
   leaveNow();
   location.href = to;
+}
+
+/**
+ * The button "Log out". Gives the problem when it did not work, and stays on the page. Before, without internet it
+ * looked like a log out, but the login was still there: the next person on this computer was in.
+ */
+export async function pressLogOut(): Promise<string | null> {
+  leaving = true;
+  try {
+    await api("/auth/logout", { method: "POST" });
+  } catch (e) {
+    if (errorStatus(e) !== 401) {
+      leaving = false;
+      return `You are still logged in. ${errorText(e)}`;
+    }
+  }
+  leaveNow();
+  location.href = "/login";
+  return null;
 }
 
 /** "Please log in again", on top of the form. The form and its text stay. */

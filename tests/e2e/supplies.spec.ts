@@ -25,7 +25,7 @@ test("owner sends bags, counter uses them in a shipment, manager uses tape by ha
   await expect(owner.getByRole("table").getByText(name)).toBeVisible();
   await owner.getByRole("button", { name: "Send supplies to a branch" }).click();
   const give = popup(owner, "Send supplies to a branch");
-  await give.getByRole("combobox", { name: "To branch" }).selectOption({ label: "Bole" });
+  await give.getByRole("combobox", { name: "To branch" }).selectOption({ label: "Bole, Addis Ababa" });
   await give.getByRole("combobox", { name: "Supply" }).selectOption({ label: `${name} (piece)` });
   await give.getByRole("textbox", { name: "How many" }).fill("50");
   await give.getByRole("button", { name: "Send", exact: true }).click();

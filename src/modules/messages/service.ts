@@ -37,7 +37,8 @@ export async function queueMessage(m: {
   const row = await db.messageLog.create({
     data: {
       to: m.to,
-      body: m.body.slice(0, 480),
+      // A cut in the middle of an emoji leaves half of it, and the database refuses that.
+      body: m.body.slice(0, 480).toWellFormed(),
       kind: m.kind,
       shipmentId: m.shipmentId,
       branchId: m.branchId ?? null,
@@ -103,7 +104,7 @@ export async function trySend(id: string, smsOnly = false): Promise<boolean> {
     where: { id },
     data: {
       status: "FAILED",
-      error: errors.join(" | ").slice(0, 500),
+      error: errors.join(" | ").slice(0, 500).toWellFormed(),
       nextTryAt: new Date(Date.now() + (RETRY_MINUTES[m.tries - 1] ?? 60) * 60_000),
     },
   });

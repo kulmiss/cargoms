@@ -4,7 +4,7 @@ import { useFormKey } from "@/lib/use-form-key";
 import { useEffect, useState } from "react";
 import useSWR from "swr";
 import { api, fetcher, errorText } from "@/lib/client";
-import { Alert, Button, Field, Modal, Select, Textarea, useToast } from "@/components/ui";
+import { Alert, Button, Field, Modal, Select, Skeleton, Textarea, useToast } from "@/components/ui";
 import type { ApiData } from "@/lib/api-types";
 import type { GET as BranchesGet } from "@/app/api/v1/branches/route";
 import { type Line, useRefresh, linesText, LinesEditor, useActiveItems } from "@/modules/supplies/ui/shared";
@@ -16,7 +16,7 @@ export function GiveModal({
   start: { branchId?: string; askId?: string; lines?: Line[] };
   onClose: () => void;
 }) {
-  const items = useActiveItems();
+  const { items, ready } = useActiveItems();
   const { data: br } = useSWR<ApiData<typeof BranchesGet>>("/branches", fetcher);
   const [branchId, setBranchId] = useState(start.branchId ?? "");
   const [typed, setLines] = useState<{ itemId: string; qty: string }[]>(
@@ -71,7 +71,9 @@ export function GiveModal({
         </>
       }
     >
-      {!items.length ? (
+      {!ready ? (
+        <Skeleton rows={3} />
+      ) : !items.length ? (
         <Alert kind="warn">The supply list is empty. Add supplies first (Supply list tab).</Alert>
       ) : (
         <div className="space-y-3">
@@ -85,7 +87,7 @@ export function GiveModal({
               <option value="">— Pick branch —</option>
               {(br?.branches ?? []).map((b) => (
                 <option key={b.id} value={b.id}>
-                  {b.name}
+                  {b.name}, {b.city.name}
                 </option>
               ))}
             </Select>

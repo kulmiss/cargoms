@@ -64,7 +64,7 @@ export default function SuppliesPage() {
               <option value="">All branches</option>
               {(br?.branches ?? []).map((b) => (
                 <option key={b.id} value={b.id}>
-                  {b.name}
+                  {b.name}, {b.city.name}
                 </option>
               ))}
             </Select>

@@ -54,6 +54,10 @@ export default function MoneyCheckPage() {
   // The amounts this person typed and did not save yet. Another manager can count the same day at the same time:
   // only these are saved, and new numbers of the other manager show in all other boxes.
   const typed = useRef(new Set<string>());
+  const latest = useRef({ counted, note });
+  useEffect(() => {
+    latest.current = { counted, note };
+  });
   const type = (k: string, v: string) => {
     typed.current.add(k);
     setCounted({ ...counted, [k]: v });
@@ -117,6 +121,7 @@ export default function MoneyCheckPage() {
       return false;
     }
     const mine = [...typed.current];
+    const sent = { counted, note };
     setBusy(true);
     try {
       await api("/money-check", {
@@ -135,8 +140,10 @@ export default function MoneyCheckPage() {
             .filter((l) => mine.includes(`${l.userId}|${l.paymentTypeId}|${l.currency}`)),
         },
       });
-      guard.saved();
-      typed.current.clear();
+      // With slow internet people go on typing while it is being saved. That is not saved yet: it stays.
+      // Before, those amounts went away without a word.
+      for (const k of mine) if (latest.current.counted[k] === sent.counted[k]) typed.current.delete(k);
+      if (!typed.current.size && latest.current.note === sent.note) guard.saved();
       if (!silent) {
         toast.ok("Saved. Not confirmed yet.");
         void mutate();

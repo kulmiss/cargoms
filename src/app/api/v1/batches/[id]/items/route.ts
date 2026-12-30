@@ -14,7 +14,7 @@ export const POST = route({ perm: "batches.manage", feature: "batches" }, async 
   const { batch, isOrigin } = await loadBatch(params.id, user);
   if (!isOrigin) fail(403, "Only the sending branch can change this batch.");
   if (batch.status !== "AT_BRANCH") fail(400, "This batch has left the branch. Items cannot be added or taken out.");
-  const { added, removed, left } = await db.$transaction(async (tx) => {
+  const { added, removed, left, kept } = await db.$transaction(async (tx) => {
     // Lock the batch and check again: it may be given to the airline at this same moment. Without the lock,
     // an item added in that moment stayed "In batch" inside a batch that had already left (stuck for ever).
     const [now] = await tx.$queryRaw<
@@ -53,7 +53,9 @@ export const POST = route({ perm: "batches.manage", feature: "batches" }, async 
       where: { shipmentId: { in: left.map((s) => s.id) }, takenAt: { not: null } },
       data: { takenAt: null },
     });
-    return { added, removed, left: removed.count ? left.map((s) => s.code) : [] };
+    // Asked to leave, but still here. (An item that a coworker took out a moment ago does not count.)
+    const kept = await tx.shipment.count({ where: { id: { in: d.remove }, batchId: batch.id } });
+    return { added, removed, left: removed.count ? left.map((s) => s.code) : [], kept };
   });
   if (added.count || removed.count)
     await logActivity({
@@ -77,7 +79,6 @@ export const POST = route({ perm: "batches.manage", feature: "batches" }, async 
   // The items left may all be with the airline already: then the batch is "At airport" by itself.
   if (removed.count) await atAirportIfAllOut(batch.id, user);
   // Items with a box already given to the airline stay in the batch.
-  const kept = d.remove.length - removed.count;
   return {
     added: added.count,
     removed: removed.count,

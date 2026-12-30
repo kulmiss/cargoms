@@ -5,6 +5,7 @@ import { getCurrentUser, canSeeBranch, can } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { db } from "@/lib/db";
 import { isOn } from "@/lib/features";
+import { NO_MORE_TO_PAY } from "@/lib/status";
 import { isLost } from "@/lib/lost";
 import { formatDate } from "@/lib/dates";
 import { formatMoney, round2, toNum } from "@/lib/money";
@@ -50,6 +51,9 @@ export default async function PrintPage({
   const when = formatDate(s.createdAt, { timeZone: tz, calendar: st.calendar, time: true });
   const paid = s.payments.reduce((t, p) => t + toNum(p.amount), 0);
   const due = round2(toNum(s.total) - paid);
+  // Before, the paper of a cancelled item looked like a good receipt, and said "NOT PAID" when the money was given back.
+  const cancelled = s.status === "CANCELLED";
+  const nothingToPay = toNum(s.total) === 0 || (NO_MORE_TO_PAY.includes(s.status) && paid <= 0);
   const hasWeight = s.boxes.some((bx) => toNum(bx.weightKg) > 0);
 
   const pageCss = size === "label" ? "@page { size: 100mm 150mm; margin: 4mm; }" : "@page { size: A4; margin: 12mm; }";
@@ -105,6 +109,9 @@ export default async function PrintPage({
                 {when}
               </div>
             </div>
+            {cancelled && (
+              <div className="mt-2 border-2 border-black py-1 text-center text-lg font-bold">CANCELLED</div>
+            )}
             <div className="mt-2 flex items-center gap-3">
               <Qr text={tracking ? trackLink(s.code) : s.code} className="h-20 w-20 shrink-0" />
               <div className="min-w-0 [overflow-wrap:anywhere]">
@@ -190,24 +197,26 @@ export default async function PrintPage({
               <div className="flex justify-between">
                 {/* A free item (a trip back to the sender, or a price of 0) has nothing to pay: never "NOT PAID". */}
                 <span>
-                  {toNum(s.total) === 0
-                    ? s.returnOfId
-                      ? "Trip back to the sender"
-                      : "Free"
-                    : paid > 0
-                      ? s.payer === "SENDER"
-                        ? "Paid by sender"
-                        : "Paid by receiver"
-                      : s.payer === "SENDER"
-                        ? "Sender pays"
-                        : "Receiver pays at pickup"}
+                  {NO_MORE_TO_PAY.includes(s.status) && nothingToPay
+                    ? cancelled
+                      ? "This item was cancelled"
+                      : "This item goes back to the sender"
+                    : toNum(s.total) === 0
+                      ? s.returnOfId
+                        ? "Trip back to the sender"
+                        : "Free"
+                      : paid > 0
+                        ? s.payer === "SENDER"
+                          ? "Paid by sender"
+                          : "Paid by receiver"
+                        : s.payer === "SENDER"
+                          ? "Sender pays"
+                          : "Receiver pays at pickup"}
                 </span>
-                <span>
-                  {toNum(s.total) === 0 ? "Nothing to pay" : paid > 0 ? formatMoney(paid, s.currency) : "NOT PAID"}
-                </span>
+                <span>{nothingToPay ? "Nothing to pay" : paid > 0 ? formatMoney(paid, s.currency) : "NOT PAID"}</span>
               </div>
               {/* The price went up after a part was paid. Before, only the paid money showed, like all of it was paid. */}
-              {paid > 0 && due > 0 && (
+              {paid > 0 && due > 0 && !NO_MORE_TO_PAY.includes(s.status) && (
                 <div className="flex justify-between font-bold">
                   <span>Still to pay</span>
                   <span>{formatMoney(due, s.currency)}</span>
@@ -218,7 +227,7 @@ export default async function PrintPage({
               )}
             </div>
             <div className="mt-2 border-t border-black pt-1 text-[10px]">
-              <p>The receiver must bring this code and an ID card to pick up.</p>
+              {!cancelled && <p>The receiver must bring this code and an ID card to pick up.</p>}
               {tracking && <p>Check your item: {trackLink(s.code).replace(/^https?:\/\//, "")}</p>}
               <p>Served by: {creator?.name ?? user.name}</p>
             </div>

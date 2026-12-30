@@ -79,7 +79,7 @@ export const GET = route({ perm: "shipments.view" }, async ({ req, user }) => {
     receiver: { receiverName: order },
   };
   const sortBy = q.get("sort");
-  if (sortBy && !SORTS[sortBy]) fail(400, "Unknown sort.");
+  if (sortBy && !Object.hasOwn(SORTS, sortBy)) fail(400, "Unknown sort.");
   const [rows, total] = await Promise.all([
     db.shipment.findMany({
       where,

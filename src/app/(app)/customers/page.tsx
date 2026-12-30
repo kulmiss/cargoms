@@ -141,6 +141,7 @@ export default function CustomersPage() {
 
 function EditName({ c, onClose, onSaved }: { c: Customer; onClose: () => void; onSaved: () => void }) {
   const [name, setName] = useState(c.name);
+  const [busy, setBusy] = useState(false);
   const toast = useToast();
   return (
     <Modal
@@ -150,13 +151,17 @@ function EditName({ c, onClose, onSaved }: { c: Customer; onClose: () => void; o
       cancel
       footer={
         <Button
+          loading={busy}
           onClick={async () => {
+            setBusy(true);
             try {
               await api(`/customers/${c.id}`, { method: "PATCH", body: { name } });
               toast.ok("Saved.");
               onSaved();
             } catch (e) {
               toast.error(errorText(e));
+            } finally {
+              setBusy(false);
             }
           }}
         >

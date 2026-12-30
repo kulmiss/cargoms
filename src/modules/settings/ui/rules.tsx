@@ -1,26 +1,48 @@
 "use client";
 // Settings, tab Rules: the numbers and the rules of the company.
 import { useState } from "react";
+import { onlyChanged } from "@/lib/client";
 import { Alert, Button, Field, Input, Select, Textarea, Toggle } from "@/components/ui";
 import { type Settings, useSave, numberOrEmpty } from "@/modules/settings/ui/shared";
 
+/** The number fields hold text while the person types. */
+type Boxes = {
+  maxWeightKg: number | string;
+  notPickedUpDays: number | string;
+  reminderDays: number | string;
+  summaryOn: boolean;
+  summaryHour: number;
+  backupMessage: boolean;
+  backupFile: boolean;
+  watchOnTelegram: boolean;
+  accountantEmail: string;
+  idleLogoutMinutes: number | string;
+  calendar: string;
+  lateFactor: number | string;
+  forbidden: string;
+};
+
+/** The boxes, as the server wants them. */
+const toSave = (f: Boxes) => ({
+  maxWeightKg: numberOrEmpty(f.maxWeightKg),
+  notPickedUpDays: numberOrEmpty(f.notPickedUpDays),
+  reminderDays: numberOrEmpty(f.reminderDays),
+  dailySummary: { on: f.summaryOn, hour: f.summaryHour },
+  backupOnTelegram: { message: f.backupMessage, file: f.backupFile },
+  watchOnTelegram: f.watchOnTelegram,
+  accountantEmail: f.accountantEmail,
+  idleLogoutMinutes: numberOrEmpty(f.idleLogoutMinutes),
+  calendar: f.calendar,
+  lateFactor: numberOrEmpty(f.lateFactor),
+  forbiddenItems: f.forbidden
+    .split("\n")
+    .map((x: string) => x.trim())
+    .filter(Boolean),
+});
+
 export function Rules({ s, info, onSaved }: { s: Settings["settings"]; info: Settings; onSaved: () => void }) {
-  // The number fields hold text while the person types.
-  const [f, setF] = useState<{
-    maxWeightKg: number | string;
-    notPickedUpDays: number | string;
-    reminderDays: number | string;
-    summaryOn: boolean;
-    summaryHour: number;
-    backupMessage: boolean;
-    backupFile: boolean;
-    watchOnTelegram: boolean;
-    accountantEmail: string;
-    idleLogoutMinutes: number | string;
-    calendar: string;
-    lateFactor: number | string;
-    forbidden: string;
-  }>({
+  // What is saved, as this page knows it.
+  const [start, setStart] = useState<Boxes>({
     maxWeightKg: s.maxWeightKg,
     notPickedUpDays: s.notPickedUpDays,
     reminderDays: s.reminderDays,
@@ -35,7 +57,11 @@ export function Rules({ s, info, onSaved }: { s: Settings["settings"]; info: Set
     lateFactor: s.lateFactor,
     forbidden: s.forbiddenItems.join("\n"),
   });
-  const { busy, save } = useSave(onSaved);
+  const [f, setF] = useState(start);
+  const { busy, save } = useSave(() => {
+    setStart(f); // useSave keeps the boxes from the moment of the press
+    onSaved();
+  });
   const days = Number(f.reminderDays);
   const remindNow = days > 0 ? info.waitingDays.filter((d) => d >= days).length : 0;
   return (
@@ -222,22 +248,8 @@ export function Rules({ s, info, onSaved }: { s: Settings["settings"]; info: Set
         <Button
           loading={busy}
           onClick={() =>
-            save({
-              maxWeightKg: numberOrEmpty(f.maxWeightKg),
-              notPickedUpDays: numberOrEmpty(f.notPickedUpDays),
-              reminderDays: numberOrEmpty(f.reminderDays),
-              dailySummary: { on: f.summaryOn, hour: f.summaryHour },
-              backupOnTelegram: { message: f.backupMessage, file: f.backupFile },
-              watchOnTelegram: f.watchOnTelegram,
-              accountantEmail: f.accountantEmail,
-              idleLogoutMinutes: numberOrEmpty(f.idleLogoutMinutes),
-              calendar: f.calendar,
-              lateFactor: numberOrEmpty(f.lateFactor),
-              forbiddenItems: f.forbidden
-                .split("\n")
-                .map((x: string) => x.trim())
-                .filter(Boolean),
-            })
+            // Only what was changed here. Before, a page that was open for a long time put back the other rules too.
+            save(onlyChanged(toSave(f), toSave(start)))
           }
         >
           Save rules

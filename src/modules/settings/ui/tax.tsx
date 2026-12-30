@@ -82,12 +82,17 @@ function CountryCard({ c, onTyped, onSaved }: { c: Country; onTyped: (typed: boo
         method: "PUT",
         body: { countryId: c.id, ...changes },
       });
-      // Show what is saved now, also what somebody else changed.
+      // Show what is saved now, also what somebody else changed. But a box where the person typed more in the
+      // meantime (slow internet) stays as it is: that is not saved yet.
+      const show =
+        <T,>(sent: T, saved: T) =>
+        (box: T) =>
+          box === sent ? saved : box;
       setWas(tax);
-      setTin(tax.tin);
-      setVatNo(tax.vatNo);
-      setVatOn(tax.vatOn);
-      setPercent(tax.vatPercent ? String(tax.vatPercent) : "");
+      setTin(show(tin, tax.tin));
+      setVatNo(show(vatNo, tax.vatNo));
+      setVatOn(show(vatOn, tax.vatOn));
+      setPercent(show(percent, tax.vatPercent ? String(tax.vatPercent) : ""));
       toast.ok("Saved.");
       onSaved();
     } catch (e) {

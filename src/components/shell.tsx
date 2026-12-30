@@ -42,7 +42,7 @@ import { useEsc, useStillPage } from "./layers";
 import { leaveTo } from "./leave-guard";
 import { LoadProblemProvider } from "./load-problem";
 import { UpdatingScreen } from "./updating";
-import { IdleLogout, LoginAgain, logOut } from "./login-again";
+import { IdleLogout, LoginAgain, pressLogOut } from "./login-again";
 
 export function AppShell({ value, early, children }: { value: AppData; early: boolean; children: ReactNode }) {
   return (
@@ -539,7 +539,11 @@ function UserMenu() {
   const [emails, setEmails] = useState(false);
   const getsEmails = kindsFor(user).length > 0;
   useEsc(open, () => setOpen(false));
-  const logout = () => logOut("/login");
+  const toast = useToast();
+  const logout = async () => {
+    const problem = await pressLogOut();
+    if (problem) toast.error(problem);
+  };
   return (
     <div className="relative">
       <button
@@ -767,6 +771,7 @@ function QuickSearch({ open, onClose }: { open: boolean; onClose: () => void }) 
             value={q}
             onChange={(e) => {
               setQ(e.target.value);
+              setSel(0); // other words, other list: Enter opens the first one again
               setEnterWaiting(false);
             }}
             onKeyDown={(e) => {
