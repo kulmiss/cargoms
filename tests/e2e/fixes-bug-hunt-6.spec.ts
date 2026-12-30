@@ -183,7 +183,9 @@ test("no internet is not 'nothing there': prices, board, reports and supplies sa
 
   await stop(/\/api\/v1\/reports$/);
   await page.goto("/reports");
-  await expect(page.getByText("This did not load")).toBeVisible();
+  // While the smart report still loads (Safari is slower here), its box says it too. When it is there, one stays.
+  await expect(page.getByText("What we see")).toBeVisible();
+  await expect(page.getByText("This did not load")).toHaveCount(1);
 
   await stop(/\/api\/v1\/supplies\/items$/);
   await page.goto("/supplies");
