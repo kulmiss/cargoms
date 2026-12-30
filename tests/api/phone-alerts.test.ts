@@ -60,7 +60,7 @@ describe("phone alerts (Telegram)", () => {
         body: "test",
         kind: "TEST" as const,
         status: "FAILED" as const,
-        tries: 3,
+        tries: 4,
         error: "SMS: Server error",
       })),
     });

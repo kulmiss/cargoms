@@ -762,3 +762,12 @@ All code was read again: server, pages, public website, driver app, scripts. Fix
 - **A backup code for the login works one time,** also when it is sent two times at the same moment.
 - **Tested on special days:** New Year's Eve, 29 February, the end of a month at midnight and the Ethiopian New Year. Nothing was wrong.
 - **`minimatch` is fixed at 11.0.28** (in `overrides` in `package.json`). A safety hole in the older versions was made public that week. It is only used inside the Excel download. It can go when `glob` brings a safe version by itself.
+
+## Bug hunt 7 (30 Dec 2026)
+
+- **A failed message is tried again 3 times,** after 2, 10 and 30 minutes, as the help page says. Before, the last try never came. A wrong phone number is not tried again, and the branch is told at once.
+- **Twilio can say "not delivered" before our own "sent" is saved.** Then we look 2 more times. Before, this answer was lost, and the message looked sent.
+- **A Telegram group can get a new number** (Telegram does this when a small group becomes a big one). The new number comes with the answer of Telegram, and we keep it. Before, this group got no alerts any more.
+- **"Find who wrote to the bot" looks at the newest 100 messages.** Before, it saw the oldest 100, so a new person was not found in a busy group.
+- **A practice copy of a backup has no keys for the photos in the cloud,** so it can not write there. Photos that are only in the cloud may not show in it.
+- **A full mailbox is not "too many emails for now".** The super admin now reads what is really wrong, and the email is not sent 5 more times.

@@ -9,11 +9,15 @@ import { getTwilioConfig, isTemplateKind } from "./twilio-config";
 // How messages work:
 // 1. A message is saved in the list with status WAITING.
 // 2. We try WhatsApp first. If WhatsApp fails, we try SMS.
-// 3. If both fail, we try again later (up to 3 times), then alert the branch.
+// 3. If both fail, we try again after 2, 10 and 30 minutes, then alert the branch.
 // If the "messages" feature is OFF, messages are saved with status OFF and nothing is sent.
 
-export const MAX_TRIES = 3;
 const RETRY_MINUTES = [2, 10, 30];
+/** The first try, and 3 more. Before, it was 3 in all: the last one (after 30 minutes) never came. */
+export const MAX_TRIES = 1 + RETRY_MINUTES.length;
+/** Twilio says: this can never work (a wrong number, the person stopped our messages, no WhatsApp on this phone).
+ *  Then trying again does not help, and the branch is told at once. */
+const NEVER = new Set([21211, 21614, 21610, 63003, 63024]);
 /** Sent one time only, never again later: a password code must not go by WhatsApp, or come after it stopped working
  *  (15 minutes). The person presses "Send the code again". */
 const ONE_TRY = ["RESET_CODE"];
@@ -80,6 +84,7 @@ export async function trySend(id: string, smsOnly = false): Promise<boolean> {
   const ready = await channelsReady();
   const order: ("WHATSAPP" | "SMS")[] = smsOnly ? ["SMS"] : (["WHATSAPP", "SMS"] as const).filter((c) => ready[c]);
   const errors: string[] = [];
+  let hopeless = true;
   for (const ch of order) {
     const r = await twilioSend(ch, m.to, m.body, callbackUrl(), await templateFor(m));
     if (r.ok) {
@@ -99,16 +104,19 @@ export async function trySend(id: string, smsOnly = false): Promise<boolean> {
       return true;
     }
     errors.push(`${ch}: ${r.error}`);
+    hopeless &&= !!r.code && NEVER.has(r.code);
   }
+  const tries = errors.length && hopeless ? MAX_TRIES : m.tries;
   await db.messageLog.update({
     where: { id },
     data: {
       status: "FAILED",
+      tries,
       error: errors.join(" | ").slice(0, 500).toWellFormed(),
       nextTryAt: new Date(Date.now() + (RETRY_MINUTES[m.tries - 1] ?? 60) * 60_000),
     },
   });
-  if (m.tries >= MAX_TRIES) await tellNotSent(m);
+  if (tries >= MAX_TRIES) await tellNotSent(m);
   return false;
 }
 
@@ -145,9 +153,16 @@ async function templateFor(m: { kind: string; shipmentId: string | null }) {
 
 /** Twilio tells us later if a WhatsApp message failed. Then we send it by SMS. */
 export async function onStatus(providerId: string, status: string, errorCode?: string) {
-  const m = await db.messageLog.findFirst({ where: { providerId } });
+  if (status !== "failed" && status !== "undelivered") return;
+  let m = await db.messageLog.findFirst({ where: { providerId } });
+  // Twilio can be faster than our own "it is sent" line in the database. It tells a thing only once, so look again.
+  for (const wait of [500, 2000]) {
+    if (m) break;
+    await new Promise((r) => setTimeout(r, wait));
+    m = await db.messageLog.findFirst({ where: { providerId } });
+  }
   if (!m) return;
-  if ((status === "failed" || status === "undelivered") && m.status === "SENT") {
+  if (m.status === "SENT") {
     const err = `${m.channel}: ${status}${errorCode ? ` (error ${errorCode})` : ""}`;
     const bySms = m.channel === "WHATSAPP" && (await channelsReady()).SMS;
     // Twilio can tell the same thing two times at the same moment. Only the first one counts, else two SMS go out.

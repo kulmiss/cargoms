@@ -117,7 +117,7 @@ Prices and rules can change.)
    ```
    HEARTBEAT_URL="https://hc-ping.com/1a2b3c4d-..."
    ```
-7. Start the app again (the same command as in Part 1, Step 3).
+7. Start the app again (the same command as in Part 1, "Another way").
 8. After a few minutes the check on healthchecks.io turns **green** ("up").
    On the Watchdog page you see **Outside checker is set up**.
 

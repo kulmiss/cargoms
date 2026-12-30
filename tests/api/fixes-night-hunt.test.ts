@@ -204,7 +204,7 @@ describe("4 messages", () => {
         kind: "READY",
         status: "SENT",
         channel: "SMS",
-        tries: 3,
+        tries: 4,
         providerId: sid,
         shipmentId: s.id,
       },
@@ -430,7 +430,7 @@ describe("8 phone alerts (Telegram)", () => {
     });
     await testDb.$executeRaw`UPDATE "MessageLog" SET "sentAt" = "sentAt" - interval '1 hour' WHERE "sentAt" > now() - interval '31 minutes'`;
     await testDb.messageLog.createMany({
-      data: [1, 2, 3].map(() => ({ to: PHONE, body: "x", kind: "TEST", status: "FAILED", tries: 3 })),
+      data: [1, 2, 3].map(() => ({ to: PHONE, body: "x", kind: "TEST", status: "FAILED", tries: 4 })),
     });
   };
   const fixIt = () =>

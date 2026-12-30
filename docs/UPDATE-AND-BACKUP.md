@@ -98,6 +98,7 @@ bash code/restore-everything.sh --practice --to ~/cargoms-practice
 ```
 
 This copy opens at http://localhost:3000. It has no keys for messages, so no customer gets an SMS from it.
+It also has no key of the cloud storage: photos that are kept in the cloud may not show in this copy.
 To remove it: `cd ~/cargoms-practice && docker compose down -v`, and delete the folder.
 
 ## For the developer
