@@ -775,3 +775,4 @@ All code was read again: server, pages, public website, driver app, scripts. Fix
 - **The super admin cannot take the super admin role from themselves.** Another super admin can do it. Before, one wrong pick could leave the company with no super admin.
 - **"Change all prices": when a price changed in the meantime, the new prices show again** and can be saved. Before, the button stayed gray.
 - **"Copy from route" starts with the way back.** The same route, or a route with no prices, is refused. Before, it said "12 prices copied" and nothing changed.
+- **Only the sending branch sees "Change" and "Cancel shipment".** Before, the pickup branch saw them too, and after Save the answer was "Shipment not found".
