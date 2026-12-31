@@ -30,6 +30,7 @@ openssl rand -hex 32
 | `BACKUP_COPY_DIR` or the `BACKUP_S3_...` lines | The second backup copy |
 | `HEARTBEAT_URL` | The outside checker. It tells you when the **whole server** is off |
 | `DEMO_DOMAIN` | The address of the demo website |
+| `WWW_DOMAIN` | The address with `www.` in front. It sends people to `DOMAIN` |
 | `STORAGE` and the `S3_...` lines | Photos in the cloud, not on the server |
 
 ## Settings page or .env?

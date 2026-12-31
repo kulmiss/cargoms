@@ -38,6 +38,11 @@
 	import to-app app:3000
 }
 
+# People who type "www." first go to the real address (set WWW_DOMAIN in .env, for example www.yourcompany.com)
+{$WWW_DOMAIN} {
+	redir https://{$DOMAIN}{uri} permanent
+}
+
 # Demo website (set DEMO_DOMAIN in .env, for example demo.yourcompany.com)
 {$DEMO_DOMAIN} {
 	encode zstd gzip
