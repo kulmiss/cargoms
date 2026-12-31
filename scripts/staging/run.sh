@@ -18,6 +18,7 @@ set -uo pipefail
 cd "$(dirname "$0")/../.."
 
 export DOMAIN="${STAGING_DOMAIN:-cargoms.localhost}" DEMO_DOMAIN="${STAGING_DEMO_DOMAIN:-demo.cargoms.localhost}"
+export WWW_DOMAIN="www.$DOMAIN"
 export COMPOSE_PROJECT_NAME="cargoms-staging"
 # A real (not "postgres") database password, like on the real server. The tests check that it is used.
 export DB_PASSWORD="${STAGING_DB_PASSWORD:-staging-db-pass-7Kq2}"
@@ -44,10 +45,10 @@ wait_for() { # wait_for seconds command...
 psql_db() { $C exec -T db psql -U postgres -d "${2:-cargoms_test}" -tAc "$1"; }
 
 # The test computer must find the copy by its name, without the internet.
-for h in "$DOMAIN" "$DEMO_DOMAIN"; do
+for h in "$DOMAIN" "$DEMO_DOMAIN" "$WWW_DOMAIN"; do
   getent hosts "$h" >/dev/null 2>&1 || echo "127.0.0.1 $h" | sudo tee -a /etc/hosts >/dev/null
 done
-export NO_PROXY="${NO_PROXY:-},$DOMAIN,$DEMO_DOMAIN" no_proxy="${no_proxy:-},$DOMAIN,$DEMO_DOMAIN"
+export NO_PROXY="${NO_PROXY:-},$DOMAIN,$DEMO_DOMAIN,$WWW_DOMAIN" no_proxy="${no_proxy:-},$DOMAIN,$DEMO_DOMAIN,$WWW_DOMAIN"
 
 say "== CargoMS full test on a staging copy ($(date -u +%Y-%m-%dT%H:%MZ)) =="
 say "Code: $(git rev-parse --short HEAD 2>/dev/null) on $(git branch --show-current 2>/dev/null)"
@@ -85,6 +86,7 @@ wait_for 240 health "$DEMO" || { say "FAIL  the demo website did not start"; $C 
 say ""; say "-- 1. Server checks --"
 check "Health page answers over HTTPS" bash -c "health() { curl -sf --noproxy '*' --cacert '$CA' \"\$1/api/health\"; }; health $BASE | grep -q '\"ok\":true'"
 check "Plain http goes to https" bash -c "curl -s --noproxy '*' -o /dev/null -w '%{http_code} %{redirect_url}' http://$DOMAIN/login | grep -Eq '^30[18] https://$DOMAIN/login'"
+check "The www address goes to the real address" bash -c "curl -s --noproxy '*' --cacert '$CA' -o /dev/null -w '%{http_code} %{redirect_url}' 'https://$WWW_DOMAIN/login?a=1' | grep -Fxq '301 $BASE/login?a=1'"
 check "Login page loads over HTTPS" bash -c "curl -sf --noproxy '*' --cacert '$CA' $BASE/login | grep -qi '<html'"
 check "Safety headers are sent" bash -c "curl -sI --noproxy '*' --cacert '$CA' $BASE/login | grep -qi 'x-content-type-options: nosniff'"
 check "The app does not run as root" bash -c "$C exec -T app sh -c 'grep -q \"^Uid:[[:space:]]*1000\" /proc/1/status'"

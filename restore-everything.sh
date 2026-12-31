@@ -57,7 +57,7 @@ if [ -n "$PRACTICE" ]; then
   # from it. The keys that were typed in Settings can not be opened either, because SETTINGS_KEY is a new one.
   # And it does not write into the real second backup place, or into the real photo place in the cloud.
   set_env APP_URL "http://localhost:3000"; set_env TRUST_PROXY "false"; set_env STORAGE "local"
-  for K in DOMAIN DEMO_DOMAIN SETTINGS_KEY TWILIO_ACCOUNT_SID TWILIO_AUTH_TOKEN TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID \
+  for K in DOMAIN DEMO_DOMAIN WWW_DOMAIN SETTINGS_KEY TWILIO_ACCOUNT_SID TWILIO_AUTH_TOKEN TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID \
     HEARTBEAT_URL CRON_SECRET BACKUP_COPY_DIR BACKUP_S3_BUCKET \
     S3_ENDPOINT S3_BUCKET S3_ACCESS_KEY S3_SECRET_KEY; do set_env "$K" ""; done
 fi

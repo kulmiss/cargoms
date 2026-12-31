@@ -21,6 +21,7 @@ Background work (message retries, late alerts, Watchdog) runs by itself. Photos 
 
 1. Make a cloud server with **Ubuntu**, 2 CPU and 4 GB memory is enough to start (50 to 200 workers).
 2. In your domain settings, add an **A record**: `cargo` -> the server IP address. Do the same for `demo` if you want the demo website online.
+   Is your address without a first part, like `yourcompany.com`? Then use the name `@`, and add one more A record with the name `www`.
 3. Log in to the server and install Docker: https://docs.docker.com/engine/install/ubuntu/
 4. Get the code and fill the settings:
    ```
@@ -29,7 +30,7 @@ Background work (message retries, late alerts, Watchdog) runs by itself. Photos 
    cp .env.example .env
    nano .env
    ```
-   Fill in: `SUPERADMIN_PHONE`, `SUPERADMIN_PASSWORD` (your own password, 10 letters and numbers or more; the setup refuses the example password `change-me-now`), `DB_PASSWORD` (see "Database password" below), `DOMAIN`, `DEMO_DOMAIN`, `CRON_SECRET` (any long random text), `SETTINGS_KEY` (any long random text, 32 letters or more; never change it), and Twilio if you have it (or type the Twilio keys later in Settings > Messages (Twilio)).
+   Fill in: `SUPERADMIN_PHONE`, `SUPERADMIN_PASSWORD` (your own password, 10 letters and numbers or more; the setup refuses the example password `change-me-now`), `DB_PASSWORD` (see "Database password" below), `DOMAIN`, `DEMO_DOMAIN`, `WWW_DOMAIN` (only if you made the `www` record, like `www.yourcompany.com`; it sends people to `DOMAIN`), `CRON_SECRET` (any long random text), `SETTINGS_KEY` (any long random text, 32 letters or more; never change it), and Twilio if you have it (or type the Twilio keys later in Settings > Messages (Twilio)).
 5. Start:
    ```
    docker compose -f docker-compose.yml -f docker-compose.server.yml up -d --build

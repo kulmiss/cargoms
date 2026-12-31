@@ -25,6 +25,7 @@ services:
     environment:
       DOMAIN: ${DOMAIN}
       DEMO_DOMAIN: ${DEMO_DOMAIN:-demo.localhost}
+      WWW_DOMAIN: ${WWW_DOMAIN:-www.localhost} # sends people to DOMAIN. Not set = off
     ports:
       - "80:80"
       - "443:443"
